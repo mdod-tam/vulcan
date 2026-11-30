@@ -3,6 +3,21 @@
 require 'application_system_test_case'
 
 class SessionActivitySystemTest < ApplicationSystemTestCase
+  test 'the constituent dashboard shows the short expiry notice' do
+    user = create(:constituent)
+    sign_in_constituent(user)
+    age_session(user, elapsed: Session::IDLE_TIMEOUT + 1.minute)
+
+    message = I18n.t('sessions.activity.messages.expired')
+    assert_selector '[data-session-activity-target="message"]', exact_text: message
+    assert_selector '[data-session-activity-target="status"]', exact_text: message, visible: :all
+    assert_no_button 'Keep working'
+    assert_current_path constituent_portal_dashboard_path, ignore_query: true
+    take_screenshot('constituent-dashboard-session-expired', html: true, full: true)
+  ensure
+    restore_browser_clock
+  end
+
   test 'constituent typing renews idle time without discarding profile edits' do
     user = create(:constituent)
     sign_in_constituent(user)
@@ -119,14 +134,14 @@ class SessionActivitySystemTest < ApplicationSystemTestCase
     assert_current_path constituent_portal_dashboard_path, ignore_query: true
   end
 
-  def age_session(user)
+  def age_session(user, elapsed: Session::IDLE_TIMEOUT - 1.minute)
     session_record = user.sessions.order(:id).last
     absolute_expiry = session_record.expires_at
-    session_record.update!(last_active_at: (Session::IDLE_TIMEOUT - 1.minute).ago)
+    session_record.update!(last_active_at: elapsed.ago)
     old_activity = session_record.last_active_at
     page.execute_script(<<~JS)
       window.originalSessionClock = Date.now;
-      Date.now = () => window.originalSessionClock() + #{(Session::IDLE_TIMEOUT - 1.minute).in_milliseconds};
+      Date.now = () => window.originalSessionClock() + #{elapsed.in_milliseconds};
     JS
     [session_record, old_activity, absolute_expiry]
   end

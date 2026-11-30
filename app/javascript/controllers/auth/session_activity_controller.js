@@ -2,6 +2,7 @@ import { Controller } from "@hotwired/stimulus"
 import { railsRequest } from "../../services/rails_request"
 
 const minute = 60_000
+const textFields = "textarea, input:not([type]), input[type=text], input[type=email], input[type=tel], input[type=url], input[type=number]"
 
 // Only genuine interaction renews idle time; background checks only read its deadline.
 export default class extends Controller {
@@ -96,7 +97,8 @@ export default class extends Controller {
     const expired = this.ended || Math.min(idleRemaining, absoluteRemaining) <= 0
     let text = ""
     if (expired) {
-      text = this.messagesValue.expired
+      const dialog = document.activeElement?.closest("dialog[open]") || [...document.querySelectorAll("dialog[open]")].at(-1)
+      text = this.expiredMessageFor(dialog || document)
     } else if (absoluteRemaining <= 5 * minute) {
       text = this.messagesValue.absolute
     } else if (this.refreshFailed) {
@@ -112,9 +114,19 @@ export default class extends Controller {
     this.renewTarget.hidden = expired || absoluteRemaining <= 5 * minute
     document.querySelectorAll("[data-session-activity-expired-notice]").forEach(notice => {
       notice.hidden = !expired
-      const message = expired ? text : ""
+      const message = expired ? this.expiredMessageFor(notice.closest("dialog")) : ""
       if (notice.textContent !== message) notice.textContent = message
     })
+  }
+
+  expiredMessageFor(scope) {
+    const hasEditableText = [...scope.querySelectorAll(textFields)].some(field =>
+      field.name && field.form?.method === "post" &&
+      !field.matches(":disabled, [readonly]") &&
+      !field.closest("[hidden], [inert], dialog:not([open])") &&
+      (field.checkVisibility?.({ visibilityProperty: true }) ?? true)
+    )
+    return hasEditableText ? this.messagesValue.expired_with_unsaved_text : this.messagesValue.expired
   }
 
   beforeSubmit(event) {
@@ -147,7 +159,8 @@ export default class extends Controller {
       notice.lang = this.element.lang
       dialog.prepend(notice)
     }
-    if (notice.textContent !== this.messageTarget.textContent) notice.textContent = this.messageTarget.textContent
+    const message = this.expiredMessageFor(dialog)
+    if (notice.textContent !== message) notice.textContent = message
     notice.hidden = false
     return notice
   }

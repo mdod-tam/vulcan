@@ -18,7 +18,8 @@ en:
       label: "Sign-in time remaining"
       keep_working: "Keep working"
       messages:
-        expired: "Your session expired. Keep this page open and copy any unfinished work before signing in again."
+        expired: "Your session expired. Sign in again."
+        expired_with_unsaved_text: "Your session expired. Copy any unsaved text before signing in again."
         absolute: "Your sign-in expires soon. Save your work before signing in again."
         refresh_failed: "We couldn't refresh your session. Check your connection, then choose Keep working."
         idle_one: "Your session expires in %{minutes} minute. Choose Keep working to stay signed in."

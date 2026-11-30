@@ -58,9 +58,13 @@ class SessionActivityTest < ActionDispatch::IntegrationTest
   # rubocop:disable-next Style/FormatStringToken -- Rails I18n tokens are retained for the browser countdown.
   {
     en: { label: 'Sign-in time remaining', button: 'Keep working', singular: 'Your session expires in %{minutes} minute.',
-          plural: 'Your session expires in %{minutes} minutes.' },
+          plural: 'Your session expires in %{minutes} minutes.',
+          expired: 'Your session expired. Sign in again.',
+          expired_with_unsaved_text: 'Your session expired. Copy any unsaved text before signing in again.' },
     es: { label: 'Tiempo restante de la sesión', button: 'Seguir trabajando', singular: 'Su sesión vence en %{minutes} minuto.',
-          plural: 'Su sesión vence en %{minutes} minutos.' }
+          plural: 'Su sesión vence en %{minutes} minutos.',
+          expired: 'Su sesión ha expirado. Vuelva a iniciar sesión.',
+          expired_with_unsaved_text: 'Su sesión ha expirado. Copie el texto sin guardar antes de volver a iniciar sesión.' }
   }.each do |locale, copy|
     test "session activity renders #{locale} copy and countdown templates for the signed-in viewer" do
       @user.update!(locale: locale)
@@ -76,7 +80,8 @@ class SessionActivityTest < ActionDispatch::IntegrationTest
         messages = JSON.parse(serialized_messages)
         assert_includes messages.fetch('idle_one'), copy.fetch(:singular)
         assert_includes messages.fetch('idle_other'), copy.fetch(:plural)
-        %w[expired absolute refresh_failed].each { |key| assert messages.fetch(key).present? }
+        %i[expired expired_with_unsaved_text].each { |key| assert_equal copy.fetch(key), messages.fetch(key.to_s) }
+        %w[absolute refresh_failed].each { |key| assert messages.fetch(key).present? }
       end
       assert_select '[data-session-activity-target="notice"][aria-label=?]', copy.fetch(:label)
       assert_select 'button[data-session-activity-target="renew"]', text: copy.fetch(:button)
