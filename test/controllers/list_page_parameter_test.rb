@@ -2,8 +2,7 @@
 
 require 'test_helper'
 
-# A page parameter is part of the URL, so people edit it and stale links keep an old one. Every paginated list shows
-# its first page for a parameter that is not a positive integer, instead of raising Pagy::VariableError and answering 500.
+# A page parameter is part of the URL, so people edit it. Every paginated list shows the first page for an invalid value.
 class ListPageParameterTest < ActionDispatch::IntegrationTest
   INVALID_PAGES = %w[abc 0 -2].freeze
 

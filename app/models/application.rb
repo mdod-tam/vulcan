@@ -473,14 +473,14 @@ class Application < ApplicationRecord
 
     return :missing_attachment unless document_attachment_for(proof_type).attached?
 
-    if public_send("#{proof_type}_proof_status_approved?")
-      return needs_proof_type_review?(proof_type) ? :resubmitted : :approved_current
+    case self["#{proof_type}_proof_status"]
+    when 'approved'
+      needs_proof_type_review?(proof_type) ? :resubmitted : :approved_current
+    when 'rejected'
+      :rejected
+    else
+      :pending
     end
-
-    return :rejected if public_send("#{proof_type}_proof_status_rejected?")
-    return :pending if public_send("#{proof_type}_proof_status_not_reviewed?")
-
-    :pending
   end
 
   def proof_type_reviewable?(proof_type)

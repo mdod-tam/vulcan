@@ -71,12 +71,19 @@ module ProofManageable
   # Public submissions keep using this rule after a link has been issued.
   def proof_requestable_via_secure_form?(proof_type)
     return false if status_archived?
-    return true if proof_type.to_s == 'income' && income_proof_update_available?
-    return false if proof_type.to_s == 'income' && !income_proof_required?
-    return false if public_send("#{proof_type}_proof_status_approved?")
-    return true if public_send("#{proof_type}_proof_status_rejected?")
 
-    public_send("#{proof_type}_proof_status_not_reviewed?") && !document_attachment_for(proof_type).attached?
+    proof_type = proof_type.to_s
+    return true if proof_type == 'income' && income_proof_update_available?
+    return false if proof_type == 'income' && !income_proof_required?
+
+    case self["#{proof_type}_proof_status"]
+    when 'rejected'
+      true
+    when 'not_reviewed'
+      !document_attachment_for(proof_type).attached?
+    else
+      false
+    end
   end
 
   def proof_request_issuable?(proof_type)

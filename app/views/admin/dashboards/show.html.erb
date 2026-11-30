@@ -59,7 +59,7 @@
 
           <% if @pagy_assigned_notes && @pagy_assigned_notes.pages > 1 %>
             <div class="mt-4 pt-4 border-t border-gray-200">
-              <%== pagy_nav(@pagy_assigned_notes) %>
+              <%== @pagy_assigned_notes.series_nav %>
             </div>
           <% end %>
         </section>

@@ -101,10 +101,10 @@ module Admin
       get admin_applications_path, params: { page: 'abc' }
       assert_response :success
 
-      not_about_the_page = Pagy::VariableError.new(Pagy.new(count: 1), :count, 'to be an Integer >= 0', -1)
+      not_about_the_page = Pagy::OptionError.new(nil, :count, 'to be an Integer >= 0', -1)
       Admin::ApplicationsController.any_instance.stubs(:pagy).raises(not_about_the_page)
 
-      assert_raises(Pagy::VariableError) { get admin_applications_path }
+      assert_raises(Pagy::OptionError) { get admin_applications_path }
     end
 
     test 'index raises when the attachment lookup fails instead of listing every application as No Proofs' do
