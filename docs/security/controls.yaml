@@ -244,8 +244,9 @@ controls:
       name: "Supply-Chain Security (SBOM & SCA)"
       frameworks: { doit: ["SI-2", "RA-5"] }
       priority: high
-      summary: Dependabot checks Bundler and GitHub Actions for updates every day.
+      summary: CI checks the locked Ruby and JavaScript dependencies for advisories and publishes the reports and a CycloneDX SBOM.
       files:
+        - .github/workflows/ci.yml
         - .github/dependabot.yml
 
     - id: "PATCH-001"

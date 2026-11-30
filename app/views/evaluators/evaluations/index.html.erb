@@ -142,7 +142,7 @@
     </div>
 
     <div class="py-4">
-      <%== pagy_nav(@pagy) if defined?(@pagy) %>
+      <%== @pagy&.series_nav %>
     </div>
   <% else %>
     <div class="bg-white shadow-elevation-2 sm:rounded-lg p-6 text-center">

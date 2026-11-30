@@ -4,18 +4,17 @@
 module PageRecovery
   extend ActiveSupport::Concern
 
-  include Pagy::Backend
+  include Pagy::Method
 
   private
 
-  # A page parameter that is not a positive integer shows the first page. A pagination error about anything else
-  # is a fault, so it propagates. A page past the end is already handled by Pagy's overflow setting.
-  def paginate_or_first_page(scope, **)
-    paginator = method(scope.is_a?(Array) ? :pagy_array : :pagy)
-    paginator.call(scope, **)
-  rescue Pagy::VariableError => e
-    raise unless e.variable == :page
+  # Invalid pages show the first page. Stale links past the end show the last page.
+  def paginate_or_first_page(scope, page_param: :page, **options)
+    page = Integer(params[page_param].to_s, 10, exception: false)
+    options[:page_key] = page_param.to_s
+    pagination, records = pagy(:offset, scope, **options, page: [page.to_i, 1].max)
+    return pagination, records if pagination.in_range?
 
-    paginator.call(scope, **, page: 1)
+    pagy(:offset, scope, **options, page: pagination.last, count: pagination.count)
   end
 end

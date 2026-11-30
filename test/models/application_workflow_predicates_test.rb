@@ -305,13 +305,18 @@ class ApplicationWorkflowPredicatesTest < ActiveSupport::TestCase
 
   test 'proof_type_reviewable? allows rejected attached proofs to be reviewed again' do
     app = create(:application, :in_progress)
+    assert_equal :missing_attachment, app.proof_review_state(:income)
+
     app.income_proof.attach(
       io: StringIO.new('income proof'),
       filename: 'income.pdf',
       content_type: 'application/pdf'
     )
+    assert_equal :pending, app.proof_review_state('income')
+
     app.update_columns(income_proof_status: Application.income_proof_statuses[:rejected])
 
+    assert_equal :rejected, app.proof_review_state(:income)
     assert app.proof_type_reviewable?(:income)
   end
 

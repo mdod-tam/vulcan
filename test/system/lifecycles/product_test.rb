@@ -289,7 +289,8 @@ module Admin
                               device_types: ['Accessory'], eligible_disability_groups: ['deaf'])
       mobility = create(:product, name: 'Catalog Mobility accessory', category: 'alerters_accessories_equipment',
                                   device_types: ['Accessory'], eligible_disability_groups: ['mobility'])
-      products = Array.new(Pagy::DEFAULT[:limit]) do |index|
+      page_size = Pagy::OPTIONS.fetch(:limit)
+      products = Array.new(page_size) do |index|
         create(:product, name: format('Catalog accessory %03d', index), manufacturer: index.even? ? 'ZZZ Catalog' : 'ZZ Catalog',
                          model_number: format('CAT-%03d', index + 1), category: 'alerters_accessories_equipment',
                          device_types: %w[Accessory Signaler], eligible_disability_groups: ['deafblind'])
@@ -310,8 +311,8 @@ module Admin
       click_button 'Apply Filters'
 
       assert_selector '[data-catalog-category]', count: 1
-      assert_selector '[data-catalog-category=alerters_accessories_equipment] > summary', text: "#{Pagy::DEFAULT[:limit]} products on this page"
-      assert_selector '#products_list tbody tr', count: Pagy::DEFAULT[:limit]
+      assert_selector '[data-catalog-category=alerters_accessories_equipment] > summary', text: "#{page_size} products on this page"
+      assert_selector '#products_list tbody tr', count: page_size
       assert_selector "#product_#{shared.id}", count: 1
       assert_selector '[data-disability-groups="deaf deafblind"] h3', exact_text: 'Deaf, DeafBlind'
       assert_no_selector "#product_#{deaf.id}, #product_#{mobility.id}"
