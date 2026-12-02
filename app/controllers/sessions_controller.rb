@@ -20,19 +20,15 @@ class SessionsController < ApplicationController
   end
 
   def create
+    return reject_sign_in if sign_in_rate_limited?
+
     user = User.find_by_login_identifier(login_contact_param)
 
-    if user&.account_locked?
-      @errors = { contact: invalid_credentials_message }
-      return render_form_errors
-    end
+    return reject_sign_in if user&.account_locked?
 
     unless user&.authenticate(params[:password])
-      return render_rate_limited_sign_in if failed_sign_in_rate_limited?
-
       user&.record_failed_login!
-      @errors = { contact: invalid_credentials_message }
-      return render_form_errors
+      return reject_sign_in
     end
 
     unless user.second_factor_enabled?
@@ -73,18 +69,20 @@ class SessionsController < ApplicationController
     params[:contact].presence || params[:email].presence
   end
 
-  def failed_sign_in_rate_limited?
+  def sign_in_rate_limited?
     AuthRateLimit.check!(action: :sign_in_attempt, scope: :ip, request: request)
     false
-  rescue AuthRateLimit::ExceededError
-    PublicAuditActor.log_audit(
-      action: 'sign_in_attempt_rate_limited',
-      metadata: public_auth_rate_limit_metadata(submitted_contact: login_contact_param)
-    )
+  rescue AuthRateLimit::ExceededError => e
+    if e.first_excess?
+      PublicAuditActor.log_audit(
+        action: 'sign_in_attempt_rate_limited',
+        metadata: public_auth_rate_limit_metadata(submitted_contact: login_contact_param)
+      )
+    end
     true
   end
 
-  def render_rate_limited_sign_in
+  def reject_sign_in
     @errors = { contact: invalid_credentials_message }
     render_form_errors
   end

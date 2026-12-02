@@ -2,6 +2,7 @@
 
 class ReauthenticationsController < ApplicationController
   skip_before_action :enforce_required_mfa_enrollment
+  skip_before_action :check_password_change_required
   before_action :private_response
   before_action :set_return_path
   around_action :with_reauthentication_locale

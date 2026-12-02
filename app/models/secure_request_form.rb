@@ -35,7 +35,7 @@ class SecureRequestForm < ApplicationRecord
     income_proof_resubmission: 3,
     certification_upload: 4
   }, prefix: true
-  enum :status, { sent: 0, submitted: 1, revoked: 2 }, prefix: true
+  enum :status, { sent: 0, submitted: 1, revoked: 2, preparing_email: 3 }, prefix: true
   enum :recipient_channel, { email: 0, sms: 1, letter: 2 }, prefix: true
   enum :recipient_role, { constituent: 0, guardian: 1, provider: 2 }, prefix: true
 
@@ -95,6 +95,11 @@ class SecureRequestForm < ApplicationRecord
   scope :open_certification_upload_for_application, lambda { |application_id:|
     certification_upload.status_sent.where(application_id: application_id).where(submitted_at: nil, revoked_at: nil)
   }
+
+  def self.from_public_token(raw_token)
+    form = super
+    form unless form&.status_preparing_email?
+  end
 
   def delivery_provenance?
     delivery_owner_id.present? && delivery_source.present?

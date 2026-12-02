@@ -36,10 +36,13 @@ module ProofResubmissionRequestsHelper
     proof_type = proof_type.to_s
     return SecureRequestForm.none unless ProofReview.reviewable_proof_type?(proof_type)
 
-    return application.secure_request_forms.select { |form| form.kind == "#{proof_type}_proof_resubmission" } if application.association(:secure_request_forms).loaded?
+    if application.association(:secure_request_forms).loaded?
+      return application.secure_request_forms.select { |form| form.kind == "#{proof_type}_proof_resubmission" && !form.status_preparing_email? }
+    end
 
     EmailDelivery::Visibility.preload(application.secure_request_forms
                .public_send("#{proof_type}_proof")
+               .where.not(status: :preparing_email)
                .includes(:recipient, :delivery_owner)
                .order(sent_at: :desc))
   end
@@ -47,5 +50,28 @@ module ProofResubmissionRequestsHelper
   def proof_secure_request_forms_label(proof_type)
     t("secure_proof_forms.proof_types.#{proof_type}",
       default: proof_type.to_s.humanize)
+  end
+
+  def secure_proof_email_switch_button(application, form, letter:)
+    return unless form.postal_delivery_eligible?(application: application)
+
+    candidate = Applications::SecureRequestRecipientResolver.new(
+      application: application, recipient_ids: [form.recipient_id],
+      channel_overrides: { form.recipient_id => :email }, permitted_channels: [:email]
+    ).resolve.first
+    return unless candidate&.success? && candidate.delivery_participants_eligible?
+
+    confirmation = Applications::RequestProofResubmission.email_switch_confirmation(form, candidate)
+    owner = secure_request_delivery_owner_label(candidate.email_owner, delivery_source: candidate.delivery_source)
+    prompt = "Send this proof request to #{candidate.email} for #{owner}?"
+    prompt += ' The letter was put in outgoing mail. Sending email may give the recipient a second notice.' if letter&.mail_handoff_at?
+    if letter&.released_at? && !letter.mail_handoff_at?
+      prompt += ' The PDF was released for download. Check whether it was mailed, and discard any unused copies after the switch.'
+    end
+
+    button_to 'Switch to email', switch_to_email_admin_application_secure_request_form_path(application, form),
+              params: { confirmation: confirmation }, class: 'btn btn-secondary btn-sm',
+              form: { class: 'inline', data: { turbo_confirm: prompt, turbo_frame: '_top' } },
+              aria: { label: secure_link_row_action_label('Switch to email', form, recipient: secure_request_issued_recipient_label(form)) }
   end
 end

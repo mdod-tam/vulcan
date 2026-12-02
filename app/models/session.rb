@@ -47,8 +47,7 @@ class Session < ApplicationRecord
     raise AuthenticationRequired unless persisted? && token.present?
 
     reload(lock: true)
-    valid_token = ActiveSupport::SecurityUtils.secure_compare(session_token_digest, self.class.digest_token(token))
-    raise AuthenticationRequired unless user_id == user.id && valid_token && !expired? && user.public_login_active?
+    raise AuthenticationRequired unless user_id == user.id && token_matches?(token) && !expired? && user.public_login_active?
 
     self
   rescue ActiveRecord::RecordNotFound
@@ -69,9 +68,14 @@ class Session < ApplicationRecord
       reauthenticated_at <= Time.current && reauthenticated_security_version == user.security_version
   end
 
-  def rotate_after_authentication!(user:)
+  def mfa_verified?(user:, token:)
+    mfa_verified_security_version == user.security_version && token_matches?(token)
+  end
+
+  def rotate_after_authentication!(user:, mfa_verified: false)
     self.session_token = self.class.generate_unique_secure_token(length: 44)
     update!(reauthenticated_at: Time.current, reauthenticated_security_version: user.security_version,
+            mfa_verified_security_version: mfa_verified ? user.security_version : nil,
             last_active_at: Time.current)
     self
   end
@@ -109,6 +113,10 @@ class Session < ApplicationRecord
   end
 
   private
+
+  def token_matches?(token)
+    ActiveSupport::SecurityUtils.secure_compare(session_token_digest, self.class.digest_token(token))
+  end
 
   def generate_session_token
     self.session_token = self.class.generate_unique_secure_token(length: 44) if session_token.blank?

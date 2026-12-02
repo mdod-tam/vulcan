@@ -16,13 +16,12 @@ class DocumentScanMaintenanceTest < ActiveSupport::TestCase
       blocked = scan(status: 'blocked', user: nil, continuation: 'docuseal')
       failed = scan(status: 'failed', user: nil, continuation: 'docuseal')
       handled = scan(status: 'failed', user: nil, continuation: 'docuseal', continued_at: Time.current)
-      DocumentScanJob.expects(:perform_later).with(expired.id)
       DocumentSigning::AcceptScannedDocumentJob.expects(:perform_later).with(continuation.id)
       DocumentSigning::AcceptScannedDocumentJob.expects(:perform_later).with(blocked.id)
       DocumentSigning::AcceptScannedDocumentJob.expects(:perform_later).with(failed.id)
       DocumentSigning::AcceptScannedDocumentJob.expects(:perform_later).with(handled.id).never
 
-      RecoverDocumentScansJob.perform_now
+      assert_enqueued_with(job: DocumentScanJob, args: [expired.id, 0]) { RecoverDocumentScansJob.perform_now }
 
       assert unready.reload.failed?
       assert_equal 'scan_unresolved', unready.last_error_code

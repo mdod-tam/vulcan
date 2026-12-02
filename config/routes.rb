@@ -208,6 +208,7 @@ Rails.application.routes.draw do
       resources :secure_request_forms,
                 only: [:create],
                 controller: 'application_secure_request_forms' do
+        post :switch_to_email, on: :member, to: 'application_proof_resubmission_requests#switch_to_email'
         resource :revocation,
                  only: [:create],
                  controller: 'application_secure_request_form_revocations'

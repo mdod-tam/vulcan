@@ -20,7 +20,8 @@ export default class ContactFeedbackController extends Controller {
     "feedback",
     "contactMethod",
     "deliveryMethod",
-    "deliveryFeedback"
+    "deliveryFeedback",
+    "paperDeliveryChoices"
   ]
 
   static values = {
@@ -30,7 +31,8 @@ export default class ContactFeedbackController extends Controller {
     emailMessage: { type: String, default: "We will email you at" },
     mailMessage: { type: String, default: "We will send mail to your address" },
     deliveryEmailMessage: { type: String, default: "We will email official program documents to" },
-    deliveryMailMessage: { type: String, default: "We will mail official program documents to" }
+    deliveryMailMessage: { type: String, default: "We will mail official program documents to" },
+    paperDelivery: String
   }
 
   connect() {
@@ -119,7 +121,7 @@ export default class ContactFeedbackController extends Controller {
     this.updateDeliveryFeedback()
   }
 
-  // A dependent without email uses the guardian email path and letter delivery.
+  // A dependent without email uses the guardian's contact details.
   toggleDependentNoEmail(event) {
     const checkbox = event.target
     const useGuardianEmail = this.element.querySelector('#use_guardian_email_checkbox')
@@ -127,10 +129,6 @@ export default class ContactFeedbackController extends Controller {
     if (useGuardianEmail) {
       useGuardianEmail.checked = checkbox.checked
       useGuardianEmail.dispatchEvent(new Event('change', { bubbles: true }))
-    }
-
-    if (checkbox.checked) {
-      this._setCommunicationPreference('letter')
     }
 
     this.updateFeedback()
@@ -153,9 +151,6 @@ export default class ContactFeedbackController extends Controller {
         radio.checked = true
       }
     })
-
-    const hiddenField = this.element.querySelector('input[type="hidden"][name="constituent[communication_preference]"]')
-    if (hiddenField) hiddenField.value = value
 
     this.updateDeliveryFeedback()
   }
@@ -422,13 +417,14 @@ export default class ContactFeedbackController extends Controller {
     const deliveryFeedback = this.element.querySelector('[data-contact-feedback-target="deliveryFeedback"]')
     if (!deliveryFeedback) return
     
-    const selectedDelivery = this._getSelectedDeliveryMethod()
+    const destination = this.hasPaperDeliveryValue ? this._paperDestination() : null
+    const selectedDelivery = this.hasPaperDeliveryValue ? destination?.method : this._getSelectedDeliveryMethod()
     if (!selectedDelivery) {
       setVisible(deliveryFeedback, false)
       return
     }
     
-    const feedback = this._buildDeliveryFeedback(selectedDelivery)
+    const feedback = this._buildDeliveryFeedback(selectedDelivery, destination)
     
     if (feedback) {
       deliveryFeedback.replaceChildren(feedback.content)
@@ -438,6 +434,36 @@ export default class ContactFeedbackController extends Controller {
     } else {
       setVisible(deliveryFeedback, false)
     }
+  }
+
+  _paperDestination() {
+    const emailInput = this._emailInput()
+    const value = emailInput?.value.trim().toLowerCase()
+    let preference = this.element.closest('[data-controller~="adult-picker"]')?.dataset.onFileDeliveryPreference
+    const ownEmail = value && (preference || !this._noEmailChecked()) && !emailInput.validity?.typeMismatch &&
+      !value.endsWith('@system.matvulcan.local') ? value : null
+    let email = ownEmail
+    let addressLines = this._buildAddressLines()
+    let emailRecipient = 'the applicant'
+    let addressRecipient = emailRecipient
+
+    if (this.paperDeliveryValue === 'dependent') {
+      const form = this.element.closest('form')
+      const guardian = form?.querySelector('[data-paper-guardian-delivery]')?.dataset
+      const useGuardianEmail = this.element.querySelector('#use_guardian_email_checkbox')?.checked
+      if (this.hasPaperDeliveryChoicesTarget) setVisible(this.paperDeliveryChoicesTarget, !useGuardianEmail)
+      if (!guardian || guardian.paperGuardianDelivery !== form.elements.namedItem('guardian_id')?.value) return null
+
+      email = useGuardianEmail ? guardian.email : ownEmail
+      emailRecipient = useGuardianEmail ? guardian.name : 'the dependent'
+      addressRecipient = guardian.address ? guardian.name : 'the dependent'
+      preference = useGuardianEmail ? guardian.preference : this._getSelectedDeliveryMethod()
+      const guardianAddressRequired = (useGuardianEmail && email) || this.element.querySelector('#use_guardian_address_checkbox')?.checked
+      addressLines = guardian.address ? [guardian.address] : (guardianAddressRequired ? null : addressLines)
+    }
+
+    const method = email && (preference !== 'letter' || !addressLines) ? 'email' : 'letter'
+    return { method, email, addressLines, emailRecipient, addressRecipient }
   }
 
   /**
@@ -544,23 +570,24 @@ export default class ContactFeedbackController extends Controller {
    * @param {string} method The delivery method (email or letter/mail)
    * @returns {Object|null} DOM content and className, or null if no feedback
    */
-  _buildDeliveryFeedback(method) {
-    const emailInput = this._emailInput()
-    const email = emailInput ? emailInput.value : null
-    const addressLines = this._buildAddressLines()
+  _buildDeliveryFeedback(method, destination) {
+    const email = destination ? destination.email : this._emailInput()?.value
+    const addressLines = destination ? destination.addressLines : this._buildAddressLines()
+    const emailMessage = destination ? `Email to ${destination.emailRecipient}` : this.deliveryEmailMessageValue
+    const mailMessage = destination ? `Postal mail to ${destination.addressRecipient}` : this.deliveryMailMessageValue
     
     const baseClassName = "mt-2 p-3 rounded-md text-sm font-medium flex items-start gap-2"
     const successClassName = `${baseClassName} bg-primary-50 text-primary-800 border border-primary-200`
     const warningClassName = `${baseClassName} bg-warning-50 text-warning-800 border border-warning-200`
     
-    const mailFeedback = () => this._buildFeedback(this.deliveryMailMessageValue, successClassName, { icon: 'mail', addressLines })
+    const mailFeedback = () => this._buildFeedback(mailMessage, successClassName, { icon: 'mail', addressLines })
     const warning = message => this._buildFeedback(message, warningClassName)
     
     switch (method) {
       case 'email':
-        if (this._noEmailChecked() && addressLines) return mailFeedback()
+        if (!destination && this._noEmailChecked() && addressLines) return mailFeedback()
         if (email) {
-          return this._buildFeedback(this.deliveryEmailMessageValue, successClassName, { icon: 'mail', value: email })
+          return this._buildFeedback(emailMessage, successClassName, { icon: 'mail', value: email })
         }
         return warning('Please enter an email address to receive official documents')
         

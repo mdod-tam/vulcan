@@ -80,7 +80,7 @@ class DocumentScanningTest < ApplicationSystemTestCase
                                       status: 'ok', scan_id: SecureRandom.uuid, sha256: scan.sha256, byte_size: scan.blob.byte_size
                                     ))
     AttachmentScanner::Client.stubs(:new).returns(client)
-    DocumentScanJob.perform_now(scan.id)
+    DocumentScanJob.perform_now(scan.id, scan.work_generation)
     click_button I18n.t('documents.upload.retry')
     assert_selector '[data-scan-state="clean"]', text: 'Ready:'
     assert_selector 'input[name="product_resource[document]"][type="hidden"]', visible: :all

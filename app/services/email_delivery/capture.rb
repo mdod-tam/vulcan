@@ -101,7 +101,7 @@ module EmailDelivery
     end
 
     def request_origin(notification)
-      metadata = notification&.metadata.to_h
+      metadata = notification ? notification.metadata.to_h : @context
       pair = REQUEST_KEYS.find { |key, _klass| metadata[key].present? }
       pair&.last&.find_by(id: metadata[pair.first])
     end

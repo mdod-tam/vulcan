@@ -25,6 +25,15 @@ module Admin
       redirect_to admin_application_path(@application), alert: failure_message
     end
 
+    def switch_to_email
+      paper = @application.secure_request_forms.proof_resubmission.recipient_channel_letter.find(params.expect(:id))
+      result = Applications::RequestProofResubmission.new(
+        application: @application, actor: current_user, proof_type: SecureRequestForm::PROOF_TYPES_BY_KIND.fetch(paper.kind), resend_of: paper
+      ).switch_to_email(confirmation: params.expect(:confirmation))
+
+      redirect_to admin_application_path(@application), status: :see_other, **{ (result.success? ? :notice : :alert) => result.message }
+    end
+
     private
 
     def failure_message

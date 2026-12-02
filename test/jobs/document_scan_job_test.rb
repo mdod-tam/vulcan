@@ -18,7 +18,7 @@ class DocumentScanJobTest < ActiveSupport::TestCase
       io.read == 'immutable scanned bytes' && filename.match?(/\A[0-9a-f-]{36}\.pdf\z/) && content_type == 'application/pdf'
     end.returns(result('ok'))
 
-    DocumentScanJob.perform_now(@scan.id)
+    DocumentScanJob.perform_now(@scan.id, @scan.work_generation)
 
     assert @scan.reload.clean?
     assert_equal 1, @scan.attempts
@@ -28,7 +28,7 @@ class DocumentScanJobTest < ActiveSupport::TestCase
   test 'provider credential failure is recorded without making the file available' do
     @client.expects(:submit).raises(AttachmentScanner::Client::Failure.new(:unauthorized))
 
-    DocumentScanJob.perform_now(@scan.id)
+    DocumentScanJob.perform_now(@scan.id, @scan.work_generation)
 
     assert @scan.reload.failed?
     assert_equal 'unauthorized', @scan.last_error_code
@@ -40,7 +40,7 @@ class DocumentScanJobTest < ActiveSupport::TestCase
       @scan.update!(next_attempt_at: Time.current)
       @client.expects(:submit).raises(AttachmentScanner::Client::Failure.new(:transport_error, retryable: true))
 
-      DocumentScanJob.perform_now(@scan.id)
+      DocumentScanJob.perform_now(@scan.id, @scan.work_generation)
 
       assert @scan.reload.pending?
       assert_equal 'transport_error', @scan.last_error_code
@@ -49,12 +49,34 @@ class DocumentScanJobTest < ActiveSupport::TestCase
     end
   end
 
+  test 'only a job for the current generation can claim a due retry' do
+    freeze_time do
+      @scan.update!(next_attempt_at: Time.current)
+      old_generation = @scan.work_generation
+      work = @scan.claim_work!(generation: old_generation)
+      assert @scan.fail_work!(token: work.token, code: 'transport_error', retryable: true)
+      travel_to @scan.next_attempt_at
+
+      assert_no_changes -> { @scan.reload.attributes } do
+        assert_raises(ArgumentError) { DocumentScanJob.perform_now(@scan.id) }
+        assert_no_enqueued_jobs(only: DocumentScanJob) do
+          DocumentScanJob.perform_now(@scan.id, nil)
+          DocumentScanJob.perform_now(@scan.id, old_generation)
+        end
+      end
+
+      @client.expects(:submit).returns(result('ok'))
+      DocumentScanJob.perform_now(@scan.id, @scan.work_generation)
+      assert @scan.reload.clean?
+    end
+  end
+
   test 'dismissed queued scans never reach the provider' do
     @scan.update!(dismissed_at: Time.current)
     @client.expects(:submit).never
     @client.expects(:fetch).never
 
-    assert_no_enqueued_jobs(only: DocumentScanJob) { DocumentScanJob.perform_now(@scan.id) }
+    assert_no_enqueued_jobs(only: DocumentScanJob) { DocumentScanJob.perform_now(@scan.id, @scan.work_generation) }
 
     assert @scan.reload.dismissed_at
     assert_equal 0, @scan.attempts
@@ -71,7 +93,7 @@ class DocumentScanJobTest < ActiveSupport::TestCase
     end
     HTTP.expects(:auth).never
 
-    assert_no_enqueued_jobs(only: DocumentScanJob) { DocumentScanJob.perform_now(@scan.id) }
+    assert_no_enqueued_jobs(only: DocumentScanJob) { DocumentScanJob.perform_now(@scan.id, @scan.work_generation) }
 
     assert @scan.reload.failed?
     assert_nil @scan.submitted_at
@@ -90,7 +112,7 @@ class DocumentScanJobTest < ActiveSupport::TestCase
       true
     end.returns(result('ok'))
 
-    assert_no_enqueued_jobs(only: DocumentScanJob) { DocumentScanJob.perform_now(@scan.id) }
+    assert_no_enqueued_jobs(only: DocumentScanJob) { DocumentScanJob.perform_now(@scan.id, @scan.work_generation) }
 
     assert @scan.reload.failed?
     assert @scan.submitted_at

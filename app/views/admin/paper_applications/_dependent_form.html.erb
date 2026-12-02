@@ -7,7 +7,9 @@
 <%# Retry contact choices and relationship type use the same submitted parameters. %>
 <% submitted_dependent_params = (@paper_application.is_a?(Hash) ? @paper_application[:submitted_params] : nil).to_h.with_indifferent_access %>
 
-<fieldset id="dependent-info-section" class="card mb-6 p-4 border border-gray-200" data-controller="dependent-fields contact-feedback">
+<fieldset id="dependent-info-section" class="card mb-6 p-4 border border-gray-200"
+          data-controller="dependent-fields contact-feedback" data-contact-feedback-paper-delivery-value="dependent"
+          data-action="turbo:frame-load@document->contact-feedback#updateDeliveryFeedback">
   <%# The summary card announces the dependent's identity, so the legend omits it. %>
   <legend class="text-lg font-semibold text-gray-900 px-2">
     <%= mode == :edit && dependent.present? ? 'Dependent Information' : 'New Dependent Information' %>
@@ -132,7 +134,7 @@
         <%= t("applications.dependent_contact.strategy_help") %>
       </p>
       
-      <%# This UI control selects guardian email and letter delivery without submitting a no-email flag. %>
+      <%# This UI control selects the guardian's contact strategy without submitting a no-email flag. %>
       <div class="mb-4 p-3 bg-warning-50 border border-warning-200 rounded-lg">
         <label class="flex items-start cursor-pointer">
           <input type="checkbox"
@@ -141,7 +143,7 @@
                  data-action="change->contact-feedback#toggleDependentNoEmail">
           <span class="ml-3">
             <span class="form-label">Dependent does not have an email address</span>
-            <span class="block text-xs text-gray-500 mt-1">Uses guardian email strategy; official documents will be sent by printed letter unless the dependent has their own email.</span>
+            <span class="block text-xs text-gray-500 mt-1">Use the guardian’s contact details for delivery.</span>
           </span>
         </label>
       </div>
@@ -172,7 +174,7 @@
             class: "mt-1 h-4 w-4 text-primary-600 border-gray-300 rounded", 
             data: { 
               dependent_fields_target: "sameEmailCheckbox",
-              action: "change->dependent-fields#toggleEmailField"
+              action: 'change->dependent-fields#toggleEmailField change->contact-feedback#updateDeliveryFeedback'
             }
           } %>
           <label for="use_guardian_email_checkbox" class="ml-2">
@@ -279,7 +281,7 @@
             class: "mt-1 h-4 w-4 text-primary-600 border-gray-300 rounded", 
             data: { 
               dependent_fields_target: "sameAddressCheckbox",
-              action: "change->dependent-fields#toggleContactFields"
+              action: 'change->dependent-fields#toggleContactFields change->contact-feedback#updateDeliveryFeedback'
             }
           } %>
           <label for="use_guardian_address_checkbox" class="ml-2">
@@ -396,9 +398,9 @@
         </legend>
         <p id="dependent_document_delivery_help" class="text-xs text-info-800 mb-3">Where should we send official program documents?</p>
         <p class="text-sm text-info-700 mb-3 px-2">
-          Important notices, approval letters, and voucher information will be delivered here
+          Review where notices for this application will go.
         </p>
-        <div class="flex flex-wrap gap-6">
+        <div class="flex flex-wrap gap-6" data-contact-feedback-target="paperDeliveryChoices">
           <div class="flex items-start">
             <%= d.radio_button :communication_preference, "email", 
                 id: "dependent_constituent_communication_preference_email", 

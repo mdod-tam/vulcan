@@ -29,7 +29,7 @@ module Users
       with_password(password) do |user, record|
         next failure(:invalid) unless factor_verified?(user, record, factor, context, code, assertion)
 
-        record.rotate_after_authentication!(user: user)
+        record.rotate_after_authentication!(user: user, mfa_verified: factor.present? && factor != 'password')
         AuditEventService.log(action: 'session_reauthenticated', actor: user, auditable: record,
                               metadata: { session_id: record.id, factor: factor.presence || 'password', operation_id: SecureRandom.uuid })
         Result.new(session_record: record, error: nil)

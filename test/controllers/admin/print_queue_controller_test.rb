@@ -11,12 +11,7 @@ module Admin
       ensure_system_audit_actor!
       @recipient = create(:constituent)
       @application = create(:application, user: @recipient)
-      @letters = 2.times.map do
-        Letters::Delivery.queue!(recipient: @recipient, application: @application, letter_type: :disability_certification_form,
-                                 context: EmailDelivery::Policy.capture(mail_action: 'Letters#disability_certification_form')) do
-          StringIO.new('%PDF test letter')
-        end
-      end
+      @letters = Array.new(2) { queue_letter }
       sign_in_for_integration_test(@admin, bypass_mfa_enrollment: true)
     end
 
@@ -50,6 +45,37 @@ module Admin
       post mark_as_printed_admin_print_queue_path(@letters.first)
       assert_redirected_to admin_print_queue_index_path
       assert @letters.first.reload.printed?
+    end
+
+    test 'POST batch downloads up to the letter limit and refuses a larger selection before downloading' do
+      limit = Letters::Delivery::MAX_EXPORT_LETTERS
+      @letters.concat(Array.new(limit + 1 - @letters.size) { queue_letter })
+      ids = @letters.map(&:id)
+      events = Event.where(action: 'letter_released_for_printing', auditable_type: 'PrintQueueItem')
+      ActiveStorage::Blob.any_instance.expects(:download).times(limit).returns('%PDF test letter')
+
+      assert_no_difference -> { events.count } do
+        post download_batch_admin_print_queue_index_path, params: { letter_ids: ids }
+      end
+      assert_response :unprocessable_content
+      assert_includes response.body, "Select up to #{limit} letters per download."
+      assert_not PrintQueueItem.where(id: ids).where.not(released_at: nil).exists?
+
+      post download_batch_admin_print_queue_index_path, params: { letter_ids: ids.take(limit) }
+      assert_response :success
+      Zip::File.open_buffer(response.body) { |zip| assert_equal limit, zip.entries.size }
+      assert_equal limit, PrintQueueItem.where(id: ids).where.not(released_at: nil).count
+    end
+
+    test 'POST batch refuses PDFs over the aggregate byte limit before downloading' do
+      @letters.each { |letter| letter.pdf_letter.blob.update!(byte_size: 6.megabytes) }
+      ActiveStorage::Blob.any_instance.expects(:download).never
+
+      post download_batch_admin_print_queue_index_path, params: { letter_ids: @letters.map(&:id) }
+
+      assert_response :unprocessable_content
+      assert_includes response.body, 'The selected PDFs exceed 10 MB together.'
+      assert(@letters.none? { |letter| letter.reload.released_at? })
     end
 
     test 'POST batch returns a complete zip with distinct filenames' do
@@ -386,6 +412,13 @@ module Admin
     end
 
     private
+
+    def queue_letter
+      Letters::Delivery.queue!(recipient: @recipient, application: @application, letter_type: :disability_certification_form,
+                               context: EmailDelivery::Policy.capture(mail_action: 'Letters#disability_certification_form')) do
+        StringIO.new('%PDF test letter')
+      end
+    end
 
     def issue_paper_proof(application)
       result = Applications::RequestProofResubmission.new(application: application, actor: @admin, proof_type: :id).call

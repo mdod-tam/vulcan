@@ -693,7 +693,7 @@ module Webhooks
     test 'a blocked DocuSeal verdict records one failure and alerts only admins without accepting the PDF' do
       create(:admin)
       scan = stage_docuseal_scan!
-      work = scan.claim_work!
+      work = scan.claim_work!(generation: scan.work_generation)
       result = AttachmentScanner::Client::Result.new(status: 'found', scan_id: SecureRandom.uuid, sha256: scan.sha256,
                                                      byte_size: scan.blob.byte_size)
 
@@ -707,7 +707,7 @@ module Webhooks
     test 'a terminal scanner failure records its safe code and alerts admins once' do
       create(:admin)
       scan = stage_docuseal_scan!
-      work = scan.claim_work!
+      work = scan.claim_work!(generation: scan.work_generation)
 
       assert_enqueued_with(job: DocumentSigning::AcceptScannedDocumentJob, args: [scan.id]) do
         scan.fail_work!(token: work.token, code: 'unauthorized', retryable: false)

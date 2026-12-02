@@ -19,7 +19,7 @@ module Authentication
   def session_activity_deadlines
     return unless current_user && current_session&.persisted?
     return if current_user.force_password_change?
-    return if mfa_required_for_current_user? && !current_user.second_factor_enabled?
+    return if mfa_required_for_current_user? && !current_session.mfa_verified?(user: current_user, token: presented_session_token)
 
     current_session.activity_deadlines
   end

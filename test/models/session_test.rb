@@ -132,6 +132,17 @@ class SessionTest < ActiveSupport::TestCase
     end
   end
 
+  test 'the original bearer cannot inherit MFA proof after the session reloads' do
+    session = create_session
+    original_token = session.session_token
+    stale = Session.for_token(original_token).sole
+
+    @user.with_lock { session.rotate_after_authentication!(user: @user, mfa_verified: true) }
+
+    assert session.mfa_verified?(user: @user, token: session.session_token)
+    assert_not stale.reload.mfa_verified?(user: @user, token: original_token)
+  end
+
   test 'stored sessions require activity' do
     session = create_session
     assert_raises ActiveRecord::NotNullViolation do

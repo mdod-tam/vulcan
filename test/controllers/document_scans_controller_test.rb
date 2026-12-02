@@ -84,9 +84,7 @@ class DocumentScansControllerTest < ActionDispatch::IntegrationTest
     sign_in_as(@user)
     post document_scans_path, params: { purpose: 'financial_evidence', slot: 'financial_document' }
     assert_response :not_found
-    trainer = create(:trainer, :with_webauthn_credential)
-    assert trainer.second_factor_enabled?
-    sign_in_as(trainer)
+    sign_in_as(create(:trainer), bypass_mfa_enrollment: true)
     post document_scans_path, params: { purpose: 'financial_evidence', slot: 'financial_document' }
     assert_response :not_found
   end
@@ -95,7 +93,7 @@ class DocumentScansControllerTest < ActionDispatch::IntegrationTest
     post document_scans_path, params: { file: fixture_file_upload('income_proof.pdf', 'application/pdf'),
                                         purpose: 'proof', slot: 'income_proof' }
     scan = DocumentScan.find(response.parsed_body.fetch('id'))
-    work = scan.claim_work!
+    work = scan.claim_work!(generation: scan.work_generation)
 
     delete document_scan_path(scan)
     assert_response :no_content

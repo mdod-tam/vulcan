@@ -227,7 +227,6 @@ describe("ContactFeedbackController", () => {
           <label class="required-label">Email</label>
           <input data-contact-feedback-target="email" id="email" type="email" value="user@example.com" required aria-required="true" />
         </div>
-        <input type="hidden" name="constituent[communication_preference]" value="email" />
         <input type="checkbox" id="no_email" />
       </div>
     `
@@ -245,7 +244,7 @@ describe("ContactFeedbackController", () => {
     expect(emailWrapper.classList.contains('hidden')).toBe(true)
     expect(emailInput.disabled).toBe(true)
     expect(emailInput.required).toBe(false)
-    expect(fixture.querySelector('input[name="constituent[communication_preference]"]').value).toBe('letter')
+    expect(emailInput.value).toBe('')
   })
 
   it("address-only contact hides feedback and both contact wrappers", () => {
@@ -289,7 +288,6 @@ describe("ContactFeedbackController", () => {
           <label class="required-label">Email</label>
           <input data-contact-feedback-target="email" id="email" type="email" value="user@example.com" required aria-required="true" />
         </div>
-        <input type="hidden" name="constituent[communication_preference]" value="email" />
       </div>
     `
 

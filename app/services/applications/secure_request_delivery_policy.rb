@@ -39,13 +39,13 @@ module Applications
       I18n.t("#{self.class::MESSAGE_SCOPE}.#{key}", **, locale: secure_form_locale_for(user))
     end
 
-    def with_delivery_candidates(validate)
+    def with_delivery_candidates(validate, resend_channel: nil)
       issuance.with_locked_context do |context|
         @application = context.application
         @actor = context.actor
         @resend_of = context.resend_of
         validate&.call
-        yield issuance.resolve_recipients!(recipient_ids: recipient_ids, channel_overrides: channel_overrides)
+        yield issuance.resolve_recipients!(recipient_ids: recipient_ids, channel_overrides: channel_overrides, resend_channel: resend_channel)
       end
     end
 

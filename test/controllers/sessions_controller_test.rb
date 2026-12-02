@@ -110,28 +110,32 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to sign_in_path
   end
 
-  def test_failed_login_rate_limit_returns_neutral_error_and_skips_failed_attempt_mutation
+  def test_sign_in_rate_limit_skips_account_lookup_and_aggregates_refusals
     user = create(:constituent)
-    old_cache = Rails.cache
-    Rails.cache = ActiveSupport::Cache::MemoryStore.new
     set_auth_rate_limit_policy('sign_in_attempt_rate_limit_ip', 1)
     set_auth_rate_limit_policy('sign_in_attempt_rate_period', 1)
 
-    post sign_in_path, params: { email: user.email, password: 'wrongpassword' }
+    freeze_time do
+      post sign_in_path, params: { email: user.email, password: 'wrongpassword' }
 
-    assert_difference -> { Event.where(action: 'sign_in_attempt_rate_limited', user: @system_audit_actor).count }, 1 do
-      assert_no_difference -> { user.reload.failed_attempts.to_i } do
-        post sign_in_path, params: { email: user.email, password: 'wrongpassword' }
+      events = Event.where(action: 'sign_in_attempt_rate_limited', user: @system_audit_actor)
+      User.expects(:find_by_login_identifier).never
+      assert_difference -> { events.count }, 1 do
+        assert_no_difference ['Session.count', -> { user.reload.failed_attempts.to_i }] do
+          3.times do
+            post sign_in_path, params: { email: user.email, password: 'password1234', locale: 'es' }
+            assert_redirected_to sign_in_path(locale: 'es')
+            assert_equal I18n.t('controllers.sessions.invalid_credentials', locale: :es), flash[:alert]
+          end
+        end
       end
-    end
 
-    assert_redirected_to sign_in_path
-    event = Event.where(action: 'sign_in_attempt_rate_limited', user: @system_audit_actor).last
-    assert event.metadata['request_ip_digest'].present?
-    assert event.metadata['submitted_contact_digest'].present?
-    assert_not_includes event.metadata.values.join(' '), user.email
-  ensure
-    Rails.cache = old_cache
+      event = events.last
+      assert event.metadata['request_ip_digest'].present?
+      assert event.metadata['submitted_contact_digest'].present?
+      assert_not_includes event.metadata.values.join(' '), user.email
+      assert_equal 4, AuthRateLimitCounter.usage("auth_rate_limit:sign_in_attempt:ip:#{event.metadata['request_ip_digest']}")
+    end
   end
 
   def test_repeated_failed_logins_lock_account
@@ -201,14 +205,25 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to constituent_portal_dashboard_path
   end
 
-  def test_successful_login_does_not_check_failed_attempt_rate_limit
+  def test_successful_login_counts_toward_the_sign_in_request_budget_and_it_resets
     user = create(:constituent)
+    set_auth_rate_limit_policy('sign_in_attempt_rate_limit_ip', 1)
+    set_auth_rate_limit_policy('sign_in_attempt_rate_period', 1)
+    events = Event.where(action: 'sign_in_attempt_rate_limited', user: @system_audit_actor)
 
-    AuthRateLimit.expects(:check!).never
+    freeze_time do
+      2.times do
+        browser = open_session
+        browser.post sign_in_path, params: { email: user.email, password: 'password1234' }
+        browser.assert_redirected_to constituent_portal_dashboard_path
 
-    post sign_in_path, params: { email: user.email, password: 'password1234' }
-
-    assert_redirected_to constituent_portal_dashboard_path
+        assert_difference -> { events.count }, 1 do
+          browser.post sign_in_path, params: { email: user.email, password: 'password1234' }
+          browser.assert_redirected_to sign_in_path
+        end
+        travel 1.hour
+      end
+    end
   end
 
   def test_should_sign_in_with_normalized_email

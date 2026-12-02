@@ -16,15 +16,17 @@ class DocumentScan
       }
     end
 
-    def claim_work!
+    def work_generation = attempts + poll_count
+
+    def claim_work!(generation:)
       with_lock do
-        if pending? && dismissed_at.nil? && lease_available?
-          if resolution_expired? || (provider_scan_id.nil? && attempts >= MAX_SUBMISSIONS) || poll_count >= MAX_POLLS
-            finish_scan!('failed', error_code: 'scan_unresolved')
-            nil
-          elsif (next_attempt_at && next_attempt_at <= Time.current) || lease_expires_at.present?
-            claim_available_slot!
-          end
+        next unless work_claimable?(generation)
+
+        if resolution_expired? || (provider_scan_id.nil? && attempts >= MAX_SUBMISSIONS) || poll_count >= MAX_POLLS
+          finish_scan!('failed', error_code: 'scan_unresolved')
+          nil
+        elsif (next_attempt_at && next_attempt_at <= Time.current) || lease_expires_at.present?
+          claim_available_slot!
         end
       end
     end
@@ -76,6 +78,10 @@ class DocumentScan
     end
 
     private
+
+    def work_claimable?(generation)
+      pending? && dismissed_at.nil? && lease_available? && generation == work_generation
+    end
 
     def active_work?(token)
       pending? && dismissed_at.nil? && lease_token == token && lease_expires_at&.future?

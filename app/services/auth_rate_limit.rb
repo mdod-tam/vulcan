@@ -1,7 +1,15 @@
 # frozen_string_literal: true
 
 class AuthRateLimit
-  class ExceededError < StandardError; end
+  class ExceededError < StandardError
+    def initialize(message = nil, first_excess: false)
+      super(message)
+      @first_excess = first_excess
+    end
+
+    def first_excess? = @first_excess
+  end
+
   class UnavailableError < ExceededError; end
 
   DEFAULT_PERIOD_HOURS = 1
@@ -158,8 +166,10 @@ class AuthRateLimit
 
     return if count <= @limit[:max]
 
-    raise ExceededError,
-          "Rate limit exceeded for #{@action} (#{@scope}): maximum #{@limit[:max]} per #{@limit[:period] / 1.hour} hour(s)"
+    raise ExceededError.new(
+      "Rate limit exceeded for #{@action} (#{@scope}): maximum #{@limit[:max]} per #{@limit[:period] / 1.hour} hour(s)",
+      first_excess: count == @limit[:max] + 1
+    )
   end
 
   def current_usage_count

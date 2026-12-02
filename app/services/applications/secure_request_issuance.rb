@@ -46,9 +46,9 @@ module Applications
       end
     end
 
-    def resolve_recipients!(recipient_ids:, channel_overrides:)
+    def resolve_recipients!(recipient_ids:, channel_overrides:, resend_channel: nil)
       repair_managing_guardian!
-      candidates = recipient_resolver(recipient_ids, channel_overrides).resolve
+      candidates = recipient_resolver(recipient_ids, channel_overrides, resend_channel).resolve
       requested_count = Array(recipient_ids).compact_blank.size
       raise Refused, :unknown_recipient if recipient_ids.present? && @context.resend_of.blank? && candidates.size != requested_count
 
@@ -87,7 +87,51 @@ module Applications
         attributes: request_attributes(candidate),
         request_batch_id: request_batch_id
       )
-      form = issued.secure_request_form
+      notification = track_request!(issued.secure_request_form, notification_type, tracking_metadata)
+      Letters::Delivery.cancel_replaced_requests!(prior_ids, actor: @context.actor)
+      IssuedRequest.new(secure_request_form: issued.secure_request_form, raw_token: issued.raw_token, notification_id: notification.id)
+    end
+
+    def prepared_email_switch
+      form = @context.application.secure_request_forms.status_preparing_email.find_by(request_batch_id: email_switch_batch_id)
+      return unless form
+
+      IssuedRequest.new(secure_request_form: form, raw_token: nil, notification_id: nil)
+    end
+
+    def prepare_email_switch!(candidate:)
+      attributes = request_attributes(candidate).merge(
+        status: :preparing_email, request_batch_id: email_switch_batch_id, expires_at: SecureFormPolicy.expires_at,
+        sent_at: Time.current, requested_by: @context.actor
+      )
+      issued = SecureRequestForm.create_with_public_token!(attributes)
+      IssuedRequest.new(secure_request_form: issued.secure_request_form, raw_token: issued.raw_token, notification_id: nil)
+    end
+
+    def activate_email_switch!(form, candidate:, tracking_metadata:)
+      form.lock!
+      unless form.status_preparing_email? && !form.expired? && form.recipient_id == candidate.recipient.id &&
+             form.delivery_owner_id == candidate.email_owner.id && form.recipient_email == candidate.email &&
+             form.delivery_source == candidate.delivery_source.to_s
+        raise Refused, :request_conflict
+      end
+
+      paper = @context.resend_of
+      paper.revoke!(actor: @context.actor, reason: :replacement_request)
+      Letters::Delivery.cancel_closed_requests!([paper.id], actor: @context.actor)
+      form.update!(status: :sent, sent_at: Time.current, expires_at: SecureFormPolicy.expires_at)
+      notice = track_request!(form, 'proof_resubmission_requested', tracking_metadata)
+      form.email_delivery_attempts.find_each { |attempt| attempt.update!(notification: notice) }
+      notice.record_delivery_handoff!(channel: :email)
+    end
+
+    private
+
+    def email_switch_batch_id
+      "proof-email-switch-#{@context.resend_of.id}"
+    end
+
+    def track_request!(form, notification_type, tracking_metadata)
       notification = NotificationService.create_and_deliver!(
         type: notification_type,
         recipient: form.recipient,
@@ -100,18 +144,15 @@ module Applications
       )
       raise Refused, :request_conflict unless notification
 
-      Letters::Delivery.cancel_replaced_requests!(prior_ids, actor: @context.actor)
-      IssuedRequest.new(secure_request_form: form, raw_token: issued.raw_token, notification_id: notification.id)
+      notification
     end
 
-    private
-
-    def recipient_resolver(recipient_ids, channel_overrides)
+    def recipient_resolver(recipient_ids, channel_overrides, resend_channel)
       resend = @context.resend_of
       SecureRequestRecipientResolver.new(
         application: @context.application,
         recipient_ids: resend.present? ? [resend.recipient_id] : recipient_ids,
-        channel_overrides: resend.present? ? { resend.recipient_id => resend.recipient_channel } : channel_overrides,
+        channel_overrides: resend.present? ? { resend.recipient_id => resend_channel || resend.recipient_channel } : channel_overrides,
         known_recipients: @context.known_recipients,
         guardian_relationships: @context.guardian_relationships
       )

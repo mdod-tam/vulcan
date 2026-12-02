@@ -1,4 +1,13 @@
-<%= turbo_frame_tag "guardian_dependents" do %>
+<%= turbo_frame_tag 'guardian_dependents' do %>
+  <% if @guardian&.paper_guardian_candidate? %>
+    <%= tag.span(
+          hidden: true,
+          data: {
+            paper_guardian_delivery: @guardian.id, name: @guardian.full_name,
+            preference: @guardian.communication_preference, email: (@guardian.email if @guardian.real_email?),
+            address: (secure_request_letter_destination(@guardian) if @guardian.complete_mailing_address?)
+          }
+        ) %>
+  <% end %>
   <%= render partial: 'admin/users/dependents_list', locals: { dependents: @dependents, guardian: @guardian } %>
 <% end %>
-

@@ -165,7 +165,7 @@ controls:
       owner: "@david"
       summary: >-
         Cache-backed RateLimit covers proofs and secure forms. AuthRateLimit
-        uses durable atomic counters for failed sign-in, password/account
+        uses durable atomic counters for sign-in requests, password/account
         recovery, registration, contact changes and shared SMS sends. Keys
         contain digests instead of raw identifiers. Missing policy rows use
         bounded defaults; unavailable counter or policy reads fail closed.

@@ -5,7 +5,7 @@ class RecoverDocumentScansJob < ApplicationJob
 
   def perform
     DocumentScan.pending.where(created_at: ..DocumentScan::Work::RESOLUTION_WINDOW.ago).find_each(&:expire_unresolved!)
-    DocumentScan.due_for_work.order(:id).limit(100).pluck(:id).each { |id| DocumentScanJob.perform_later(id) }
+    DocumentScan.due_for_work.limit(100).find_each { |scan| DocumentScanJob.schedule(scan) }
     DocumentScan.due_for_continuation.order(:id).limit(100).pluck(:id).each do |id|
       DocumentSigning::AcceptScannedDocumentJob.perform_later(id)
     end

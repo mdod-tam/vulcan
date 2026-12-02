@@ -5,12 +5,15 @@ require 'zip'
 module Letters
   # Both renderers admit through this owner; controllers and merge handling use its transitions.
   class Delivery
+    MAX_EXPORT_LETTERS = 50
+    MAX_EXPORT_PDF_BYTES = 10.megabytes
+
     class ReleaseDenied < StandardError
       attr_reader :reasons
 
       def initialize(reasons)
         @reasons = reasons
-        super(reasons.map { |id, reason| "Letter ##{id}: #{reason}" }.join(' '))
+        super(reasons.map { |id, reason| id == 'selection' ? reason : "Letter ##{id}: #{reason}" }.join(' '))
       end
     end
 
@@ -92,7 +95,7 @@ module Letters
     private_class_method :admit!
 
     def self.export!(ids, actor:)
-      items = load_items!(ids)
+      items = load_items!(ids, limit: MAX_EXPORT_LETTERS)
       refusals = decisions_for(items)
       reject!(items, refusals, actor: actor) if refusals.any?
 
@@ -205,9 +208,10 @@ module Letters
     end
     private_class_method :cancel_locked!
 
-    def self.load_items!(ids)
+    def self.load_items!(ids, limit: nil)
       selected = Array(ids).map(&:to_s).uniq
       raise ReleaseDenied, { 'selection' => 'Select at least one letter.' } if selected.empty?
+      raise ReleaseDenied, { 'selection' => "Select up to #{limit} letters per download." } if limit && selected.size > limit
 
       items = PrintQueueItem.where(id: selected).order(:id).includes(:constituent, :application, :secure_request_form, pdf_letter_attachment: :blob).to_a
       raise ReleaseDenied, { 'selection' => 'One or more selected letters no longer exist.' } unless items.map { |item| item.id.to_s }.sort == selected.sort
@@ -283,6 +287,12 @@ module Letters
     def self.build_export(items)
       missing = items.reject { |item| item.pdf_letter.attached? }
       raise(ReleaseDenied, missing.to_h { |item| [item.id, 'The PDF is missing. Issue a new letter.'] }) if missing.any?
+
+      oversized = items.select { |item| item.pdf_letter.blob.byte_size > MAX_EXPORT_PDF_BYTES }
+      raise(ReleaseDenied, oversized.to_h { |item| [item.id, 'This PDF exceeds the 10 MB download limit.'] }) if oversized.any?
+      if items.sum { |item| item.pdf_letter.blob.byte_size } > MAX_EXPORT_PDF_BYTES
+        raise ReleaseDenied, { 'selection' => 'The selected PDFs exceed 10 MB together. Select fewer letters.' }
+      end
 
       return Export.new(bytes: download_pdf!(items.first), filename: items.first.pdf_filename, content_type: 'application/pdf') if items.one?
 
