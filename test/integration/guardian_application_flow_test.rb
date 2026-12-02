@@ -68,7 +68,8 @@ class GuardianApplicationFlowTest < ActionDispatch::IntegrationTest
     get new_constituent_portal_application_path(user_id: dependent.id, for_self: false)
     assert_response :success
 
-    assert_select 'span.font-semibold', text: dependent.full_name
+    assert_select 'section p', text: I18n.t('applications.portal_form.applicant_named', name: dependent.full_name)
+    assert_select 'input[name="application[user_id]"][value=?]', dependent.id.to_s
 
     assert_difference -> { Application.count } do
       post constituent_portal_applications_path, params: {
@@ -81,15 +82,16 @@ class GuardianApplicationFlowTest < ActionDispatch::IntegrationTest
           vision_disability: true,
           certifying_professional_name: 'Dr. Test',
           certifying_professional_phone: '123-456-7890',
-          certifying_professional_email: 'doctor@example.com',
-          submit_application: true # Simulate clicking the Submit Application button
-        }
+          certifying_professional_email: 'doctor@example.com'
+        },
+        save_draft: '1'
       }
     end
 
     assert_redirected_to constituent_portal_application_path(Application.last)
 
     application = Application.last
+    assert application.status_draft?
     assert_equal dependent.id, application.user_id, 'Application should belong to the dependent'
     assert_equal @guardian.id, application.managing_guardian_id, 'Guardian should be set as the managing guardian'
     # vision_disability is not an Application column.

@@ -442,7 +442,6 @@ es:
         guardian_not_authorized: "La relación con este tutor ya no está autorizada."
         active_application: "Ya tiene una solicitud activa; espere a que se procese antes de iniciar otra."
         waiting_period: "Debe esperar %{years} años antes de presentar una nueva solicitud."
-    # El nombre del botón queda en inglés a propósito: este formulario todavía no está traducido.
     autosave:
       field_name_required: "Se requiere el nombre del campo."
       file_not_supported: "La carga de archivos no se guarda automáticamente."
@@ -458,7 +457,6 @@ es:
       failed: "Algunos cambios todavía no se han guardado. Use \"Guardar borrador\" para conservarlos."
     submission_gate:
       pending_identity_review_status: "El envío está en pausa. Puede guardar el borrador."
-      # El nombre del botón queda en inglés a propósito: este formulario todavía no está traducido.
       refused_documents_notice: "Vuelva a elegir los archivos y seleccione \"Guardar borrador\" para conservarlos en el borrador."
     proof_resubmission_requests:
       create:

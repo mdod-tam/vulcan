@@ -393,6 +393,34 @@ test('a restored snapshot retries its original revision and shows a superseding 
   expect(railsRequest.perform.mock.calls[1][0].body.autosave_revision).toBe(9)
 })
 
+test('a superseded restore does not replace a value the user is editing', async () => {
+  type('size', '7')
+  const snapshot = form.cloneNode(true)
+  document.body.innerHTML = ''
+  await settle()
+  railsRequest.perform.mockClear()
+  let acknowledgeRestore
+  railsRequest.perform.mockImplementationOnce(request => new Promise(resolve => {
+    acknowledgeRestore = () => resolve({
+      data: { success: true, outcome: 'superseded', revision: request.body.autosave_revision, current_revision: 8, value: 7 }
+    })
+  }))
+  document.body.appendChild(snapshot)
+  form = snapshot
+  await settle()
+  await advance(0)
+
+  field('size').focus()
+  field('size').value = ''
+  acknowledgeRestore()
+  await settle()
+  expect(field('size').value).toBe('')
+
+  type('size', '8')
+  await advance(1000)
+  expect(railsRequest.perform.mock.calls[1][0].body).toMatchObject({ field_value: '8', autosave_revision: 9 })
+})
+
 test('a failed form render disconnect does not flush the pending form snapshot', async () => {
   type('size', '4')
   submitEvent('submit')

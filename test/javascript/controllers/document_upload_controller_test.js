@@ -308,6 +308,8 @@ describe("document upload quarantine and scan control", () => {
     const restoring = new Promise(resolve => { finishRestore = resolve })
     await render({ retained: { signedId: "server-receipt", filename: "server.pdf" }, restoreResponse: restoring })
     expect(upload.state).toBe("idle")
+    expect(input.required).toBe(false)
+    expect(input.getAttribute("aria-required")).toBe("false")
     fetch.mockResolvedValueOnce(refusal(422))
     await choose(input, { name: "replacement.pdf" })
     expect(upload.state).toBe("clean")

@@ -60,6 +60,9 @@ module ConstituentPortal
       assert_checked_field 'I certify that I have a disability that affects my ability to access telecommunications services'
       assert_checked_field 'Hearing'
       assert_checked_field 'Vision'
+      assert_selector '#application_residency_proof_status', text: 'Ready: residency_proof.pdf'
+      assert_selector '#application_income_proof_status', text: 'Ready: income_proof.pdf'
+      assert_selector '#application_residency_proof[aria-required="false"]:not([required])'
       within '#certifying-professional-fields' do
         assert_field 'Name', with: '', disabled: false
         assert_field 'Phone', with: '2025551234', disabled: false

@@ -114,8 +114,8 @@ export default class extends Controller {
         this.edited.delete(name)
         delete edit.element.dataset.autosavePending
         if (this.connected) {
-          // A restored Turbo snapshot can contain an edit the server has already superseded.
-          if (data.outcome === "superseded") {
+          // Reconcile a restored edit only while the input still contains the value sent.
+          if (data.outcome === "superseded" && fieldValue(edit.element) === edit.value) {
             if (edit.element.type === "checkbox") edit.element.checked = data.value === true
             else edit.element.value = data.value ?? ""
             this.lastValues.set(name, fieldValue(edit.element))

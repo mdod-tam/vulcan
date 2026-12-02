@@ -83,6 +83,8 @@ class ApplicationAutosaveTest < ApplicationSystemTestCase
     assert_equal 8, wait_for('Back to draft must save the unsent edit') { draft.reload.household_size.then { |size| size if size == 8 } }
 
     visit edit_constituent_portal_application_path(draft)
+    assert_field 'Household Size', with: '8'
+    take_evidence_screenshot('application-autosave-edited-after-history-restore', html: true)
     type_in_place 'Household Size', 9
     assert_focused 'application_household_size'
     accept_confirm { visit constituent_portal_dashboard_path }
