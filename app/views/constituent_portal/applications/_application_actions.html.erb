@@ -1,0 +1,22 @@
+<%# locals: (form:, back_path:, back_label:) -%>
+<div class="space-y-4 rounded-b-lg bg-gray-50 px-4 py-4 sm:px-6">
+  <div class="space-y-2 text-sm text-gray-700">
+    <p id="portal-submit-gate-status" role="status" data-final-submit-gate-target="status">
+      <%= t('applications.submit_gate.incomplete') %>
+    </p>
+    <ul class="list-disc space-y-1 pl-5" data-final-submit-gate-target="requirements" hidden></ul>
+  </div>
+
+  <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-end">
+    <%= link_to back_label, back_path, class: 'btn btn-outline' %>
+    <%= form.submit t('applications.portal_form.save_draft'), name: 'save_draft', formnovalidate: true, class: 'btn btn-primary' %>
+    <%= form.submit(
+          t('applications.portal_form.submit'),
+          name: 'submit_application',
+          disabled: true,
+          class: 'btn btn-success',
+          data: { final_submit_gate_target: 'submitButton' },
+          aria: { describedby: 'portal-submit-gate-status' }
+        ) %>
+  </div>
+</div>

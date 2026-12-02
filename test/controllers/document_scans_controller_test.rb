@@ -28,6 +28,17 @@ class DocumentScansControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test 'authenticated scan status follows the page locale across polling' do
+    post document_scans_path(locale: :es),
+         params: { file: fixture_file_upload('income_proof.pdf', 'application/pdf'), purpose: 'proof', slot: 'income_proof' }
+    assert_response :accepted
+    assert_equal I18n.t('documents.scan.pending', locale: :es), response.parsed_body.fetch('message')
+
+    get response.parsed_body.fetch('status_url')
+    assert_response :success
+    assert_equal I18n.t('documents.scan.pending', locale: :es), response.parsed_body.fetch('message')
+  end
+
   test 'dismissed uploads are not restored and do not provide an intake receipt' do
     blob = scanned_upload(fixture_file_upload('income_proof.pdf', 'application/pdf'), user: @user)
     scan = DocumentScan.find_by!(blob: blob)

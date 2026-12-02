@@ -20,8 +20,8 @@ function fieldInvalid(field) {
     return field.required && (!field.files || field.files.length === 0)
   }
 
-  if (typeof field.checkValidity === "function") {
-    return !field.checkValidity()
+  if (field.validity) {
+    return !field.validity.valid || (field.required && field.type === "text" && !field.value.trim())
   }
 
   return String(field.value || "").trim() === ""

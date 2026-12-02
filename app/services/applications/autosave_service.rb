@@ -13,11 +13,11 @@ module Applications
     end
 
     def call
-      return autosave_error_result('Field name is required') if field_name.blank?
-      return autosave_error_result('File uploads are not supported for autosave') if file_field?
+      return autosave_error_result(I18n.t('applications.autosave.field_name_required')) if field_name.blank?
+      return autosave_error_result(I18n.t('applications.autosave.file_not_supported')) if file_field?
 
       initialize_application
-      return autosave_error_result('Unable to find or create application') if @application.nil?
+      return autosave_error_result(I18n.t('applications.autosave.application_unavailable')) if @application.nil?
 
       save_field
     end
@@ -93,7 +93,7 @@ module Applications
     def save_field
       attribute_name = extract_attribute_name
       target_model = autosave_target_for(attribute_name)
-      return field_error_result('This field cannot be autosaved') if target_model == :ignored
+      return field_error_result(I18n.t('applications.autosave.field_not_supported')) if target_model == :ignored
 
       result = nil
       ActiveRecord::Base.transaction do
@@ -111,12 +111,12 @@ module Applications
 
       result[:success] ? autosave_success_result : result
     rescue AutosaveRevisions::InvalidRevision
-      { success: false, status_message: I18n.t('applications.autosave.refresh', locale: @target_user&.effective_message_locale || I18n.default_locale) }
+      { success: false, status_message: I18n.t('applications.autosave.refresh') }
     rescue IneligibleAutosaveTargetError => e
       { success: false, errors: { base: [e.message] } }
     rescue StandardError => e
       Rails.logger.error("Error autosaving field: #{e.class.name}")
-      autosave_error_result('This field could not be saved')
+      autosave_error_result(I18n.t('applications.autosave.field_save_failed'))
     end
 
     # Shared participant locks serialize autosave with merges before any write.
@@ -146,11 +146,11 @@ module Applications
                                        .lock
                                        .to_a
       missing_guardian_ids = @locked_guardian_relationships.map(&:guardian_id).uniq - locked_users.keys
-      raise IneligibleAutosaveTargetError, 'This guardian relationship changed while the application was being saved.' if missing_guardian_ids.any?
+      raise IneligibleAutosaveTargetError, I18n.t('applications.creation.refusals.guardian_changed') if missing_guardian_ids.any?
 
       if @application.persisted?
         exact_application = Application.where(id: @application.id).order(:id).lock.first
-        raise IneligibleAutosaveTargetError, 'This application no longer belongs to this participant.' unless
+        raise IneligibleAutosaveTargetError, I18n.t('applications.creation.refusals.wrong_participant') unless
           exact_application&.user_id == initial_target_id
 
         @application = exact_application
@@ -167,15 +167,15 @@ module Applications
 
       install_locked_application_associations!
       requalify_application_authority!
-      raise IneligibleAutosaveTargetError, 'This application is no longer a draft.' unless @application.status == 'draft'
+      raise IneligibleAutosaveTargetError, I18n.t('applications.creation.refusals.not_draft') unless @application.status == 'draft'
     end
 
     def validate_constituent_participant!(user)
-      raise IneligibleAutosaveTargetError, 'This record is no longer an eligible active record.' unless user.public_login_active?
+      raise IneligibleAutosaveTargetError, I18n.t('applications.creation.refusals.inactive_record') unless user.public_login_active?
 
       return if user.constituent?
 
-      raise IneligibleAutosaveTargetError, 'Only constituent records can use the constituent application portal.'
+      raise IneligibleAutosaveTargetError, I18n.t('applications.creation.refusals.not_constituent')
     end
 
     def install_locked_application_associations!
@@ -191,13 +191,13 @@ module Applications
 
       if dependent_application
         unless @target_user.id != current_user.id && @application.managing_guardian_id == current_user.id
-          raise IneligibleAutosaveTargetError, 'This application is no longer managed by this guardian.'
+          raise IneligibleAutosaveTargetError, I18n.t('applications.creation.refusals.guardian_not_managing')
         end
-        raise IneligibleAutosaveTargetError, 'This guardian relationship is no longer authorized.' unless locked_guardian_relationship
+        raise IneligibleAutosaveTargetError, I18n.t('applications.creation.refusals.guardian_not_authorized') unless locked_guardian_relationship
 
         @application.association(:managing_guardian).target = current_user
       elsif @application.user_id != current_user.id
-        raise IneligibleAutosaveTargetError, 'This application no longer belongs to this participant.'
+        raise IneligibleAutosaveTargetError, I18n.t('applications.creation.refusals.wrong_participant')
       end
     end
 
@@ -258,7 +258,7 @@ module Applications
       begin
         @application.assign_attributes(attribute => processed_value)
       rescue ActiveRecord::UnknownAttributeError
-        return autosave_error_result('This field cannot be autosaved')
+        return autosave_error_result(I18n.t('applications.autosave.field_not_supported'))
       end
 
       @application.valid?
@@ -296,9 +296,9 @@ module Applications
 
       case attribute
       when 'annual_income'
-        return field_error_result('Must be a valid number') unless field_value.to_s.match?(/\A\d+(\.\d+)?\z/)
+        return field_error_result(I18n.t('applications.autosave.invalid_number')) unless field_value.to_s.match?(/\A\d+(\.\d+)?\z/)
       when 'household_size'
-        return field_error_result('Must be a valid integer') unless field_value.to_s.match?(/\A\d+\z/)
+        return field_error_result(I18n.t('applications.autosave.invalid_integer')) unless field_value.to_s.match?(/\A\d+\z/)
       end
 
       { success: true }

@@ -6,7 +6,8 @@ import { Controller } from "@hotwired/stimulus"
 export default class extends Controller {
   static values = {
     polite: { type: Boolean, default: true },
-    delay: { type: Number, default: 100 }
+    delay: { type: Number, default: 100 },
+    currencyText: { type: String, default: "Annual income formatted as: %{amount}" }
   }
 
   connect() {
@@ -82,7 +83,7 @@ export default class extends Controller {
 
   handleCurrencyFormat(event) {
     const { formattedValue } = event.detail
-    this.announce(`Annual income formatted as: ${formattedValue}`)
+    this.announce(this.currencyTextValue.replace("%{amount}", formattedValue))
   }
 
   // Action methods for manual announcements

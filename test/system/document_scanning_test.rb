@@ -194,5 +194,9 @@ class DocumentScanningTest < ApplicationSystemTestCase
     assert_selector '#paper-submit-gate-status', text: I18n.t('documents.scan.blocked'), visible: :all
     assert_no_selector '#paper-submit-gate-status', text: I18n.t('documents.upload.wait'), visible: :all
     take_screenshot('document-scan-paper-blocked-submit-reason', html: true, full: true)
+    widget = find_by_id('income_proof').ancestor('[data-controller="document-upload"]')
+    widget.find_button('Remove document').send_keys(:enter)
+    assert_equal 'income_proof', page.evaluate_script('document.activeElement.id')
+    assert_selector '#income_proof_status', text: 'Removed: income_proof.pdf'
   end
 end

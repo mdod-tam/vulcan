@@ -1,0 +1,12 @@
+<%# locals: (application:) -%>
+<% if application.errors.any? %>
+  <div id="error-summary" class="rounded bg-danger-50 p-4 text-danger-800"
+       aria-labelledby="application-errors-title" role="alert" tabindex="-1" data-controller="error-summary">
+    <h2 id="application-errors-title" class="font-medium"><%= t('applications.portal_form.error_heading') %></h2>
+    <ul class="mt-2 list-disc space-y-1 pl-5">
+      <% application.errors.each do |error| %>
+        <li><%= application_error_entry(error) %></li>
+      <% end %>
+    </ul>
+  </div>
+<% end %>
