@@ -104,7 +104,8 @@ module Admin
 
     test 'catalog pagination retains search sort device type disability and discontinued filters' do
       Product.by_device_types(['Accessory']).find_each { |product| product.update!(eligible_disability_groups: ['speech']) }
-      products = Array.new(Pagy::DEFAULT[:limit] + 1) do |index|
+      page_size = Pagy::OPTIONS.fetch(:limit)
+      products = Array.new(page_size + 1) do |index|
         create(:product, name: format('Paged accessory %03d', index), model_number: format('PAGED-%03d', index), category: 'alerters_accessories_equipment',
                          device_types: ['Accessory'], eligible_disability_groups: ['deafblind'])
       end
@@ -113,9 +114,10 @@ module Admin
                                   device_types: ['Accessory'], eligible_disability_groups: ['mobility'])
       unmatched = create(:product, name: 'Other accessory', model_number: 'OTHER-001', category: 'alerters_accessories_equipment',
                                    device_types: ['Accessory'], eligible_disability_groups: ['deafblind'])
-      get admin_products_path, params: { q: 'pAgEd', sort: 'model', device_types: ['Accessory'], disability_groups: ['deafblind'], include_discontinued: '1' }
+      filters = { q: 'pAgEd', sort: 'model', device_types: ['Accessory'], disability_groups: ['deafblind'], include_discontinued: '1' }
+      get admin_products_path, params: filters
       assert_response :success
-      assert_select '#products_list tbody tr', count: Pagy::DEFAULT[:limit]
+      assert_select '#products_list tbody tr', count: page_size
       next_page = css_select('nav[aria-label=Products] a[rel=next]').sole['href']
       get next_page
       assert_response :success
@@ -128,6 +130,12 @@ module Admin
       assert_select '#products_list tbody tr', count: 1
       assert_select "#product_#{products.last.id}", text: /Discontinued/
       assert_select "#product_#{excluded.id}, #product_#{unmatched.id}", count: 0
+
+      get admin_products_path, params: filters.merge(page: 999)
+      assert_response :success
+      assert_select 'nav[aria-label=Products] [aria-current=page]', text: '2'
+      assert_select '#products_list tbody tr', count: 1
+      assert_select "#product_#{products.last.id}"
     end
 
     def test_should_get_new

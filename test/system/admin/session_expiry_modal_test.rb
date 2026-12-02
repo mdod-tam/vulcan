@@ -30,7 +30,8 @@ module Admin
       JS
       within('#proofRejectionModal') do
         click_button 'Submit', exact: true
-        assert_selector '[data-session-activity-expired-notice][role="alert"]', text: I18n.t('sessions.activity.messages.expired', locale: :es)
+        assert_selector '[data-session-activity-expired-notice][role="alert"]',
+                        exact_text: I18n.t('sessions.activity.messages.expired_with_unsaved_text', locale: :es)
         assert_field 'Reason for Rejection', with: draft
         fill_in 'Reason for Rejection', with: "#{draft} to copy"
         click_button 'Submit', exact: true
@@ -70,7 +71,7 @@ module Admin
 
       within('#application-edit-modal') do
         click_button 'Update Application'
-        assert_selector '[data-session-activity-expired-notice]', text: I18n.t('sessions.activity.messages.expired')
+        assert_selector '[data-session-activity-expired-notice]', exact_text: I18n.t('sessions.activity.messages.expired_with_unsaved_text')
         assert_field 'application_certifying_professional_name', with: 'Unsaved provider correction'
       end
       assert_current_path admin_user_path(application.user)
@@ -93,7 +94,7 @@ module Admin
       expire_and_count_submissions(admin, '#review-form')
       click_button 'Confirm Reject'
 
-      assert_selector '[data-session-activity-target="notice"]', text: I18n.t('sessions.activity.messages.expired')
+      assert_selector '[data-session-activity-target="message"]', exact_text: I18n.t('sessions.activity.messages.expired_with_unsaved_text')
       assert_field 'Reason for rejection', with: 'Unsaved W9 review explanation'
       assert_current_path new_admin_vendor_w9_review_path(vendor)
       assert_equal 0, page.evaluate_script('window.expiredFormSubmissions')

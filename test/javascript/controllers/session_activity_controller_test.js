@@ -9,14 +9,16 @@ const posts = () => railsRequest.perform.mock.calls.filter(([options]) => option
 const flush = async () => { await Promise.resolve(); await Promise.resolve() }
 const messages = {
   en: {
-    expired: "Your session expired. Keep this page open and copy any unfinished work before signing in again.",
+    expired: "Your session expired. Sign in again.",
+    expired_with_unsaved_text: "Your session expired. Copy any unsaved text before signing in again.",
     absolute: "Your sign-in expires soon. Save your work before signing in again.",
     refresh_failed: "We couldn't refresh your session. Check your connection, then choose Keep working.",
     idle_one: "Your session expires in %{minutes} minute. Choose Keep working to stay signed in.",
     idle_other: "Your session expires in %{minutes} minutes. Choose Keep working to stay signed in."
   },
   es: {
-    expired: "Su sesión ha expirado. Mantenga esta página abierta y copie el trabajo pendiente antes de volver a iniciar sesión.",
+    expired: "Su sesión ha expirado. Vuelva a iniciar sesión.",
+    expired_with_unsaved_text: "Su sesión ha expirado. Copie el texto sin guardar antes de volver a iniciar sesión.",
     absolute: "Su sesión está por expirar. Guarde su trabajo antes de volver a iniciar sesión.",
     refresh_failed: "No pudimos renovar su sesión. Revise su conexión y seleccione Seguir trabajando.",
     idle_one: "Su sesión vence en %{minutes} minuto. Seleccione Seguir trabajando para mantener la sesión iniciada.",
@@ -169,9 +171,35 @@ describe("signed-in form session activity", () => {
     const form = document.querySelector("main form")
     const event = new Event("submit", { bubbles: true, cancelable: true })
     expect(form.dispatchEvent(event)).toBe(false)
-    expect(controller.messageTarget.textContent).toContain("Your session expired")
+    expect(controller.messageTarget.textContent).toBe(messages.en.expired_with_unsaved_text)
+    expect(controller.statusTarget.textContent).toBe(messages.en.expired_with_unsaved_text)
     expect(document.querySelector("input").value).toBe("Unfinished work")
     expect(posts()).toHaveLength(0)
+
+    const announcement = controller.statusTarget.firstChild
+    jest.advanceTimersByTime(2000)
+    expect(controller.statusTarget.firstChild).toBe(announcement)
+  })
+
+  test.each(["en", "es"])("expiry on a page without editable text to save gives the short notice in %s", async locale => {
+    await render({ idle: 1, locale })
+    document.querySelector("main").innerHTML = `
+      <form method="get"><input name="query"><button>Search</button></form>
+      <form method="post" action="/sign_out"><input type="hidden" name="_method" value="delete"><button>Sign out</button></form>
+      <form method="post">
+        <textarea name="disabled" disabled></textarea>
+        <input name="readonly" readonly>
+        <input name="secret" type="password">
+        <input name="proof" type="file">
+        <div hidden><input name="hidden_text"></div>
+      </form>
+      <dialog><form method="post"><textarea name="closed_dialog"></textarea></form></dialog>
+    `
+
+    jest.advanceTimersByTime(minute)
+
+    expect(controller.messageTarget.textContent).toBe(messages[locale].expired)
+    expect(controller.statusTarget.textContent).toBe(messages[locale].expired)
   })
 
   test("expired modal POST outside main keeps the draft and focuses an in-dialog notice", async () => {
@@ -191,13 +219,25 @@ describe("signed-in form session activity", () => {
     expect(form.querySelector("textarea").value).toBe("Unfinished rejection")
     const notice = dialog.querySelector('[role="alert"]')
     expect(notice).toBeVisible()
-    expect(notice.textContent).toBe(messages.es.expired)
+    expect(notice.textContent).toBe(messages.es.expired_with_unsaved_text)
     expect(document.activeElement).toBe(notice)
     expect(notice.querySelector("button")).toBeNull()
     expect(form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))).toBe(false)
     expect(dialog.querySelectorAll('[role="alert"]')).toHaveLength(1)
     expect(posts()).toHaveLength(0)
     document.removeEventListener("submit", laterSubmit)
+  })
+
+  test("a confirmation dialog gets the short notice even when the page has an editable form", async () => {
+    await render({ idle: 1 })
+    document.body.insertAdjacentHTML("beforeend", '<dialog open><form method="post"><button>Confirm</button></form></dialog>')
+    const form = document.querySelector("dialog form")
+    jest.advanceTimersByTime(minute)
+
+    expect(form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))).toBe(false)
+    const notice = document.querySelector('dialog [role="alert"]')
+    expect(notice.textContent).toBe(messages.en.expired)
+    expect(document.activeElement).toBe(notice)
   })
 
   test("an active session allows a modal POST outside main", async () => {
@@ -349,7 +389,7 @@ describe("signed-in form session activity", () => {
     await flush()
     const event = new Event("submit", { bubbles: true, cancelable: true })
     expect(document.querySelector("main form").dispatchEvent(event)).toBe(false)
-    expect(controller.messageTarget.textContent).toBe(messages.es.expired)
+    expect(controller.messageTarget.textContent).toBe(messages.es.expired_with_unsaved_text)
     expect(document.querySelector("input").value).toBe("Unfinished work")
     expect(posts()).toHaveLength(0)
   })

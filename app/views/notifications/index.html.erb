@@ -44,7 +44,7 @@
         
         <% if @pagy.pages > 1 %>
           <div class="p-4 border-t">
-            <%== pagy_nav(@pagy) %>
+            <%== @pagy.series_nav %>
           </div>
         <% end %>
       <% else %>

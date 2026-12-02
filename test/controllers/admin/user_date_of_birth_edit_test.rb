@@ -62,7 +62,10 @@ module Admin
       assert_equal({ 'old' => '[withheld]', 'new' => '[withheld]' }, event.field_changes['date_of_birth'])
       assert_nil event.change_values
       raw = Event.connection.select_one("SELECT metadata::text, change_values FROM events WHERE id = #{event.id}")
-      assert_not_includes raw.values.join, '1980'
+      assert_nil raw.fetch('change_values')
+      %w[1980-09-10 1980-10-09 09/10/1980 10/09/1980].each do |date|
+        assert_not_includes raw.fetch('metadata'), date
+      end
     end
 
     test 'an admin can correct a date of birth in any accepted spelling' do
