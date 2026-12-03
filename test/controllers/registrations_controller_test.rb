@@ -21,10 +21,12 @@ class RegistrationsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'known unknown and normalized email requests have the same public result and no account authority' do
+    freeze_time
     known = create(:constituent)
     admin = create(:admin)
     addresses = [known.email, admin.email, "  #{known.email.upcase}  ", 'unregistered@example.test']
     public_results = addresses.map do |email|
+      travel AuthRateLimit::REGISTRATION_RESEND_WAIT
       assert_no_difference ['User.count', 'Session.count', 'DuplicateReviewCase.count'] do
         assert_difference('RegistrationVerification.count') do
           post sign_up_path, params: { user: { email: email, locale: 'en' } }
@@ -122,6 +124,7 @@ class RegistrationsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'waiting page supports reload resend and correction without putting the address in the url or flash' do
+    freeze_time
     email = 'correctable@example.test'
     post sign_up_path, params: { user: { email: email, locale: 'es' } }
     assert_not_includes response.location, email
@@ -129,19 +132,76 @@ class RegistrationsControllerTest < ActionDispatch::IntegrationTest
     follow_redirect!
     assert_select 'h1', text: I18n.t('registration_verification.check_email_title', locale: :es)
     assert_select 'input[name="user[email]"][type=hidden][value=?]', email
-    assert_select 'input[type=submit][value=?]', I18n.t('registration_verification.resend', locale: :es)
+    assert_select 'input[type=submit][disabled][value=?]', I18n.t('registration_verification.resend', locale: :es)
+    assert_select '#registration-resend-wait span', text: '1:00'
+    assert_select 'p', text: I18n.t('registration_verification.expiry', locale: :es, minutes: 60)
     assert_select 'a[href=?]', new_password_path(locale: 'es')
 
+    travel 59.seconds
+    assert_no_difference('RegistrationVerification.count') do
+      post sign_up_path, params: { user: { email: email, locale: 'es' } }
+    end
     get sign_up_path(locale: 'es', check_email: true)
     assert_select 'input[name="user[email]"][type=hidden][value=?]', email
+    assert_select '#registration-resend-wait span', text: '0:01'
+
+    travel 1.second
+    get sign_up_path(locale: 'es', check_email: true)
+    assert_select 'input[type=submit]:not([disabled])[value=?]', I18n.t('registration_verification.resend', locale: :es)
     assert_difference('RegistrationVerification.count') do
       post sign_up_path, params: { user: { email: email, locale: 'es' } }
     end
+    follow_redirect!
+    assert_select '#registration-resend-wait span', text: '1:00'
+
     get sign_up_path(locale: 'es')
     assert_select 'input[name="user[email]"][type=email][value=?]', email
     post sign_up_path, params: { user: { email: 'corrected@example.test', locale: 'es' } }
     follow_redirect!
     assert_select 'input[name="user[email]"][type=hidden][value="corrected@example.test"]'
+  end
+
+  test 'normalized recipient cooldown holds across browser sessions without charging the hourly contact budget' do
+    freeze_time
+    email = 'cooldown@example.test'
+    post sign_up_path, params: { user: { email: email, locale: 'en' } }
+    expected = [response.status, response.location, flash[:notice]]
+    other_browser = open_session
+
+    travel 25.seconds
+    assert_no_difference('RegistrationVerification.count') do
+      other_browser.post sign_up_path, params: { user: { email: " #{email.upcase} ", locale: 'en' } },
+                                       headers: { 'REMOTE_ADDR' => '203.0.113.12' }
+    end
+    assert_equal expected, [other_browser.response.status, other_browser.response.location, other_browser.flash[:notice]]
+    other_browser.follow_redirect!
+    other_browser.assert_select '#registration-resend-wait span', text: '1:00'
+    get sign_up_path(locale: 'en', check_email: true)
+    assert_select '#registration-resend-wait span', text: '0:35'
+
+    [35.seconds, AuthRateLimit::REGISTRATION_RESEND_WAIT].each do |elapsed|
+      travel elapsed
+      assert_difference('RegistrationVerification.count') do
+        post sign_up_path, params: { user: { email: email, locale: 'en' } }
+      end
+    end
+  end
+
+  test 'the browser countdown does not block issuance after an IP denial' do
+    freeze_time
+    Policy.set('registration_rate_limit_ip', 1)
+    post sign_up_path, params: { user: { email: 'uses-ip-budget@example.test' } }
+    registration = { user: { email: 'new-network@example.test' } }
+
+    assert_no_difference('RegistrationVerification.count') do
+      post sign_up_path, params: registration
+    end
+    follow_redirect!
+    assert_select '#registration-resend-wait span', text: '1:00'
+
+    assert_difference('RegistrationVerification.count') do
+      post sign_up_path, params: registration, headers: { 'REMOTE_ADDR' => '203.0.113.12' }
+    end
   end
 
   test 'new issuance gives time for delayed email and profile entry without extending an issued deadline' do
@@ -160,9 +220,11 @@ class RegistrationsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'normalized recipient cap spans ips and does not revoke delivered proofs' do
+    freeze_time
     3.times do |index|
       post sign_up_path, params: { user: { email: 'recipient@example.test', locale: 'en' } },
                          headers: { 'REMOTE_ADDR' => "203.0.113.#{index + 1}" }
+      travel AuthRateLimit::REGISTRATION_RESEND_WAIT
     end
     first_proof = RegistrationVerification.order(:id).first
     token = first_proof.proof_token

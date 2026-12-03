@@ -312,19 +312,18 @@
       </div>
     </section>
 
-    <% if @application.application_notes.public_notes.any? %>
+    <% if @shared_notes.any? %>
       <section aria-labelledby="notes-heading" class="mb-6 p-4 bg-gray-50 rounded">
-        <h2 id="notes-heading" class="text-xl font-semibold mb-4 text-gray-900">Notes from MAT Staff</h2>
+        <h2 id="notes-heading" class="text-xl font-semibold mb-4 text-gray-900"><%= t('constituent_portal.notes.heading') %></h2>
         <div class="space-y-4">
-          <% @application.application_notes.public_notes.recent_first.each do |note| %>
+          <% @shared_notes.each do |note| %>
             <article class="bg-white p-4 rounded-lg border border-gray-200">
-              <p class="text-sm text-gray-900"><%= note.content %></p>
+              <p class="whitespace-pre-wrap break-words text-sm text-gray-900"><%= note.content %></p>
               <footer class="mt-2">
                 <p class="text-xs text-gray-700">
-                  Added by <%= note.admin.full_name %> on
-                  <time datetime="<%= note.created_at.iso8601 %>">
-                    <%= note.created_at.strftime("%B %d, %Y at %I:%M %p") %>
-                  </time>
+                  <%= t('constituent_portal.notes.author', name: note.admin.full_name) %>
+                  <span aria-hidden="true"> · </span>
+                  <time datetime="<%= note.created_at.iso8601 %>"><%= l(note.created_at.to_date, format: :long) %></time>
                 </p>
               </footer>
             </article>

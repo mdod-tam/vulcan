@@ -3,7 +3,7 @@
 module Admin
   module ReportsHelper
     REPORT_SECTIONS = {
-      index: 'Applications', evaluation_metrics: 'Evaluations and training', equipment_distribution: 'Equipment orders',
+      index: 'Applications', draft_progress: 'Draft progress', evaluation_metrics: 'Evaluations and training', equipment_distribution: 'Equipment orders',
       vendor_performance: 'Vendor performance', mfr: 'MFR reports'
     }.freeze
     SERVICE_VIEWS = {
@@ -16,6 +16,7 @@ module Admin
 
     def report_path(section, **params)
       return admin_reports_path(params) if section == :index
+      return admin_application_analytics_pain_points_path(params) if section == :draft_progress
 
       public_send(:"#{section}_admin_reports_path", params)
     end
@@ -55,6 +56,15 @@ module Admin
         vendor = entry.order.vendor_name.presence || 'Vendor not recorded'
         order_link = link_to "#{vendor} · PO #{entry.order.number}", admin_purchase_order_path(entry.order), class: 'text-primary-700 underline'
         [order_link, entry.units, entry.days]
+      end
+    end
+
+    def report_training_limit_rows(entries)
+      entries.map do |entry|
+        constituent = link_to entry.application.constituent_full_name, admin_application_path(entry.application, anchor: 'admin-training-heading'),
+                              class: 'text-primary-700 underline'
+        availability = entry.remaining.zero? ? 'At limit' : "#{entry.remaining} left"
+        [constituent, availability, entry.completed, entry.reserved]
       end
     end
 

@@ -55,6 +55,17 @@ module Admin
       assert_select '#period option[selected][value="12"]'
     end
 
+    test 'draft progress is a report tab and has no date filter' do
+      get admin_reports_path
+      assert_select 'nav[aria-label="Reports"] a', text: 'Draft progress', count: 1
+      assert_select 'a', text: 'Where draft applications stopped', count: 0
+
+      get admin_application_analytics_pain_points_path
+      assert_response :success
+      assert_select 'nav[aria-label="Reports"] a[aria-current="page"]', text: 'Draft progress'
+      assert_select 'select#period', count: 0
+    end
+
     test 'evaluations and training includes the fiscal-year service status breakdowns' do
       travel_to Time.zone.local(2026, 5, 1, 12, 0, 0) do
         create(:training_session, status: :requested, created_at: Time.zone.local(2025, 8, 1, 12, 0, 0))
@@ -309,7 +320,7 @@ module Admin
     private
 
     def report_paths
-      [admin_reports_path, evaluation_metrics_admin_reports_path, evaluation_metrics_admin_reports_path(view: 'timing'),
+      [admin_reports_path, admin_application_analytics_pain_points_path, evaluation_metrics_admin_reports_path, evaluation_metrics_admin_reports_path(view: 'timing'),
        evaluation_metrics_admin_reports_path(view: 'devices'), equipment_distribution_admin_reports_path,
        vendor_performance_admin_reports_path, mfr_admin_reports_path]
     end

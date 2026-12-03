@@ -55,7 +55,9 @@ module Trainers
       select 'Completar capacitación', from: 'training-outcome'
       assert_selector '#training-outcome:focus'
       assert_selector '[data-training-outcome-target="status"]',
-                      text: 'Se muestra el formulario de «Completar capacitación». Complete los datos y guarde los cambios.'
+                      text: 'Se abrió el formulario: Completar capacitación.'
+      assert_text 'Se comparte con el participante'
+      assert_text 'Solo para el personal'
       take_screenshot('trainer-spanish-completion-revealed-accessible-feedback', html: true, full: true)
       future_time = 1.hour.from_now.strftime('%Y-%m-%dT%H:%M')
       fill_in 'complete_completed_at', with: future_time

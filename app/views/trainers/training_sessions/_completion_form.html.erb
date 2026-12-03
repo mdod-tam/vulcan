@@ -74,45 +74,49 @@
       <p id="duration_hours_hint" class="form-hint"><%= t('trainer_workflow.forms.duration_help') %></p>
       <%= render 'shared/field_errors', action: :complete, attribute: :duration_hours, form_errors: @training_form_errors %>
     </div>
-    <div>
-      <%= f.label :constituent_summary, training_required_label(t('trainer_workflow.fields.summary')), class: 'form-label' %>
-      <p id="complete-summary-help" class="form-hint"><%= t('trainer_workflow.forms.summary_help') %></p>
-      <%= f.text_area :constituent_summary,
-                      value: training_form_value(:complete,
-                                                 :constituent_summary,
-                                                 form_values: @training_form_values),
-                      rows: 5,
-                      required: true,
+    <div class="space-y-4 rounded-lg border border-info-200 p-4">
+      <%= badge(t('shared.notes.shared_with_constituent'), :info) %>
+      <div>
+        <%= f.label :constituent_summary, training_required_label(t('trainer_workflow.fields.summary')), class: 'form-label' %>
+        <p id="complete-summary-help" class="form-hint"><%= t('trainer_workflow.forms.summary_help') %></p>
+        <%= f.text_area :constituent_summary,
+                        value: training_form_value(:complete,
+                                                   :constituent_summary,
+                                                   form_values: @training_form_values),
+                        rows: 5,
+                        required: true,
 
-                      class: 'form-input mt-1',
-                      aria: training_form_aria(:complete,
-                                               :constituent_summary,
-                                               describedby: 'complete-summary-help',
-                                               form_errors: @training_form_errors) %>
-      <%= render 'shared/field_errors', action: :complete, attribute: :constituent_summary, form_errors: @training_form_errors %>
+                        class: 'form-input mt-1',
+                        aria: training_form_aria(:complete,
+                                                 :constituent_summary,
+                                                 describedby: 'complete-summary-help',
+                                                 form_errors: @training_form_errors) %>
+        <%= render 'shared/field_errors', action: :complete, attribute: :constituent_summary, form_errors: @training_form_errors %>
+      </div>
+      <div>
+        <%= f.label :summary_locale, training_required_label(t('trainer_workflow.fields.summary_locale')), class: 'form-label' %>
+        <p id="complete-summary-language-help" class="form-hint"><%= t('trainer_workflow.forms.summary_language_help') %></p>
+        <%= f.select :summary_locale,
+                     I18n.available_locales.map { |locale|
+                       [t("trainer_workflow.languages.#{locale}"),
+                        locale]
+                     },
+                     { include_blank: t('trainer_workflow.forms.choose_language'),
+                       selected: training_form_value(:complete,
+                                                     :summary_locale,
+                                                     @contact_context.locale,
+                                                     form_values: @training_form_values) },
+                     { required: true,
+                       class: 'form-input mt-1',
+                       aria: training_form_aria(:complete,
+                                                :summary_locale,
+                                                describedby: 'complete-summary-language-help',
+                                                form_errors: @training_form_errors) } %>
+        <%= render 'shared/field_errors', action: :complete, attribute: :summary_locale, form_errors: @training_form_errors %>
+      </div>
     </div>
-    <div>
-      <p id="complete-summary-language-help" class="form-hint"><%= t('trainer_workflow.forms.summary_language_help') %></p>
-      <%= f.label :summary_locale, training_required_label(t('trainer_workflow.fields.summary_locale')), class: 'form-label' %>
-      <%= f.select :summary_locale,
-                   I18n.available_locales.map { |locale|
-                     [t("trainer_workflow.languages.#{locale}"),
-                      locale]
-                   },
-                   { include_blank: t('trainer_workflow.forms.choose_language'),
-                     selected: training_form_value(:complete,
-                                                   :summary_locale,
-                                                   @contact_context.locale,
-                                                   form_values: @training_form_values) },
-                   { required: true,
-                     class: 'form-input mt-1',
-                     aria: training_form_aria(:complete,
-                                              :summary_locale,
-                                              describedby: 'complete-summary-language-help',
-                                              form_errors: @training_form_errors) } %>
-      <%= render 'shared/field_errors', action: :complete, attribute: :summary_locale, form_errors: @training_form_errors %>
-    </div>
-    <div>
+    <div class="rounded-lg border border-gray-200 bg-gray-50 p-4">
+      <%= badge(t('shared.notes.staff_only'), :neutral, class: 'mb-2') %>
       <%= f.label :internal_notes, t('trainer_workflow.fields.observations'), class: 'form-label' %>
       <p id="complete-observations-help" class="form-hint"><%= t('trainer_workflow.forms.observations_help') %></p>
       <%= f.text_area :internal_notes,

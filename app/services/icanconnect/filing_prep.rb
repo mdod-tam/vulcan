@@ -20,6 +20,10 @@ module Icanconnect
     end
     FINANCIAL_PRELOADS = { financial_document_attachment: :blob }.freeze
     CATEGORIES = %w[equipment purchase_order_charges assessment training installation interpretation travel].freeze
+    EQUIPMENT_LOOKBACKS = {
+      'Past 30 days' => 30.days, 'Past 60 days' => 60.days, 'Past 90 days' => 90.days,
+      'Past 6 months' => 6.months, 'Past year' => 1.year
+    }.freeze
 
     def initialize(from:, through:, view: 'unclaimed', category: nil)
       @from = DateInputNormalizer.normalize(from)
@@ -43,6 +47,18 @@ module Icanconnect
       rows.group_by(&:category).transform_values do |entries|
         known = entries.filter_map(&:amount)
         { amount: known.presence&.sum, missing: entries.count { |row| row.amount.nil? } }
+      end
+    end
+
+    def equipment_activity
+      today = Date.current
+      starting_dates = EQUIPMENT_LOOKBACKS.transform_values { |duration| today - duration + 1 }
+      source_on = equipment_source_on
+      daily_counts = period_scope(EquipmentItem.left_joins(:purchase_order), source_on,
+                                  dates: starting_dates.values.min..today, view: 'activity').group(source_on).count
+
+      starting_dates.transform_values do |starting_on|
+        daily_counts.sum { |day, count| day >= starting_on ? count : 0 }
       end
     end
 
@@ -175,8 +191,7 @@ module Icanconnect
       items = EquipmentItem.arel_table
       orders = PurchaseOrder.arel_table
       if @category.nil? || @category == 'equipment'
-        source = coalesce_date(items[:delivered_on], orders[:invoice_on], local_date(items[:created_at]))
-        result.concat(period_scope(EquipmentItem.left_joins(:purchase_order), source)
+        result.concat(period_scope(EquipmentItem.left_joins(:purchase_order), equipment_source_on)
                       .includes({ application: :user }, :product, :source_evaluation, purchase_order: [:equipment_items, FINANCIAL_PRELOADS]).to_a)
       end
       if @category.nil? || @category == 'purchase_order_charges'
@@ -204,6 +219,11 @@ module Icanconnect
       result
     end
 
+    def equipment_source_on
+      items = EquipmentItem.arel_table
+      coalesce_date(items[:delivered_on], PurchaseOrder.arel_table[:invoice_on], local_date(items[:created_at]))
+    end
+
     def coalesce_date(*dates)
       Arel::Nodes::NamedFunction.new('COALESCE', dates)
     end
@@ -214,10 +234,10 @@ module Icanconnect
       Arel::Nodes::NamedFunction.new('DATE', [local])
     end
 
-    def period_scope(scope, source)
+    def period_scope(scope, source, dates: @from..@through, view: @view)
       scope = scope.where(funding_source: 'icanconnect')
-      scope = scope.where(icc_claimed_at: nil) if @view == 'unclaimed'
-      scope.where(source.between(@from..@through))
+      scope = scope.where(icc_claimed_at: nil) if view == 'unclaimed'
+      scope.where(source.between(dates))
     end
 
     def csv_values(row)

@@ -54,10 +54,9 @@ module ApplicationHelper
     status_badge(:document_signing, status, label: label, size: nil)
   end
 
-  def admin_fulfillment_badge(application)
+  def admin_fulfillment_badge(application, state: application.admin_fulfillment_responsibility_state)
     labels = Equipment::FulfillmentStage::DEFINITIONS.to_h { |definition| [definition.key, definition.label] }
     labels.merge!(voucher_no_equipment: 'Voucher - No Equipment Order', no_equipment: 'No equipment needed')
-    state = application.admin_fulfillment_responsibility_state
     label = labels[state]
     return unless label
 

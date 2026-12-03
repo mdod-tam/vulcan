@@ -1,5 +1,6 @@
 <div id="main-content" tabindex="-1" class="mx-auto max-w-7xl px-4 py-8">
   <%= render 'report_header', section: :evaluation_metrics, period: @period, service_view: @service_view %>
+  <%= render 'outstanding_services', services: @outstanding_services, training_limits: @training_limits %>
   <nav class="mb-4 flex flex-wrap gap-2" aria-label="Evaluation and training reports">
     <% Admin::ReportsHelper::SERVICE_VIEWS.each do |key, label| %>
       <%= link_to label, evaluation_metrics_admin_reports_path(view: key, period: @period.length),

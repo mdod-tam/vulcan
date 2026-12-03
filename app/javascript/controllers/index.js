@@ -5,6 +5,7 @@ import RoleSelectController from "./admin/role_select_controller"
 import AdminUserSearchController from "./admin/user_search_controller"
 import ProtectedVariablesController from "./admin/protected_variables_controller"
 import EmailPreviewController from "./admin/email_preview_controller"
+import NoteVisibilityController from "./admin/note_visibility_controller"
 import AutosubmitController from "./admin/autosubmit_controller"
 import ProductClassificationController from "./admin/product_classification_controller"
 import EquipmentSelectionController from "./admin/equipment_selection_controller"
@@ -15,6 +16,7 @@ import AddCredentialController from "./auth/add_credential_controller"
 import CredentialAuthenticatorController from "./auth/credential_authenticator_controller"
 import SessionActivityController from "./auth/session_activity_controller"
 import ReauthenticationController from "./auth/reauthentication_controller"
+import RegistrationResendController from "./auth/registration_resend_controller"
 
 // Chart Controllers
 import ChartController from "./charts/chart_controller"
@@ -64,6 +66,7 @@ application.register("role-select", RoleSelectController)
 application.register("admin-user-search", AdminUserSearchController)
 application.register("protected-variables", ProtectedVariablesController)
 application.register("email-preview", EmailPreviewController)
+application.register("note-visibility", NoteVisibilityController)
 application.register("autosubmit", AutosubmitController)
 application.register("equipment-selection", EquipmentSelectionController)
 application.register("stock-purchase", StockPurchaseController)
@@ -74,6 +77,7 @@ application.register("add-credential", AddCredentialController)
 application.register("credential-authenticator", CredentialAuthenticatorController)
 application.register("session-activity", SessionActivityController)
 application.register("reauthentication", ReauthenticationController)
+application.register("registration-resend", RegistrationResendController)
 
 // Chart Controllers
 application.register("chart", ChartController)

@@ -22,7 +22,8 @@ class RegistrationsTest < ApplicationSystemTestCase
     assert_text I18n.t('registration_verification.check_email')
     assert_selector 'h1', text: I18n.t('registration_verification.check_email_title')
     assert_text email
-    assert_button I18n.t('registration_verification.resend')
+    assert_button I18n.t('registration_verification.resend'), disabled: true
+    assert_text 'The link will expire in 60 minutes.'
     assert_link I18n.t('registration_verification.change_email')
     assert_nil User.find_by_email(email)
     take_screenshot('registration-email-sent', html: true)
@@ -123,15 +124,28 @@ class RegistrationsTest < ApplicationSystemTestCase
   end
 
   test 'Spanish waiting page can resend and correct its address on a narrow screen' do
+    freeze_time
     page.current_window.resize_to(390, 844)
     visit sign_up_path(locale: :es)
     fill_in 'user_email', with: 'typo-browser@example.test'
     click_button I18n.t('registration_verification.send_link', locale: :es)
     assert_selector 'h1', text: I18n.t('registration_verification.check_email_title', locale: :es)
     assert_text 'typo-browser@example.test'
+    assert_button I18n.t('registration_verification.resend', locale: :es), disabled: true
+    assert_selector '#registration-resend-wait', text: '1:00'
+    take_screenshot('registration-waiting-es-narrow', html: true, full: true)
+
+    travel 59.seconds
+    page.refresh
+    assert_selector '#registration-resend-wait', text: '0:01'
+    assert_button I18n.t('registration_verification.resend', locale: :es), disabled: false
+    assert_selector '[role=status]', text: I18n.t('registration_verification.resend_ready', locale: :es)
+    take_screenshot('registration-resend-ready-es-narrow', html: true, full: true)
+
+    travel 1.second
     click_button I18n.t('registration_verification.resend', locale: :es)
     assert_text I18n.t('registration_verification.check_email', locale: :es)
-    take_screenshot('registration-waiting-es-narrow', html: true, full: true)
+    assert_button I18n.t('registration_verification.resend', locale: :es), disabled: true
     click_link I18n.t('registration_verification.change_email', locale: :es)
     assert_field 'user_email', with: 'typo-browser@example.test'
     fill_in 'user_email', with: 'corrected-browser@example.test'

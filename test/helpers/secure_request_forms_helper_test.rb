@@ -107,7 +107,7 @@ class SecureRequestFormsHelperTest < ActionView::TestCase
       }
     )
 
-    detail = secure_request_notification_detail(notification, application: application, delivery_owners_by_id: {})
+    detail = secure_request_notification_detail(notification, delivery_owners_by_id: {})
 
     assert_includes detail, 'ID proof rejected - Too blurry; secure upload link sent to'
     assert_includes detail, 'via Email'
@@ -130,7 +130,7 @@ class SecureRequestFormsHelperTest < ActionView::TestCase
       }
     )
 
-    detail = secure_request_notification_detail(notification, application: application, delivery_owners_by_id: {})
+    detail = secure_request_notification_detail(notification, delivery_owners_by_id: {})
 
     assert_includes detail, 'ID proof not provided; secure upload link sent to'
     assert_not_includes detail, 'rejected'
@@ -159,7 +159,7 @@ class SecureRequestFormsHelperTest < ActionView::TestCase
       }
     )
 
-    detail = secure_request_notification_detail(notification, application: application, delivery_owners_by_id: {})
+    detail = secure_request_notification_detail(notification, delivery_owners_by_id: {})
 
     assert_includes detail, 'ID proof requested; secure upload link sent to'
     assert_not_includes detail, 'Old blurry document'
@@ -280,8 +280,8 @@ class SecureRequestFormsHelperTest < ActionView::TestCase
       application.update!(certifying_professional_name: 'Dr. Current', certifying_professional_email: 'current.provider@example.test')
     end
 
-    detail = secure_request_notification_detail(notification, application: application, delivery_owners_by_id: {})
-    assert_includes detail, 'Dr. Issued (i***@example.test)'
+    detail = secure_request_notification_detail(notification, delivery_owners_by_id: {})
+    assert_includes detail, 'D*** I*** (i***@example.test)'
     assert_includes detail, 'via Email'
     assert_includes detail, "(expires #{I18n.l(expires_at, format: :short)})"
     assert_not_includes detail, issued_email

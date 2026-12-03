@@ -1,3 +1,4 @@
+<% content_for :head, tag.meta(name: 'turbo-cache-control', content: 'no-cache') if @verification_requested %>
 <a href="#signup-form" class="skip-link"><%= t('portal_self_service.registrations.skip_to_form') %></a>
 <div class="flex items-center justify-center bg-gray-100 px-4 py-12">
   <section class="card p-6 sm:p-8 w-full max-w-md" aria-labelledby="signup-heading">
@@ -6,8 +7,8 @@
     </h1>
     <% if @verification_requested %>
       <p class="mb-2"><%= t('registration_verification.requested_email', email: @verification.email) %></p>
-      <p class="mb-4"><%= t('registration_verification.next_step', minutes: RegistrationVerification::LIFETIME.in_minutes.to_i) %></p>
-      <p class="mb-4"><%= t('registration_verification.delivery_help') %></p>
+      <p class="mb-4"><%= t('registration_verification.next_step') %></p>
+      <p class="mb-4"><%= t('registration_verification.expiry', minutes: RegistrationVerification::LIFETIME.in_minutes.to_i) %></p>
     <% else %>
       <p class="mb-4"><%= t('registration_verification.introduction') %></p>
     <% end %>
@@ -15,8 +16,27 @@
       <%= form.hidden_field :locale, value: @verification.locale %>
       <% if @verification_requested %>
         <%= form.hidden_field :email, value: @verification.email %>
-        <%= form.submit t('registration_verification.resend'),
-                        class: 'btn btn-primary w-full', data: { turbo_submits_with: t('registration_verification.sending') } %>
+        <div data-controller="registration-resend"
+             data-registration-resend-seconds-value="<%= @resend_wait_seconds %>"
+             data-registration-resend-ready-message-value="<%= t('registration_verification.resend_ready') %>">
+          <%= form.submit t('registration_verification.resend'),
+                          class: 'btn btn-primary w-full disabled:bg-gray-200 disabled:text-gray-700 disabled:opacity-100 disabled:shadow-none',
+                          disabled: @resend_wait_seconds.positive?,
+                          aria: { describedby: ('registration-resend-wait' if @resend_wait_seconds.positive?) },
+                          data: { registration_resend_target: 'button', turbo_submits_with: t('registration_verification.sending') } %>
+          <% if @resend_wait_seconds.positive? %>
+            <div class="mt-2 text-center text-sm text-gray-700">
+              <p id="registration-resend-wait" role="timer" data-registration-resend-target="waiting">
+                <%= t('registration_verification.resend_wait_html',
+                      time: tag.span(format('%<minutes>d:%<seconds>02d', minutes: @resend_wait_seconds / 60,
+                                                                         seconds: @resend_wait_seconds % 60),
+                                     class: 'tabular-nums', data: { registration_resend_target: 'clock' })) %>
+              </p>
+              <p role="status" data-registration-resend-target="status"></p>
+              <noscript><p><%= t('registration_verification.resend_reload') %></p></noscript>
+            </div>
+          <% end %>
+        </div>
       <% else %>
         <div class="mb-4">
           <%= form.label :email, t('portal_self_service.registrations.email_label'), class: 'form-label required-label' %>

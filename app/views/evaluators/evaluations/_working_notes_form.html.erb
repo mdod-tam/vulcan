@@ -1,11 +1,13 @@
 <%# locals: (evaluation:, can_edit:) -%>
 <% form_values = @evaluation_form_values.fetch(:save_working_notes, {}) # rubocop:disable Lint/UselessAssignment -- Used by later ERB fragments. %>
 <section class="mt-8 card p-6" aria-labelledby="working-notes-heading">
-  <h2 id="working-notes-heading" class="text-lg font-semibold text-gray-900">
-    <%= t("evaluators.evaluations.working_notes.#{evaluation.status_completed? ? 'completed_title' : 'title'}") %>
-  </h2>
+  <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+    <h2 id="working-notes-heading" class="text-lg font-semibold text-gray-900">
+      <%= t("evaluators.evaluations.working_notes.#{evaluation.status_completed? ? 'completed_title' : 'title'}") %>
+    </h2>
+    <%= badge(t('shared.notes.staff_only'), :neutral) %>
+  </div>
   <p id="working-notes-help" class="form-hint">
-    <strong><%= t('evaluators.evaluations.forms.internal_notes_only') %></strong>
     <%= t('evaluators.evaluations.working_notes.help') %>
   </p>
   <% if can_edit %>

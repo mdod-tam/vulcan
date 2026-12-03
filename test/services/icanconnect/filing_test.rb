@@ -38,6 +38,32 @@ module Icanconnect
       assert_raises(ArgumentError) { FilingWriter.new(actor: @admin).mark!(selections: [filing_selection(unit)], period: 'Other period', external_reference: 'FEDERAL-2') }
     end
 
+    test 'device activity uses filing dates across all filing states independently of the selected filters' do
+      freeze_time
+      today = Date.current
+      _filed_order, filed = icc_order_with_unit
+      FilingWriter.new(actor: @admin).mark!(selections: [filing_selection(filed)], period: 'Test period', external_reference: 'DEVICE-PREVIEW')
+
+      invoiced_order, invoiced = icc_order_with_unit(application: filed.application)
+      invoiced_order.update!(invoice_on: today - 30)
+      invoiced.update!(delivered_on: nil)
+
+      receipt_order, received = icc_order_with_unit(application: filed.application)
+      receipt_order.update!(sent_at: today - 90)
+      received.update!(shipped_at: today - 90, delivered_on: today - 89)
+
+      old_order, older = icc_order_with_unit(application: filed.application)
+      old_order.update!(sent_at: today - 6.months - 1)
+      older.update!(shipped_at: today - 6.months - 1, delivered_on: today - 6.months)
+      create(:equipment_item, application: filed.application, funding_source: 'mat')
+
+      prep = FilingPrep.new(from: today - 7, through: today - 5, category: 'training')
+      assert_equal({
+                     'Past 30 days' => 1, 'Past 60 days' => 2, 'Past 90 days' => 3,
+                     'Past 6 months' => 3, 'Past year' => 4
+                   }, prep.equipment_activity)
+    end
+
     test 'zero tax reconciles an invoice without tax and blank tax leaves the charge incomplete' do
       order, = icc_order_with_unit
       order.update!(tax_cost: nil, other_cost: 2, other_cost_category: 'Handling', invoice_total: 162)

@@ -3,6 +3,14 @@
 require 'test_helper'
 
 class FilterParameterLoggingTest < ActiveSupport::TestCase
+  test 'application note text is filtered from request parameters and SQL bind values' do
+    filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
+    filtered = filter.filter('application_note' => { 'content' => 'private note', 'internal_only' => 'true' })
+
+    assert_equal({ 'content' => '[FILTERED]', 'internal_only' => 'true' }, filtered.fetch('application_note'))
+    assert_equal '[FILTERED]', ActiveRecord::Base.inspection_filter.filter_param('content', 'private note')
+  end
+
   test 'service mileage is filtered with the other financial inputs' do
     filtered = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters).filter(
       'mileage' => '24.5', 'finance' => { 'mileage' => '24.5', 'mileage_rate' => '0.725', 'hourly_rate' => '95', 'billable_hours' => '1.5' }

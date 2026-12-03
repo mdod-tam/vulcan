@@ -1,0 +1,52 @@
+<%# locals: (application:, proof_type:, activities:) -%>
+<% status = document_status(application, proof_type) # rubocop:disable Lint/UselessAssignment -- Used below. %>
+<% if !application.document_attachment_for(proof_type).attached? &&
+      (status == 'approved' || (status == 'rejected' && activities.none? { |activity| activity.activity_type == :rejection })) %>
+  <p class="mb-3 rounded-md border border-warning-300 bg-warning-50 p-3 text-sm text-warning-800">
+    This proof is marked <%= status %> and has no file attached.
+  </p>
+<% end %>
+
+<% if activities.any? || show_proof_history_submission_fallback?(application, proof_type) %>
+  <section class="mb-3 rounded-md border border-gray-200 bg-gray-50 p-3 text-sm"
+           aria-labelledby="<%= proof_type %>-proof-history-heading">
+    <h4 id="<%= proof_type %>-proof-history-heading" class="mb-2 font-semibold text-gray-900">Proof history</h4>
+    <% if activities.any? %>
+      <ol class="divide-y divide-gray-200">
+        <% activities.reverse_each do |activity| %>
+          <li class="history-item py-2 first:pt-0 last:pb-0">
+            <p class="font-medium text-gray-700">
+              <% case activity.activity_type %>
+              <% when :submission %>
+                Submitted on
+              <% when :resubmission %>
+                Resubmitted on
+              <% when :approval %>
+                Approved on
+              <% when :rejection %>
+                <%= proof_rejection_verb(activity) %>
+              <% end %>
+              <%= format_activity_time(activity.created_at) %>
+              <% if %i[submission resubmission].include?(activity.activity_type) %>
+                <span class="font-normal text-gray-600">(via <%= activity.source.try(:metadata)&.dig('submission_method').presence || 'application submission' %>)</span>
+              <% else %>
+                by <%= activity.source.admin&.full_name || 'Unknown Admin' %>
+              <% end %>
+            </p>
+            <% if activity.details.present? && activity.details != 'none_provided' %>
+              <p class="mt-1 text-gray-600"><%= sanitize format_proof_history_detail(activity.details, application) %></p>
+            <% end %>
+            <% if activity.source.try(:notes).present? && activity.source.notes != activity.details %>
+              <p class="mt-1 text-gray-600"><%= sanitize activity.source.notes %></p>
+            <% end %>
+          </li>
+        <% end %>
+      </ol>
+    <% else %>
+      <p class="history-item text-gray-700">
+        Submitted on <%= format_activity_time(application.created_at) %>
+        <span class="text-gray-600">(via application submission)</span>
+      </p>
+    <% end %>
+  </section>
+<% end %>

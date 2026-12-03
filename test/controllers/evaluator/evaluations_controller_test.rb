@@ -17,9 +17,17 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select '#recommendation-notes-help', text: /\AThe applicant or guardian will read this as written\./
-    assert_select '#working-notes-help strong', text: 'Internal notes only.'
+    assert_select 'section[aria-labelledby=working-notes-heading] .badge', text: 'Staff only'
     assert_select '#complete_evaluation_recommendation_notes[aria-describedby~="recommendation-notes-help"]'
     assert_select '#working_evaluation_working_notes[aria-describedby~="working-notes-help"]'
+  end
+
+  test 'Spanish evaluators see translated guidance for internal report notes' do
+    get evaluators_evaluation_path(@evaluation, locale: :es)
+
+    assert_response :success
+    assert_select '#complete-internal-notes-help',
+                  text: 'Anote lo que el personal necesita saber sobre la evaluación. Una vez que envíe el informe, ya no podrá editar estas notas.'
   end
 
   test 'a new report shows catalog selections noncatalog details and an explicit no-suitable checkbox' do
@@ -30,8 +38,9 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
     assert_select '#complete-evaluation-form input[type="radio"]', count: 0
     assert_select '#catalog-recommendations-group:not([hidden]):not([disabled])'
     assert_select '#complete_evaluation_no_suitable_product[type="checkbox"]:not([checked])'
-    assert_select '#recommendation-notes-help strong', text: /If no product fits, explain why\./
-    assert_select '#complete-internal-notes-help strong', text: 'Internal notes only.'
+    assert_select '#recommendation-notes-help', text: /If no product fits, explain why\./
+    assert_select '#complete-evaluation-form .badge', text: 'Staff only'
+    assert_select '#complete-evaluation-form .badge', text: 'Shared with constituent'
     assert_select '#complete-evaluation-form input[type="submit"][data-turbo-submits-with="Submitting report..."]'
     assert_select '#catalog-recommendations-group input[type="checkbox"][value=?]', @product.id.to_s
     assert_select '#catalog-recommendations-group input[type="checkbox"][value=?]', archived.id.to_s, count: 0

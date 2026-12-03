@@ -78,10 +78,15 @@ es:
   registration_verification:
     check_email_title: Revise su correo electrónico
     requested_email: 'Dirección de correo: %{email}'
-    next_step: Abra el enlace de verificación en su correo para elegir una contraseña y terminar de crear su cuenta. Un enlace nuevo caduca %{minutes} minutos después de solicitarlo; termine el formulario antes de ese momento.
-    delivery_help: El correo puede tardar unos minutos. Revise la carpeta de correo no deseado antes de solicitar otro enlace. Las solicitudes repetidas tienen un límite.
+    next_step: Abra el enlace de verificación en su correo para elegir una contraseña y terminar
+      de crear su cuenta. El correo puede tardar unos minutos. Revise la carpeta de correo no
+      deseado antes de solicitar otro enlace.
+    expiry: El enlace caducará en %{minutes} minutos.
     resend: Enviar otro enlace de verificación
-    change_email: Corregir o cambiar la dirección de correo
+    resend_wait_html: Puede solicitar otro enlace en %{time}.
+    resend_ready: Ya puede solicitar otro enlace.
+    resend_reload: Vuelva a cargar esta página después de la espera para solicitar otro enlace.
+    change_email: Use otra dirección de correo electrónico.
     password_access_link: Establecer o restablecer su contraseña
     support_html: '¿Todavía necesita ayuda? Comuníquese con el equipo MAT en %{email}.'
     introduction: Ingrese su correo para recibir un enlace y terminar de crear su cuenta.

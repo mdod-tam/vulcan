@@ -127,12 +127,20 @@ module Admin
 
       visit admin_application_path(@application)
 
+      within('#equipment') do
+        assert_text 'Evaluator needed'
+        assert_link 'Choose evaluator'
+      end
+      take_screenshot('admin-equipment-evaluator-action', html: true, full: true)
+      click_link 'Choose evaluator'
+      assert_equal 'evaluation-status-title', URI.parse(page.current_url).fragment
       select "#{@evaluator.full_name} (#{@evaluator.email})", from: 'evaluator_id'
       take_screenshot('admin-evaluator-assignment-selected', html: true, full: true)
       click_button 'Assign Evaluator'
       assert_text I18n.t('admin.applications.assign_evaluator.eval_assign_pass')
 
       assert_equal @evaluator.id, @application.evaluations.sole.evaluator_id
+      assert_no_link 'Choose evaluator'
       event = Event.where(auditable: @application, action: 'evaluator_assigned').sole
       assert_equal @evaluator.id, event.metadata.fetch('evaluator_id')
       assert_equal 'T*** E***', event.metadata.fetch('evaluator_name')

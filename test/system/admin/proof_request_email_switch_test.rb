@@ -11,7 +11,8 @@ module Admin
       ensure_system_audit_actor!
       admin = create(:admin)
       recipient = create(:constituent, email: 'applicant@example.test', communication_preference: :letter)
-      application = create(:application, user: recipient, status: :awaiting_proof)
+      application = create(:application, user: recipient, status: :awaiting_proof, id_proof_status: :rejected)
+      create(:proof_review, :rejected, application: application, admin: admin, proof_type: :id, rejection_reason: 'none_provided')
       result = Applications::RequestProofResubmission.new(application: application, actor: admin, proof_type: :id).call
       paper = result.data.fetch(:secure_request_forms).sole
       letter = paper.print_queue_items.sole
@@ -22,8 +23,13 @@ module Admin
 
       system_test_sign_in(admin, bypass_mfa_enrollment: true)
       visit admin_application_path(application)
-      assert_button 'Switch to email'
-      take_evidence_screenshot('proof-request-switch-from-outgoing-mail', full: true, html: true)
+      assert_selector 'section[aria-labelledby="id-proof-history-heading"] .history-item', text: 'Marked not provided on', count: 1
+      within "tr#secure_request_form_#{paper.id}" do
+        assert_link "Review letter ##{letter.id}"
+        assert_button 'Switch to email'
+        assert_button 'Close paper request'
+      end
+      take_evidence_screenshot('proof-request-switch-from-outgoing-mail', html: true, full: true)
 
       prompt = /applicant@example\.test.*put in outgoing mail.*second notice/
       dismiss_confirm(prompt) { click_button 'Switch to email' }

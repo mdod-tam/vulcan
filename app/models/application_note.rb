@@ -6,6 +6,7 @@ class ApplicationNote < ApplicationRecord
   belongs_to :assigned_to, class_name: 'User', optional: true
 
   validates :content, presence: true
+  validate :assignee_can_take_follow_up, if: :will_save_change_to_assigned_to_id?
 
   scope :recent_first, -> { order(created_at: :desc) }
   scope :public_notes, -> { where(internal_only: false) }
@@ -15,6 +16,10 @@ class ApplicationNote < ApplicationRecord
   scope :assigned_to, ->(user) { where(assigned_to_id: user.id) }
   scope :incomplete, -> { where(completed_at: nil) }
   scope :completed, -> { where.not(completed_at: nil) }
+
+  def self.assignable_admins
+    User.admins.in_standing.order(:last_name, :first_name, :id)
+  end
 
   def assign_to!(user)
     with_lock do
@@ -98,5 +103,13 @@ class ApplicationNote < ApplicationRecord
   rescue StandardError => e
     Rails.logger.error "Failed to reopen note: #{e.class.name}"
     false
+  end
+
+  private
+
+  def assignee_can_take_follow_up
+    return if assigned_to_id.nil? || self.class.assignable_admins.exists?(assigned_to_id)
+
+    errors.add(:assigned_to, 'must be an active administrator')
   end
 end

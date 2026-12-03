@@ -4,6 +4,53 @@ require 'test_helper'
 
 module Reports
   class ServiceActivityTest < ActiveSupport::TestCase
+    test 'outstanding counts separate assignment, booking, and report work' do
+      approved = create(:application, :approved, :with_all_proofs)
+      approved.update!(training_requested_at: 4.months.ago, evaluation_requested_at: 4.months.ago)
+      waiting_for_date = create(:application, :approved, :with_all_proofs, assigned_trainer: create(:trainer))
+      waiting_for_date.update!(training_requested_at: 1.day.ago)
+
+      constituent = create(:constituent)
+      previous_date = (Policy.waiting_period_years + 1).years.ago.to_date
+      previous_application = create(:application, :approved, :with_all_proofs, user: constituent, application_date: previous_date)
+      current_application = create(:application, :approved, :with_all_proofs, user: constituent, application_date: Date.current)
+      create(:evaluation, application: previous_application, evaluation_date: nil)
+      create(:evaluation, application: current_application, evaluation_date: nil)
+      create(:evaluation, :pending)
+      create(:evaluation, :completed)
+      create(:training_session, :requested)
+      create(:training_session, :scheduled)
+      create(:training_session, :completed)
+
+      report = ServiceActivity.new(Period.new(3))
+
+      assert_equal(
+        {
+          evaluations: { unassigned: 1, awaiting_date: 1, awaiting_report: 1 },
+          training: { unassigned: 1, awaiting_date: 2, awaiting_report: 1 }
+        },
+        report.outstanding
+      )
+    end
+
+    test 'rejection removes applications from every outstanding appointment count' do
+      appointments = [
+        create(:evaluation, evaluation_date: nil),
+        create(:evaluation, status: :scheduled),
+        create(:training_session, :requested),
+        create(:training_session, :scheduled)
+      ]
+      report = ServiceActivity.new(Period.new(3))
+      pending_counts = { unassigned: 0, awaiting_date: 1, awaiting_report: 1 }
+      assert_equal({ evaluations: pending_counts, training: pending_counts }, report.outstanding)
+
+      admin = create(:admin)
+      appointments.each { |appointment| appointment.application.reject!(user: admin) }
+
+      empty_counts = { unassigned: 0, awaiting_date: 0, awaiting_report: 0 }
+      assert_equal({ evaluations: empty_counts, training: empty_counts }, report.outstanding)
+    end
+
     test 'uses appointment, report, and booking dates for their own measures' do
       travel_to Time.zone.local(2026, 8, 20, 12) do
         appointment = create(:evaluation, :completed, appointment_completed_at: Time.zone.local(2026, 6, 29),

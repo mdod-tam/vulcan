@@ -77,10 +77,15 @@ en:
   registration_verification:
     check_email_title: Check your email
     requested_email: 'Email address: %{email}'
-    next_step: Open the verification link in your email to choose a password and finish creating your account. A new link expires %{minutes} minutes after the request; finish the form before then.
-    delivery_help: Delivery can take a few minutes. Check your spam or junk folder before requesting another link. Repeated requests are limited.
+    next_step: Open the verification link in your email to choose a password and finish creating
+      your account. Delivery can take a few minutes. Check your spam or junk folder before
+      requesting another link.
+    expiry: The link will expire in %{minutes} minutes.
     resend: Send another verification link
-    change_email: Correct or change email address
+    resend_wait_html: You can request another link in %{time}.
+    resend_ready: You can request another link now.
+    resend_reload: Reload this page after the wait to request another link.
+    change_email: Use a different email address instead.
     password_access_link: Set or reset your password
     support_html: 'Still need help? Contact the MAT Team at %{email}.'
     introduction: Enter your email address to receive a link and finish creating your account.

@@ -3,7 +3,19 @@
   <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
     <div class="flex flex-wrap items-center gap-3">
       <h2 id="equipment-title" class="text-xl font-semibold text-gray-900">Equipment</h2>
-      <%= admin_fulfillment_badge(application) if application.equipment_fulfillment? || application.equipment_needs_initialized_at? %>
+      <% if application.equipment_fulfillment? || application.equipment_needs_initialized_at? %>
+        <% stage = application.admin_fulfillment_responsibility_state # rubocop:disable Lint/UselessAssignment -- Used below. %>
+        <% if stage != :needs_evaluator %>
+          <%= admin_fulfillment_badge(application, state: stage) %>
+        <% elsif application.status_approved? %>
+          <% if @evaluation_assignment_block %>
+            <%= badge('Assignment unavailable', :warning) %>
+          <% else %>
+            <%= badge('Evaluator needed', :warning) %>
+            <%= link_to 'Choose evaluator', '#evaluation-status-title', class: 'btn btn-outline btn-sm' %>
+          <% end %>
+        <% end %>
+      <% end %>
     </div>
     <%= link_to 'Back to Equipment', equipment_return_path(@return_context), class: 'text-sm text-primary-600 underline',
                                                                              data: { turbo_frame: '_top' } %>

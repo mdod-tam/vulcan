@@ -5,6 +5,7 @@ module Admin
   class ApplicationAnalyticsController < Admin::BaseController
     # GET /admin/application_analytics/pain_points
     def pain_points
+      no_store
       safe_assign(:analysis_results, Application.pain_point_analysis)
     end
   end

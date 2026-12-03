@@ -13,6 +13,7 @@ class AuthRateLimit
   class UnavailableError < ExceededError; end
 
   DEFAULT_PERIOD_HOURS = 1
+  REGISTRATION_RESEND_WAIT = 60.seconds
   MAX_POLICY_VALUE = 100
   MAX_POLICY_PERIOD_HOURS = 168
   SAFE_IDENTIFIER_PATTERN = /\A[a-f0-9]{64}\z/i
@@ -46,6 +47,15 @@ class AuthRateLimit
     new(action: action, scope: scope, identifier: identifier).check!
   rescue ActiveRecord::ActiveRecordError
     raise UnavailableError, 'Authentication budget could not be reserved'
+  end
+
+  def self.check_registration_cooldown!(email)
+    key = "auth_rate_limit:registration:cooldown:#{contact_digest(email)}"
+    return if AuthRateLimitCounter.reserve!(key: key, period: REGISTRATION_RESEND_WAIT) == 1
+
+    raise ExceededError, 'Registration resend cooldown is active'
+  rescue ActiveRecord::ActiveRecordError
+    raise UnavailableError, 'Registration resend cooldown could not be reserved'
   end
 
   def self.limit_config_for(action, scope)

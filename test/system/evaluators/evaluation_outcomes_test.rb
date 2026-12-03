@@ -261,6 +261,9 @@ module Evaluators
       visit evaluators_evaluation_path(@evaluation)
       fill_report
       within '#complete-evaluation-form' do
+        assert_text 'Shared with constituent'
+        assert_text 'Staff only'
+        take_screenshot('evaluation-report-note-audiences', html: true, full: true)
         fill_in 'Report internal notes', with: 'wanted iphone specifically'
         fill_in 'Recommendation details', with: 'Review a model outside the catalog.'
         click_button 'Submit completed report'

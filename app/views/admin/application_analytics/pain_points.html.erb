@@ -1,9 +1,9 @@
-<% content_for :title, 'Where draft applications stopped' %>
+<% content_for :title, 'Reports - Draft progress' %>
 
-<div class="container mx-auto px-4 py-8">
-  <h1 class="text-2xl font-semibold mb-6">Where draft applications stopped</h1>
+<div id="main-content" tabindex="-1" class="mx-auto max-w-7xl px-4 py-8">
+  <%= render 'admin/reports/report_header', section: :draft_progress %>
 
-  <p class="mb-4">Shows the last recorded field for existing draft applications.</p>
+  <p class="mb-4 text-sm text-gray-600">Shows the last recorded field for existing draft applications.</p>
 
   <% if @analysis_results.blank? %>
     <div class="bg-warning-100 border border-warning-400 text-warning-700 px-4 py-3 rounded relative" role="alert">
@@ -37,8 +37,4 @@
       </table>
     </div>
   <% end %>
-
-  <div class="mt-6">
-    <%= link_to 'Back to Applications', admin_applications_path, class: "text-primary-600 hover:text-primary-800" %>
-  </div>
 </div>

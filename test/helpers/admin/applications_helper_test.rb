@@ -268,7 +268,7 @@ module Admin
     end
 
     def proof_rejection_activity(proof_type)
-      get_chronological_proof_history(@application, proof_type).rfind { |activity| activity.activity_type == :rejection }
+      proof_histories_by_type(@application).fetch(proof_type).rfind { |activity| activity.activity_type == :rejection }
     end
 
     def attach_disability_certification

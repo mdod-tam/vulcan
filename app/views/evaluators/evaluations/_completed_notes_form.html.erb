@@ -18,9 +18,11 @@
 
 <div class="mt-6 card border border-gray-200">
   <div class="px-4 py-4 sm:px-6 border-b border-gray-200">
-    <h3 class="text-base font-semibold text-gray-900"><%= t('evaluators.evaluations.supplemental_notes.title') %></h3>
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <h3 class="text-base font-semibold text-gray-900"><%= t('evaluators.evaluations.supplemental_notes.title') %></h3>
+      <%= badge(t('shared.notes.staff_only'), :neutral) %>
+    </div>
     <p id="supplemental-notes-help" class="form-hint">
-      <strong><%= t('evaluators.evaluations.forms.internal_notes_only') %></strong>
       <%= t('evaluators.evaluations.supplemental_notes.help') %>
     </p>
   </div>
@@ -46,7 +48,6 @@
         <%= f.text_area :post_completion_notes,
                         value: form_values.fetch(:post_completion_notes, evaluation.post_completion_notes),
                         rows: 5,
-                        placeholder: 'Add follow-up observations, next steps, or supplemental information...',
                         class: 'form-input mt-1',
                         aria: action_form_field_aria(:supplemental_notes, :post_completion_notes,
                                                      describedby: 'supplemental-notes-help', form_errors: @evaluation_form_errors) %>

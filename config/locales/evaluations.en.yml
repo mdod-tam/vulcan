@@ -21,7 +21,7 @@ en:
         report_help: "Submit the report after the assessment or consultation has happened. Record its actual completion time, notes, any products tried, and recommendation outcome."
         internal_notes_only: "Internal notes only."
         report_internal_notes: "Report internal notes"
-        report_internal_notes_help: "Saved with the submitted report and read-only after submission. These notes are not included in confirmation emails or letters."
+        report_internal_notes_help: "Record what staff need to know about the evaluation. These notes become read-only when you submit the report."
         errors_heading: "Please correct the following before saving:"
         error_headings:
           schedule: "Failed to schedule evaluation: correct the following before saving."

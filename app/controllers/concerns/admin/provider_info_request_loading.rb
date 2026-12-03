@@ -15,6 +15,7 @@ module Admin
 
     def load_certification_delivery_data
       @certification_upload_forms = EmailDelivery::Visibility.preload(@application.certification_upload_forms.order(created_at: :desc))
+      @certification_upload_forms_by_id = @certification_upload_forms.index_by { |form| form.id.to_s }
       @certification_delivery_attempts = @application.email_delivery_attempts.where(origin: @application)
                                                      .where('mail_action LIKE ?', 'CertifyingProfessionalMailer#%')
                                                      .includes(:delivery_owner).order(attempted_at: :desc, id: :desc).to_a

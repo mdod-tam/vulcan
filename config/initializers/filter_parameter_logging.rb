@@ -32,6 +32,9 @@ Rails.application.config.filter_parameters += [
   # DocuSeal completion URLs can grant access to private signed documents.
   'data.documents', 'data.audit_log_url',
 
+  # Application note text appears as a content parameter and SQL bind.
+  /\Acontent\z/,
+
   # Evaluation free text may contain personal information.
   :notes, :post_completion_notes, :working_notes, :recommendation_notes, :reschedule_reason, :attendees,
   :serial_number, :imei, :tracking_number, :reason, :impact_token,

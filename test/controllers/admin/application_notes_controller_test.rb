@@ -20,7 +20,7 @@ module Admin
         }
       end
 
-      assert_redirected_to admin_application_path(@application)
+      assert_redirected_to notes_path, status: :see_other
       assert_equal 'Note added successfully.', flash[:notice]
 
       note = ApplicationNote.last
@@ -40,7 +40,7 @@ module Admin
         }
       end
 
-      assert_redirected_to admin_application_path(@application)
+      assert_redirected_to notes_path, status: :see_other
       assert_equal 'Note added successfully.', flash[:notice]
 
       note = ApplicationNote.last
@@ -60,7 +60,7 @@ module Admin
         }
       end
 
-      assert_redirected_to admin_application_path(@application)
+      assert_redirected_to notes_path, status: :see_other
       assert_match(/Failed to add note/, flash[:alert])
     end
 
@@ -77,7 +77,7 @@ module Admin
         assert_difference -> { @application.events.where(action: action).count }, 1 do
           patch admin_application_note_path(@application, note), params: params
         end
-        assert_redirected_to admin_application_path(@application)
+        assert_redirected_to notes_path, status: :see_other
         assert_equal notice, flash[:notice]
         note.reload
         if params[:unassign]
@@ -107,7 +107,7 @@ module Admin
       assert_no_difference('Event.count') do
         patch admin_application_note_path(@application, note)
       end
-      assert_redirected_to admin_application_path(@application)
+      assert_redirected_to notes_path, status: :see_other
       assert_equal 'No action provided.', flash[:alert]
       assert_equal original, [note.reload.attributes, foreign_note.reload.attributes]
     end
@@ -124,9 +124,59 @@ module Admin
         }
       end
 
-      assert_redirected_to admin_application_path(@application)
+      assert_redirected_to notes_path, status: :see_other
       note = ApplicationNote.last
       assert_equal other_admin.id, note.assigned_to_id
+    end
+
+    test 'a missing or unrecognized audience saves an internal note' do
+      [{}, { internal_only: '0' }, { internal_only: '' }].each do |audience|
+        assert_difference('ApplicationNote.count') do
+          post admin_application_notes_path(@application), params: { application_note: { content: 'Admin note' }.merge(audience) }
+        end
+        assert ApplicationNote.last.internal_only?
+      end
+    end
+
+    test 'follow-up can only be assigned to an active administrator on create or update' do
+      note = create(:application_note, application: @application, admin: @admin)
+      [@application.user.id, create(:admin, status: :inactive).id, User.maximum(:id) + 1].each do |id|
+        assert_no_difference('ApplicationNote.count') do
+          post admin_application_notes_path(@application), params: { application_note: { content: 'Follow up', assigned_to_id: id } }
+        end
+        assert_match(/active administrator/, flash[:alert])
+
+        assert_no_difference('Event.count') do
+          patch admin_application_note_path(@application, note), params: { assigned_to_id: id }
+        end
+        assert_match(/active administrator/, flash[:alert])
+        assert_nil note.reload.assigned_to_id
+      end
+    end
+
+    test 'the constituent sees shared text and cannot write an admin note' do
+      create(:application_note, application: @application, admin: @admin, content: 'INTERNAL TEST NOTE')
+      create(:application_note, :public, application: @application, admin: @admin, assigned_to: create(:admin),
+                                         content: "Please contact us.\nUse the program phone number.")
+      sign_in_as(@application.user, bypass_mfa_enrollment: true)
+
+      get constituent_portal_application_path(@application, locale: :es)
+      assert_response :success
+      assert_select '#notes-heading', text: 'Notas del personal del programa'
+      assert_select 'section[aria-labelledby=notes-heading] article', count: 1
+      assert_select 'section[aria-labelledby=notes-heading] article p', text: /Please contact us.*Use the program phone number/m, count: 1
+      assert_no_match(/INTERNAL TEST NOTE|Follow-up assigned/, response.body)
+
+      assert_no_difference('ApplicationNote.count') do
+        post admin_application_notes_path(@application), params: { application_note: { content: 'Forged admin note', internal_only: false } }
+      end
+      assert_redirected_to root_path
+    end
+
+    private
+
+    def notes_path
+      admin_application_path(@application, anchor: 'notes-title')
     end
   end
 end

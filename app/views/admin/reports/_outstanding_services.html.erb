@@ -1,0 +1,27 @@
+<%# locals: (services:, training_limits:) -%>
+<section class="mb-6 space-y-4" aria-labelledby="outstanding-services-heading">
+  <div>
+    <h3 id="outstanding-services-heading" class="text-xl font-semibold text-gray-900">Outstanding services</h3>
+    <p class="mt-1 text-sm text-gray-600">Current counts of constituents across all dates.</p>
+  </div>
+  <% { evaluations: 'Evaluations', training: 'Training' }.each do |key, label| %>
+    <section aria-labelledby="outstanding-<%= key %>-heading">
+      <h4 id="outstanding-<%= key %>-heading" class="mb-2 text-base font-semibold"><%= label %></h4>
+      <%= render 'totals', values: services.fetch(key).transform_keys(
+            unassigned: 'Requested, awaiting assignment',
+            awaiting_date: 'Assigned, awaiting a date',
+            awaiting_report: 'Scheduled, report pending'
+          ) %>
+    </section>
+  <% end %>
+  <section class="card p-4" aria-labelledby="report-training-limits-heading">
+    <h4 id="report-training-limits-heading" class="text-base font-semibold">Training session limits</h4>
+    <p class="mt-1 text-sm text-gray-600">Constituents with two or fewer sessions available. Completed and reserved sessions count toward the limit.</p>
+    <% if training_limits.empty? %>
+      <p class="mt-2 text-sm text-gray-600">No constituents are near or at the limit.</p>
+    <% else %>
+      <%= render 'table', caption: 'Training session limits', headers: %w[Constituent Availability Completed Reserved],
+                          rows: report_training_limit_rows(training_limits) %>
+    <% end %>
+  </section>
+</section>
