@@ -14,6 +14,7 @@ module Applications
 
     EMAIL_SWITCH_NOT_CONFIRMED = 'Email acceptance could not be confirmed. The paper request stays open.'
     EMAIL_SWITCH_COMMIT_UNCONFIRMED = 'Email was accepted, but the switch could not be confirmed. Review the request before trying again.'
+    EMAIL_SWITCH_EXPIRED_WARNING = 'The earlier email may have arrived. Its link expired.'
 
     class StaleEmailSwitch < StandardError; end
 
@@ -61,21 +62,23 @@ module Applications
       end
     end
 
-    def self.email_switch_confirmation(form, candidate)
-      form.signed_id(purpose: email_switch_purpose(form, candidate), expires_in: 30.minutes)
+    def self.email_switch_confirmation(form, candidate, expired_stage: nil)
+      form.signed_id(purpose: email_switch_purpose(form, candidate, expired_stage), expires_in: 30.minutes)
     end
 
-    def self.current_email_switch_confirmation?(confirmation, form, candidate)
-      SecureRequestForm.find_signed(confirmation, purpose: email_switch_purpose(form, candidate))&.id == form.id
+    def self.current_email_switch_confirmation?(confirmation, form, candidate, expired_stage:)
+      SecureRequestForm.find_signed(confirmation, purpose: email_switch_purpose(form, candidate, expired_stage))&.id == form.id
     end
 
-    def self.email_switch_purpose(form, candidate)
+    def self.email_switch_purpose(form, candidate, expired_stage)
       letter = form.print_queue_items.max_by(&:id)
-      [
+      details = [
         'proof_email_switch', form.id, candidate.email_owner.id, candidate.delivery_source,
         EmailDeliveryAttempt.recipient_key(candidate.email), letter&.id, letter&.released_at,
         letter&.printed_at, letter&.mail_handoff_at, letter&.mail_discarded_at, letter&.canceled_at
-      ].join(':')
+      ]
+      details << expired_stage.id if expired_stage
+      details.join(':')
     end
     private_class_method :email_switch_purpose
 
@@ -99,10 +102,10 @@ module Applications
       return result unless accepted && result.failure?
 
       failure(EMAIL_SWITCH_COMMIT_UNCONFIRMED)
-    rescue StaleEmailSwitch
-      failure('Review the current email destination and letter status before switching.')
+    rescue StaleEmailSwitch => e
+      failure(e.message)
     rescue ActiveRecord::ActiveRecordError => e
-      report_delivery_failure(e, [delivery].compact)
+      report_delivery_failure(e, [delivery].compact, include_backtrace: true)
       failure(accepted ? EMAIL_SWITCH_COMMIT_UNCONFIRMED : EMAIL_SWITCH_NOT_CONFIRMED)
     end
 
@@ -110,18 +113,30 @@ module Applications
 
     def prepare_email_switch(confirmation)
       with_email_switch_candidate do |candidate|
-        raise StaleEmailSwitch unless self.class.current_email_switch_confirmation?(confirmation, resend_of, candidate)
-
         issued = issuance.prepared_email_switch
-        next build_delivery(issued, candidate) if issued
+        stage = issued&.secure_request_form
+        expired_stage = stage if stage&.expired?
+        verify_email_switch_confirmation!(confirmation, candidate, expired_stage: expired_stage)
+        next build_delivery(issued, candidate) if issued && !expired_stage
 
         if delivery_denied_for?(candidate)
           denied_candidates << candidate
           next
         end
 
-        build_delivery(issuance.prepare_email_switch!(candidate: candidate), candidate)
+        build_delivery(issuance.prepare_email_switch!(candidate: candidate, expired_stage: expired_stage), candidate)
       end
+    end
+
+    def verify_email_switch_confirmation!(confirmation, candidate, expired_stage:)
+      return if self.class.current_email_switch_confirmation?(confirmation, resend_of, candidate, expired_stage: expired_stage)
+
+      message = if expired_stage
+                  "#{EMAIL_SWITCH_EXPIRED_WARNING} Review the destination and choose Send a new email."
+                else
+                  'Review the current email destination and letter status before switching.'
+                end
+      raise StaleEmailSwitch, message
     end
 
     def with_email_switch_candidate
@@ -140,9 +155,9 @@ module Applications
 
       raise EmailDelivery::NotAccepted
     rescue StandardError => e
+      report_delivery_failure(e, [delivery], include_backtrace: true)
       return :accepted if email_switch_acceptance_recorded?(delivery)
 
-      report_delivery_failure(e, [delivery])
       attempts = delivery.secure_request_form.email_delivery_attempts.to_a
       return :unconfirmed unless attempts.all?(&:retryable?)
 

@@ -27,12 +27,12 @@ gem 'image_processing', '~> 2.2'
 # build JSON APIs with ease [https://github.com/rails/jbuilder]
 gem 'jbuilder', '~> 2.14', '>= 2.14.1'
 # Deploy this application anywhere as a Docker container [https://kamal-deploy.org]
-gem 'kamal', '~> 2.11.0', require: false
+gem 'kamal', '~> 2.12.0', require: false
 gem 'liquid', '~> 5.12'
 # pagination capability
-gem 'pagy', '~> 9.4'
+gem 'pagy', '~> 43.8'
 # use postgresql as the database for Active Record
-gem 'pg', '~> 1.6', '>= 1.6.3'
+gem 'pg', '~> 1.7.0'
 # gem for sending out emails
 gem 'postmark-rails', '~> 0.22.1'
 # ruby pdf generation library
@@ -41,6 +41,8 @@ gem 'prawn', '~> 2.5'
 gem 'propshaft', '~> 1.3', '>= 1.3.1'
 # use the Puma web server [https://github.com/puma/puma]
 gem 'puma', '~> 8.0'
+# Keep Rack on the patched 3.2 series for public requests and uploads.
+gem 'rack', '~> 3.2.9'
 # rails framework
 gem 'rails', '~> 8.1.4', '>= 8.1.4.1'
 # gem for one-time passwords for SMS 2fa
@@ -64,7 +66,7 @@ gem 'tzinfo-data', '~> 1.2025', '>= 1.2025.2'
 gem 'webauthn', '~> 3.4', '>= 3.4.3'
 
 # use the database-backed adapters for Rails.cache, Active Job, and Action Cable
-gem 'solid_cable', '~> 3.0', '>= 3.0.12'
+gem 'solid_cable', '~> 4.1'
 gem 'solid_cache', '~> 1.0', '>= 1.0.7'
 gem 'solid_queue', '~> 1.2', '>= 1.2.1'
 
@@ -73,6 +75,7 @@ gem 'jsbundling-rails'
 
 group :development, :test do
   gem 'brakeman', '~> 8.0', '>= 8.0.4', require: false
+  gem 'bundler-audit', '~> 0.9.3', require: false
   gem 'byebug', '~> 13.0'
   gem 'debug', '~> 1.11', require: 'debug/prelude'
   gem 'factory_bot_rails'

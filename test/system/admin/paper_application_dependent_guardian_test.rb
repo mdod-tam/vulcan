@@ -119,7 +119,7 @@ module Admin
 
     test 'saved dependent address remains text in document delivery feedback' do
       address = '<em data-contact-injection="saved">Saved Street & Avenue</em>'
-      guardian = create(:constituent, first_name: 'Address', last_name: 'Guardian')
+      guardian = create(:constituent, first_name: 'Address', last_name: 'Guardian', physical_address_1: nil)
       dependent = create(:constituent, first_name: 'Address', last_name: 'Dependent',
                                        dependent_email: 'address.dependent@example.com',
                                        physical_address_1: address, communication_preference: 'letter')
@@ -146,6 +146,18 @@ module Admin
       assert_selector '#dependent_document_delivery_feedback strong br', visible: :all
       assert_equal address, dependent.reload.physical_address_1
       take_evidence_screenshot('saved-contact-address-as-text', full: true, html: true)
+
+      check 'use_guardian_email_checkbox'
+      assert_selector '#dependent_document_delivery_feedback[role="status"][aria-atomic="true"]'
+      assert_selector '#dependent_constituent_communication_preference_letter:disabled', visible: :all
+      assert_nil page.evaluate_script(<<~JS)
+        new FormData(document.getElementById('use_guardian_email_checkbox').form).get('constituent[communication_preference]')
+      JS
+      take_evidence_screenshot('dependent-delivery-uses-guardian', full: true, html: true)
+
+      uncheck 'use_guardian_email_checkbox'
+      assert_checked_field 'dependent_constituent_communication_preference_letter', disabled: false
+      assert_selector '#dependent_document_delivery_feedback', text: address
     end
 
     private

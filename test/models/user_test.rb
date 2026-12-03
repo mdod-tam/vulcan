@@ -96,7 +96,9 @@ class UserTest < ActiveSupport::TestCase
 
   test 'should save constituent with unique email' do
     constituent = build(:constituent, email: "another.constituent.#{SecureRandom.hex(4)}@example.com")
+    assert_predicate constituent, :deliver_via_email?
     assert constituent.save, "Did not save constituent with unique email: #{constituent.errors.full_messages.join(', ')}"
+    assert_equal 'email', constituent.reload.communication_preference
   end
 
   test 'should not save constituent with duplicate phone number' do

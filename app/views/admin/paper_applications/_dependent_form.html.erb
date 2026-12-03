@@ -400,7 +400,9 @@
         <p class="text-sm text-info-700 mb-3 px-2">
           Review where notices for this application will go.
         </p>
-        <div class="flex flex-wrap gap-6" data-contact-feedback-target="paperDeliveryChoices">
+        <%= tag.fieldset class: class_names('flex flex-wrap gap-6', hidden: use_guardian_email_default),
+                         disabled: use_guardian_email_default, aria: { label: 'Dependent delivery method' },
+                         data: { contact_feedback_target: 'paperDeliveryChoices' } do %>
           <div class="flex items-start">
             <%= d.radio_button :communication_preference, "email", 
                 id: "dependent_constituent_communication_preference_email", 
@@ -421,8 +423,8 @@
               <span class="block text-xs text-gray-500">Physical copy to your address</span>
             </label>
           </div>
-        </div>
-        <div id="dependent_document_delivery_feedback" data-contact-feedback-target="deliveryFeedback" class="hidden" aria-live="polite"></div>
+        <% end %>
+        <div id="dependent_document_delivery_feedback" data-contact-feedback-target="deliveryFeedback" class="hidden" role="status" aria-atomic="true"></div>
       </fieldset>
     </div>
 

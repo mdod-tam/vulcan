@@ -92,16 +92,28 @@ module Applications
       IssuedRequest.new(secure_request_form: issued.secure_request_form, raw_token: issued.raw_token, notification_id: notification.id)
     end
 
+    def self.preparing_email_switch_for(paper, forms:)
+      batch_id = email_switch_batch_id(paper)
+      return forms.find { |form| form.status_preparing_email? && form.request_batch_id == batch_id } if forms.loaded?
+
+      forms.status_preparing_email.find_by(request_batch_id: batch_id)
+    end
+
+    def self.email_switch_batch_id(paper)
+      "proof-email-switch-#{paper.id}"
+    end
+
     def prepared_email_switch
-      form = @context.application.secure_request_forms.status_preparing_email.find_by(request_batch_id: email_switch_batch_id)
+      form = self.class.preparing_email_switch_for(@context.resend_of, forms: @context.application.secure_request_forms.lock)
       return unless form
 
       IssuedRequest.new(secure_request_form: form, raw_token: nil, notification_id: nil)
     end
 
-    def prepare_email_switch!(candidate:)
+    def prepare_email_switch!(candidate:, expired_stage: nil)
+      expired_stage&.revoke!(actor: @context.actor, reason: :email_switch_expired)
       attributes = request_attributes(candidate).merge(
-        status: :preparing_email, request_batch_id: email_switch_batch_id, expires_at: SecureFormPolicy.expires_at,
+        status: :preparing_email, request_batch_id: self.class.email_switch_batch_id(@context.resend_of), expires_at: SecureFormPolicy.expires_at,
         sent_at: Time.current, requested_by: @context.actor
       )
       issued = SecureRequestForm.create_with_public_token!(attributes)
@@ -126,10 +138,6 @@ module Applications
     end
 
     private
-
-    def email_switch_batch_id
-      "proof-email-switch-#{@context.resend_of.id}"
-    end
 
     def track_request!(form, notification_type, tracking_metadata)
       notification = NotificationService.create_and_deliver!(

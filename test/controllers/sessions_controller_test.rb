@@ -122,11 +122,18 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
       User.expects(:find_by_login_identifier).never
       assert_difference -> { events.count }, 1 do
         assert_no_difference ['Session.count', -> { user.reload.failed_attempts.to_i }] do
-          3.times do
-            post sign_in_path, params: { email: user.email, password: 'password1234', locale: 'es' }
+          message = I18n.t('controllers.sessions.rate_limited', locale: :es)
+          [user.email, 'unknown@example.test'].each do |email|
+            post sign_in_path, params: { email: email, password: 'password1234', locale: 'es' }
             assert_redirected_to sign_in_path(locale: 'es')
-            assert_equal I18n.t('controllers.sessions.invalid_credentials', locale: :es), flash[:alert]
+            assert_equal message, flash[:alert]
           end
+          post sign_in_path, params: { email: user.email, password: 'password1234', locale: 'es' },
+                             headers: { 'Accept' => Mime[:turbo_stream].to_s }
+          assert_response :success
+          assert_select '#signin-error-summary li', text: message
+          assert_select '#signin-error-summary li a', count: 0
+          assert_select '#contact-input[aria-invalid="false"]'
         end
       end
 
@@ -220,6 +227,7 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
         assert_difference -> { events.count }, 1 do
           browser.post sign_in_path, params: { email: user.email, password: 'password1234' }
           browser.assert_redirected_to sign_in_path
+          assert_equal I18n.t('controllers.sessions.rate_limited'), browser.flash[:alert]
         end
         travel 1.hour
       end

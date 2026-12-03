@@ -41,7 +41,8 @@ es:
       label: "Tiempo restante de la sesión"
       keep_working: "Seguir trabajando"
       messages:
-        expired: "Su sesión ha expirado. Mantenga esta página abierta y copie el trabajo pendiente antes de volver a iniciar sesión."
+        expired: "Su sesión ha expirado. Vuelva a iniciar sesión."
+        expired_with_unsaved_text: "Su sesión ha expirado. Copie el texto sin guardar antes de volver a iniciar sesión."
         absolute: "Su sesión está por expirar. Guarde su trabajo antes de volver a iniciar sesión."
         refresh_failed: "No pudimos renovar su sesión. Revise su conexión y seleccione Seguir trabajando."
         idle_one: "Su sesión vence en %{minutes} minuto. Seleccione Seguir trabajando para mantener la sesión iniciada."
@@ -1138,6 +1139,7 @@ es:
   controllers:
     sessions:
       invalid_credentials: "Correo electrónico, número de teléfono o contraseña inválidos"
+      rate_limited: "Demasiados intentos de inicio de sesión desde esta conexión. Espere e inténtelo de nuevo."
     application:
       check_password_change_required:
         password_security_change: "Por razones de seguridad, debe cambiar su contraseña antes de continuar."

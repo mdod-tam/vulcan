@@ -117,8 +117,8 @@
   <% if defined?(pagy) && pagy.pages > 1 %>
     <div class="bg-white px-4 py-3 flex items-center justify-between border-t border-gray-200 sm:px-6">
       <div class="flex-1 flex justify-between sm:hidden">
-        <% if pagy.prev %>
-          <%= link_to 'Previous', admin_users_path(request.params.merge(page: pagy.prev)), 
+        <% if pagy.previous %>
+          <%= link_to 'Previous', admin_users_path(request.params.merge(page: pagy.previous)),
               class: "btn btn-outline",
               data: { turbo_frame: "users_list" } %>
         <% end %>
@@ -142,8 +142,8 @@
         </div>
         <div>
           <nav class="relative z-0 inline-flex rounded-md shadow-elevation-1 -space-x-px" aria-label="Pagination">
-            <% if pagy.prev %>
-              <%= link_to admin_users_path(request.params.merge(page: pagy.prev)), 
+            <% if pagy.previous %>
+              <%= link_to admin_users_path(request.params.merge(page: pagy.previous)),
                   class: "relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50",
                   data: { turbo_frame: "users_list" } do %>
                 <span class="sr-only">Previous</span>
@@ -153,18 +153,19 @@
               <% end %>
             <% end %>
             
-            <% pagy.series.each do |item| %>
+            <% pagination_series(pagy).each do |item| %>
               <% if item == :gap %>
                 <span class="relative inline-flex items-center px-4 py-2 border border-gray-300 bg-white text-sm font-medium text-gray-700">...</span>
+              <% elsif item.is_a?(String) %>
+                <span class="relative inline-flex items-center px-4 py-2 border border-gray-300 bg-primary-50 text-sm font-medium text-primary-600"
+                      aria-current="page"><%= item %></span>
               <% elsif item.is_a?(Integer) %>
-                <% if item == pagy.page %>
-                  <span class="relative inline-flex items-center px-4 py-2 border border-gray-300 bg-primary-50 text-sm font-medium text-primary-600"
-                        aria-current="page"><%= item %></span>
-                <% else %>
-                  <%= link_to item, admin_users_path(request.params.merge(page: item)), 
-                      class: "relative inline-flex items-center px-4 py-2 border border-gray-300 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50",
-                      data: { turbo_frame: "users_list" } %>
-                <% end %>
+                <%= link_to(
+                      item,
+                      admin_users_path(request.params.merge(page: item)),
+                      class: 'relative inline-flex items-center px-4 py-2 border border-gray-300 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50',
+                      data: { turbo_frame: 'users_list' }
+                    ) %>
               <% end %>
             <% end %>
             

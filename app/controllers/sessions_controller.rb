@@ -20,7 +20,8 @@ class SessionsController < ApplicationController
   end
 
   def create
-    return reject_sign_in if sign_in_rate_limited?
+    limit_message = sign_in_rate_limit_message
+    return reject_sign_in(limit_message, field: :base) if limit_message
 
     user = User.find_by_login_identifier(login_contact_param)
 
@@ -69,9 +70,11 @@ class SessionsController < ApplicationController
     params[:contact].presence || params[:email].presence
   end
 
-  def sign_in_rate_limited?
+  def sign_in_rate_limit_message
     AuthRateLimit.check!(action: :sign_in_attempt, scope: :ip, request: request)
-    false
+    nil
+  rescue AuthRateLimit::UnavailableError
+    invalid_credentials_message
   rescue AuthRateLimit::ExceededError => e
     if e.first_excess?
       PublicAuditActor.log_audit(
@@ -79,12 +82,12 @@ class SessionsController < ApplicationController
         metadata: public_auth_rate_limit_metadata(submitted_contact: login_contact_param)
       )
     end
-    true
+    t('controllers.sessions.rate_limited')
   end
 
-  def reject_sign_in
-    @errors = { contact: invalid_credentials_message }
-    render_form_errors
+  def reject_sign_in(message = invalid_credentials_message, field: :contact)
+    @errors = { field => message }
+    render_form_errors(message)
   end
 
   def public_auth_rate_limit_metadata(submitted_contact:)
@@ -96,13 +99,13 @@ class SessionsController < ApplicationController
     metadata
   end
 
-  def render_form_errors
+  def render_form_errors(message)
     respond_to do |format|
       format.turbo_stream do
         render turbo_stream: turbo_stream.replace('sign_in_form', partial: 'sessions/form')
       end
       format.html do
-        redirect_to sign_in_path(locale: public_request_locale_param), alert: invalid_credentials_message
+        redirect_to sign_in_path(locale: public_request_locale_param), alert: message
       end
     end
   end

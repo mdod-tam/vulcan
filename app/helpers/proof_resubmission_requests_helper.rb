@@ -61,17 +61,28 @@ module ProofResubmissionRequestsHelper
     ).resolve.first
     return unless candidate&.success? && candidate.delivery_participants_eligible?
 
-    confirmation = Applications::RequestProofResubmission.email_switch_confirmation(form, candidate)
+    stage = Applications::SecureRequestIssuance.preparing_email_switch_for(form, forms: application.secure_request_forms)
+    expired_stage = stage if stage&.expired?
+    confirmation = Applications::RequestProofResubmission.email_switch_confirmation(form, candidate, expired_stage: expired_stage)
     owner = secure_request_delivery_owner_label(candidate.email_owner, delivery_source: candidate.delivery_source)
-    prompt = "Send this proof request to #{candidate.email} for #{owner}?"
-    prompt += ' The letter was put in outgoing mail. Sending email may give the recipient a second notice.' if letter&.mail_handoff_at?
-    if letter&.released_at? && !letter.mail_handoff_at?
-      prompt += ' The PDF was released for download. Check whether it was mailed, and discard any unused copies after the switch.'
-    end
+    prompt = [
+      "Send this proof request to #{candidate.email} for #{owner}?",
+      (Applications::RequestProofResubmission::EMAIL_SWITCH_EXPIRED_WARNING if expired_stage),
+      proof_email_switch_letter_warning(letter)
+    ].compact.join(' ')
 
-    button_to 'Switch to email', switch_to_email_admin_application_secure_request_form_path(application, form),
+    action = expired_stage ? 'Send a new email' : 'Switch to email'
+    button_to action, switch_to_email_admin_application_secure_request_form_path(application, form),
               params: { confirmation: confirmation }, class: 'btn btn-secondary btn-sm',
               form: { class: 'inline', data: { turbo_confirm: prompt, turbo_frame: '_top' } },
-              aria: { label: secure_link_row_action_label('Switch to email', form, recipient: secure_request_issued_recipient_label(form)) }
+              aria: { label: secure_link_row_action_label(action, form, recipient: secure_request_issued_recipient_label(form)) }
+  end
+
+  private
+
+  def proof_email_switch_letter_warning(letter)
+    return 'The letter was put in outgoing mail. Sending email may give the recipient a second notice.' if letter&.mail_handoff_at?
+
+    'The PDF was released for download. Check whether it was mailed, and discard any unused copies after the switch.' if letter&.released_at?
   end
 end

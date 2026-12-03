@@ -18,7 +18,8 @@ en:
       label: "Sign-in time remaining"
       keep_working: "Keep working"
       messages:
-        expired: "Your session expired. Keep this page open and copy any unfinished work before signing in again."
+        expired: "Your session expired. Sign in again."
+        expired_with_unsaved_text: "Your session expired. Copy any unsaved text before signing in again."
         absolute: "Your sign-in expires soon. Save your work before signing in again."
         refresh_failed: "We couldn't refresh your session. Check your connection, then choose Keep working."
         idle_one: "Your session expires in %{minutes} minute. Choose Keep working to stay signed in."
@@ -1100,6 +1101,7 @@ en:
   controllers:
     sessions:
       invalid_credentials: "Invalid email, phone number, or password"
+      rate_limited: "Too many sign-in attempts from this connection. Wait and try again."
     application:
       check_password_change_required:
         password_security_change: "For security reasons, you must change your password before continuing."

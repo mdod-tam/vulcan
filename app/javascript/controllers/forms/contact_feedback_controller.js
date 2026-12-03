@@ -450,8 +450,11 @@ export default class ContactFeedbackController extends Controller {
     if (this.paperDeliveryValue === 'dependent') {
       const form = this.element.closest('form')
       const guardian = form?.querySelector('[data-paper-guardian-delivery]')?.dataset
-      const useGuardianEmail = this.element.querySelector('#use_guardian_email_checkbox')?.checked
-      if (this.hasPaperDeliveryChoicesTarget) setVisible(this.paperDeliveryChoicesTarget, !useGuardianEmail)
+      const useGuardianEmail = this.element.querySelector('#use_guardian_email_checkbox')?.checked ?? false
+      if (this.hasPaperDeliveryChoicesTarget) {
+        this.paperDeliveryChoicesTarget.disabled = useGuardianEmail
+        setVisible(this.paperDeliveryChoicesTarget, !useGuardianEmail)
+      }
       if (!guardian || guardian.paperGuardianDelivery !== form.elements.namedItem('guardian_id')?.value) return null
 
       email = useGuardianEmail ? guardian.email : ownEmail

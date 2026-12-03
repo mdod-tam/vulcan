@@ -23,7 +23,8 @@ The roles are assignments to make. When a review happens, record what was done a
 
 ## Current automation
 
-- [CI](../../.github/workflows/ci.yml) runs Brakeman. Review the findings and rescan to confirm fixes.
+- Release approval requires a passing `security_scan` CI job for the release commit. The job runs Brakeman and blocks on Ruby or JavaScript dependency advisories across the full dependency trees.
+- Download the `dependency-evidence` CI artifact for the Ruby report, the full JavaScript report, the JavaScript production and asset-build dependency report, and the CycloneDX SBOM generated from the application lockfiles. The artifact is published when a scan fails so reviewers can triage the findings. [CI workflow](../../.github/workflows/ci.yml)
 - [Dependabot](../../.github/dependabot.yml) checks Bundler and GitHub Actions for updates every day.
 
 Open hardening work is in the [project TODOs](../future_work/mat_vulcan_todos.md).

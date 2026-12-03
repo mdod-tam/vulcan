@@ -123,10 +123,10 @@ module Admin
       get admin_users_path, params: { page: 'abc' }
       assert_response :success
 
-      not_about_the_page = Pagy::VariableError.new(Pagy.new(count: 1), :count, 'to be an Integer >= 0', -1)
+      not_about_the_page = Pagy::OptionError.new(nil, :count, 'to be an Integer >= 0', -1)
       Admin::UsersController.any_instance.stubs(:pagy).raises(not_about_the_page)
 
-      assert_raises(Pagy::VariableError) { get admin_users_path }
+      assert_raises(Pagy::OptionError) { get admin_users_path }
     end
 
     test 'index and show do not surface reset password buttons' do

@@ -9,7 +9,11 @@
       <h2 id="signin-error-heading" class="sr-only"><%= t("sessions.form.error_heading") %></h2>
       <ul class="list-disc list-inside">
         <% @errors.each do |field, msg| %>
+          <% if field == :base %>
+            <li><%= msg %></li>
+          <% else %>
             <li><a href="#<%= field %>-input" class="underline" data-action="click->error-summary#focus"><%= msg %></a></li>
+          <% end %>
         <% end %>
       </ul>
     </div>
