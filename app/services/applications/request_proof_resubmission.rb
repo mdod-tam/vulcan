@@ -12,6 +12,12 @@ module Applications
       income: :income_proof_resubmission
     }.freeze
 
+    EMAIL_SWITCH_NOT_CONFIRMED = 'Email acceptance could not be confirmed. The paper request stays open.'
+    EMAIL_SWITCH_COMMIT_UNCONFIRMED = 'Email was accepted, but the switch could not be confirmed. Review the request before trying again.'
+    EMAIL_SWITCH_EXPIRED_WARNING = 'The earlier email may have arrived. Its link expired.'
+
+    class StaleEmailSwitch < StandardError; end
+
     attr_reader :application, :actor, :proof_type, :recipient_ids, :channel_overrides, :resend_of, :public_recovery
 
     # rubocop:disable-next Metrics/ParameterLists
@@ -56,7 +62,114 @@ module Applications
       end
     end
 
+    def self.email_switch_confirmation(form, candidate, expired_stage: nil)
+      form.signed_id(purpose: email_switch_purpose(form, candidate, expired_stage), expires_in: 30.minutes)
+    end
+
+    def self.current_email_switch_confirmation?(confirmation, form, candidate, expired_stage:)
+      SecureRequestForm.find_signed(confirmation, purpose: email_switch_purpose(form, candidate, expired_stage))&.id == form.id
+    end
+
+    def self.email_switch_purpose(form, candidate, expired_stage)
+      letter = form.print_queue_items.max_by(&:id)
+      details = [
+        'proof_email_switch', form.id, candidate.email_owner.id, candidate.delivery_source,
+        EmailDeliveryAttempt.recipient_key(candidate.email), letter&.id, letter&.released_at,
+        letter&.printed_at, letter&.mail_handoff_at, letter&.mail_discarded_at, letter&.canceled_at
+      ]
+      details << expired_stage.id if expired_stage
+      details.join(':')
+    end
+    private_class_method :email_switch_purpose
+
+    def switch_to_email(confirmation:)
+      accepted = false
+      delivery = nil
+      result = with_recipient_issuance_errors do
+        delivery = prepare_email_switch(confirmation)
+        return delivery_denial_result([]) unless delivery
+
+        submission = submit_prepared_email(delivery)
+        return failure('Email could not be sent. The paper request stays open.') if submission == :rejected
+        return failure(EMAIL_SWITCH_NOT_CONFIRMED) unless submission == :accepted
+
+        accepted = true
+        with_email_switch_candidate do |candidate|
+          issuance.activate_email_switch!(delivery.secure_request_form, candidate: candidate, tracking_metadata: proof_tracking_metadata)
+        end
+        success('Email accepted for delivery. Paper request closed.')
+      end
+      return result unless accepted && result.failure?
+
+      failure(EMAIL_SWITCH_COMMIT_UNCONFIRMED)
+    rescue StaleEmailSwitch => e
+      failure(e.message)
+    rescue ActiveRecord::ActiveRecordError => e
+      report_delivery_failure(e, [delivery].compact, include_backtrace: true)
+      failure(accepted ? EMAIL_SWITCH_COMMIT_UNCONFIRMED : EMAIL_SWITCH_NOT_CONFIRMED)
+    end
+
     private
+
+    def prepare_email_switch(confirmation)
+      with_email_switch_candidate do |candidate|
+        issued = issuance.prepared_email_switch
+        stage = issued&.secure_request_form
+        expired_stage = stage if stage&.expired?
+        verify_email_switch_confirmation!(confirmation, candidate, expired_stage: expired_stage)
+        next build_delivery(issued, candidate) if issued && !expired_stage
+
+        if delivery_denied_for?(candidate)
+          denied_candidates << candidate
+          next
+        end
+
+        build_delivery(issuance.prepare_email_switch!(candidate: candidate, expired_stage: expired_stage), candidate)
+      end
+    end
+
+    def verify_email_switch_confirmation!(confirmation, candidate, expired_stage:)
+      return if self.class.current_email_switch_confirmation?(confirmation, resend_of, candidate, expired_stage: expired_stage)
+
+      message = if expired_stage
+                  "#{EMAIL_SWITCH_EXPIRED_WARNING} Review the destination and choose Send a new email."
+                else
+                  'Review the current email destination and letter status before switching.'
+                end
+      raise StaleEmailSwitch, message
+    end
+
+    def with_email_switch_candidate
+      validate = lambda do
+        raise SecureRequestIssuance::Refused, :request_conflict unless resend_of&.recipient_channel_letter? && requestable_proof_state?
+      end
+      with_delivery_candidates(validate, resend_channel: :email) { |candidates| yield candidates.sole }
+    end
+
+    def submit_prepared_email(delivery)
+      # A repeat may finish a submitted request, but the original token exists only in the sending request.
+      return email_switch_acceptance_recorded?(delivery) ? :accepted : :unconfirmed if delivery.raw_token.nil?
+
+      mail = deliver_email(delivery)
+      return :accepted if mail&.perform_deliveries && (!mail.delivery_method.is_a?(Mail::Postmark) || mail['X-PM-Message-Id'].present?)
+
+      raise EmailDelivery::NotAccepted
+    rescue StandardError => e
+      report_delivery_failure(e, [delivery], include_backtrace: true)
+      return :accepted if email_switch_acceptance_recorded?(delivery)
+
+      attempts = delivery.secure_request_form.email_delivery_attempts.to_a
+      return :unconfirmed unless attempts.all?(&:retryable?)
+
+      delivery.secure_request_form.revoke!(actor: actor, reason: :delivery_failure)
+      :rejected
+    end
+
+    def email_switch_acceptance_recorded?(delivery)
+      form = delivery.secure_request_form
+      attempts = form.email_delivery_attempts.where(recipient_key: EmailDeliveryAttempt.recipient_key(form.recipient_email))
+      attempts.where.not(provider_message_id: nil).or(attempts.where.not(accepted_at: nil)).exists?
+    end
 
     def notify_admins_of_income_request(form)
       return unless proof_type == :income && application.status_approved?
@@ -106,16 +219,20 @@ module Applications
     def create_delivery(candidate, request_batch_id)
       issued = issuance.replace_request!(
         candidate: candidate, request_batch_id: request_batch_id, notification_type: 'proof_resubmission_requested',
-        tracking_metadata: {
-          proof_type: proof_type.to_s,
-          proof_review_id: proof_request_rejected? ? latest_rejection_review&.id : nil,
-          proof_request_display_mode: proof_request_display_mode,
-          rejection_reason: proof_request_rejection_reason,
-          rejection_reason_code: proof_request_rejection_reason_code
-        }.compact
+        tracking_metadata: proof_tracking_metadata
       )
       notify_admins_of_income_request(issued.secure_request_form)
       build_delivery(issued, candidate)
+    end
+
+    def proof_tracking_metadata
+      {
+        proof_type: proof_type.to_s,
+        proof_review_id: proof_request_rejected? ? latest_rejection_review&.id : nil,
+        proof_request_display_mode: proof_request_display_mode,
+        rejection_reason: proof_request_rejection_reason,
+        rejection_reason_code: proof_request_rejection_reason_code
+      }.compact
     end
 
     def build_delivery(issued, candidate)
@@ -151,12 +268,14 @@ module Applications
 
     def deliver_email(delivery)
       # deliver_now keeps the raw bearer URL out of Active Job arguments.
+      context = delivery_context_for(delivery)
+      context['secure_request_form_id'] = delivery.secure_request_form.id if delivery.secure_request_form.status_preparing_email?
       EmailDelivery.deliver_now!(
         proof_request_mail(
           delivery,
           secure_upload_url: secure_url_for(delivery.raw_token)
         ),
-        context: delivery_context_for(delivery)
+        context: context
       )
     end
 

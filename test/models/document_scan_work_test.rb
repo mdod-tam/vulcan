@@ -9,14 +9,14 @@ class DocumentScanWorkTest < ActiveSupport::TestCase
 
   test 'only a matching clean result releases the immutable snapshot and duplicate work is inert' do
     scan = new_scan
-    work = scan.claim_work!
+    work = scan.claim_work!(generation: scan.work_generation)
 
     assert work
-    assert_nil DocumentScan.find(scan.id).claim_work!
+    assert_nil DocumentScan.find(scan.id).claim_work!(generation: scan.work_generation)
     assert scan.complete_work!(token: work.token, result: result_for(scan))
     assert scan.reload.clean?
     assert DocumentScan.cleared?(scan.blob)
-    assert_nil scan.claim_work!
+    assert_nil scan.claim_work!(generation: scan.work_generation)
     assert_not scan.complete_work!(token: work.token, result: result_for(scan, status: 'found'))
     assert scan.reload.clean?
   end
@@ -25,14 +25,14 @@ class DocumentScanWorkTest < ActiveSupport::TestCase
     freeze_time do
       %w[found warning failed unexpected].each do |status|
         scan = new_scan
-        work = scan.claim_work!
+        work = scan.claim_work!(generation: scan.work_generation)
         scan.complete_work!(token: work.token, result: result_for(scan, status: status))
         assert_not scan.reload.clean?
         assert_not DocumentScan.cleared?(scan.blob)
         travel DocumentScanProviderBudget::INTERVAL
       end
       scan = new_scan
-      work = scan.claim_work!
+      work = scan.claim_work!(generation: scan.work_generation)
       scan.complete_work!(token: work.token, result: result_for(scan, sha256: 'b' * 64))
       assert scan.reload.failed?
       assert_equal 'scan_content_mismatch', scan.last_error_code
@@ -44,16 +44,16 @@ class DocumentScanWorkTest < ActiveSupport::TestCase
     freeze_time do
       DocumentScanProviderBudget.expects(:try_reserve!).never
       scan = new_scan
-      work = scan.claim_work!
+      work = scan.claim_work!(generation: scan.work_generation)
       scan.complete_work!(token: work.token, result: result_for(scan, status: 'pending'))
       assert scan.reload.pending?
       assert_equal 30.seconds.from_now, scan.next_attempt_at
 
       competing = new_scan
-      assert_equal :submit, competing.claim_work!.action
-      assert_nil scan.claim_work!
+      assert_equal :submit, competing.claim_work!(generation: competing.work_generation).action
+      assert_nil scan.claim_work!(generation: scan.work_generation)
       travel 30.seconds
-      poll = scan.claim_work!
+      poll = scan.claim_work!(generation: scan.work_generation)
       assert_equal :poll, poll.action
       assert_equal '0e25dd32-2f60-4cec-b449-1eca2fd48f00', poll.provider_scan_id
       scan.complete_work!(token: poll.token, result: result_for(scan))
@@ -67,7 +67,7 @@ class DocumentScanWorkTest < ActiveSupport::TestCase
       travel 2.hours
       scan.expire_unresolved!
       assert scan.reload.pending?
-      work = scan.claim_work!
+      work = scan.claim_work!(generation: scan.work_generation)
       assert work
       assert scan.begin_provider_work!(token: work.token)
       assert_equal Time.current, scan.reload.submitted_at
@@ -82,10 +82,10 @@ class DocumentScanWorkTest < ActiveSupport::TestCase
   test 'an expired worker lease cannot complete a later worker attempt' do
     freeze_time do
       scan = new_scan
-      first = scan.claim_work!
+      first = scan.claim_work!(generation: scan.work_generation)
       travel 5.minutes
       assert_includes DocumentScan.due_for_work, scan
-      second = scan.claim_work!
+      second = scan.claim_work!(generation: scan.work_generation)
       assert_not_equal first.token, second.token
       assert_not scan.complete_work!(token: first.token, result: result_for(scan))
       assert scan.reload.pending?
@@ -97,7 +97,7 @@ class DocumentScanWorkTest < ActiveSupport::TestCase
   test 'unready snapshots wait for storage and abandoned uploads fail closed' do
     freeze_time do
       scan = new_scan(next_attempt_at: nil)
-      assert_nil scan.claim_work!
+      assert_nil scan.claim_work!(generation: scan.work_generation)
       assert_equal 0, scan.reload.attempts
       assert_not_includes DocumentScan.due_for_work, scan
       travel 1.hour
@@ -115,10 +115,10 @@ class DocumentScanWorkTest < ActiveSupport::TestCase
     assert queued.failed?
     assert_equal 'scan_canceled', queued.last_error_code
     assert_not_includes DocumentScan.due_for_work, queued
-    assert_nil queued.claim_work!
+    assert_nil queued.claim_work!(generation: queued.work_generation)
 
     claimed = new_scan
-    work = claimed.claim_work!
+    work = claimed.claim_work!(generation: claimed.work_generation)
     DocumentScan.find(claimed.id).dismiss!
     assert_not claimed.begin_provider_work!(token: work.token)
     assert_not claimed.complete_work!(token: work.token, result: result_for(claimed))
@@ -132,14 +132,14 @@ class DocumentScanWorkTest < ActiveSupport::TestCase
 
   test 'dismissal after a provider attempt keeps its cost history and rejects a late verdict' do
     scan = new_scan
-    work = scan.claim_work!
+    work = scan.claim_work!(generation: scan.work_generation)
     assert scan.begin_provider_work!(token: work.token)
     started_at = scan.reload.submitted_at
     assert started_at
     DocumentScan.find(scan.id).dismiss!
     assert_not scan.complete_work!(token: work.token, result: result_for(scan))
     assert_not scan.begin_provider_work!(token: work.token)
-    assert_nil scan.claim_work!
+    assert_nil scan.claim_work!(generation: scan.work_generation)
     assert_equal started_at, scan.reload.submitted_at
     assert_equal 1, scan.attempts
     assert_not DocumentScan.cleared?(scan.blob)
@@ -148,7 +148,7 @@ class DocumentScanWorkTest < ActiveSupport::TestCase
   test 'an expired lease cannot start a provider request or record its cancellation as a verdict' do
     freeze_time do
       scan = new_scan
-      work = scan.claim_work!
+      work = scan.claim_work!(generation: scan.work_generation)
       travel DocumentScan::Work::LEASE_DURATION
       assert_not scan.begin_provider_work!(token: work.token)
       assert_not scan.fail_work!(token: work.token, code: 'scan_canceled', retryable: false)
@@ -167,7 +167,7 @@ class DocumentScanWorkTest < ActiveSupport::TestCase
     assert scan.reload.clean?
     assert DocumentScan.cleared?(scan.blob)
     assert_equal scan.blob, UploadedDocument.resolve!(scan.blob.signed_id, record: application, name: :income_proof, scan_owner: @user)
-    assert_nil scan.claim_work!
+    assert_nil scan.claim_work!(generation: scan.work_generation)
   end
 
   test 'a receipt obtained before removal cannot accept the dismissed snapshot' do

@@ -53,6 +53,8 @@ module Admin
       assert_select "label[for='policies_#{recovery.id}_value']", text: 'Account recovery time window'
       assert_select "#policy_#{recovery.id}_unit", text: 'hours'
       assert_select "#policy_#{recovery.id}_description", text: /staff help recovering security-key access/
+      sign_in = policies.find { |policy| policy.key == 'sign_in_attempt_rate_limit_ip' }
+      assert_select "#policy_#{sign_in.id}_description", text: /including successful sign-ins.*before the password check/
       assert_select 'label', text: /Proof submission rate limit email/, count: 0
       current_values = policies.to_h { |policy| [policy.id, policy.reload.value] }
       assert_equal saved_values, current_values

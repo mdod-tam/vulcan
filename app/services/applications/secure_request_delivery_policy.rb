@@ -39,13 +39,13 @@ module Applications
       I18n.t("#{self.class::MESSAGE_SCOPE}.#{key}", **, locale: secure_form_locale_for(user))
     end
 
-    def with_delivery_candidates(validate)
+    def with_delivery_candidates(validate, resend_channel: nil)
       issuance.with_locked_context do |context|
         @application = context.application
         @actor = context.actor
         @resend_of = context.resend_of
         validate&.call
-        yield issuance.resolve_recipients!(recipient_ids: recipient_ids, channel_overrides: channel_overrides)
+        yield issuance.resolve_recipients!(recipient_ids: recipient_ids, channel_overrides: channel_overrides, resend_channel: resend_channel)
       end
     end
 
@@ -212,19 +212,12 @@ module Applications
     def delivery_channel(delivery) = delivery.secure_request_form.recipient_channel
     def after_delivery_not_sent(_delivery); end
 
-    def report_delivery_failure(error, deliveries)
-      context = delivery_failure_context(error, deliveries)
-      if Rails.respond_to?(:error)
-        Rails.error.report(reportable_delivery_error(error), handled: true, context: context)
-      else
-        Rails.logger.error("Secure request delivery failed: #{context.inspect}")
-      end
+    def report_delivery_failure(error, deliveries, include_backtrace: false)
+      reported = StandardError.new(error.class.name)
+      reported.set_backtrace(Rails.backtrace_cleaner.clean(error.backtrace || [])) if include_backtrace
+      Rails.error.report(reported, handled: true, context: delivery_failure_context(error, deliveries))
     rescue StandardError => e
       Rails.logger.error("Secure request error reporting failed: #{e.class}")
-    end
-
-    def reportable_delivery_error(error)
-      StandardError.new(error.class.name)
     end
 
     def revoke_failed_deliveries(deliveries, error)

@@ -13,6 +13,7 @@ class DocumentScanCancellationConcurrencyTest < ActiveSupport::TestCase
     blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new(bytes), filename: 'proof.pdf', content_type: 'application/pdf')
     scan = DocumentScan.create!(blob: blob, user: user, purpose: 'proof', slot: 'income_proof',
                                 sha256: Digest::SHA256.hexdigest(bytes), next_attempt_at: Time.current)
+    generation = scan.work_generation
     worker_pid = Queue.new
     claimed = Queue.new
     cancel_pid = backend_pid
@@ -21,7 +22,7 @@ class DocumentScanCancellationConcurrencyTest < ActiveSupport::TestCase
     scan.with_lock do
       worker = on_own_connection do
         worker_pid << backend_pid
-        claimed << DocumentScan.find(scan.id).claim_work!
+        claimed << DocumentScan.find(scan.id).claim_work!(generation: generation)
       end
       pid = wait_for_signal(worker_pid, thread: worker)
       wait_until_blocked_on_lock(pid, blocked_by: cancel_pid, thread: worker)

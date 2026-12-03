@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_22_233000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_01_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -995,13 +995,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_22_233000) do
     t.index ["expires_at"], name: "index_secure_request_forms_on_open_expiration", where: "((status = 0) AND (submitted_at IS NULL) AND (revoked_at IS NULL) AND (expiration_recorded_at IS NULL))"
     t.index ["public_token_digest"], name: "idx_secure_request_forms_on_public_token_digest", unique: true
     t.index ["recipient_id"], name: "index_secure_request_forms_on_recipient_id"
+    t.index ["request_batch_id"], name: "idx_secure_request_forms_one_pending_email_switch", unique: true, where: "(status = 3)"
     t.index ["requested_by_id"], name: "index_secure_request_forms_on_requested_by_id"
+    t.check_constraint "(status = ANY (ARRAY[0, 1, 2])) OR status = 3 AND (kind = ANY (ARRAY[1, 2, 3])) AND recipient_channel = 0", name: "secure_request_forms_status_check"
     t.check_constraint "kind <> 4 OR recipient_id IS NULL AND delivery_owner_id IS NULL AND delivery_source IS NULL AND recipient_role = 2 AND recipient_channel = 0 AND recipient_email IS NOT NULL", name: "secure_request_forms_certification_provider_check"
     t.check_constraint "kind = 4 OR recipient_id IS NOT NULL AND (recipient_role = ANY (ARRAY[0, 1]))", name: "secure_request_forms_user_recipient_check"
     t.check_constraint "kind = ANY (ARRAY[0, 1, 2, 3, 4])", name: "secure_request_forms_kind_check"
     t.check_constraint "recipient_channel = ANY (ARRAY[0, 1, 2])", name: "secure_request_forms_recipient_channel_check"
     t.check_constraint "recipient_role = ANY (ARRAY[0, 1, 2])", name: "secure_request_forms_recipient_role_check"
-    t.check_constraint "status = ANY (ARRAY[0, 1, 2])", name: "secure_request_forms_status_check"
   end
 
   create_table "sessions", force: :cascade do |t|
@@ -1016,6 +1017,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_22_233000) do
     t.string "session_token_digest", null: false
     t.datetime "reauthenticated_at"
     t.bigint "reauthenticated_security_version"
+    t.bigint "mfa_verified_security_version"
     t.index ["expires_at"], name: "index_sessions_on_expires_at"
     t.index ["session_token_digest"], name: "index_sessions_on_session_token_digest", unique: true
     t.index ["user_id"], name: "index_sessions_on_user_id"

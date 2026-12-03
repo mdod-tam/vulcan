@@ -27,13 +27,13 @@ module Admin
                      'Both are counted from the application date of an approved application.'
       },
       'sign_in_attempt_rate_limit_ip' => {
-        label: 'Failed sign-ins per IP address', unit: 'failed attempts per time window',
-        description: 'Limits wrong-password and unknown-account attempts from the same IP address. ' \
-                     'Successful sign-ins do not count. Uses the failed sign-in time window.'
+        label: 'Sign-in requests per IP address', unit: 'requests per time window',
+        description: 'Counts all sign-in requests from the same IP address, including successful sign-ins. ' \
+                     'Applies before the password check.'
       },
       'sign_in_attempt_rate_period' => {
-        label: 'Failed sign-in time window', unit: 'hours',
-        description: 'Each IP address gets this many hours from its first failed sign-in before its count resets.'
+        label: 'Sign-in request time window', unit: 'hours',
+        description: 'Each IP address gets this many hours from its first sign-in request before its count resets.'
       },
       'account_access_rate_limit_ip' => {
         label: 'Account access requests per IP address', unit: 'requests per time window',

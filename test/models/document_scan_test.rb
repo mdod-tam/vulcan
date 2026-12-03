@@ -55,7 +55,7 @@ class DocumentScanTest < ActiveSupport::TestCase
 
   test 'a queue failure preserves a pending snapshot for recovery' do
     upload = Rack::Test::UploadedFile.new(Rails.root.join('test/fixtures/files/income_proof.pdf'), 'application/pdf')
-    DocumentScanJob.stubs(:perform_later).raises(StandardError, 'queue unavailable')
+    DocumentScanJob.any_instance.stubs(:enqueue).raises(StandardError, 'queue unavailable')
     assert_difference 'DocumentScan.count' do
       assert_raises(StandardError) { DocumentScan.stage!(input: upload, user: @user, purpose: :proof, slot: 'income_proof') }
     end
@@ -65,8 +65,8 @@ class DocumentScanTest < ActiveSupport::TestCase
     assert_empty scan.blob.attachments
     assert_not DocumentScan.cleared?(scan.blob)
     assert_includes DocumentScan.due_for_work, scan
-    DocumentScanJob.unstub(:perform_later)
-    assert_enqueued_with(job: DocumentScanJob, args: [scan.id]) { RecoverDocumentScansJob.perform_now }
+    DocumentScanJob.any_instance.unstub(:enqueue)
+    assert_enqueued_with(job: DocumentScanJob, args: [scan.id, 0]) { RecoverDocumentScansJob.perform_now }
   end
 
   test 'an unrelated uniqueness failure cannot return another uploaders scan without a dedup key' do
@@ -109,7 +109,7 @@ class DocumentScanTest < ActiveSupport::TestCase
   test 'resume dispatches ready scans to their pending or unfinished continuation job' do
     file = Rack::Test::UploadedFile.new(file_fixture('income_proof.pdf'), 'application/pdf')
     pending = DocumentScan.stage!(input: file, user: @user, purpose: :proof, slot: 'income_proof')
-    assert_enqueued_with(job: DocumentScanJob, args: [pending.id]) { assert_same pending, pending.resume! }
+    assert_enqueued_with(job: DocumentScanJob, args: [pending.id, 0]) { assert_same pending, pending.resume! }
 
     certification = Rack::Test::UploadedFile.new(file_fixture('disability_certification_valid.pdf'), 'application/pdf')
     terminal = DocumentScan.stage!(input: certification, purpose: :certification, slot: 'disability_certification', continuation: 'docuseal')

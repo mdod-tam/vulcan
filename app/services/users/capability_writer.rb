@@ -83,6 +83,7 @@ module Users
       return verdict if verdict
 
       change.fetch(:apply).call
+      @target.advance_security_version! if @intent.kind == :grant && (@after - @before).any?
       @target.role_capabilities.reset
       record_audit
       finish(change.fetch(:status), change.fetch(:message))
@@ -136,6 +137,7 @@ module Users
       @target.role_capabilities.destroy_all
       converted = @target.becomes(klass)
       converted.type = klass.name
+      converted.security_version += 1
       # Column defaults, not nil: w9_status and w9_rejections_count are NOT NULL.
       if @from_role == 'Users::Vendor' && !converted.is_a?(Users::Vendor)
         Users::Vendor::VENDOR_ONLY_ATTRIBUTES.each { |attribute| converted[attribute] = User.column_defaults[attribute] }

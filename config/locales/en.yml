@@ -1212,6 +1212,7 @@ en:
   controllers:
     sessions:
       invalid_credentials: "Invalid email, phone number, or password"
+      rate_limited: "Too many sign-in attempts from this connection. Wait and try again."
     application:
       check_password_change_required:
         password_security_change: "For security reasons, you must change your password before continuing."

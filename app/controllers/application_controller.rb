@@ -42,10 +42,30 @@ class ApplicationController < ActionController::Base
   def enforce_required_mfa_enrollment
     return if Rails.env.test? && session[:skip_2fa]
     return unless mfa_required_for_current_user?
-    return if current_user.second_factor_enabled?
 
-    redirect_to setup_two_factor_authentication_path,
-                alert: 'Please set up two-factor authentication to continue.'
+    if current_user.second_factor_enabled?
+      require_mfa_reauthentication
+    else
+      redirect_to setup_two_factor_authentication_path,
+                  alert: 'Please set up two-factor authentication to continue.'
+    end
+  end
+
+  def require_mfa_reauthentication
+    return if current_session.mfa_verified?(user: current_user, token: presented_session_token)
+
+    destination = if (request.get? || request.head?) && !request.format.json?
+                    request.path
+                  else
+                    _dashboard_for(current_user)
+                  end
+    path = new_reauthentication_path(return_to: destination)
+    if request.format.json?
+      response.headers['Cache-Control'] = 'no-store'
+      render json: { error: 'mfa_required', redirect_url: path }, status: :forbidden
+    else
+      redirect_to path, status: :see_other
+    end
   end
 
   def mfa_required_for_current_user?
@@ -147,7 +167,8 @@ class ApplicationController < ActionController::Base
         user_agent: request.user_agent,
         ip_address: request.remote_ip,
         reauthenticated_at: Time.current,
-        reauthenticated_security_version: locked_user.security_version
+        reauthenticated_security_version: locked_user.security_version,
+        mfa_verified_security_version: two_factor_sign_in_token.present? ? locked_user.security_version : nil
       )
       unless session_record.save
         session_record = nil

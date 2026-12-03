@@ -38,7 +38,7 @@ class DocumentScan < ApplicationRecord
     raise SnapshotNotReady, 'Document upload has not finished' if pending? && next_attempt_at.nil? && lease_token.nil? && provider_scan_id.nil?
 
     if pending?
-      DocumentScanJob.perform_later(id)
+      DocumentScanJob.schedule(self)
     elsif continuation == 'docuseal' && continued_at.nil?
       DocumentSigning::AcceptScannedDocumentJob.perform_later(id)
     end

@@ -1260,6 +1260,7 @@ es:
   controllers:
     sessions:
       invalid_credentials: "Correo electrónico, número de teléfono o contraseña inválidos"
+      rate_limited: "Demasiados intentos de inicio de sesión desde esta conexión. Espere e inténtelo de nuevo."
     application:
       check_password_change_required:
         password_security_change: "Por razones de seguridad, debe cambiar su contraseña antes de continuar."

@@ -117,6 +117,9 @@ export default class extends Controller {
       })
       this._lockRadioGroups(false)
     }
+
+    this.element.dataset.onFileDeliveryPreference = mode === "on_file" ? this._onFileData.communication_preference || "" : ""
+    this.dispatch("contactModeChange")
   }
 
   verificationChanged(event) {
@@ -362,6 +365,8 @@ export default class extends Controller {
       el.classList.remove("bg-gray-100", "text-gray-500")
     })
     this._lockRadioGroups(false)
+    delete this.element.dataset.onFileDeliveryPreference
+    this.dispatch("contactModeChange")
   }
 
   _applyCurrentContactMode() {

@@ -5,7 +5,7 @@ module Applications
   class PaperApplicantIntake
     ADULT_CONTACT_FIELDS = %i[
       email phone phone_type physical_address_1 physical_address_2
-      city state zip_code communication_preference locale
+      city state zip_code locale
       preferred_means_of_communication referral_source
     ].freeze
     APPLICANT_DISABILITY_FIELDS = Users::Constituent::DISABILITY_FLAGS
@@ -194,6 +194,7 @@ module Applications
       return false unless identity_review_permits_creation?(@identity_review)
 
       applicant_data = contact_flags.apply_to(applicant_data)
+      applicant_data[:communication_preference] = adult_delivery_preference(applicant_data[:email])
 
       result = UserCreationService.new(
         applicant_data,
@@ -407,6 +408,7 @@ module Applications
 
       flagged = paper_contact_flags(:constituent).apply_to(constituent_attrs)
       updates = build_adult_contact_updates(flagged)
+      updates[:communication_preference] = adult_delivery_preference(updates[:email]) if updates.key?(:email)
       return true if updates.empty?
 
       changed_fields = contact_field_changes(user, updates)
@@ -420,6 +422,10 @@ module Applications
         add_error("Failed to update applicant information: #{user.errors.full_messages.join(', ')}")
         false
       end
+    end
+
+    def adult_delivery_preference(email)
+      User.real_email_address?(User.normalize_email(email)) ? 'email' : 'letter'
     end
 
     def contact_field_changes(user, updates)

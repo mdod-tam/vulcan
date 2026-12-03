@@ -142,6 +142,8 @@ Admission captures controls and a digest of recipient/address/locale and owner i
 
 `/admin/print_queue` separates awaiting release, released awaiting print confirmation, printed and canceled items. GET displays metadata only. Authenticated, CSRF-protected POST prepares the entire PDF/ZIP before atomically authorizing release; failed or partially ineligible batches release nothing. Every ZIP entry includes its item ID. Staff mark printed only after physical printing. Re-downloads obey current and original authorization without erasing prior release history. Print attachments cannot bypass release through public Active Storage blob/proxy/disk routes; ordinary uploads retain their contracts. Previously downloaded bytes or external signed URLs cannot be revoked by this switch.
 
+Each download accepts up to 50 distinct letters and 10 MiB of source PDFs. Split a larger selection into smaller batches. These limits also apply when downloading released letters again.
+
 ### Historical imports
 
 No importer exists in this repository (checked at the start of this work), so these controls govern the application's own sending paths and do not by themselves prove anything about an import. An importer added later must mark the records it creates as imported, suppress any email, request, or workflow step triggered only because a record was imported, keep that suppression when email is turned back on and when the import or a job is retried, and still let the person's later, unrelated email (a password reset, a new application) follow the normal controls. It must not use `Current.paper_context`, disabled callbacks, or raw status writes to do so.

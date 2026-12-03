@@ -1713,7 +1713,7 @@ module Admin
       assert_not user.force_password_change?
     end
 
-    test 'creates email-only self-applicant without phone' do
+    test 'uses the submitted email for self intake despite a stale letter preference' do
       unique_email = "email-only-#{SecureRandom.hex(4)}@example.com"
       ProofAttachmentService.stubs(:attach_proof).returns({ success: true })
       ApplicationNotificationsMailer.stubs(:account_created).returns(stub(deliver_later: true))
@@ -1731,7 +1731,7 @@ module Admin
             state: 'MD',
             zip_code: '21201',
             hearing_disability: '1',
-            communication_preference: 'email'
+            communication_preference: 'letter'
           },
           application: {
             household_size: 1,

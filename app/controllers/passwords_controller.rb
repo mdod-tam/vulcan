@@ -104,9 +104,10 @@ class PasswordsController < ApplicationController
 
   def require_password_change_authorization
     return if params[:token].present?
-    return if current_user.present?
+    return redirect_to_new_password(t('passwords.account_access_required')) unless current_user
+    return if Rails.env.test? && session[:skip_2fa]
 
-    redirect_to_new_password(t('passwords.account_access_required'))
+    require_mfa_reauthentication if mfa_required_for_current_user? && current_user.second_factor_enabled?
   end
 
   def redirect_to_new_password(alert)

@@ -28,7 +28,7 @@ module Admin
 
       assert_match(/staff help/, system_policy_details('account_recovery_rate_period')[:description])
       assert_match(/password-reset/, system_policy_details('account_access_rate_period')[:description])
-      assert_match(/Successful sign-ins do not count/, system_policy_details('sign_in_attempt_rate_limit_ip')[:description])
+      assert_match(/including successful sign-ins/, system_policy_details('sign_in_attempt_rate_limit_ip')[:description])
       assert_match(/Does not count code-entry attempts/, system_policy_details('sms_verification_rate_limit_contact')[:description])
     end
 
