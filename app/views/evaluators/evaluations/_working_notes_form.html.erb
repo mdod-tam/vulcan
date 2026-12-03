@@ -5,7 +5,7 @@
     <h2 id="working-notes-heading" class="text-lg font-semibold text-gray-900">
       <%= t("evaluators.evaluations.working_notes.#{evaluation.status_completed? ? 'completed_title' : 'title'}") %>
     </h2>
-    <%= badge(t('shared.notes.staff_only'), :neutral) %>
+    <%= badge(t('shared.notes.staff_only'), :neutral, id: 'working-notes-audience') %>
   </div>
   <p id="working-notes-help" class="form-hint">
     <%= t('evaluators.evaluations.working_notes.help') %>
@@ -28,7 +28,7 @@
               class: 'form-input mt-1',
               aria: action_form_field_aria(
                 :save_working_notes, :working_notes,
-                describedby: 'working-notes-help', form_errors: @evaluation_form_errors
+                describedby: 'working-notes-audience working-notes-help', form_errors: @evaluation_form_errors
               )
             ) %>
         <%= render 'shared/field_errors', action: :save_working_notes, attribute: :working_notes, form_errors: @evaluation_form_errors %>

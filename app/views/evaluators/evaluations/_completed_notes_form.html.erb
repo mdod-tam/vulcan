@@ -20,7 +20,7 @@
   <div class="px-4 py-4 sm:px-6 border-b border-gray-200">
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
       <h3 class="text-base font-semibold text-gray-900"><%= t('evaluators.evaluations.supplemental_notes.title') %></h3>
-      <%= badge(t('shared.notes.staff_only'), :neutral) %>
+      <%= badge(t('shared.notes.staff_only'), :neutral, id: 'supplemental-notes-audience') %>
     </div>
     <p id="supplemental-notes-help" class="form-hint">
       <%= t('evaluators.evaluations.supplemental_notes.help') %>
@@ -49,8 +49,10 @@
                         value: form_values.fetch(:post_completion_notes, evaluation.post_completion_notes),
                         rows: 5,
                         class: 'form-input mt-1',
-                        aria: action_form_field_aria(:supplemental_notes, :post_completion_notes,
-                                                     describedby: 'supplemental-notes-help', form_errors: @evaluation_form_errors) %>
+                        aria: action_form_field_aria(
+                          :supplemental_notes, :post_completion_notes,
+                          describedby: 'supplemental-notes-audience supplemental-notes-help', form_errors: @evaluation_form_errors
+                        ) %>
         <%= render 'shared/field_errors', action: :supplemental_notes, attribute: :post_completion_notes, form_errors: @evaluation_form_errors %>
       </div>
 
