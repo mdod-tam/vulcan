@@ -214,6 +214,18 @@ module ConstituentPortal
       assert_select 'html[lang=es]'
     end
 
+    test 'a Spanish new application URL keeps the active application alert and destination in Spanish' do
+      @user.update!(locale: 'en')
+      @application.update!(status: :in_progress)
+
+      get new_constituent_portal_application_path(locale: :es)
+
+      assert_redirected_to constituent_portal_application_path(@application, locale: :es)
+      assert_equal I18n.t('applications.portal_form.active_application', name: @user.full_name, locale: :es), flash[:alert]
+      follow_redirect!
+      assert_select 'html[lang=es]'
+    end
+
     test 'should create application as draft' do
       unique_user = create(:constituent, :with_disabilities,
                            email: "draft_test_#{Time.now.to_i}_#{rand(1000)}@example.com")
@@ -233,13 +245,17 @@ module ConstituentPortal
             phone: '2025551234',
             email: 'drsmith@example.com'
           },
-          save_draft: 'Save Application'
+          save_draft: 'Save Application',
+          locale: 'es'
         }
       end
 
       application = Application.last
 
-      assert_redirected_to constituent_portal_application_path(application)
+      assert_redirected_to constituent_portal_application_path(application, locale: :es)
+      assert_equal I18n.t('applications.portal_form.saved_as_draft', locale: :es), flash[:notice]
+      follow_redirect!
+      assert_select 'html[lang=es]'
       assert_equal 'draft', application.status
       assert_equal 'Dr. Smith', application.certifying_professional_name
       assert_equal '2025551234', application.certifying_professional_phone
@@ -275,6 +291,10 @@ module ConstituentPortal
 
       unique_user.reload
       assert_equal 'es', unique_user.locale
+      assert_redirected_to constituent_portal_application_path(unique_user.applications.sole, locale: :en)
+      assert_equal I18n.t('applications.portal_form.saved_as_draft', locale: :en), flash[:notice]
+      follow_redirect!
+      assert_select 'html[lang=en]'
     end
 
     test 'should preserve existing locale when no locale is submitted' do
@@ -1134,7 +1154,10 @@ module ConstituentPortal
         )
       end
 
-      patch constituent_portal_application_path(@application), params: {
+      @user.update!(locale: 'en')
+      patch constituent_portal_application_path(@application), headers: { 'Accept' => 'text/vnd.turbo-stream.html' }, params: {
+        locale: 'es',
+        constituent: { locale: 'en' },
         application: {
           household_size: 4,
           annual_income: 60_000,
@@ -1159,7 +1182,10 @@ module ConstituentPortal
         submit_application: 'Submit Application'
       }
 
-      assert_redirected_to constituent_portal_application_path(@application)
+      assert_redirected_to constituent_portal_application_path(@application, format: :html, locale: :es)
+      assert_equal I18n.t('applications.portal_form.submitted', locale: :es), flash[:notice]
+      follow_redirect!
+      assert_select 'html[lang=es]'
 
       @application.reload
       assert_equal 'in_progress', @application.status

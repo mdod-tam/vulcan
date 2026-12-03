@@ -34,7 +34,8 @@ module ConstituentPortal
 
       fill_in PROVIDER_NAME_ID, with: 'Dr. Temporary Provider'
       assert_selector 'input[name="submit_application"]:enabled'
-      page.driver.clear_network_traffic
+      network = page.driver.browser.network
+      network.clear(:traffic)
       # Simulate a missing name in the submitted snapshot while leaving browser constraints active.
       page.execute_script(<<~JS)
         document.addEventListener('turbo:before-fetch-request', event => {
@@ -42,13 +43,13 @@ module ConstituentPortal
         }, { once: true })
       JS
       assert_no_difference -> { Application.where(user: @constituent).where.not(status: :draft).count } do
-        find('input[name="submit_application"]').click
+        click_button 'Submit application'
         assert_selector "#error-summary[role='alert'] a[href='##{PROVIDER_NAME_ID}']",
                         text: "Enter the certifying professional's name."
         activate_link_with_keyboard("#error-summary a[href='##{PROVIDER_NAME_ID}']")
         assert_equal PROVIDER_NAME_ID, page.evaluate_script('document.activeElement.id')
       end
-      submission = page.driver.network_traffic.find do |exchange|
+      submission = network.traffic.find do |exchange|
         exchange.request&.method == 'POST' && URI(exchange.request.url).path == constituent_portal_applications_path
       end
       assert_not_nil submission, 'The enabled final-submit control must send the application POST'
@@ -62,7 +63,6 @@ module ConstituentPortal
       assert_checked_field 'Vision'
       assert_selector '#application_residency_proof_status', text: 'Ready: residency_proof.pdf'
       assert_selector '#application_income_proof_status', text: 'Ready: income_proof.pdf'
-      assert_selector '#application_residency_proof[aria-required="false"]:not([required])'
       within '#certifying-professional-fields' do
         assert_field 'Name', with: '', disabled: false
         assert_field 'Phone', with: '2025551234', disabled: false
@@ -70,6 +70,7 @@ module ConstituentPortal
       end
       take_screenshot('application-provider-refusal-preserved', full: true, html: true)
 
+      %i[residency_proof income_proof].each { |field| replace_retained_proof(field) }
       fill_in 'Household Size', with: '4'
       fill_in 'Annual Income', with: '55000'
       within '#certifying-professional-fields' do
@@ -89,11 +90,44 @@ module ConstituentPortal
         assert_field 'Name', with: 'Dr. Corrected Provider'
       end
 
-      find('[name="submit_application"]').click
+      click_button 'Submit application'
       assert_text 'Application submitted successfully!'
       application = @constituent.applications.sole
       assert application.status_in_progress?
+      assert_predicate application.residency_proof, :attached?
+      assert_predicate application.income_proof, :attached?
       assert_not application.id_proof.attached?
+    end
+
+    test 'alternate contact errors link to each field and a corrected draft stays in the viewer language' do
+      @constituent.update!(locale: 'en')
+      visit new_constituent_portal_application_path(locale: :es)
+      save_label = I18n.t('applications.portal_form.save_draft', locale: :es)
+      fill_in 'application_alternate_contact_phone', with: 'invalid phone'
+      fill_in 'application_alternate_contact_email', with: 'invalid email'
+
+      click_button save_label
+
+      assert_selector '#error-summary:focus'
+      take_screenshot('portal-alternate-contact-errors', full: true, html: true)
+      { phone: '2025550123', email: 'alternate@example.test' }.each do |field, correction|
+        id = "application_alternate_contact_#{field}"
+        link = "#error-summary a[href='##{id}']"
+        assert_selector link
+        activate_link_with_keyboard(link)
+        assert_selector "##{id}:focus"
+        fill_in id, with: correction
+      end
+
+      click_button save_label
+
+      assert_text I18n.t('applications.portal_form.saved_as_draft', locale: :es)
+      assert_selector 'html[lang="es"]', visible: :all
+      assert_equal 'es', URI.decode_www_form(URI(page.current_url).query.to_s).to_h.fetch('locale', nil)
+      assert_equal 'en', @constituent.reload.locale
+      draft = @constituent.applications.sole
+      assert_equal %w[2025550123 alternate@example.test], draft.values_at(:alternate_contact_phone, :alternate_contact_email)
+      take_screenshot('portal-draft-saved-in-viewer-locale', full: true, html: true)
     end
 
     test 'keyboard removal returns focus to the proof that can be replaced' do
@@ -109,6 +143,28 @@ module ConstituentPortal
     end
 
     private
+
+    def replace_retained_proof(field)
+      input = "#application_#{field}"
+      upload = find(input).ancestor('[data-controller="document-upload"]')
+      reference = 'input[data-document-upload-target="retained"]'
+      requirement = "[data-final-submit-gate-target='requirements'] a[href='#{input}']"
+      assert_selector "#{input}[aria-required='false']:not([required])"
+      retained_reference = upload.find(reference, visible: :all).value
+
+      upload.find_button('Remove document').send_keys(:enter)
+
+      assert_selector "#{input}[required][aria-required='true']:focus"
+      assert_selector "#{input}_status", text: "Removed: #{field}.pdf"
+      upload.assert_no_selector reference, visible: :all
+      assert_selector requirement
+      take_screenshot("portal-retained-#{field.to_s.tr('_', '-')}-removed", full: true, html: true)
+
+      attach_online_application_documents(field)
+      assert_selector "#{input}[aria-required='false']:not([required])"
+      assert_no_selector requirement
+      assert_not_equal retained_reference, upload.find(reference, visible: :all).value
+    end
 
     def activate_link_with_keyboard(selector)
       page.execute_script('document.querySelector(arguments[0]).focus()', selector)

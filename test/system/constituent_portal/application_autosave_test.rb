@@ -35,7 +35,7 @@ class ApplicationAutosaveTest < ApplicationSystemTestCase
     find('input[name="save_draft"]').click
 
     draft = @user.applications.sole
-    assert_current_path constituent_portal_application_path(draft, format: :html)
+    assert_current_path constituent_portal_application_path(draft, format: :html, locale: :en)
     draft.reload
     assert_equal ['draft', 4, 45_000], [draft.status, draft.household_size, draft.annual_income.to_i]
     assert_no_runtime_errors
@@ -169,7 +169,7 @@ class ApplicationAutosaveTest < ApplicationSystemTestCase
       capture_both_widths("application-autosave-refresh-#{locale}")
 
       find('input[name="save_draft"]').click
-      assert_current_path constituent_portal_application_path(draft, format: :html)
+      assert_current_path constituent_portal_application_path(draft, format: :html, locale:)
       assert_equal 7, draft.reload.household_size
       assert_no_runtime_errors
     end
@@ -198,7 +198,7 @@ class ApplicationAutosaveTest < ApplicationSystemTestCase
 
     fill_in 'application_alternate_contact_phone', with: '2025550123'
     find('input[name="save_draft"]').click
-    assert_current_path constituent_portal_application_path(draft, format: :html)
+    assert_current_path constituent_portal_application_path(draft, format: :html, locale: :en)
     assert_equal '31 Keyboard Retry Road', @user.reload.physical_address_1
     assert_equal '2025550123', draft.reload.alternate_contact_phone
     assert_no_runtime_errors
@@ -229,7 +229,7 @@ class ApplicationAutosaveTest < ApplicationSystemTestCase
     assert(wait_for { page.evaluate_script('Boolean(window.__releaseOlderAutosave)') })
     type_in_place 'Household Size', 7
     find('input[name="save_draft"]').click
-    assert_current_path constituent_portal_application_path(draft, format: :html)
+    assert_current_path constituent_portal_application_path(draft, format: :html, locale: :en)
     assert_equal 7, draft.reload.household_size
     release_older_save
     assert_equal 7, draft.reload.household_size
@@ -246,7 +246,7 @@ class ApplicationAutosaveTest < ApplicationSystemTestCase
     take_evidence_screenshot('application-save-with-invalid-ordering-and-upload', full: true, html: true)
     find('input[name="save_draft"]').click
 
-    assert_current_path constituent_portal_application_path(draft, format: :html)
+    assert_current_path constituent_portal_application_path(draft, format: :html, locale: :en)
     assert_equal 7, draft.reload.household_size
     assert draft.income_proof.attached?
     assert_equal 'income_proof.pdf', draft.income_proof.filename.to_s
@@ -288,7 +288,7 @@ class ApplicationAutosaveTest < ApplicationSystemTestCase
     assert_no_runtime_errors
 
     release << true
-    assert_current_path constituent_portal_application_path(draft, format: :html)
+    assert_current_path constituent_portal_application_path(draft, format: :html, locale: :en)
     assert_equal 7, draft.reload.household_size
     assert_equal '27 Saved Snapshot Road', @user.reload.physical_address_1
     assert_no_runtime_errors
@@ -346,7 +346,7 @@ class ApplicationAutosaveTest < ApplicationSystemTestCase
     assert_equal 0, @user.applications.count
     find('input[name="save_draft"]').click
     draft = @user.applications.sole
-    assert_current_path constituent_portal_application_path(draft, format: :html)
+    assert_current_path constituent_portal_application_path(draft, format: :html, locale: :en)
     assert_equal 'draft', draft.reload.status
     assert_no_runtime_errors
   end

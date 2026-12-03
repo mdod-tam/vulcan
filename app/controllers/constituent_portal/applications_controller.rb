@@ -167,13 +167,23 @@ module ConstituentPortal
 
     def redirect_to_application_with_notice(application)
       notice = determine_success_message(application)
+      locale = success_redirect_locale(application)
       respond_to do |format|
-        format.html { redirect_to constituent_portal_application_path(application), notice: notice }
+        format.html { redirect_to constituent_portal_application_path(application, locale: locale), notice: notice }
         format.turbo_stream do
-          flash[:notice] = notice
-          redirect_to constituent_portal_application_path(application, format: :html)
+          redirect_to constituent_portal_application_path(application, format: :html, locale: locale), notice: notice
         end
       end
+    end
+
+    def success_redirect_locale(application)
+      return I18n.locale if application.user_id == current_user.id && @form.locale.present? && @form.locale.to_sym != I18n.locale
+
+      explicit_viewer_locale
+    end
+
+    def explicit_viewer_locale
+      I18n.locale if params[:locale].present?
     end
 
     def setup_dependent_application
@@ -247,7 +257,7 @@ module ConstituentPortal
       if existing_draft
         user_name = existing_draft.user.full_name
         redirect_with_notice(
-          edit_constituent_portal_application_path(existing_draft, locale: (I18n.locale if params[:locale].present?)),
+          edit_constituent_portal_application_path(existing_draft, locale: explicit_viewer_locale),
           t('applications.portal_form.resume', name: user_name)
         )
         return true
@@ -256,7 +266,7 @@ module ConstituentPortal
       if existing_active_application
         user_name = existing_active_application.user.full_name
         redirect_with_alert(
-          constituent_portal_application_path(existing_active_application),
+          constituent_portal_application_path(existing_active_application, locale: explicit_viewer_locale),
           t('applications.portal_form.active_application', name: user_name)
         )
         return true

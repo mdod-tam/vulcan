@@ -66,7 +66,7 @@ module ConstituentPortal
       # A staff correction outside this browser removes the ambiguous relationship inventory.
       GuardianRelationship.where(dependent_id: user.id).destroy_all
       find('input[name="save_draft"]').click
-      assert_current_path constituent_portal_application_path(application, format: :html)
+      assert_current_path constituent_portal_application_path(application, format: :html, locale: :en)
       assert_equal 4, application.reload.household_size
       assert_equal '456 Corrected Street', user.reload.physical_address_1
       assert_equal 'Dr. Corrected', application.certifying_professional_name
@@ -105,7 +105,7 @@ module ConstituentPortal
       take_evidence_screenshot('constituent-submit-gate-spanish-ready', html: true, full: true)
       save = find('input[name="save_draft"]')
       save.click
-      assert_current_path constituent_portal_application_path(application, format: :html)
+      assert_current_path constituent_portal_application_path(application, format: :html, locale: :es)
       visit edit_constituent_portal_application_path(application)
       assert_field 'application_household_size', with: '3'
       assert_selector '#portal-submit-gate-status', text: I18n.t('applications.submit_gate.ready', locale: :es), visible: :all

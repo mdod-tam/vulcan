@@ -9,6 +9,8 @@ module ConstituentPortal
       city: 'application_city',
       state: 'application_state',
       zip_code: 'application_zip_code',
+      alternate_contact_phone: 'application_alternate_contact_phone',
+      alternate_contact_email: 'application_alternate_contact_email',
       income_proof: 'application_income_proof',
       residency_proof: 'application_residency_proof',
       id_proof: 'application_id_proof',
