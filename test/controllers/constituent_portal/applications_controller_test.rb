@@ -72,7 +72,7 @@ module ConstituentPortal
 
       [[:en, 'text/html'], [:es, 'text/vnd.turbo-stream.html']].each do |locale, accept|
         submitted = {
-          save_draft: 'Save Application', constituent: { locale: locale },
+          save_draft: 'Save Application', locale: locale, constituent: { locale: locale },
           application: {
             user_id: dependent.id, household_size: '3', annual_income: '50000', hearing_disability: '1',
             physical_address_1: '123 Retry Street', city: 'Baltimore', state: 'MD', zip_code: '21201',
@@ -110,7 +110,7 @@ module ConstituentPortal
       sentinel = 'private-creator-sentinel person@example.test token=secret-proof-token'
       log = StringIO.new
       submitted = {
-        save_draft: 'Save Application', constituent: { locale: 'es' },
+        save_draft: 'Save Application', locale: 'es', constituent: { locale: 'es' },
         application: { household_size: '3', annual_income: '50000', hearing_disability: '1' }
       }
 
@@ -173,7 +173,7 @@ module ConstituentPortal
       assert_select 'select[name="constituent[locale]"]'
       assert_select 'select[name="constituent[locale]"] option[value="en"]', text: 'English'
       assert_select 'select[name="constituent[locale]"] option[value="es"]', text: 'Spanish'
-      assert_select '[data-document-upload-scans-url-value=?]', document_scans_path
+      assert_select '[data-document-upload-scans-url-value=?]', document_scans_path(locale: :en)
     end
 
     test 'new application explains required income proof in the applicant locale' do
@@ -206,6 +206,24 @@ module ConstituentPortal
       draft = create(:application, :draft, user: @user)
       get new_constituent_portal_application_path
       assert_redirected_to edit_constituent_portal_application_path(draft)
+
+      get new_constituent_portal_application_path(locale: :es)
+      assert_redirected_to edit_constituent_portal_application_path(draft, locale: :es)
+      assert_equal I18n.t('applications.portal_form.resume', name: @user.full_name, locale: :es), flash[:notice]
+      follow_redirect!
+      assert_select 'html[lang=es]'
+    end
+
+    test 'a Spanish new application URL keeps the active application alert and destination in Spanish' do
+      @user.update!(locale: 'en')
+      @application.update!(status: :in_progress)
+
+      get new_constituent_portal_application_path(locale: :es)
+
+      assert_redirected_to constituent_portal_application_path(@application, locale: :es)
+      assert_equal I18n.t('applications.portal_form.active_application', name: @user.full_name, locale: :es), flash[:alert]
+      follow_redirect!
+      assert_select 'html[lang=es]'
     end
 
     test 'should create application as draft' do
@@ -227,13 +245,17 @@ module ConstituentPortal
             phone: '2025551234',
             email: 'drsmith@example.com'
           },
-          save_draft: 'Save Application'
+          save_draft: 'Save Application',
+          locale: 'es'
         }
       end
 
       application = Application.last
 
-      assert_redirected_to constituent_portal_application_path(application)
+      assert_redirected_to constituent_portal_application_path(application, locale: :es)
+      assert_equal I18n.t('applications.portal_form.saved_as_draft', locale: :es), flash[:notice]
+      follow_redirect!
+      assert_select 'html[lang=es]'
       assert_equal 'draft', application.status
       assert_equal 'Dr. Smith', application.certifying_professional_name
       assert_equal '2025551234', application.certifying_professional_phone
@@ -269,6 +291,10 @@ module ConstituentPortal
 
       unique_user.reload
       assert_equal 'es', unique_user.locale
+      assert_redirected_to constituent_portal_application_path(unique_user.applications.sole, locale: :en)
+      assert_equal I18n.t('applications.portal_form.saved_as_draft', locale: :en), flash[:notice]
+      follow_redirect!
+      assert_select 'html[lang=en]'
     end
 
     test 'should preserve existing locale when no locale is submitted' do
@@ -685,8 +711,8 @@ module ConstituentPortal
     end
 
     # An update derives the applicant from the persisted draft because the edit form omits application[user_id].
-    # A dependent with their own contact uses their own locale. Guardian-contact dependents use the guardian locale.
-    test 'a refused update on a Spanish dependent draft renders in the dependent locale' do
+    # The viewer controls the form language even when the applicant has a different correspondence preference.
+    test 'a refused update on a Spanish dependent draft uses the guardian viewer locale' do
       guardian, dependent = guardian_and_dependent
       guardian.update!(locale: 'en')
       dependent.update!(locale: 'es', dependent_email: "own_#{Time.now.to_i}_#{rand(1000)}@example.com")
@@ -699,9 +725,9 @@ module ConstituentPortal
       assert_response :unprocessable_content
       spanish = I18n.t('activemodel.errors.models.application_form.attributes.base.pending_identity_review',
                        locale: :es)
-      assert_select '#pending-review-notice', text: /#{Regexp.escape(spanish)}/
-      assert_no_match(/#{Regexp.escape(pending_review_message)}/, response.body,
-                      'the English copy must not appear alongside the Spanish refusal')
+      assert_select 'html[lang=en]'
+      assert_select '#pending-review-notice', text: /#{Regexp.escape(pending_review_message)}/
+      assert_select '#pending-review-notice', text: /#{Regexp.escape(spanish)}/, count: 0
       assert_equal 'draft', draft.reload.status
     end
 
@@ -778,12 +804,9 @@ module ConstituentPortal
       end
 
       assert_response :unprocessable_content
-      expected = I18n.t(
-        'activemodel.errors.models.application_form.attributes.base.certifying_professional_required',
-        locale: 'en'
-      )
-      assert_equal expected, flash[:alert]
-      assert_equal [expected], css_select('#error-summary li').map(&:text)
+      assert_select '#error-summary a[href="#application_certifying_professional_attributes_name"]',
+                    text: "Enter the certifying professional's name."
+      assert_equal 1, css_select('#error-summary li').size
       { name: '', phone: '2025551234', fax: '2025550123', email: 'retry@example.com' }.each do |field, value|
         assert_select "input[name='application[certifying_professional_attributes][#{field}]']", count: 1 do |inputs|
           assert_equal value, inputs.first['value'].to_s
@@ -791,14 +814,24 @@ module ConstituentPortal
       end
     end
 
-    test 'should not submit application without provider info when preferred language is Spanish' do
+    test 'final submit without application fields does not save a draft or report successful submission' do
+      assert_no_difference 'Application.count' do
+        post constituent_portal_applications_path, params: { submit_application: '1' }
+      end
+
+      assert_response :unprocessable_content
+      assert_select '#error-summary a[href="#application_certifying_professional_attributes_name"]'
+      assert_nil flash[:notice]
+    end
+
+    test 'Spanish viewer gets links for every missing provider field' do
       unique_user = create(:constituent, :with_disabilities,
                            email: "missing_provider_submit_es_#{Time.now.to_i}_#{rand(1000)}@example.com")
       sign_in_for_integration_test(unique_user)
 
       assert_no_difference('Application.count') do
         post constituent_portal_applications_path, params: {
-          constituent: { locale: 'es' },
+          locale: 'es', constituent: { locale: 'en' },
           application: {
             maryland_resident: true,
             household_size: 3,
@@ -823,12 +856,12 @@ module ConstituentPortal
       end
 
       assert_response :unprocessable_content
-      expected = I18n.t(
-        'activemodel.errors.models.application_form.attributes.base.certifying_professional_required',
-        locale: 'es'
-      )
-      assert_equal expected, flash[:alert]
-      assert_equal [expected], css_select('#error-summary li').map(&:text)
+      assert_select 'html[lang=es]'
+      %i[name phone email].each do |field|
+        expected = I18n.t("applications.provider_info.messages.certifying_professional_#{field}_blank", locale: :es)
+        assert_select "#error-summary a[href='#application_certifying_professional_attributes_#{field}']", text: expected
+      end
+      assert_equal 3, css_select('#error-summary li').size
     end
 
     test 'form errors for income, disability, dependent, and provider reach the localized error summary' do
@@ -848,7 +881,7 @@ module ConstituentPortal
         assert_includes css_select('#error-summary li').map(&:text), expected
       end
 
-      params = pending_review_submission_params.merge(constituent: { locale: 'es' })
+      params = pending_review_submission_params.merge(locale: 'es', constituent: { locale: 'en' })
       params[:application] = params[:application].merge(annual_income: '')
       post constituent_portal_applications_path, params: params
 
@@ -858,7 +891,7 @@ module ConstituentPortal
 
     test 'a blank household size stays blank on the retry form in English and Spanish' do
       %w[en es].each do |locale|
-        params = pending_review_submission_params.merge(constituent: { locale: locale })
+        params = pending_review_submission_params.merge(locale: locale, constituent: { locale: locale })
         params[:application] = params[:application].merge(
           household_size: '', certifying_professional_attributes: { name: '', phone: '', fax: '', email: '' }
         )
@@ -902,7 +935,7 @@ module ConstituentPortal
     test 'final submission refuses malformed income and fractional household size in the viewer locale' do
       FeatureFlag.disable!(:vouchers_enabled)
       { '-1' => :invalid_amount, '12 dollars' => :invalid_amount, '10.005' => :invalid_amount }.each do |amount, error|
-        submitted = pending_review_submission_params.deep_merge(constituent: { locale: 'es' })
+        submitted = pending_review_submission_params.merge(locale: 'es')
         submitted[:application][:annual_income] = amount
         assert_no_difference 'Application.count' do
           post constituent_portal_applications_path, params: submitted
@@ -1121,7 +1154,10 @@ module ConstituentPortal
         )
       end
 
-      patch constituent_portal_application_path(@application), params: {
+      @user.update!(locale: 'en')
+      patch constituent_portal_application_path(@application), headers: { 'Accept' => 'text/vnd.turbo-stream.html' }, params: {
+        locale: 'es',
+        constituent: { locale: 'en' },
         application: {
           household_size: 4,
           annual_income: 60_000,
@@ -1146,7 +1182,10 @@ module ConstituentPortal
         submit_application: 'Submit Application'
       }
 
-      assert_redirected_to constituent_portal_application_path(@application)
+      assert_redirected_to constituent_portal_application_path(@application, format: :html, locale: :es)
+      assert_equal I18n.t('applications.portal_form.submitted', locale: :es), flash[:notice]
+      follow_redirect!
+      assert_select 'html[lang=es]'
 
       @application.reload
       assert_equal 'in_progress', @application.status

@@ -131,17 +131,27 @@ module ProofManageable
     attachment.purge_later
   end
 
+  # ID is needed for approval. Income (when collected) and residency are due at submission.
+  def proof_attachment_required_for_submission?(type)
+    case type.to_sym
+    when :income
+      income_collection_enabled? && !income_proof_status_rejected? && !income_proof.attached?
+    when :residency
+      !residency_proof_status_rejected? && !residency_proof.attached?
+    else
+      false
+    end
+  end
+
   private
 
   # A rejected proof can have no attachment until the constituent resubmits.
   def require_proof_attachments
-    if income_proof_required? && !income_proof_status_rejected? && !income_proof.attached?
-      errors.add(:income_proof, 'must be attached. Please upload your income documentation.')
-    end
+    errors.add(:income_proof, :missing_for_submission) if proof_attachment_required_for_submission?(:income)
 
-    return if residency_proof_status_rejected? || residency_proof.attached?
+    return unless proof_attachment_required_for_submission?(:residency)
 
-    errors.add(:residency_proof, 'must be attached. Please upload your proof of Maryland residency.')
+    errors.add(:residency_proof, :missing_for_submission)
   end
 
   # The required proofs are due when an application leaves draft. A later save does not check them again, so the

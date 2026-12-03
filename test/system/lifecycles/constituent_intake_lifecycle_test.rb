@@ -20,7 +20,7 @@ class ConstituentIntakeLifecycleTest < ApplicationSystemTestCase
     assert_equal 'draft', application.status
     assert_equal 2, application.household_size
     assert_equal 50_000, application.annual_income
-    assert_current_path constituent_portal_application_path(application, format: :html)
+    assert_current_path constituent_portal_application_path(application, format: :html, locale: :en)
 
     visit edit_constituent_portal_application_path(application)
     assert_field 'Household Size', with: '2'
@@ -43,7 +43,7 @@ class ConstituentIntakeLifecycleTest < ApplicationSystemTestCase
     assert_selector '#income-threshold-warning[hidden]', visible: :all
     %w[Vision Speech Mobility Cognition].each { |label| check label }
     assert_selector 'input[name="submit_application"]:not([disabled])'
-    click_button 'Submit Application'
+    click_button 'Submit application'
     assert_success_message('Application submitted successfully')
     assert_equal [application.id], Application.where(user: applicant).pluck(:id), 'resuming intake must update its draft'
     assert_not_equal 'draft', application.reload.status

@@ -1,7 +1,7 @@
 <main class="container mx-auto px-4 py-8" role="main">
  <header class="mb-6">
-   <h1 class="text-3xl font-bold text-gray-900">Edit Application</h1>
-   <p class="text-base text-gray-900"><span class="text-danger-700">*</span> Indicates a required field</p>
+   <h1 class="text-3xl font-bold text-gray-900"><%= t('applications.portal_form.edit_heading') %></h1>
+   <p class="text-base text-gray-900"><span class="text-danger-700">*</span> <%= t('applications.portal_form.required_hint') %></p>
  </header>
 
  <% edit_form_data = {
@@ -11,20 +11,20 @@
      submit->autosave#prepareSubmission turbo:submit-start->autosave#submissionStarted
      turbo:submit-end->autosave#submissionEnded turbo:before-cache@document->autosave#beforeCache
    ].join(' '),
-   autosave_url_value: autosave_field_constituent_portal_application_path(@application),
+   autosave_url_value: autosave_field_constituent_portal_application_path(@application, locale: I18n.locale),
    autosave_debounce_wait_value: 1000,
-   final_submit_gate_incomplete_message: t('applications.submit_gate.incomplete', locale: form_message_locale),
-   final_submit_gate_incomplete_detail_message: t('applications.submit_gate.detail', locale: form_message_locale),
-   final_submit_gate_ready_message: t('applications.submit_gate.ready', locale: form_message_locale),
-   autosave_saving_text_value: t('applications.autosave.saving', locale: form_message_locale),
-   autosave_saved_text_value: t('applications.autosave.saved', locale: form_message_locale),
-   autosave_failed_text_value: t('applications.autosave.failed', locale: form_message_locale),
-   autosave_unsaved_text_value: t('applications.autosave.unsaved', locale: form_message_locale),
+   final_submit_gate_incomplete_message: t('applications.submit_gate.incomplete', locale: I18n.locale),
+   final_submit_gate_ready_message: t('applications.submit_gate.ready'),
+   final_submit_gate_income_message: t('applications.portal_form.income_blocked'),
+   autosave_saving_text_value: t('applications.autosave.saving', locale: I18n.locale),
+   autosave_saved_text_value: t('applications.autosave.saved', locale: I18n.locale),
+   autosave_failed_text_value: t('applications.autosave.failed', locale: I18n.locale),
+   autosave_unsaved_text_value: t('applications.autosave.unsaved', locale: I18n.locale),
    autosave_form_dirty_value: @form.present?
  }
    if @application.income_collection_enabled?
      edit_form_data[:controller] = "income-validation #{edit_form_data[:controller]}"
-     edit_form_data.merge!(income_validation_data(locale: form_message_locale))
+     edit_form_data.merge!(income_validation_data(locale: I18n.locale))
    end
    if @application.for_dependent?
      edit_form_data[:controller] = "dependent-fields #{edit_form_data[:controller]}"
@@ -39,65 +39,48 @@
               class: "space-y-8", 
               data: edit_form_data) do |f| %>
    
+   <%= hidden_field_tag :locale, I18n.locale, id: nil %>
    <%= render 'autosave_fields', state: autosave_form_state %>
    <div data-autosave-target="status" class="text-sm mt-2 min-h-10 sm:min-h-5" role="status" aria-live="polite"></div>
    <div class="card">
-     <h2 id="application_form_heading" class="sr-only">Application Details Form</h2>
+     <h2 id="application_form_heading" class="sr-only"><%= t('applications.portal_form.details_form') %></h2>
 
     <%= render "pending_review_notice" %>
 
-    <% if @application.errors.any? %>
-      <div id="error-summary"
-           class="bg-danger-50 p-4 rounded-t-lg"
-           role="alert"
-           aria-live="assertive"
-           aria-labelledby="error_messages"
-           aria-atomic="true"
-           tabindex="-1"
-           data-controller="error-summary">
-        <h3 id="error_messages" class="text-danger-800 font-medium">
-          <%= pluralize(@application.errors.count, "error") %> prohibited this application from being saved:
-        </h3>
-        <ul class="mt-2 list-disc list-inside text-sm text-danger-700">
-          <% I18n.with_locale(form_message_locale) { @application.errors.full_messages }.each do |msg| %>
-            <li><%= msg %></li>
-          <% end %>
-        </ul>
-      </div>
-    <% end %>
+    <%= render 'application_error_summary', application: @application %>
 
      <div class="p-6 space-y-6">
        <div>
-         <label class="form-label">Application Status</label>
+         <label class="form-label"><%= t('applications.portal_form.status_heading') %></label>
          <div class="mt-1">
            <span class="<%= badge_class_for(:application, @application.status, size: :lg) %>">
-             <%= @application.status.titleize %>
+             <%= t("applications.portal_form.statuses.#{@application.status}") %>
            </span>
          </div>
          <p class="mt-2 text-sm text-gray-500">
-           Current status of your application
+           <%= t('applications.portal_form.current_status') %>
          </p>
        </div>
 
        <div class="space-y-4 p-4 bg-gray-50 rounded">
-         <h2 class="text-lg font-medium text-gray-900 required-label">Residency Verification</h2>
+         <h2 class="text-lg font-medium text-gray-900 required-label"><%= t('applications.portal_form.residency_heading') %></h2>
          
          <div class="flex items-start">
            <%= f.check_box :maryland_resident,
                class: "mt-1 h-4 w-4 text-primary-600 border-gray-300 rounded",
                required: true,
                'aria-required': 'true' %>
-           <%= f.label :maryland_resident, t('applications.form_labels.maryland_resident', locale: form_message_locale),
+           <%= f.label :maryland_resident, t('applications.form_labels.maryland_resident', locale: I18n.locale),
                class: "ml-2 block text-sm text-gray-700" %>
          </div>
        </div>
 
       <% if @application.income_collection_enabled? %>
       <fieldset class="space-y-6">
-        <legend class="text-lg font-medium text-gray-900">Household Information</legend>
+        <legend class="text-lg font-medium text-gray-900"><%= t('applications.portal_form.household_heading') %></legend>
         
         <div>
-          <%= f.label :household_size, t('applications.form_labels.household_size', locale: form_message_locale), class: 'form-label' %>
+          <%= f.label :household_size, t('applications.form_labels.household_size', locale: I18n.locale), class: 'form-label' %>
           <div class="mt-1">
             <%= f.number_field :household_size,
                 min: 1,
@@ -107,12 +90,12 @@
                 data: { "income-validation-target": "householdSize" } %>
           </div>
           <p class="form-hint required-label" id="household_size_help">
-            Total number of people living in your household
+            <%= t('applications.portal_form.household_hint') %>
           </p>
         </div>
 
         <div>
-          <%= f.label :annual_income, t('applications.form_labels.annual_income', locale: form_message_locale), class: 'form-label' %>
+          <%= f.label :annual_income, t('applications.form_labels.annual_income', locale: I18n.locale), class: 'form-label' %>
           <div class="mt-1 relative rounded-md">
             <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
               <span class="text-gray-500 sm:text-sm">$</span>
@@ -127,7 +110,7 @@
           </div>
           <div class="mt-2">
             <p class="form-hint required-label" id="annual_income_help">
-              Total yearly household income before taxes
+              <%= t('applications.portal_form.income_hint') %>
             </p>
           </div>
         </div>
@@ -137,16 +120,16 @@
       <% end %>
 
         <section class="space-y-4 p-4 bg-gray-50 rounded">
-          <h2 id="applicant-guardian-title" class="text-lg font-medium text-gray-900">Application Details</h2>
+          <h2 id="applicant-guardian-title" class="text-lg font-medium text-gray-900"><%= t('applications.portal_form.details') %></h2>
           <div>
             <p class="text-sm text-gray-700">
-              <strong>This application is for:</strong> <%= @application.user.full_name %>
+              <%= t('applications.portal_form.applicant_named', name: @application.user.full_name) %>
             </p>
             <% if @application.managing_guardian %>
               <p class="text-sm text-gray-700 mt-2">
-                <strong>Managed by:</strong> <%= @application.managing_guardian.full_name %>
+                <%= t('applications.portal_form.managed_by', name: @application.managing_guardian.full_name) %>
                 <% if @guardian_relationship_type.present? %>
-                  (<%= @guardian_relationship_type %>)
+                  (<%= t("applications.alternate_contact_relationship_types.#{@guardian_relationship_type}", default: @guardian_relationship_type.to_s.humanize) %>)
                 <% end %>
               </p>
             <% end %>
@@ -161,20 +144,20 @@
             use_guardian_address: @use_guardian_address %>
 
        <section class="space-y-4 p-4 bg-gray-50 rounded">
-         <h2 id="disability-section-title" class="text-lg font-medium text-gray-900 required-label">Disability Information</h2>
+         <h2 id="disability-section-title" class="text-lg font-medium text-gray-900 required-label"><%= t('applications.portal_form.disability_information') %></h2>
          
          <div class="flex items-start">
            <%= f.check_box :self_certify_disability,
                { 
                  class: 'mt-1 h-4 w-4 text-primary-600 border-gray-300 rounded'
                }, "1", "0" %>
-           <%= f.label :self_certify_disability, t('applications.form_labels.self_certify_disability', locale: form_message_locale),
+           <%= f.label :self_certify_disability, t('applications.form_labels.self_certify_disability', locale: I18n.locale),
                        class: 'ml-2 block text-sm text-gray-700' %>
          </div>
 
          <fieldset class="space-y-2" data-requires-one-checkbox="true" aria-describedby="portal-edit-disability-type-help">
-           <legend class='text-sm text-gray-700 font-medium'><%= t('applications.form_labels.disability_type', locale: form_message_locale) %></legend>
-           <p id="portal-edit-disability-type-help" class="form-hint">Select at least one disability that applies to the applicant.</p>
+           <legend class='text-sm text-gray-700 font-medium'><%= t('applications.form_labels.disability_type', locale: I18n.locale) %></legend>
+           <p id="portal-edit-disability-type-help" class="form-hint"><%= t('applications.portal_form.disability_applicant_hint') %></p>
            
            <div class="grid sm:grid-cols-2 gap-4">
              <% disabilities = [:hearing, :vision, :speech, :mobility, :cognition] %>
@@ -185,7 +168,7 @@
                  <%= f.check_box "#{disability}_disability",
                      checked: disability_checked?("#{disability}_disability", applicant_user),
                      class: 'h-4 w-4 text-primary-600 border-gray-300 rounded' %>
-                 <%= f.label "#{disability}_disability", disability.to_s.titleize,
+                 <%= f.label "#{disability}_disability", t("applications.portal_form.disabilities.#{disability}"),
                      class: "ml-2 text-sm text-gray-700" %>
                </div>
              <% end %>
@@ -200,17 +183,17 @@
        <% end %>
 
         <section class="space-y-4 p-4 bg-gray-50 rounded">
-          <h2 id="alternate-contact-section-title" class="text-lg font-medium text-gray-900">Alternate Contact (Optional)</h2>
-          <p class="text-sm text-gray-700"><%= t('applications.alternate_contact.portal_help', locale: form_message_locale) %></p>
+          <h2 id="alternate-contact-section-title" class="text-lg font-medium text-gray-900"><%= t('applications.portal_form.alternate_contact') %></h2>
+          <p class="text-sm text-gray-700"><%= t('applications.alternate_contact.portal_help', locale: I18n.locale) %></p>
          
          <div class="space-y-4">
            <div>
-             <%= f.label :alternate_contact_name, "Name", class: "form-label" %>
+             <%= f.label :alternate_contact_name, t('applications.portal_form.contact_name'), class: 'form-label' %>
              <%= f.text_field :alternate_contact_name, class: "form-input mt-1" %>
            </div>
            
            <div>
-             <%= f.label :alternate_contact_relationship_type, "Relationship", class: "form-label" %>
+             <%= f.label :alternate_contact_relationship_type, t('applications.portal_form.relationship'), class: 'form-label' %>
              <% relationship_options = [
                [t("applications.alternate_contact_relationship_types.parent"), "parent"],
                [t("applications.alternate_contact_relationship_types.spouse"), "spouse"],
@@ -220,19 +203,21 @@
                [t("applications.alternate_contact_relationship_types.friend"), "friend"],
                [t("applications.alternate_contact_relationship_types.other"), "other"]
              ] %>
-             <%= f.select :alternate_contact_relationship_type,
-                 options_for_select(relationship_options, @application.alternate_contact_relationship_type),
-                 { prompt: "Select a relationship" },
-                 class: "form-input mt-1" %>
+             <%= f.select(
+                   :alternate_contact_relationship_type,
+                   options_for_select(relationship_options, @application.alternate_contact_relationship_type),
+                   { prompt: t('applications.portal_form.select_relationship') },
+                   class: 'form-input mt-1'
+                 ) %>
            </div>
            
            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
              <div>
-               <%= f.label :alternate_contact_phone, "Phone", class: "form-label" %>
+               <%= f.label :alternate_contact_phone, t('applications.portal_form.contact_phone'), class: 'form-label' %>
                <%= f.telephone_field :alternate_contact_phone, class: "form-input mt-1" %>
              </div>
              <div>
-               <%= f.label :alternate_contact_email, "Email", class: "form-label" %>
+               <%= f.label :alternate_contact_email, t('applications.portal_form.contact_email'), class: 'form-label' %>
                <%= f.email_field :alternate_contact_email, class: "form-input mt-1" %>
              </div>
            </div>
@@ -240,31 +225,33 @@
        </section>
 
        <section class="space-y-4 p-4 bg-gray-50 rounded">
-         <h2 id="documents-section-title" class="text-lg font-medium text-gray-900">Required Documentation</h2>
+         <h2 id="documents-section-title" class="text-lg font-medium text-gray-900"><%= t('applications.portal_form.documents_heading') %></h2>
 
          <div class="space-y-4">
            <div>
-             <%= f.label :residency_proof, t('applications.form_labels.residency_proof', locale: form_message_locale),
+             <%= f.label :residency_proof, t('applications.form_labels.residency_proof', locale: I18n.locale),
                  class: "form-label required-label" %>
-             <%= render 'proof_guidance', proof: :residency, flow: :edit, locale: form_message_locale %>
+             <%= render 'proof_guidance', proof: :residency, flow: :edit, locale: I18n.locale %>
              <%= render 'shared/document_upload', form: f, model: @application, field: :residency_proof, blob: @retained_proofs&.dig('residency'),
+                                                  required: @application.proof_attachment_required_for_submission?(:residency),
                                                   input_id: 'application_residency_proof', described_by: 'residency-hint' %>
            </div>
 
            <% if @application.income_collection_enabled? %>
            <div>
-             <%= f.label :income_proof, t('applications.form_labels.income_proof', locale: form_message_locale),
+             <%= f.label :income_proof, t('applications.form_labels.income_proof', locale: I18n.locale),
                  class: "form-label required-label" %>
-             <%= render 'proof_guidance', proof: :income, flow: :edit, locale: form_message_locale %>
+             <%= render 'proof_guidance', proof: :income, flow: :edit, locale: I18n.locale %>
              <%= render 'shared/document_upload', form: f, model: @application, field: :income_proof, blob: @retained_proofs&.dig('income'),
+                                                  required: @application.proof_attachment_required_for_submission?(:income),
                                                   input_id: 'application_income_proof', described_by: 'income-hint' %>
            </div>
            <% end %>
 
            <div>
-             <%= f.label :id_proof, t('applications.form_labels.id_proof', locale: form_message_locale),
-                 class: "form-label required-label" %>
-             <%= render 'proof_guidance', proof: :id, flow: :edit, locale: form_message_locale %>
+             <%= f.label :id_proof, t('applications.form_labels.id_proof'), class: 'form-label' %>
+             <p class="form-hint"><%= t('applications.portal_form.id_before_approval') %></p>
+             <%= render 'proof_guidance', proof: :id, flow: :edit, locale: I18n.locale %>
              <%= render 'shared/document_upload', form: f, model: @application, field: :id_proof, blob: @retained_proofs&.dig('id'),
                                                   input_id: 'application_id_proof', described_by: 'id-hint' %>
            </div>
@@ -272,42 +259,21 @@
        </section>
      </div>
 
-     <%= render 'equipment_agreement', form: f, locale: form_message_locale %>
+     <%= render 'equipment_agreement', form: f, locale: I18n.locale %>
 
      <div class="px-6 py-4 bg-gray-50">
-       <p class="mb-3 text-sm text-gray-700"><%= t('applications.form_labels.icc_disclosure', locale: form_message_locale) %></p>
+       <p class="mb-3 text-sm text-gray-700"><%= t('applications.form_labels.icc_disclosure', locale: I18n.locale) %></p>
        <div class="flex items-start">
          <%= f.check_box :information_verified,
              id: "information_verified",
              required: true,
              class: "mt-1 h-4 w-4 text-primary-600 border-gray-300 rounded" %>
-         <%= f.label :information_verified, t('applications.form_labels.information_verified', locale: form_message_locale),
+         <%= f.label :information_verified, t('applications.form_labels.information_verified', locale: I18n.locale),
                      for: 'information_verified', class: 'ml-2 block text-sm text-gray-700' %>
        </div>
      </div>
 
-    <div class="px-6 py-4 bg-gray-50 flex items-center justify-end space-x-3 rounded-b-lg">
-      <%= link_to "Cancel",
-          constituent_portal_application_path(@application),
-          class: "btn btn-outline",
-          role: "button" %>
-
-      <%= f.submit "Save Application",
-           name: "save_draft",
-           formnovalidate: true,
-           class: "btn btn-primary",
-           "aria-label": "Save application draft" %>
-
-       <p id="portal-edit-submit-gate-status" class="sr-only" aria-live="polite" data-final-submit-gate-target="status"></p>
-
-       <%= f.submit "Submit Application",
-           name: "submit_application",
-           disabled: true,
-           class: "btn btn-success",
-           "aria-label": "Submit final application",
-           data: { final_submit_gate_target: "submitButton" },
-           aria: { describedby: "portal-edit-submit-gate-status" } %>
-     </div>
+    <%= render 'application_actions', form: f, back_path: constituent_portal_application_path(@application), back_label: t('applications.portal_form.back_to_draft') %>
    </div>
  <% end %>
 </main>

@@ -15,12 +15,8 @@ module ApplicationFormHandling
     redirect_to path, alert: alert
   end
 
-  def determine_success_message(application, is_submission: false)
-    if is_submission || application.status_in_progress?
-      'Application submitted successfully!'
-    else
-      'Application saved as draft.'
-    end
+  def determine_success_message(application)
+    t(application.status_in_progress? ? 'applications.portal_form.submitted' : 'applications.portal_form.saved_as_draft')
   end
 
   # Logs the failure and returns false.

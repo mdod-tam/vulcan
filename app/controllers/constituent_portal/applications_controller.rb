@@ -52,12 +52,12 @@ module ConstituentPortal
     def create
       @form = build_application_form
 
-      return render_application_retry(errors: @form.errors) unless valid_application_form?
+      return render_application_retry(errors: @form.errors) unless @form.valid?
 
       result = Applications::ApplicationCreator.call(@form)
 
       if result.success?
-        handle_creation_success(result)
+        redirect_to_application_with_notice(result.application)
       else
         handle_creation_failure(result)
       end
@@ -66,33 +66,24 @@ module ConstituentPortal
       handle_creation_failure(Applications::ApplicationCreator::Result.new(
                                 success: false,
                                 application: result&.application,
-                                errors: [I18n.t('applications.creation.failure', locale: form_message_locale)]
+                                errors: [t('applications.creation.failure')]
                               ))
     end
 
     def update
-      original_status = @application.status
-
       @form = ApplicationForm.new(
         current_user: current_user,
         application: @application,
+        viewer_locale: I18n.locale,
         params: params
       )
 
-      return render_application_retry(errors: @form.errors) unless valid_application_form?
+      return render_application_retry(errors: @form.errors) unless @form.valid?
 
       result = Applications::ApplicationCreator.call(@form)
 
       if result.success?
-        notice = determine_update_notice(original_status, result.application)
-
-        respond_to do |format|
-          format.html { redirect_to constituent_portal_application_path(result.application), notice: notice }
-          format.turbo_stream do
-            flash[:notice] = notice
-            redirect_to constituent_portal_application_path(result.application, format: :html)
-          end
-        end
+        redirect_to_application_with_notice(result.application)
       else
         handle_update_failure(result)
       end
@@ -122,13 +113,13 @@ module ConstituentPortal
 
       render_autosave_response(result)
     rescue ActiveRecord::RecordNotFound
-      render_autosave_error('Application not found', :not_found)
+      render_autosave_error(t('applications.portal_form.application_not_found'), :not_found)
     rescue StandardError => e
       log_error('Autosave error', e)
-      render_autosave_error('An error occurred during autosave', :internal_server_error)
+      render_autosave_error(t('applications.portal_form.autosave_error'), :internal_server_error)
     end
 
-    helper_method :form_message_locale, :autosave_form_state
+    helper_method :autosave_form_state
 
     private
 
@@ -169,34 +160,30 @@ module ConstituentPortal
     def build_application_form
       ApplicationForm.new(
         current_user: current_user,
+        viewer_locale: I18n.locale,
         params: params
       )
     end
 
-    def valid_application_form?
-      return true if @form.valid?
-
-      show_missing_provider_info_flash(@form)
-      false
-    end
-
-    def handle_creation_success(result)
-      notice = determine_creation_notice
-      redirect_to_application_with_notice(result.application, notice)
-    end
-
-    def determine_creation_notice
-      params[:submit_application] ? 'Application submitted successfully!' : 'Application saved as draft.'
-    end
-
-    def redirect_to_application_with_notice(application, notice)
+    def redirect_to_application_with_notice(application)
+      notice = determine_success_message(application)
+      locale = success_redirect_locale(application)
       respond_to do |format|
-        format.html { redirect_to constituent_portal_application_path(application), notice: notice }
+        format.html { redirect_to constituent_portal_application_path(application, locale: locale), notice: notice }
         format.turbo_stream do
-          flash[:notice] = notice
-          redirect_to constituent_portal_application_path(application, format: :html)
+          redirect_to constituent_portal_application_path(application, format: :html, locale: locale), notice: notice
         end
       end
+    end
+
+    def success_redirect_locale(application)
+      return I18n.locale if application.user_id == current_user.id && @form.locale.present? && @form.locale.to_sym != I18n.locale
+
+      explicit_viewer_locale
+    end
+
+    def explicit_viewer_locale
+      I18n.locale if params[:locale].present?
     end
 
     def setup_dependent_application
@@ -270,8 +257,8 @@ module ConstituentPortal
       if existing_draft
         user_name = existing_draft.user.full_name
         redirect_with_notice(
-          edit_constituent_portal_application_path(existing_draft),
-          "Continuing your draft application for #{user_name}"
+          edit_constituent_portal_application_path(existing_draft, locale: explicit_viewer_locale),
+          t('applications.portal_form.resume', name: user_name)
         )
         return true
       end
@@ -279,8 +266,8 @@ module ConstituentPortal
       if existing_active_application
         user_name = existing_active_application.user.full_name
         redirect_with_alert(
-          constituent_portal_application_path(existing_active_application),
-          "#{user_name} already has an active application. Please wait for this application to be processed."
+          constituent_portal_application_path(existing_active_application, locale: explicit_viewer_locale),
+          t('applications.portal_form.active_application', name: user_name)
         )
         return true
       end
@@ -298,7 +285,7 @@ module ConstituentPortal
 
     def render_application_retry(application: @application, errors: nil, result: nil)
       @application = application || Application.new
-      @application.assign_attributes(filtered_application_params)
+      @application.assign_attributes(filtered_application_params) if params[:application].present?
       @application.errors.merge!(errors) if errors
       restoring_new_form = action_name == 'create'
       restore_applicant_context_from_params if restoring_new_form
@@ -311,7 +298,7 @@ module ConstituentPortal
     end
 
     def retained_proof_for_retry(field)
-      upload = UploadedDocument.submitted(params[:application], field)
+      upload = UploadedDocument.submitted(params[:application].presence || {}, field)
       return unless upload.is_a?(String)
 
       UploadedDocument.resolve!(upload, record: @application, name: field, scan_owner: current_user)
@@ -365,18 +352,17 @@ module ConstituentPortal
       if result.pending_identity_review?
         # Staff review is an informational refusal, not an application validation error.
         @pending_identity_review_message = result.error_messages.first
-        # Match the refusal locale, including a new submitted preference, across all notices.
-        locale = form_message_locale
-        @submission_blocked_message = submission_gate_blocked_message(locale)
+        @submission_blocked_message = submission_gate_blocked_message
         # Show file-selection recovery advice only after a refusal, not on GET.
         @pending_identity_review_documents_message = I18n.t(
-          'applications.submission_gate.refused_documents_notice', locale: locale
+          'applications.submission_gate.refused_documents_notice'
         )
         return
       end
 
+      known_messages = @application.errors.flat_map { |error| [error.message, error.full_message] }
       result.error_messages.each do |message|
-        @application.errors.add(:base, message) unless @application.errors.full_messages.include?(message)
+        @application.errors.add(:base, message) unless known_messages.include?(message)
       end
     end
 
@@ -386,45 +372,16 @@ module ConstituentPortal
       applicant = address_applicant_user
       return unless Application.identity_review_pending_for?(applicant)
 
-      locale = pending_review_locale(applicant)
-      @pending_identity_review_message = I18n.t(
-        'activemodel.errors.models.application_form.attributes.base.pending_identity_review',
-        locale: locale
-      )
-      @submission_blocked_message = submission_gate_blocked_message(locale)
-    end
-
-    # Form messages use the submitted preference when supported, then applicant, actor, and default locales.
-    def form_message_locale
-      @form&.message_locale || pending_review_locale(address_applicant_user)
+      @pending_identity_review_message = t('activemodel.errors.models.application_form.attributes.base.pending_identity_review')
+      @submission_blocked_message = submission_gate_blocked_message
     end
 
     def autosave_form_state
       Applications::AutosaveRevisions.new(@application).form_state(context: params[:autosave_context], revision: params[:autosave_revision])
     end
 
-    def submission_gate_blocked_message(locale)
-      I18n.t('applications.submission_gate.pending_identity_review_status', locale: locale)
-    end
-
-    # GET has no form-owned submitted preference, so use applicant, actor, then default locale.
-    def pending_review_locale(applicant)
-      applicant&.effective_message_locale ||
-        current_user&.effective_message_locale ||
-        I18n.default_locale
-    end
-
-    def show_missing_provider_info_flash(form)
-      return unless form.errors.added?(:base, :certifying_professional_required)
-
-      flash.now[:alert] = I18n.t(
-        'activemodel.errors.models.application_form.attributes.base.certifying_professional_required',
-        locale: form.message_locale
-      )
-    end
-
-    def determine_update_notice(original_status, application)
-      determine_success_message(application, is_submission: application.status != original_status && application.status_in_progress?)
+    def submission_gate_blocked_message
+      t('applications.submission_gate.pending_identity_review_status')
     end
 
     def render_autosave_response(result)
@@ -485,13 +442,13 @@ module ConstituentPortal
 
     def handle_application_not_found
       log_error("Application #{params[:id]} not found for user #{current_user.id}")
-      redirect_to constituent_portal_dashboard_path, alert: 'Application not found'
+      redirect_to constituent_portal_dashboard_path, alert: t('applications.portal_form.application_not_found')
     end
 
     def ensure_editable
       unless @application.status_draft?
         redirect_to constituent_portal_application_path(@application),
-                    alert: 'This application has already been submitted and cannot be edited.'
+                    alert: t('applications.portal_form.already_submitted')
         return
       end
 
@@ -499,10 +456,10 @@ module ConstituentPortal
 
       if @application.for_dependent?
         redirect_to constituent_portal_application_path(@application),
-                    alert: 'This application is managed by a guardian. Only the managing guardian can edit it.'
+                    alert: t('applications.portal_form.guardian_edit_only')
       else
         redirect_to constituent_portal_application_path(@application),
-                    alert: 'You do not have permission to edit this application.'
+                    alert: t('applications.portal_form.edit_not_allowed')
       end
     end
 

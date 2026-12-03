@@ -307,7 +307,9 @@ module Applications
 
       assert result.failure?
       assert_includes result.error_messages, 'Form is invalid'
-      assert_includes form.errors[:base], 'Certifying professional information is required for submission.'
+      %i[certifying_professional_name certifying_professional_phone certifying_professional_email].each do |field|
+        assert form.errors.added?(field, :missing_professional_details)
+      end
     end
 
     test 'sets draft status for non-submissions' do

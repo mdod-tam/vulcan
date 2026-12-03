@@ -56,16 +56,22 @@ class ApplicationsSystemTest < ApplicationSystemTestCase
   # Subscribe before navigation because Cuprite delivers console events as they occur.
   # A JavaScript failure can leave submission disabled and make the assertions pass falsely.
   # Missing console support must fail the test.
-  def collect_javascript_errors
+  def collect_javascript_errors(expected_refused_path: nil)
     errors = []
     flunk 'console subscription unavailable, so JavaScript health is unverified' unless page.driver.respond_to?(:browser) && page.driver.browser.respond_to?(:on)
 
     page.driver.browser.on(:console) do |message|
       next unless message.respond_to?(:type) && message.type == :error
+      next if expected_application_refusal?(message, expected_refused_path)
 
       errors << message.text
     end
     errors
+  end
+
+  def expected_application_refusal?(message, path)
+    path && message.source == :network && message.text.include?('status of 422') &&
+      URI(message.location&.url.to_s).path == path
   end
 
   def assert_no_javascript_errors(errors, context)
@@ -175,11 +181,13 @@ class ApplicationsSystemTest < ApplicationSystemTestCase
   end
 
   # A refusal must preserve the dependent identity in both visible copy and the hidden applicant id.
-  test 'a refused dependent submission still shows the dependent as the applicant' do
+  test 'a refused dependent submission keeps the applicant and allows a different selection from the dashboard' do
+    replacement = create(:constituent, first_name: 'Sam', last_name: 'Dependent')
+    create(:guardian_relationship, guardian_user: @user, dependent_user: replacement)
     system_test_sign_in(@user)
     assert_text 'Dashboard', wait: 10
 
-    js_errors = collect_javascript_errors
+    js_errors = collect_javascript_errors(expected_refused_path: constituent_portal_applications_path)
     visit new_constituent_portal_application_path(user_id: @dependent.id)
     assert_text "New Application for #{@dependent.full_name}", wait: 10
     page.execute_script(<<~JS)
@@ -199,11 +207,31 @@ class ApplicationsSystemTest < ApplicationSystemTestCase
     assert_text "This application is for #{@dependent.full_name}"
     assert_no_text "This application is for #{@user.full_name}"
     assert_selector "input[name='application[user_id]'][value='#{@dependent.id}']", visible: :all
+    assert_selector "input[name='application[user_id]'][value='#{@dependent.id}']", visible: :all
     assert_no_selector '#error-summary'
     assert_equal 0, Application.where(user: @user).count,
                  'nothing may be attributed to the guardian'
     assert_no_javascript_errors(js_errors, 'the dependent refusal')
     take_evidence_screenshot('application-dependent-refused-pending-review', full: true, html: true)
+
+    click_link 'Return to dashboard to select a different applicant'
+    click_link "Apply for #{replacement.full_name}"
+    assert_text "This application is for #{replacement.full_name}"
+    assert_selector "input[name='application[user_id]'][value='#{replacement.id}']", visible: :all
+    assert_no_selector '#pending-review-notice'
+    take_evidence_screenshot('application-replaced-applicant-after-refusal', full: true, html: true)
+    fill_in 'Household Size', with: 4
+    save_online_application_draft
+
+    draft = Application.where(user: replacement, managing_guardian: @user).sole
+    assert_equal 4, draft.household_size
+    assert_empty Application.where(user: [@dependent, @user])
+
+    visit edit_constituent_portal_application_path(draft)
+    assert_text "This application is for #{replacement.full_name}"
+    assert_no_selector "input[name='application[user_id]']", visible: :all
+    assert_no_link 'Return to dashboard to select a different applicant'
+    take_evidence_screenshot('application-replacement-draft-keeps-applicant', full: true, html: true)
   end
 
   test 'a guardian can correct refused income and submit the same dependent application with its cleared documents' do
@@ -262,7 +290,7 @@ class ApplicationsSystemTest < ApplicationSystemTestCase
     guardian_address = @user.physical_address_1
     system_test_sign_in(@user)
     assert_text 'Dashboard', wait: 10
-    js_errors = collect_javascript_errors
+    js_errors = collect_javascript_errors(expected_refused_path: constituent_portal_applications_path)
     visit new_constituent_portal_application_path(user_id: @dependent.id)
     assert_text "New Application for #{@dependent.full_name}"
     assert_no_selector '#pending-review-notice'
@@ -312,7 +340,7 @@ class ApplicationsSystemTest < ApplicationSystemTestCase
     take_evidence_screenshot('application-autosaved-dependent-corrected-retry', full: true, html: true)
     find('input[name="save_draft"]').click
 
-    assert_current_path constituent_portal_application_path(draft, format: :html)
+    assert_current_path constituent_portal_application_path(draft, format: :html, locale: :en)
     assert_equal [draft.id], Application.where(user: @dependent).pluck(:id)
     draft.reload
     assert_equal ['draft', @dependent.id, @user.id], [draft.status, draft.user_id, draft.managing_guardian_id]
@@ -342,7 +370,7 @@ class ApplicationsSystemTest < ApplicationSystemTestCase
     system_test_sign_in(fresh)
     assert_text 'Dashboard', wait: 10
 
-    js_errors = collect_javascript_errors
+    js_errors = collect_javascript_errors(expected_refused_path: constituent_portal_applications_path)
     visit new_constituent_portal_application_path
     assert_no_selector '#pending-review-notice'
     assert_selector "form[action='#{constituent_portal_applications_path}']", wait: 5
@@ -425,7 +453,7 @@ class ApplicationsSystemTest < ApplicationSystemTestCase
     assert_checked_field 'I certify that I am a resident of Maryland'
     assert_field 'Household Size', with: '4'
     assert_field 'Annual Income', with: '60000.0'
-    assert_text "This application is for: #{@dependent.full_name}"
+    assert_text "This application is for #{@dependent.full_name}"
     assert_checked_field 'I certify that I have a disability that affects my ability to access telecommunications services'
     assert_checked_field 'Hearing'
     assert_checked_field 'Vision'

@@ -10,7 +10,14 @@ module Applications
     class PendingIdentityReviewError < IneligibleApplicantError; end
 
     # A proof that UploadedDocument refused; the message names the document and the reason.
-    class RefusedUploadError < StandardError; end
+    class RefusedUploadError < StandardError
+      attr_reader :field
+
+      def initialize(field, message)
+        @field = field
+        super(message)
+      end
+    end
 
     attr_reader :target_application
 
@@ -79,7 +86,10 @@ module Applications
     rescue PendingIdentityReviewError => e
       @errors << e.message
       failure_result(@errors, pending_identity_review: true)
-    rescue IneligibleApplicantError, RefusedUploadError => e
+    rescue RefusedUploadError => e
+      target_application.errors.add(e.field, :refused_upload, message: e.message)
+      failure_result([e.message])
+    rescue IneligibleApplicantError => e
       @errors << e.message
       failure_result(@errors)
     rescue ActiveRecord::RecordInvalid => e
@@ -318,7 +328,7 @@ module Applications
     rescue UploadedDocument::Refused => e
       # In the constituent's language, like the creator's other constituent messages
       message = I18n.with_locale(@form.message_locale) { e.user_message_for(Application.human_attribute_name(slot)) }
-      raise RefusedUploadError, message
+      raise RefusedUploadError.new(slot, message)
     end
 
     def save_application_with_audit

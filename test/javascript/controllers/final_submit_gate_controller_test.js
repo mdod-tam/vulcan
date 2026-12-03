@@ -242,19 +242,33 @@ describe("FinalSubmitGateController", () => {
     expect(submitButton.disabled).toBe(false)
   })
 
-  test("income validation event remains part of final submit gate", () => {
-    document.querySelector('input[name="application[self_certify_disability]"]').checked = true
-    document.querySelector('input[name="application[terms_accepted]"]').checked = true
-    document.querySelector('input[name="application[hearing_disability]"]').checked = true
-    document.querySelector('input[name="application[certifying_professional_attributes][name]"]').value = "Dr. Test"
-    document.querySelector('input[name="application[certifying_professional_attributes][phone]"]').value = "2025551234"
-    document.querySelector('input[name="application[certifying_professional_attributes][email]"]').value = "doctor@example.com"
-    attachRequiredFile()
+  test("a server hold takes priority over income and income takes priority over a scan", () => {
+    completeEveryRequirement()
+    const incomeMessage = "Your household income is above the limit."
+    const holdMessage = "Submission is on hold."
+    form.dataset.finalSubmitGateIncomeMessage = incomeMessage
+    form.dataset.finalSubmitGateBlockedMessage = holdMessage
+    const widget = document.createElement("div")
+    widget.dataset.scanState = "pending"
+    widget.innerHTML = '<input type="file">'
+    const file = widget.querySelector("input")
+    file.setCustomValidity("Wait for the virus check.")
+    form.append(widget)
 
     controller.handleIncomeValidation({ detail: { exceedsThreshold: true } })
     expect(submitButton.disabled).toBe(true)
+    expect(status.textContent).toBe(holdMessage)
+
+    delete form.dataset.finalSubmitGateBlockedMessage
+    controller.update()
+    expect(status.textContent).toBe(incomeMessage)
 
     controller.handleIncomeValidation({ detail: { exceedsThreshold: false } })
+    expect(submitButton.disabled).toBe(true)
+    expect(status.textContent).toBe(file.validationMessage)
+
+    widget.dataset.scanState = "clean"
+    controller.update()
     expect(submitButton.disabled).toBe(false)
   })
 

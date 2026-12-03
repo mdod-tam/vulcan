@@ -132,6 +132,10 @@ en:
               invalid: "is not a valid date. Enter it as MM/DD/YYYY"
         application:
           attributes:
+            income_proof:
+              missing_for_submission: "must be attached. Please upload your income documentation."
+            residency_proof:
+              missing_for_submission: "must be attached. Please upload your proof of Maryland residency."
             managing_guardian:
               selection_required: "must be selected; ask a guardian to apply from their own account or contact MAT staff for help"
             base:
@@ -158,8 +162,10 @@ en:
       models:
         application_form:
           attributes:
+            user_id:
+              invalid_dependent: "is not a valid dependent."
             base:
-              certifying_professional_required: "Certifying professional information is required for submission."
+              missing_disability_type: "At least one disability must be selected for the applicant before submitting an application."
               pending_identity_review: "Contact MAT staff. Submission on hold. You can still save your draft."
   activity_history:
     labels:
@@ -187,6 +193,7 @@ en:
     upload:
       uploaded: "Ready: %{filename}"
       uploading: "Uploading %{filename}…"
+      removed: "Removed: %{filename}"
       canceled: "Upload canceled."
       failed: "The upload failed. Choose the file again."
       progress: "Upload progress"
@@ -260,6 +267,103 @@ en:
         # Support must resolve distinct people who share both values.
         duplicate_identity: "%{name} is already associated with your account with this name and birthdate. If this is a different person, contact the MAT Team at %{support_email} or %{support_phone}."
   applications:
+    portal_form:
+      currency_announcement: "Annual income formatted as: %{amount}"
+      skip: "Skip to main content"
+      new_heading: "New Application for %{name}"
+      edit_heading: "Edit Application"
+      required_hint: "Indicates a required field"
+      status_heading: "Application Status"
+      current_status: "Current status of your application"
+      applicant: "Applicant"
+      applicant_named: "This application is for %{name}"
+      managed_by: "Managed by %{name}"
+      change_applicant: "Change applicant"
+      change_applicant_description: "Return to dashboard to select a different applicant"
+      communication: "Communication Preferences"
+      preferred_language: "Preferred Language"
+      language_en: "English"
+      language_es: "Spanish"
+      language_hint: "We will use this language for notifications when Spanish templates are available."
+      address_heading: "Address Information"
+      same_guardian_address: "Same address as guardian"
+      address_line_two: "Apartment/Suite"
+      disability_information: "Disability Information"
+      disability_certification: "Disability Certification"
+      disability_self_hint: "Select at least one disability that applies to you."
+      disability_dependent_hint: "Select at least one disability that applies to your dependent."
+      disability_applicant_hint: "Select at least one disability that applies to the applicant."
+      alternate_contact: "Alternate Contact (Optional)"
+      contact_name: "Name"
+      contact_phone: "Phone"
+      contact_email: "Email"
+      relationship: "Relationship"
+      select_relationship: "Select a relationship"
+      income_heading: "Income Verification"
+      income_blocked: "Your household income is above the limit. Review the income section."
+      residency_heading: "Residency Verification"
+      id_heading: "ID Verification"
+      id_before_approval: "Required before approval"
+      household_heading: "Household Information"
+      household_hint: "Total number of people living in your household"
+      income_hint: "Total yearly household income before taxes"
+      documents_heading: "Required Documentation"
+      details: "Application Details"
+      details_form: "Application Details Form"
+      error_heading: "Review these items before trying again"
+      back_to_applications: "Back to applications"
+      back_to_draft: "Back to draft"
+      save_draft: "Save draft"
+      submit: "Submit application"
+      submitted: "Application submitted successfully!"
+      saved_as_draft: "Application saved as draft."
+      application_not_found: "Application not found"
+      resume: "Continuing your draft application for %{name}"
+      active_application: "%{name} already has an active application. Please wait for this application to be processed."
+      already_submitted: "This application has already been submitted and cannot be edited."
+      guardian_edit_only: "This application is managed by a guardian. Only the managing guardian can edit it."
+      edit_not_allowed: "You do not have permission to edit this application."
+      autosave_error: "An error occurred during autosave"
+      statuses:
+        draft: "Draft"
+        in_progress: "In Progress"
+        awaiting_proof: "Awaiting Proof"
+        reminder_sent: "Reminder Sent"
+        awaiting_dcf: "Awaiting Certification"
+        approved: "Approved"
+        rejected: "Rejected"
+        archived: "Archived"
+      disabilities:
+        hearing: "Hearing"
+        vision: "Vision"
+        speech: "Speech"
+        mobility: "Mobility"
+        cognition: "Cognition"
+      provider:
+        heading: "Certifying Professional Information and Authorization to Contact"
+        qualified: "Qualified certifying professionals include:"
+        name: "Provider Name"
+        phone: "Provider Phone"
+        email: "Provider Email"
+        fax: "Fax (Optional)"
+        name_hint: "Enter the full name of your certifying professional"
+        phone_hint: "Enter a 10-digit phone number"
+        email_hint: "Enter the professional’s email address"
+        fax_hint: "Enter a fax number if available"
+        professions:
+          - "Doctor / Physician"
+          - "Audiologist"
+          - "Rehabilitation Counselor"
+          - "Speech-Language Pathologist"
+          - "Social Worker"
+          - "Psychologist"
+          - "Mental Health Counselor"
+          - "Registered Nurse (RN)"
+          - "Licensed Practical Nurse (LPN)"
+          - "Physical Therapist"
+          - "Occupational Therapist"
+          - "Optometrist"
+          - "Nurse Practitioner"
     submit_gate:
       incomplete: "Complete all required fields before submitting."
       ready: "Application is ready to submit."
@@ -315,18 +419,25 @@ en:
         active_application: "You already have an active application; wait for it to be processed before starting another."
         waiting_period: "You must wait %{years} years before submitting a new application."
     autosave:
+      field_name_required: "Field name is required"
+      file_not_supported: "File uploads are not supported for autosave"
+      application_unavailable: "Unable to find or create application"
+      field_not_supported: "This field cannot be autosaved"
+      field_save_failed: "This field could not be saved"
+      invalid_number: "Must be a valid number"
+      invalid_integer: "Must be a valid integer"
       # Autosave status for the constituent application form, announced through a polite live region.
       saving: "Saving draft…"
       saved: "Draft saved"
-      unsaved: 'Use "Save Application" to keep the remaining form changes.'
-      refresh: 'Autosave is unavailable for this page. Use "Save Application" to save your changes.'
-      failed: "Some changes are not saved yet. Use \"Save Application\" to keep them."
+      unsaved: 'Use "Save draft" to keep the remaining form changes.'
+      refresh: 'Autosave is unavailable for this page. Use "Save draft" to save your changes.'
+      failed: "Some changes are not saved yet. Use \"Save draft\" to keep them."
     submission_gate:
       # The live region explains the disabled control. The visible notice has the full explanation.
       pending_identity_review_status: "Submission on hold. You can still save your draft."
       # Only refusals show this notice. Text survives the re-render, but file selections do not.
       # A draft save attaches the files.
-      refused_documents_notice: "Choose your files again, then select Save Application to keep them with your draft."
+      refused_documents_notice: "Choose your files again, then select Save draft to keep them with your draft."
     proof_resubmission_requests:
       create:
         failure: "Secure proof upload request could not be sent."

@@ -132,6 +132,18 @@ es:
         date_of_birth: "Fecha de nacimiento"
       application:
         managing_guardian: "Tutor principal"
+        user_id: "Solicitante"
+        annual_income: "Ingresos anuales"
+        household_size: "Tamaño del hogar"
+        certifying_professional_name: "Nombre del profesional"
+        certifying_professional_phone: "Teléfono del profesional"
+        certifying_professional_email: "Correo electrónico del profesional"
+        alternate_contact_phone: "Teléfono del contacto alternativo"
+        alternate_contact_email: "Correo del contacto alternativo"
+        physical_address_1: "Dirección"
+        city: "Ciudad"
+        state: "Estado"
+        zip_code: "Código postal"
         income_proof: "Comprobante de ingresos"
         residency_proof: "Comprobante de residencia en Maryland"
         id_proof: "Comprobante de identidad"
@@ -153,6 +165,10 @@ es:
               invalid: "no es una fecha válida. Ingrésela como MM/DD/AAAA"
         application:
           attributes:
+            income_proof:
+              missing_for_submission: "debe adjuntarse. Cargue su comprobante de ingresos."
+            residency_proof:
+              missing_for_submission: "debe adjuntarse. Cargue su comprobante de residencia en Maryland."
             managing_guardian:
               selection_required: "debe seleccionarse; pida a un tutor que solicite desde su propia cuenta o contacte al personal de MAT"
             base:
@@ -179,8 +195,10 @@ es:
       models:
         application_form:
           attributes:
+            user_id:
+              invalid_dependent: "no corresponde a una persona a su cargo."
             base:
-              certifying_professional_required: "Se requiere información del profesional certificador para enviar la solicitud."
+              missing_disability_type: "Seleccione al menos una discapacidad del solicitante antes de enviar la solicitud."
               pending_identity_review: "Comuníquese con el personal de MAT. El envío está en pausa. Puede guardar el borrador."
   activity_history:
     labels:
@@ -206,6 +224,7 @@ es:
     upload:
       uploaded: "Listo: %{filename}"
       uploading: "Subiendo %{filename}…"
+      removed: "Archivo eliminado: %{filename}"
       canceled: "Carga cancelada."
       failed: "La carga falló. Elija el archivo de nuevo."
       progress: "Progreso de la carga"
@@ -274,6 +293,103 @@ es:
         stale_request: "Este formulario estaba desactualizado, por lo que no se cambió nada. Vuelva a cargar la página e inténtelo de nuevo."
         duplicate_identity: "%{name} ya está asociado a su cuenta con este nombre y fecha de nacimiento. Si se trata de otra persona, comuníquese con el equipo de MAT al %{support_email} o %{support_phone}."
   applications:
+    portal_form:
+      currency_announcement: "Ingresos anuales con formato: %{amount}"
+      skip: "Ir al contenido principal"
+      new_heading: "Nueva solicitud para %{name}"
+      edit_heading: "Editar solicitud"
+      required_hint: "Indica un campo obligatorio"
+      status_heading: "Estado de la solicitud"
+      current_status: "Estado actual de su solicitud"
+      applicant: "Solicitante"
+      applicant_named: "Esta solicitud es para %{name}"
+      managed_by: "Gestionada por %{name}"
+      change_applicant: "Cambiar de solicitante"
+      change_applicant_description: "Volver al panel para seleccionar otro solicitante"
+      communication: "Preferencias de comunicación"
+      preferred_language: "Idioma preferido"
+      language_en: "Inglés"
+      language_es: "Español"
+      language_hint: "Usaremos este idioma para enviarle avisos cuando estén disponibles en español."
+      address_heading: "Dirección"
+      same_guardian_address: "Misma dirección que el tutor"
+      address_line_two: "Apartamento o unidad"
+      disability_information: "Información sobre la discapacidad"
+      disability_certification: "Certificación de discapacidad"
+      disability_self_hint: "Seleccione al menos una discapacidad que corresponda a su situación."
+      disability_dependent_hint: "Seleccione al menos una discapacidad que corresponda a la persona a su cargo."
+      disability_applicant_hint: "Seleccione al menos una discapacidad que corresponda al solicitante."
+      alternate_contact: "Contacto alternativo (opcional)"
+      contact_name: "Nombre"
+      contact_phone: "Teléfono"
+      contact_email: "Correo electrónico"
+      relationship: "Relación"
+      select_relationship: "Seleccione una relación"
+      income_heading: "Comprobante de ingresos"
+      income_blocked: "Los ingresos de su hogar superan el límite. Revise la sección de ingresos."
+      residency_heading: "Comprobante de residencia"
+      id_heading: "Comprobante de identidad"
+      id_before_approval: "Obligatorio antes de la aprobación"
+      household_heading: "Información sobre el hogar"
+      household_hint: "Número total de personas que viven en su hogar"
+      income_hint: "Ingresos anuales totales del hogar antes de impuestos"
+      documents_heading: "Documentos obligatorios"
+      details: "Detalles de la solicitud"
+      details_form: "Formulario de detalles de la solicitud"
+      error_heading: "Revise estos puntos antes de volver a intentarlo"
+      back_to_applications: "Volver a las solicitudes"
+      back_to_draft: "Volver al borrador"
+      save_draft: "Guardar borrador"
+      submit: "Enviar solicitud"
+      submitted: "Su solicitud se envió correctamente."
+      saved_as_draft: "Su solicitud se guardó como borrador."
+      application_not_found: "No encontramos la solicitud."
+      resume: "Está continuando el borrador de la solicitud de %{name}"
+      active_application: "%{name} ya tiene una solicitud activa. Espere a que se procese."
+      already_submitted: "Esta solicitud ya se envió y no se puede editar."
+      guardian_edit_only: "Solo el tutor que administra esta solicitud puede editarla."
+      edit_not_allowed: "No tiene permiso para editar esta solicitud."
+      autosave_error: "Se produjo un error durante el guardado automático."
+      statuses:
+        draft: "Borrador"
+        in_progress: "En trámite"
+        awaiting_proof: "En espera de documentos"
+        reminder_sent: "Recordatorio enviado"
+        awaiting_dcf: "En espera de la certificación"
+        approved: "Aprobada"
+        rejected: "Rechazada"
+        archived: "Archivada"
+      disabilities:
+        hearing: "Auditiva"
+        vision: "Visual"
+        speech: "Del habla"
+        mobility: "Motora"
+        cognition: "Cognitiva"
+      provider:
+        heading: "Información del profesional certificador y autorización de contacto"
+        qualified: "Entre los profesionales que pueden certificar se incluyen:"
+        name: "Nombre del profesional"
+        phone: "Teléfono del profesional"
+        email: "Correo electrónico del profesional"
+        fax: "Fax (opcional)"
+        name_hint: "Ingrese el nombre completo del profesional certificador."
+        phone_hint: "Ingrese un número de teléfono de 10 dígitos."
+        email_hint: "Ingrese el correo electrónico del profesional."
+        fax_hint: "Ingrese el número de fax si está disponible."
+        professions:
+          - "Médico"
+          - "Audiólogo"
+          - "Consejero de rehabilitación"
+          - "Especialista en habla y lenguaje"
+          - "Trabajador social"
+          - "Psicólogo"
+          - "Consejero de salud mental"
+          - "Profesional de enfermería registrado (RN)"
+          - "Profesional de enfermería práctica con licencia (LPN)"
+          - "Fisioterapeuta"
+          - "Terapeuta ocupacional"
+          - "Optometrista"
+          - "Profesional de enfermería de práctica avanzada"
     submit_gate:
       incomplete: "Complete todos los campos obligatorios antes de enviar."
       ready: "La solicitud está lista para enviar."
@@ -327,17 +443,22 @@ es:
         guardian_not_authorized: "La relación con este tutor ya no está autorizada."
         active_application: "Ya tiene una solicitud activa; espere a que se procese antes de iniciar otra."
         waiting_period: "Debe esperar %{years} años antes de presentar una nueva solicitud."
-    # El nombre del botón queda en inglés a propósito: este formulario todavía no está traducido.
     autosave:
+      field_name_required: "Se requiere el nombre del campo."
+      file_not_supported: "La carga de archivos no se guarda automáticamente."
+      application_unavailable: "No se pudo encontrar ni crear la solicitud."
+      field_not_supported: "Este campo no se puede guardar automáticamente."
+      field_save_failed: "No se pudo guardar este campo."
+      invalid_number: "Ingrese un número válido."
+      invalid_integer: "Ingrese un número entero válido."
       saving: "Guardando borrador…"
       saved: "Borrador guardado"
-      unsaved: 'Use "Save Application" para conservar los demás cambios del formulario.'
-      refresh: 'El guardado automático no está disponible en esta página. Use "Save Application" para guardar sus cambios.'
-      failed: "Algunos cambios todavía no se han guardado. Use \"Save Application\" para conservarlos."
+      unsaved: 'Use "Guardar borrador" para conservar los demás cambios del formulario.'
+      refresh: 'El guardado automático no está disponible en esta página. Use "Guardar borrador" para guardar sus cambios.'
+      failed: "Algunos cambios todavía no se han guardado. Use \"Guardar borrador\" para conservarlos."
     submission_gate:
       pending_identity_review_status: "El envío está en pausa. Puede guardar el borrador."
-      # El nombre del botón queda en inglés a propósito: este formulario todavía no está traducido.
-      refused_documents_notice: "Vuelva a elegir los archivos y seleccione \"Save Application\" para conservarlos en el borrador."
+      refused_documents_notice: "Vuelva a elegir los archivos y seleccione \"Guardar borrador\" para conservarlos en el borrador."
     proof_resubmission_requests:
       create:
         failure: "No se pudo enviar la solicitud segura para subir el documento."

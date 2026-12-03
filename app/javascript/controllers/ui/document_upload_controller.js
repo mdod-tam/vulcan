@@ -12,7 +12,7 @@ export default class extends Controller {
   static values = {
     allowedTypes: Array, retainedName: String, retainedFilename: String, maxBytes: Number,
     maxInclusive: Boolean, invalidTypeMessage: String, tooLargeMessage: String,
-    uploadingText: String, uploadedText: String, canceledText: String, failedText: String,
+    uploadingText: String, uploadedText: String, canceledText: String, removedText: String, failedText: String,
     scanningText: String, blockedText: String, unavailableText: String, waitText: String,
     linkUnavailableText: String, sessionExpiredText: String, chooseAgainText: String, retryText: String,
     scansUrl: String, purpose: String, slot: String, context: String, secureFormType: String,
@@ -40,6 +40,10 @@ export default class extends Controller {
       window.history.replaceState(window.history.state, "", url)
     }
     this.syncActive()
+    if (this.hasRetainedTarget && this.originalRequired) {
+      this.inputTarget.required = false
+      this.inputTarget.setAttribute("aria-required", "false")
+    }
     this.restore()
   }
 
@@ -213,7 +217,7 @@ export default class extends Controller {
     this.inputTarget.focus()
   }
 
-  cancel() {
+  discard(message) {
     this.discardedGenerations.add(this.generation)
     this.generation += 1
     clearTimeout(this.pollTimer)
@@ -225,12 +229,19 @@ export default class extends Controller {
     this.scanUrl = null
     this.keptName = null
     this.pollAttempts = 0
-    this.setState("idle", this.canceledTextValue)
+    this.setState("idle", message)
   }
 
-  remove() {
-    this.cancel()
-    this.showStatus("")
+  cancel() {
+    this.discard(this.canceledTextValue)
+    this.inputTarget.focus()
+  }
+
+  remove(event) {
+    const userAction = event?.type === "click"
+    const message = userAction ? this.fill(this.removedTextValue, this.keptName || this.inputTarget.files[0]?.name || "") : ""
+    this.discard(message)
+    if (userAction) this.inputTarget.focus()
     this.inputTarget.dispatchEvent(new Event("change", { bubbles: true }))
   }
 

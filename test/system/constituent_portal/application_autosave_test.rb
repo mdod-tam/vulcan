@@ -35,7 +35,7 @@ class ApplicationAutosaveTest < ApplicationSystemTestCase
     find('input[name="save_draft"]').click
 
     draft = @user.applications.sole
-    assert_current_path constituent_portal_application_path(draft, format: :html)
+    assert_current_path constituent_portal_application_path(draft, format: :html, locale: :en)
     draft.reload
     assert_equal ['draft', 4, 45_000], [draft.status, draft.household_size, draft.annual_income.to_i]
     assert_no_runtime_errors
@@ -78,11 +78,13 @@ class ApplicationAutosaveTest < ApplicationSystemTestCase
     assert_field 'Household Size', with: '7'
 
     type_in_place 'Household Size', 8
-    click_link 'Cancel'
+    click_link 'Back to draft'
     assert_current_path constituent_portal_application_path(draft)
-    assert_equal 8, wait_for('Cancel link must save the unsent edit') { draft.reload.household_size.then { |size| size if size == 8 } }
+    assert_equal 8, wait_for('Back to draft must save the unsent edit') { draft.reload.household_size.then { |size| size if size == 8 } }
 
     visit edit_constituent_portal_application_path(draft)
+    assert_field 'Household Size', with: '8'
+    take_evidence_screenshot('application-autosave-edited-after-history-restore', html: true)
     type_in_place 'Household Size', 9
     assert_focused 'application_household_size'
     accept_confirm { visit constituent_portal_dashboard_path }
@@ -101,6 +103,23 @@ class ApplicationAutosaveTest < ApplicationSystemTestCase
     spanish = create(:constituent, first_name: 'Sofia', last_name: 'Aplicante', locale: 'es')
     sign_in_as(spanish)
     visit new_constituent_portal_application_path
+    assert_selector 'html[lang="es"]'
+    assert_selector 'h1', text: 'Nueva solicitud para Sofia Aplicante'
+    assert_text 'Indica un campo obligatorio'
+    page.current_window.resize_to(320, 844)
+    page.execute_script('document.querySelector("[name=submit_application]").scrollIntoView({ block: "center" })')
+    labels = page.evaluate_script(<<~JS)
+      (() => {
+        const row = document.querySelector("[name=submit_application]").parentElement
+        const actions = [...row.querySelectorAll("a, input")]
+        return actions.map(action => {
+          const { left, right } = action.getBoundingClientRect()
+          return [action.value || action.textContent.trim(), left >= 0 && right <= window.innerWidth]
+        })
+      })()
+    JS
+    assert_equal [['Volver a las solicitudes', true], ['Guardar borrador', true], ['Enviar solicitud', true]], labels
+    take_evidence_screenshot('application-new-actions-es-320', full: true, html: true)
     capture_status_states(nil, locale: :es, page_name: 'new', applicant: spanish)
   end
 
@@ -113,14 +132,14 @@ class ApplicationAutosaveTest < ApplicationSystemTestCase
     original = service.instance_method(:save_application_field)
     service.define_method(:save_application_field) { |_attribute| raise 'simulated field-save failure' }
 
-    type_in_place 'Household Size', 7
+    type_in_place 'application_household_size', 7
     assert_selector status_selector, text: t_autosave(:failed, locale: :es)
     assert_no_text 'This field could not be saved'
     assert_equal 2, draft.reload.household_size
     capture_both_widths('application-autosave-unexpected-error-es')
 
     service.define_method(:save_application_field, original)
-    type_in_place 'Household Size', 8
+    type_in_place 'application_household_size', 8
     assert_selector status_selector, text: t_autosave(:saved, locale: :es)
     assert_equal 8, draft.reload.household_size
     capture_both_widths('application-autosave-unexpected-error-retry-es')
@@ -144,13 +163,13 @@ class ApplicationAutosaveTest < ApplicationSystemTestCase
           return original(url, options)
         }
       JS
-      type_in_place 'Household Size', 7
+      type_in_place 'application_household_size', 7
       assert_selector status_selector, text: t_autosave(:refresh, locale: locale)
       assert_equal 2, draft.reload.household_size
       capture_both_widths("application-autosave-refresh-#{locale}")
 
       find('input[name="save_draft"]').click
-      assert_current_path constituent_portal_application_path(draft, format: :html)
+      assert_current_path constituent_portal_application_path(draft, format: :html, locale:)
       assert_equal 7, draft.reload.household_size
       assert_no_runtime_errors
     end
@@ -179,7 +198,7 @@ class ApplicationAutosaveTest < ApplicationSystemTestCase
 
     fill_in 'application_alternate_contact_phone', with: '2025550123'
     find('input[name="save_draft"]').click
-    assert_current_path constituent_portal_application_path(draft, format: :html)
+    assert_current_path constituent_portal_application_path(draft, format: :html, locale: :en)
     assert_equal '31 Keyboard Retry Road', @user.reload.physical_address_1
     assert_equal '2025550123', draft.reload.alternate_contact_phone
     assert_no_runtime_errors
@@ -210,7 +229,7 @@ class ApplicationAutosaveTest < ApplicationSystemTestCase
     assert(wait_for { page.evaluate_script('Boolean(window.__releaseOlderAutosave)') })
     type_in_place 'Household Size', 7
     find('input[name="save_draft"]').click
-    assert_current_path constituent_portal_application_path(draft, format: :html)
+    assert_current_path constituent_portal_application_path(draft, format: :html, locale: :en)
     assert_equal 7, draft.reload.household_size
     release_older_save
     assert_equal 7, draft.reload.household_size
@@ -227,7 +246,7 @@ class ApplicationAutosaveTest < ApplicationSystemTestCase
     take_evidence_screenshot('application-save-with-invalid-ordering-and-upload', full: true, html: true)
     find('input[name="save_draft"]').click
 
-    assert_current_path constituent_portal_application_path(draft, format: :html)
+    assert_current_path constituent_portal_application_path(draft, format: :html, locale: :en)
     assert_equal 7, draft.reload.household_size
     assert draft.income_proof.attached?
     assert_equal 'income_proof.pdf', draft.income_proof.filename.to_s
@@ -269,7 +288,7 @@ class ApplicationAutosaveTest < ApplicationSystemTestCase
     assert_no_runtime_errors
 
     release << true
-    assert_current_path constituent_portal_application_path(draft, format: :html)
+    assert_current_path constituent_portal_application_path(draft, format: :html, locale: :en)
     assert_equal 7, draft.reload.household_size
     assert_equal '27 Saved Snapshot Road', @user.reload.physical_address_1
     assert_no_runtime_errors
@@ -327,7 +346,7 @@ class ApplicationAutosaveTest < ApplicationSystemTestCase
     assert_equal 0, @user.applications.count
     find('input[name="save_draft"]').click
     draft = @user.applications.sole
-    assert_current_path constituent_portal_application_path(draft, format: :html)
+    assert_current_path constituent_portal_application_path(draft, format: :html, locale: :en)
     assert_equal 'draft', draft.reload.status
     assert_no_runtime_errors
   end
@@ -375,16 +394,16 @@ class ApplicationAutosaveTest < ApplicationSystemTestCase
   def capture_status_states(draft, locale:, page_name:, applicant: @user)
     phone = find_field('application_alternate_contact_phone')
     phone.fill_in with: 'not a phone'
-    find_field('Household Size').click
+    find_field('application_household_size').click
     assert_selector status_selector, text: t_autosave(:failed, locale: locale)
-    assert_selector '#application_alternate_contact_phone-autosave-error', text: /invalid/i
+    assert_selector '#application_alternate_contact_phone-autosave-error', text: /invalid|válido/i
     assert_equal 'true', phone[:'aria-invalid']
     capture_both_widths("application-#{page_name}-autosave-failed-#{locale}")
 
     phone.fill_in with: '2025550123'
-    find_field('Household Size').click
+    find_field('application_household_size').click
     assert_selector status_selector, text: t_autosave(:saved, locale: locale)
-    assert_no_selector '#application_alternate_contact_phone-autosave-error', text: /invalid/i
+    assert_no_selector '#application_alternate_contact_phone-autosave-error', text: /invalid|válido/i
     saved = draft&.reload || applicant.applications.sole
     assert_equal '2025550123', saved.alternate_contact_phone
     capture_both_widths("application-#{page_name}-autosave-saved-#{locale}")
@@ -397,7 +416,7 @@ class ApplicationAutosaveTest < ApplicationSystemTestCase
       window.fetch = hold(window.fetch)
       if (window.Turbo) window.Turbo.fetch = hold(window.Turbo.fetch)
     JS
-    fill_in 'Household Size', with: 3
+    fill_in 'application_household_size', with: 3
     assert_selector status_selector, text: t_autosave(:saving, locale: locale)
     capture_both_widths("application-#{page_name}-autosave-saving-#{locale}")
   end

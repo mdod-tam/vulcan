@@ -32,6 +32,7 @@ describe("document upload quarantine and scan control", () => {
            data-document-upload-unavailable-text-value="Your file is saved. Check again."
            data-document-upload-blocked-text-value="Choose a different file."
            data-document-upload-canceled-text-value="Upload canceled."
+           data-document-upload-removed-text-value="Removed: %{filename}"
            data-document-upload-link-unavailable-text-value="This upload link expired. Ask for a new link."
            data-document-upload-session-expired-text-value="Refresh this page to sign in again."
            data-document-upload-choose-again-text-value="Choose file again"
@@ -241,6 +242,7 @@ describe("document upload quarantine and scan control", () => {
     fetch.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
     await choose()
     upload.cancel()
+    expect(document.activeElement).toBe(input)
     fetch.mockResolvedValueOnce({ ok: true, status: 204 })
     finish(response(pending))
     await flush()
@@ -306,6 +308,8 @@ describe("document upload quarantine and scan control", () => {
     const restoring = new Promise(resolve => { finishRestore = resolve })
     await render({ retained: { signedId: "server-receipt", filename: "server.pdf" }, restoreResponse: restoring })
     expect(upload.state).toBe("idle")
+    expect(input.required).toBe(false)
+    expect(input.getAttribute("aria-required")).toBe("false")
     fetch.mockResolvedValueOnce(refusal(422))
     await choose(input, { name: "replacement.pdf" })
     expect(upload.state).toBe("clean")

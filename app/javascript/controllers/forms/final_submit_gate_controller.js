@@ -6,14 +6,16 @@ import {
   blockingRequiredControls,
   elementIsVisible as isElementVisible,
   formatIncompleteMessage,
-  incompleteGroupLabels
+  incompleteGroupLabels,
+  incompleteRequirements
 } from "../../utils/submit_gate_state"
 
 export default class extends Controller {
-  static targets = ["submitButton", "status"]
+  static targets = ["submitButton", "status", "requirements"]
 
   connect() {
     this._incomeExceedsThreshold = false
+    this._requirementsSignature = null
     this._conditionalRequiredSourceValues = new Map()
     this._boundUpdate = this.update.bind(this)
     this._boundHandleIncomeValidation = this.handleIncomeValidation.bind(this)
@@ -61,10 +63,15 @@ export default class extends Controller {
     })
 
     if (this.hasStatusTarget) {
-      const message = hardBlockMessage ?? uploadBlocker?.validationMessage ?? (disabled
-          ? this._incompleteMessage()
-          : this._readyMessage())
+      const incomeMessage = this._incomeExceedsThreshold && this.element.dataset.finalSubmitGateIncomeMessage
+      const blockerMessage = hardBlockMessage ?? (incomeMessage || uploadBlocker?.validationMessage)
+      const message = blockerMessage ?? (disabled ? this._incompleteMessage() : this._readyMessage())
       if (this.statusTarget.textContent !== message) this.statusTarget.textContent = message
+    }
+
+    if (this.hasRequirementsTarget) {
+      const requirements = hardBlockMessage ? [] : incompleteRequirements(this.element, field => this.elementIsVisible(field))
+      this._renderRequirements(requirements)
     }
   }
 
@@ -108,6 +115,29 @@ export default class extends Controller {
         field.disabled = !required
         this._conditionalRequiredSourceValues.set(key, selectedValue)
       })
+  }
+
+  _renderRequirements(requirements) {
+    const linked = requirements.filter(({ control }) => control?.id)
+    const signature = JSON.stringify(linked.map(({ label, control }) => [control.id, label]))
+    if (this._requirementsSignature === signature) return
+
+    this._requirementsSignature = signature
+    const items = linked.map(({ label, control }) => {
+      const item = document.createElement("li")
+      const link = document.createElement("a")
+      link.href = `#${encodeURIComponent(control.id)}`
+      link.className = "text-primary-700 underline rounded"
+      link.textContent = label
+      link.addEventListener("click", event => {
+        event.preventDefault()
+        control.focus()
+      })
+      item.append(link)
+      return item
+    })
+    this.requirementsTarget.replaceChildren(...items)
+    this.requirementsTarget.hidden = items.length === 0
   }
 
   // Forms can supply a detail template to name incomplete groups.

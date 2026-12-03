@@ -86,13 +86,14 @@ class DocumentScanningTest < ApplicationSystemTestCase
     assert_selector 'input[name="product_resource[document]"][type="hidden"]', visible: :all
     take_screenshot('document-scan-ready-to-submit', html: true, full: true)
 
-    page.driver.clear_network_traffic
+    network = page.driver.browser.network
+    network.clear(:traffic)
     find_button('Save public resource').double_click
     assert_current_path admin_product_path(product)
     assert_text 'Resource saved.'
     resource = product.product_resources.sole
     assert_equal scan.blob_id, resource.document.blob_id
-    assert_equal(1, page.driver.network_traffic.count { |exchange| URI(exchange.request.url).path == admin_product_product_resources_path(product) })
+    assert_equal(1, network.traffic.count { |exchange| URI(exchange.request.url).path == admin_product_product_resources_path(product) })
     assert_equal [], page.evaluate_script('window.scanPageViolations')
     assert_equal 0, page.evaluate_script('Array.from(document.querySelectorAll("*")).flatMap(element => Array.from(element.attributes)).filter(attribute => /^on/.test(attribute.name)).length')
     take_screenshot('document-scan-published-clean', html: true, full: true)
@@ -194,5 +195,9 @@ class DocumentScanningTest < ApplicationSystemTestCase
     assert_selector '#paper-submit-gate-status', text: I18n.t('documents.scan.blocked'), visible: :all
     assert_no_selector '#paper-submit-gate-status', text: I18n.t('documents.upload.wait'), visible: :all
     take_screenshot('document-scan-paper-blocked-submit-reason', html: true, full: true)
+    widget = find_by_id('income_proof').ancestor('[data-controller="document-upload"]')
+    widget.find_button('Remove document').send_keys(:enter)
+    assert_equal 'income_proof', page.evaluate_script('document.activeElement.id')
+    assert_selector '#income_proof_status', text: 'Removed: income_proof.pdf'
   end
 end

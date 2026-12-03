@@ -66,7 +66,7 @@ module ConstituentPortal
       # A staff correction outside this browser removes the ambiguous relationship inventory.
       GuardianRelationship.where(dependent_id: user.id).destroy_all
       find('input[name="save_draft"]').click
-      assert_current_path constituent_portal_application_path(application, format: :html)
+      assert_current_path constituent_portal_application_path(application, format: :html, locale: :en)
       assert_equal 4, application.reload.household_size
       assert_equal '456 Corrected Street', user.reload.physical_address_1
       assert_equal 'Dr. Corrected', application.certifying_professional_name
@@ -83,30 +83,32 @@ module ConstituentPortal
       application = create(:application, :completed, :draft, :with_all_proofs, user: user)
       system_test_sign_in(user)
       visit edit_constituent_portal_application_path(application)
+      assert_text 'Indica un campo obligatorio'
       uncheck 'terms_accepted'
-      status = find_by_id('portal-edit-submit-gate-status', visible: :all)
+      status = find_by_id('portal-submit-gate-status', visible: :all)
       assert_includes status.text(:all), I18n.t('applications.submit_gate.incomplete', locale: :es)
-      assert_includes status.text(:all), I18n.t('applications.form_labels.terms_accepted', locale: :es)
+      assert_selector '[data-final-submit-gate-target="requirements"] a[href="#terms_accepted"]',
+                      text: I18n.t('applications.form_labels.terms_accepted', locale: :es)
       assert_not_includes status.text(:all), 'I have read and accept'
       fill_in 'application_household_size', with: 3
       fill_in 'application_annual_income', with: 20_000
       check 'application_disability_information_release_authorized'
       check 'information_verified'
       check 'terms_accepted'
-      assert_selector '#portal-edit-submit-gate-status', text: I18n.t('applications.submit_gate.ready', locale: :es), visible: :all
+      assert_selector '#portal-submit-gate-status', text: I18n.t('applications.submit_gate.ready', locale: :es), visible: :all
       assert_selector 'input[name="submit_application"]:enabled'
       uncheck 'terms_accepted'
-      assert_selector '#portal-edit-submit-gate-status', text: I18n.t('applications.submit_gate.incomplete', locale: :es), visible: :all
+      assert_selector '#portal-submit-gate-status', text: I18n.t('applications.submit_gate.incomplete', locale: :es), visible: :all
       take_evidence_screenshot('constituent-submit-gate-spanish-incomplete', html: true, full: true)
       check 'terms_accepted'
-      assert_selector '#portal-edit-submit-gate-status', text: I18n.t('applications.submit_gate.ready', locale: :es), visible: :all
+      assert_selector '#portal-submit-gate-status', text: I18n.t('applications.submit_gate.ready', locale: :es), visible: :all
       take_evidence_screenshot('constituent-submit-gate-spanish-ready', html: true, full: true)
       save = find('input[name="save_draft"]')
       save.click
-      assert_current_path constituent_portal_application_path(application, format: :html)
+      assert_current_path constituent_portal_application_path(application, format: :html, locale: :es)
       visit edit_constituent_portal_application_path(application)
       assert_field 'application_household_size', with: '3'
-      assert_selector '#portal-edit-submit-gate-status', text: I18n.t('applications.submit_gate.ready', locale: :es), visible: :all
+      assert_selector '#portal-submit-gate-status', text: I18n.t('applications.submit_gate.ready', locale: :es), visible: :all
       take_evidence_screenshot('constituent-submit-gate-spanish-restored', html: true, full: true)
     end
   end

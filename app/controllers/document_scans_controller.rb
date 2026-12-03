@@ -105,17 +105,24 @@ class DocumentScansController < ApplicationController
   end
 
   def scan_locale(&)
-    I18n.with_locale(@secure_form&.delivery_locale || @scan_user&.effective_locale || I18n.default_locale, &)
+    I18n.with_locale(@secure_form&.delivery_locale || portal_locale || @scan_user&.effective_locale || I18n.default_locale, &)
   end
 
   def scan_json(scan)
     { id: scan.id, status: scan.status, filename: scan.blob.filename.to_s,
-      status_url: document_scan_path(scan, **public_context),
+      status_url: document_scan_path(scan, **status_context),
       signed_id: scan.clean? && !scan.dismissed_at ? scan.blob.signed_id(expires_in: DocumentScan::RETENTION) : nil,
       message: t("documents.scan.#{scan.status}") }
   end
 
-  def public_context
-    @secure_form ? { secure_form_type: params[:secure_form_type], token: params[:token] } : {}
+  def portal_locale
+    requested = params[:locale].to_s.to_sym
+    requested if @scan_user&.constituent? && I18n.available_locales.include?(requested)
+  end
+
+  def status_context
+    return { secure_form_type: params[:secure_form_type], token: params[:token] } if @secure_form
+
+    { locale: portal_locale }.compact
   end
 end

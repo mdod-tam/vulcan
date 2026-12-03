@@ -75,7 +75,7 @@ class ApplicationForm
   attribute :autosave_context, :string
   attribute :autosave_revision, :string
 
-  attr_accessor :current_user, :application
+  attr_accessor :current_user, :application, :viewer_locale
 
   validates :current_user, presence: true
   validates :annual_income, presence: true, if: -> { is_submission && income_collection_required? }
@@ -119,12 +119,13 @@ class ApplicationForm
     @target_application ||= application || Application.new
   end
 
-  # Locale for form-owned messages, in this order: the submitted locale, the applicant locale, the actor locale.
+  # Form errors follow the viewer when a controller supplies one.
   # The applicant locale follows the guardian for guardian-contact dependents.
   # Callers pass the result to +I18n.t+ and +I18n.with_locale+, so it must be an available locale.
   # An unsupported locale would raise I18n::InvalidLocale instead of showing a message.
   def message_locale
-    supported_locale(locale) ||
+    supported_locale(viewer_locale) ||
+      supported_locale(locale) ||
       applicant_user&.effective_message_locale ||
       current_user&.effective_message_locale ||
       I18n.default_locale
@@ -143,6 +144,7 @@ class ApplicationForm
   def populate_from_params(params)
     self.autosave_context = params[:autosave_context]
     self.autosave_revision = params[:autosave_revision]
+    self.is_submission = params[:submit_application].present?
     return if params[:application].blank?
 
     app_params = params[:application]
@@ -160,8 +162,6 @@ class ApplicationForm
     assign_attributes(scalar_params(params, :use_guardian_address))
     extract_locale_attribute(params, app_params)
     extract_certifying_professional_attributes(params)
-
-    self.is_submission = params[:submit_application].present?
   end
 
   def scalar_params(source, *keys)
@@ -199,7 +199,7 @@ class ApplicationForm
 
     dependent = current_user.dependents.find_by(id: user_id)
     unless dependent
-      errors.add(:user_id, 'is not a valid dependent.')
+      errors.add(:user_id, :invalid_dependent)
       return nil
     end
 
@@ -214,7 +214,7 @@ class ApplicationForm
 
     return if disability_fields.any?
 
-    errors.add(:base, 'At least one disability must be selected for the applicant before submitting an application.')
+    errors.add(:base, :missing_disability_type, locale: message_locale)
   end
 
   def validate_guardian_relationship
@@ -227,16 +227,15 @@ class ApplicationForm
 
     return if relationship
 
-    errors.add(:user_id, 'No valid guardian relationship found.')
+    errors.add(:base, I18n.t('applications.creation.refusals.guardian_not_authorized', locale: message_locale))
   end
 
   def validate_certifying_professional
-    return unless is_submission
+    %i[certifying_professional_name certifying_professional_phone certifying_professional_email].each do |field|
+      next if public_send(field).present?
 
-    return unless certifying_professional_name.blank? || certifying_professional_phone.blank? || certifying_professional_email.blank?
-
-    I18n.with_locale(message_locale) do
-      errors.add(:base, :certifying_professional_required)
+      message = I18n.t("applications.provider_info.messages.#{field}_blank", locale: message_locale)
+      errors.add(field, :missing_professional_details, message: message)
     end
   end
 

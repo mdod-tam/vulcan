@@ -121,20 +121,20 @@ class ApplicationFormTest < ActiveSupport::TestCase
   end
 
   test 'form errors import into an application with their symbolic types, form translations, and application labels' do
-    form = form_for(application: { city: 'Baltimore' }, submit_application: 'Submit Application')
-    assert_not form.valid?
-    application = Application.new
-    application.errors.add(:base, 'Existing problem')
-
-    application.errors.merge!(form.errors)
-
-    assert_includes application.errors.full_messages, 'Existing problem'
-    assert application.errors.added?(:base, :certifying_professional_required)
-    assert application.errors.added?(:annual_income, :blank)
-    assert_includes application.errors.full_messages, "Annual income can't be blank"
     %i[en es].each do |locale|
-      expected = I18n.t('activemodel.errors.models.application_form.attributes.base.certifying_professional_required', locale: locale)
-      assert_includes I18n.with_locale(locale) { application.errors.full_messages }, expected
+      form = form_for(application: { city: 'Baltimore' }, submit_application: 'Submit Application')
+      form.viewer_locale = locale
+      assert_not form.valid?
+
+      application = Application.new
+      application.errors.add(:base, 'Existing problem')
+      application.errors.merge!(form.errors)
+
+      assert_includes application.errors.full_messages, 'Existing problem'
+      assert application.errors.added?(:certifying_professional_name, :missing_professional_details)
+      assert application.errors.added?(:annual_income, :blank)
+      expected = I18n.t('applications.provider_info.messages.certifying_professional_name_blank', locale: locale)
+      assert_equal [expected], application.errors[:certifying_professional_name]
     end
   end
 
