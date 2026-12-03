@@ -110,14 +110,21 @@ class TwoFactorAttemptLimitTest < ActionDispatch::IntegrationTest
   test 'verification IP throttle uses a shared cache budget and expires after a minute' do
     store = ActiveSupport::Cache::MemoryStore.new
     native_store = TwoFactorAuthenticationsController.cache_store
+    totp_step = verify_method_two_factor_authentication_path(type: 'totp')
     native_store.stub(:increment, ->(*args, **options) { store.increment(*args, **options) }) do
       freeze_time do
+        post sign_in_path, params: { email: @user.email, password: 'password1234' }
+        assert_redirected_to totp_step
         30.times do
-          post sign_in_path, params: { email: @user.email, password: 'password1234' }
           post process_verification_two_factor_authentication_path(type: 'unknown'), as: :json
           assert_response :unprocessable_content
+          assert_equal I18n.t('two_factor_verification.errors.invalid_type'), response.parsed_body.fetch('error')
         end
+
+        # A fresh browser on the same IP shares the exhausted verification budget.
+        reset!
         post sign_in_path, params: { email: @user.email, password: 'password1234' }
+        assert_redirected_to totp_step
         assert_no_difference('Session.count') do
           post process_verification_two_factor_authentication_path(type: 'totp'), params: { code: valid_code }, as: :json
         end
@@ -128,6 +135,7 @@ class TwoFactorAttemptLimitTest < ActionDispatch::IntegrationTest
 
         travel 1.minute + 1.second
         post sign_in_path, params: { email: @user.email, password: 'password1234' }
+        assert_redirected_to totp_step
         assert_difference('Session.count', 1) do
           post process_verification_two_factor_authentication_path(type: 'totp'), params: { code: valid_code }, as: :json
         end
