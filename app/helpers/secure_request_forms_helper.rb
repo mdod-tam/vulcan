@@ -190,14 +190,14 @@ module SecureRequestFormsHelper
     "•••-•••-#{digits.last(4)}"
   end
 
-  def secure_request_notification_detail(notification, application:, delivery_owners_by_id:)
+  def secure_request_notification_detail(notification, delivery_owners_by_id:, certification_forms_by_id: {})
     metadata = notification.metadata.is_a?(Hash) ? notification.metadata.stringify_keys : {}
 
     case notification.action
     when 'provider_info_requested', 'proof_resubmission_requested'
       secure_user_request_notification_detail(notification, metadata, delivery_owners_by_id:)
     when 'cert_upload_requested'
-      secure_cert_upload_notification_detail(metadata, application)
+      secure_cert_upload_notification_detail(metadata, certification_forms_by_id)
     end
   end
 
@@ -206,7 +206,7 @@ module SecureRequestFormsHelper
     metadata.is_a?(Hash) && secure_request_notification_channel(metadata) == 'letter'
   end
 
-  def secure_request_lifecycle_event_detail(event, application:)
+  def secure_request_lifecycle_event_detail(event, certification_forms_by_id:)
     metadata = event.metadata.is_a?(Hash) ? event.metadata.stringify_keys : {}
     reason_text = secure_request_revocation_reason_text(metadata)
 
@@ -225,14 +225,14 @@ module SecureRequestFormsHelper
       channel = secure_request_channel_label_for(metadata['recipient_channel'])
       "Secure #{proof_name} upload link #{change} for #{recipient_name} via #{channel}#{reason_text}"
     when 'cert_upload_request_revoked'
-      "Secure certification upload link revoked for #{secure_request_cert_upload_target(metadata, application)}#{reason_text}"
+      "Secure certification upload link revoked for #{secure_request_cert_upload_target(metadata, certification_forms_by_id)}#{reason_text}"
     when 'cert_upload_request_expired'
-      "Secure certification upload link expired for #{secure_request_cert_upload_target(metadata, application)}"
+      "Secure certification upload link expired for #{secure_request_cert_upload_target(metadata, certification_forms_by_id)}"
     when 'proof_submitted_via_secure_form'
       proof_name = metadata['proof_type'].to_s.humanize.presence || 'proof'
       "Secure #{proof_name.downcase} proof uploaded for review"
     when 'cert_submitted_via_secure_form'
-      "Secure certification uploaded for #{secure_request_cert_upload_target(metadata, application)}"
+      "Secure certification uploaded for #{secure_request_cert_upload_target(metadata, certification_forms_by_id)}"
     end
   end
 
@@ -301,9 +301,9 @@ module SecureRequestFormsHelper
                .pick(:rejection_reason)
   end
 
-  def secure_cert_upload_notification_detail(metadata, application)
+  def secure_cert_upload_notification_detail(metadata, certification_forms_by_id)
     channel = secure_request_channel_label_for(metadata['requested_channel'] || metadata['channel'])
-    target = secure_request_cert_upload_target(metadata, application)
+    target = secure_request_cert_upload_target(metadata, certification_forms_by_id)
     expires_text = secure_request_notification_expires_text(metadata)
 
     "Secure certification upload link sent to #{target} via #{channel}#{expires_text}"
@@ -313,20 +313,17 @@ module SecureRequestFormsHelper
     metadata['requested_recipient_channel'] || metadata['recipient_channel'] || metadata['channel']
   end
 
-  def secure_request_cert_upload_target(metadata, application)
-    provider_name = metadata['provider_name'].presence || application.certifying_professional_name.presence
-    provider_email = metadata['provider_email'].presence || application.certifying_professional_email.presence
+  def secure_request_cert_upload_target(metadata, certification_forms_by_id)
+    # The application-scoped form records who received this particular link.
+    form = certification_forms_by_id[metadata['secure_request_form_id'].to_s]
+    provider_name = form&.recipient_name.presence || metadata['provider_name'].presence
+    provider_email = form&.recipient_email.presence || metadata['provider_email'].presence
+    masked_name = AuditMetadataPrivacy.new.filter(provider_name: provider_name).fetch(:provider_name)
     masked_email = provider_email.present? ? secure_request_masked_email(provider_email) : nil
 
-    if provider_name.present? && masked_email.present?
-      "#{provider_name} (#{masked_email})"
-    elsif provider_name.present?
-      provider_name
-    elsif masked_email.present?
-      masked_email
-    else
-      'the provider'
-    end
+    return "#{masked_name} (#{masked_email})" if masked_name && masked_email
+
+    masked_name || masked_email || 'the provider'
   end
 
   def secure_request_revocation_reason_text(metadata)

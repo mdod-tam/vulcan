@@ -218,8 +218,8 @@
                       proof_type = log.metadata.try(:[], 'proof_type') || 'Unknown'
                       "Constituent notified: #{ProofNotificationCopy.rejected_text(proof_type, log.metadata.try(:[], 'rejection_reason'))}"
                     when "provider_info_requested", "proof_resubmission_requested", "cert_upload_requested"
-                      secure_request_notification_detail(log, application: @application,
-                                                               delivery_owners_by_id: @secure_request_delivery_owners_by_id)
+                      secure_request_notification_detail(log, delivery_owners_by_id: @secure_request_delivery_owners_by_id,
+                                                               certification_forms_by_id: @certification_upload_forms_by_id)
                     else
                       log.action.titleize.gsub('_', ' ')
                     end
@@ -297,7 +297,7 @@
                     when "provider_info_request_revoked", "proof_resubmission_request_revoked", "proof_resubmission_request_expired",
                          "cert_upload_request_revoked", "cert_upload_request_expired",
                          "proof_submitted_via_secure_form", "cert_submitted_via_secure_form"
-                      secure_request_lifecycle_event_detail(log, application: @application)
+                      secure_request_lifecycle_event_detail(log, certification_forms_by_id: @certification_upload_forms_by_id)
                     else
                       log.action.titleize.gsub('_', ' ')
                     end

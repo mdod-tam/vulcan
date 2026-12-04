@@ -11,6 +11,9 @@ es:
     secure_public:
       program_name: "Programa de Telecomunicaciones Accesibles de Maryland"
   shared:
+    notes:
+      staff_only: "Solo para el personal"
+      shared_with_constituent: "Se comparte con el participante"
     skip_to_main_content: "Ir al contenido principal"
     # Mes primero también en español: el idioma no cambia el significado de la fecha.
     date_of_birth:
@@ -264,6 +267,9 @@ es:
       too_large_strict: "Suba un archivo de menos de %{max_size} MB."
       too_small: "Suba un archivo que no esté vacío."
   constituent_portal:
+    notes:
+      heading: "Notas del personal del programa"
+      author: "Nota de %{name}"
     # The dashboard's Recent Activity card: proof submissions and reviews, newest last.
     activity:
       heading: "Actividad reciente"

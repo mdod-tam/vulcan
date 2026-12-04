@@ -190,7 +190,7 @@ module Admin
 
     test 'pipeline card names open the next task while headings keep filtering the stage' do
       unassigned = approved_application(approved_at: 10.days.ago)
-      unassigned.update!(needs_evaluator_since: 10.days.ago)
+      unassigned.update!(application_date: 20.days.ago.to_date, needs_evaluator_since: 10.days.ago)
       requested = approved_application(approved_at: 8.days.ago)
       product = create(:product, manufacturer: 'Apple', model_number: 'iPhone 18 Pro Max 512GB Pipeline Silver')
       create(:equipment_need, application: requested, product: product, unfulfilled_since: 3.days.ago)

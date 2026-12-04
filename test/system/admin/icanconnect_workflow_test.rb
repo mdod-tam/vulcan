@@ -95,6 +95,7 @@ module Admin
       assert_text '$15.00'
       assert_text 'Shipping: $10.00'
       assert_text 'Tax: $5.00'
+      assert_selector '#icc-device-activity-heading', text: 'iCanConnect device activity'
       take_screenshot('icc-filing-ready', html: true, full: true)
       check "Select Device ##{unit.id}"
       fill_in 'Filing period', with: Date.current.strftime('%Y-%m')
@@ -109,6 +110,11 @@ module Admin
       assert_text 'FEDERAL-TEST'
       assert_text '1 of 2 costs are ready to file'
       take_screenshot('icc-filing-activity', html: true, full: true)
+      page.current_window.resize_to(390, 844)
+      assert_operator page.evaluate_script('document.documentElement.scrollWidth'), :<=, 390
+      assert_button 'Review period'
+      take_screenshot('icc-filing-activity-narrow', html: true, full: true)
+      page.current_window.resize_to(1200, 800)
 
       visit edit_admin_icanconnect_financial_record_path("EquipmentItem:#{unit.id}")
       version = unit.lock_version
@@ -128,6 +134,8 @@ module Admin
       assert_text 'Financial evidence saved.'
       assert_equal 149, unit.reload.unit_cost
       take_screenshot('icc-claimed-cost-correction', html: true, full: true)
+    ensure
+      page.current_window.resize_to(1200, 800)
     end
 
     test 'a stale financial form shows current saved values before the admin enters changes again' do

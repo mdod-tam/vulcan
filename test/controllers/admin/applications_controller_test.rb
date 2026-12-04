@@ -247,7 +247,7 @@ module Admin
 
       assert_equal with_one_note, lazy_user_loads.call
       assert_equal @application.application_notes.recent_first.map { |note| "application-note-#{note.id}" },
-                   css_select("[id^='application-note-']").pluck('id')
+                   css_select("li[id^='application-note-']").pluck('id')
     end
 
     test 'show loads the assignable admins once, not once per unassigned note' do
@@ -256,7 +256,7 @@ module Admin
         recorder = ->(*, payload) { statements << payload[:sql] unless payload[:name] == 'SCHEMA' }
         ActiveSupport::Notifications.subscribed(recorder, 'sql.active_record') { get admin_application_path(@application) }
         assert_response :success
-        statements.count { |sql| sql.match?(/FROM "users" WHERE "users"\."type" = \$\d+ AND "users"\."status" = \$\d+/) }
+        statements.count { |sql| sql.match?(/FROM "users" WHERE "users"\."type" = .*"users"\."merged_into_user_id" IS NULL.*status NOT IN/) }
       end
       add_note = -> { create(:application_note, application: @application, admin: create(:admin), assigned_to: nil) }
 
@@ -298,9 +298,30 @@ module Admin
       assert_select 'td', text: /Income proof rejected/, count: 0
     end
 
+    test 'proof summaries show missing files even when staff can send an upload link' do
+      application = create(:application, :with_residency_proof, income_proof_required: true)
+
+      get admin_application_path(application)
+
+      assert_response :success
+      assert_select '#attachments-section' do
+        assert_select 'p', text: /File: residency_proof\.pdf/
+        assert_select 'p', text: 'Nothing attached.', count: 2
+        assert_select '#proof_id_request_chooser', count: 1
+      end
+    end
+
     test 'attachments card says not provided for a proof that never arrived and rejected for a refused one' do
-      [[:income, 'none_provided'], [:residency, 'illegible']].each do |proof_type, reason|
-        ProofAttachmentService.reject_proof_without_attachment(**proof_decision_params(@application, proof_type), application: @application, proof_type: proof_type, admin: @admin, reason: reason, submission_method: :paper)
+      [[:income, 'none_provided'], [:residency, 'illegible']].each do |proof_type, reason_code|
+        ProofAttachmentService.reject_proof_without_attachment(
+          **proof_decision_params(@application, proof_type),
+          application: @application,
+          proof_type: proof_type,
+          admin: @admin,
+          reason: reason_code,
+          reason_code: reason_code,
+          submission_method: :paper
+        )
       end
 
       get admin_application_path(@application)
@@ -309,9 +330,25 @@ module Admin
       assert_select '#attachments-section' do
         assert_select 'span', text: 'Not Provided', count: 1
         assert_select 'span', text: 'Rejected', count: 1
-        assert_select 'p', text: /Marked not provided on/, minimum: 1
-        assert_select 'p', text: /Rejected on/, minimum: 1
+        assert_select 'p', text: /Marked not provided on/, count: 1
+        assert_select 'p', text: /Rejected on/, count: 1
       end
+    end
+
+    test 'proof history shows the newest decision first and uses the code to identify missing proof' do
+      create(:proof_review, :rejected, application: @application, admin: @admin, proof_type: :income,
+                                       reviewed_at: 2.days.ago, rejection_reason: 'No income proof arrived.',
+                                       rejection_reason_code: 'none_provided')
+      create(:proof_review, :rejected, application: @application, admin: @admin, proof_type: :income,
+                                       reviewed_at: 1.day.ago, rejection_reason: 'none_provided')
+
+      get admin_application_path(@application)
+
+      assert_response :success
+      items = css_select('section[aria-labelledby="income-proof-history-heading"] .history-item').map { |item| item.text.squish }
+      assert_equal 2, items.length
+      assert_match(/\ARejected on .* none_provided\z/, items.first)
+      assert_match(/\AMarked not provided on .* No income proof arrived\.\z/, items.last)
     end
 
     test 'certification card says not provided for a certification that never arrived and rejected for a refused one' do
@@ -458,7 +495,7 @@ module Admin
       assert_includes response.body, 'Proof Submitted Via Secure Form'
       assert_includes response.body, 'Secure income proof uploaded for review'
       assert_includes response.body, 'Certification Submitted Via Secure Form'
-      assert_includes response.body, 'Secure certification uploaded for Dr. Secure Cert'
+      assert_select '#audit-logs td', text: 'Secure certification uploaded for D*** S*** C*** (p***@example.test)'
     end
 
     test 'should upload disability certification document' do
@@ -907,6 +944,37 @@ module Admin
       assert_match(/Training Sessions \(1\)/, response.body)
       assert_includes response.body, 'Training Duration:'
       assert_includes response.body, '2.5 hours'
+    end
+
+    test 'a pending voucher evaluation shows the request date and lets the assignment panel explain the closed window' do
+      closed_on = (Policy.waiting_period_years + 1).years.ago.to_date
+      voucher_app = create(:application, :approved, :voucher_fulfillment, application_date: closed_on)
+      voucher_app.request_evaluation!(actor: @admin)
+
+      get admin_application_path(voucher_app)
+
+      assert_response :success
+      assert_select '[data-testid="evaluation-request-pending"] p', text: "Evaluation requested on #{Date.current.strftime('%B %d, %Y')}."
+      assert_select 'p', text: I18n.t('evaluator_workflow.dashboard.assignment_window_ended')
+      assert_select '[data-testid="evaluator-assignment-form"]', count: 0
+    end
+
+    test 'equipment assignment prompt appears only during the approved service window' do
+      get admin_application_path(create(:application, :in_progress))
+      assert_select '#equipment .badge', count: 0
+      assert_select '#equipment a[href="#evaluation-status-title"]', count: 0
+
+      eligible = create(:application, :approved, :with_all_proofs, application_date: Date.current)
+      get admin_application_path(eligible)
+      assert_select '#equipment a[href="#evaluation-status-title"]', text: 'Choose evaluator'
+      assert_select "form[action='#{assign_evaluator_admin_application_path(eligible)}']", count: 1
+
+      closed_on = (Policy.waiting_period_years + 1).years.ago.to_date
+      closed = create(:application, :approved, :with_all_proofs, application_date: closed_on)
+      get admin_application_path(closed)
+      assert_select '#equipment', text: /Assignment unavailable/
+      assert_select '#equipment a', text: 'Choose evaluator', count: 0
+      assert_select "form[action='#{assign_evaluator_admin_application_path(closed)}']", count: 0
     end
 
     test 'equipment training reports remain visible without a completed evaluation' do

@@ -28,14 +28,16 @@ class EvaluatorWorkingNotesControllerTest < ActionDispatch::IntegrationTest
     assert_select '#working-notes-form textarea', text: @evaluation.working_notes
   end
 
-  test 'internal note fields use private working notes labels and bold linked privacy hints' do
+  test 'internal note fields use private working notes labels and linked privacy guidance' do
     get evaluators_evaluation_path(@evaluation)
 
     assert_select '#working-notes-heading', text: 'Private working notes'
     assert_select '#working-notes-form label', text: 'Private working notes'
+    assert_select '#working-notes-audience', text: 'Staff only'
+    assert_select '#working-notes-form textarea[aria-describedby~="working-notes-audience"][aria-describedby~="working-notes-help"]'
     assert_select '#schedule-evaluation-form label[for="schedule_evaluation_notes"]', text: 'Private working notes'
     assert_select 'dt', text: 'Private working notes'
-    %w[working-notes-help schedule-notes-help cancel-notes-help].each do |id|
+    %w[schedule-notes-help cancel-notes-help].each do |id|
       assert_select "##{id} strong", text: 'Internal notes only.'
       assert_select "textarea[aria-describedby~='#{id}']"
     end
@@ -73,10 +75,11 @@ class EvaluatorWorkingNotesControllerTest < ActionDispatch::IntegrationTest
     assert_select '#working-notes-form', count: 0
     assert_select 'dt', text: 'Report internal notes'
     assert_select 'dd strong', text: 'Internal notes only.'
-    assert_select '#working-notes-help strong', text: 'Internal notes only.'
-    assert_select '#supplemental-notes-help strong', text: 'Internal notes only.'
+    assert_select '#working-notes-audience', text: 'Staff only'
+    assert_select '#supplemental-notes-audience', text: 'Staff only'
     assert_select '#supplemental-notes-form label', text: 'Supplemental internal notes'
-    assert_select '#supplemental-notes-form textarea[aria-describedby="supplemental-notes-help"]', text: 'Follow-up observation'
+    assert_select '#supplemental-notes-form textarea[aria-describedby~="supplemental-notes-audience"][aria-describedby~="supplemental-notes-help"]',
+                  text: 'Follow-up observation'
     assert_select 'dt', text: 'Recommended catalog products'
     assert_select 'li', text: /Satisfied/
     assert_select 'li', text: /Neutral/

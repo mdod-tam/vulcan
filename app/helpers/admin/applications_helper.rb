@@ -174,11 +174,8 @@ module Admin
       end
     end
 
-    # Proof activity for one proof type, oldest first, with duplicate submissions removed.
-    def get_chronological_proof_history(application, proof_type)
-      ConstituentPortal::Activity
-        .from_events(application)
-        .select { |activity| activity.proof_type.to_s == proof_type.to_s }
+    def proof_histories_by_type(application)
+      ConstituentPortal::Activity.from_events(application).group_by(&:proof_type)
     end
 
     # A proof that never arrived is stored as a rejection. The attachments card calls it "not provided" and keeps
@@ -212,7 +209,7 @@ module Admin
 
     # What a proof history entry says for a rejection.
     def proof_rejection_verb(activity)
-      activity.source.respond_to?(:none_provided?) && activity.source.none_provided? ? 'Marked not provided on' : 'Rejected on'
+      activity.source.none_provided? ? 'Marked not provided on' : 'Rejected on'
     end
 
     def show_proof_history_submission_fallback?(application, proof_type)

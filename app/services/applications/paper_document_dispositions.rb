@@ -117,24 +117,15 @@ module Applications
       true
     end
 
-    def resolve_rejection_reason_value(selected_reason:, custom_reason:)
-      return selected_reason unless selected_reason == 'other'
-      return 'Other' if custom_reason.blank?
-
-      custom_reason
-    end
-
     def reject_non_certification_proof(type:, selected_reason:, custom_reason:, notes:)
-      resolved_reason = resolve_rejection_reason_value(
-        selected_reason: selected_reason,
-        custom_reason: custom_reason
-      )
+      custom = selected_reason == 'other'
 
       ProofAttachmentService.reject_proof_without_attachment(
         application: @application,
         proof_type: type,
         admin: @admin,
-        reason: resolved_reason,
+        reason: custom ? custom_reason.presence || 'Other' : selected_reason,
+        reason_code: custom ? nil : selected_reason,
         notes: notes,
         submission_method: :paper,
         decision_key: "paper-initial:#{type}",

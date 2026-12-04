@@ -263,12 +263,20 @@ module Admin
       DisabilityCertificationAttachmentService.reject_certification(**proof_decision_params(application, :disability_certification), application: application, admin: create(:admin), reason: reason, reason_code: reason_code, submission_method: :paper)
     end
 
-    def reject_without_file(proof_type, reason)
-      ProofAttachmentService.reject_proof_without_attachment(**proof_decision_params(@application, proof_type), application: @application, proof_type: proof_type, admin: create(:admin), reason: reason, submission_method: :paper)
+    def reject_without_file(proof_type, reason_code)
+      ProofAttachmentService.reject_proof_without_attachment(
+        **proof_decision_params(@application, proof_type),
+        application: @application,
+        proof_type: proof_type,
+        admin: create(:admin),
+        reason: reason_code,
+        reason_code: reason_code,
+        submission_method: :paper
+      )
     end
 
     def proof_rejection_activity(proof_type)
-      get_chronological_proof_history(@application, proof_type).rfind { |activity| activity.activity_type == :rejection }
+      proof_histories_by_type(@application).fetch(proof_type).rfind { |activity| activity.activity_type == :rejection }
     end
 
     def attach_disability_certification

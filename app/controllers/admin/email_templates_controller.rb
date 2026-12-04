@@ -3,6 +3,7 @@
 module Admin
   class EmailTemplatesController < Admin::BaseController
     TEST_MAIL_ACTION = 'AdminTestMailer#test_email'
+    TEMPLATE_HISTORY_ACTIONS = ['email_template_updated', EmailDelivery::ControlWriter::TEMPLATE_AUDIT_ACTION].freeze
 
     before_action :set_template,
                   only: %i[show edit update new_test_email send_test toggle_disabled mark_synced create_counterpart
@@ -14,6 +15,12 @@ module Admin
     # Email controls, then template pairs grouped by category, then shared components.
     def index
       @control_panel = EmailDelivery::ControlPanel.new
+      @history_pagy, @template_history = paginate_or_first_page(
+        Event.where(action: TEMPLATE_HISTORY_ACTIONS, auditable_type: EmailTemplate.polymorphic_name)
+             .includes(:user, :auditable).order(created_at: :desc, id: :desc),
+        page_param: :audit_page, fragment: '#email-template-audit-history', limit: 20
+      )
+      @template_history.load
       @show_print_queue_link = flash[:show_print_queue_link]
       flash.delete(:show_print_queue_link)
     end
@@ -106,8 +113,6 @@ module Admin
       end
 
       if update_template(target_template)
-        @email_template = target_template
-        log_template_update_event
         redirect_to edit_admin_email_template_path(target_template), notice: "#{target_locale} template updated."
       else
         render_update_failure(target_template, target_locale)
@@ -289,8 +294,17 @@ module Admin
     end
 
     def update_template(template)
-      @original_values = capture_original_values(template)
-      template.update(email_template_params.merge(updated_by: current_user))
+      template.with_lock do
+        @original_values = capture_original_values(template)
+        template.update!(email_template_params.merge(updated_by: current_user))
+        @email_template = template
+        log_template_update_event
+      end
+      true
+    rescue ActiveRecord::RecordInvalid => e
+      raise unless e.record.equal?(template)
+
+      false
     end
 
     # A resubmitted form that changes nothing is not a new edit.
@@ -298,7 +312,7 @@ module Admin
       changes = template_changes
       return if changes.empty?
 
-      log_audit_event('email_template_updated', changes: changes, operation_id: template_operation_id)
+      log_audit_event('email_template_updated', changes: changes, operation_id: SecureRandom.uuid)
     end
 
     def template_changes
@@ -441,6 +455,8 @@ module Admin
         email_template_id: @email_template.id,
         email_template_name: @email_template.name,
         email_template_format: @email_template.format,
+        email_template_locale: @email_template.locale,
+        email_template_version: @email_template.version,
         email_template_syntax: @email_template.render_syntax,
         timestamp: Time.current.iso8601
       }
@@ -451,11 +467,6 @@ module Admin
         auditable: @email_template,
         metadata: base_metadata.merge(additional_metadata)
       )
-    end
-
-    # The saved timestamp identifies this edit in the audit event.
-    def template_operation_id
-      "email_template:#{@email_template.id}:#{@email_template.updated_at.utc.iso8601(6)}"
     end
 
     def test_mail_delivery

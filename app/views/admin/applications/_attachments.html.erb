@@ -1,4 +1,5 @@
 <% preload_document_scans([@application.income_proof, @application.residency_proof, @application.id_proof]) %>
+<% proof_histories = proof_histories_by_type(@application) # rubocop:disable Lint/UselessAssignment -- Used by the proof cards. %>
 <div class="space-y-6" data-controller="stream-ready">
 
   <% if @application.income_proof_review_applicable? %>
@@ -32,148 +33,9 @@
           </ul>
         </details>
       <% end %>
-      <% if @application.income_proof.attached? %>
-        <div class="mb-3">
-          <p class="text-sm text-gray-600">
-            File: <%= safe_attachment_filename(@application.income_proof) %>
-            (<%= number_to_human_size(safe_attachment_byte_size(@application.income_proof)) %>)
-          </p>
-          <%= render 'shared/document_scan_status', document: @application.income_proof %>
-        </div>
-      <% elsif @application.income_proof_status == 'rejected' %>
-        <% latest_rejection = get_chronological_proof_history(@application, "income").find { |activity| activity.activity_type == :rejection } %>
-        <% if latest_rejection %>
-          <div class="mb-3">
-            <p class="text-sm text-gray-600 mb-1">
-              <span class="<%= latest_rejection.icon_class %>"><%= latest_rejection.icon_symbol %></span>
-              <%= proof_rejection_verb(latest_rejection) %>
-              <%= latest_rejection.created_at.strftime('%B %d, %Y at %I:%M %p') %>
-              by <%= latest_rejection.source.admin&.full_name || 'Unknown Admin' %>
-            </p>
-            <% if latest_rejection.details.present? %>
-              <p class="text-sm text-gray-600 ml-4 mb-1">
-                <span class="text-gray-500">Reason:</span> <%= sanitize format_proof_history_detail(latest_rejection.details, @application) %>
-              </p>
-            <% end %>
-            <% if latest_rejection.source.respond_to?(:notes) && latest_rejection.source.notes.present? %>
-              <p class="text-sm text-gray-600 ml-4">
-                <%= sanitize latest_rejection.source.notes %>
-              </p>
-            <% end %>
-          </div>
-        <% else %>
-           <div class="mb-3">
-            <div class="rounded-md bg-warning-50 p-3 border border-warning-300">
-              <div class="flex">
-                <div class="flex-shrink-0">
-                  <svg class="h-5 w-5 text-warning-400" viewBox="0 0 20 20" fill="currentColor">
-                    <path fill-rule="evenodd" d="M8.485 3.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 3.495zM10 6a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 6zm0 9a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd" />
-                  </svg>
-                </div>
-                <div class="ml-3">
-                  <p class="text-sm text-warning-800">
-                    <strong>File missing:</strong> Income proof is marked as <%= @application.income_proof_status.titleize %>, but no file is attached.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        <% end %>
-      <% elsif @application.income_proof_status == 'approved' %>
-         <div class="mb-3">
-            <div class="rounded-md bg-warning-50 p-3 border border-warning-300">
-              <div class="flex">
-                <div class="flex-shrink-0">
-                  <svg class="h-5 w-5 text-warning-400" viewBox="0 0 20 20" fill="currentColor">
-                    <path fill-rule="evenodd" d="M8.485 3.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 3.495zM10 6a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 6zm0 9a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd" />
-                  </svg>
-                </div>
-                <div class="ml-3">
-                  <p class="text-sm text-warning-800">
-                    <strong>File missing:</strong> Income proof is marked as <%= @application.income_proof_status.titleize %>, but no file is attached.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-      <% end %>
+      <%= render 'proof_attachment_summary', document: @application.income_proof %>
 
-      <% chronological_activities = get_chronological_proof_history(@application, "income") %>
-      <% if chronological_activities.any? %>
-        <div class="mt-4">
-          <h3 class="text-sm font-medium text-gray-700 mb-2">Proof History</h3>
-          <div class="proof-history pl-4 border-l-2 border-gray-200">
-            <% chronological_activities.each do |activity| %>
-              <div class="history-item mb-2">
-                <p class="text-sm text-gray-600 mb-1">
-                  <span class="<%= activity.icon_class %>"><%= activity.icon_symbol %></span>
-
-                  <% case activity.activity_type %>
-                  <% when :submission %>
-                    Submitted on
-                  <% when :resubmission %>
-                    Resubmitted on
-                  <% when :approval %>
-                    Approved on
-                  <% when :rejection %>
-                    <%= proof_rejection_verb(activity) %>
-                  <% end %>
-
-                  <%= activity.created_at.strftime("%B %d, %Y at %I:%M %p") %>
-
-                  <% if [:submission, :resubmission].include?(activity.activity_type) %>
-                    <% if activity.source.respond_to?(:metadata) && activity.source.metadata.present? && activity.source.metadata['submission_method'].present? %>
-                      <span class="text-xs text-gray-500">(via <%= activity.source.metadata['submission_method'] %>)</span>
-                    <% else %>
-                      <span class="text-xs text-gray-500">(via application submission)</span>
-                    <% end %>
-                  <% elsif [:approval, :rejection].include?(activity.activity_type) %>
-                    by <%= activity.source.admin&.full_name || "Unknown Admin" %>
-                  <% end %>
-                </p>
-
-                <% if activity.activity_type == :rejection && activity.details.present? %>
-                  <p class="text-sm text-gray-600 ml-4 mb-1">
-                    <span class="text-gray-500">Reason:</span> <%= sanitize format_proof_history_detail(activity.details, @application) %>
-                  </p>
-                <% elsif activity.activity_type == :approval && activity.details.present? %>
-                  <p class="text-sm text-gray-600 ml-4 mb-1">
-                    <span class="text-gray-500">Note:</span> <%= sanitize format_proof_history_detail(activity.details, @application) %>
-                  </p>
-                <% elsif activity.source.respond_to?(:notes) && activity.source.notes.present? %>
-                  <p class="text-sm text-gray-600 ml-4">
-                    <%= sanitize activity.source.notes %>
-                  </p>
-                <% end %>
-              </div>
-            <% end %>
-          </div>
-        </div>
-      <% elsif show_proof_history_submission_fallback?(@application, :income) %>
-        <div class="mt-4">
-          <h3 class="text-sm font-medium text-gray-700 mb-2">Proof History</h3>
-          <div class="proof-history pl-4 border-l-2 border-gray-200">
-            <div class="history-item mb-2">
-              <p class="text-sm text-gray-600 mb-1">
-                <span class="text-info-600">→</span> Submitted on
-                <%= @application.created_at.strftime("%B %d, %Y at %I:%M %p") %>
-                <span class="text-xs text-gray-500">(via application submission)</span>
-              </p>
-            </div>
-          </div>
-        </div>
-      <% else %>
-        <div class="mt-4">
-          <h3 class="text-sm font-medium text-gray-700 mb-2">Proof History</h3>
-          <div class="proof-history pl-4 border-l-2 border-gray-200">
-            <div class="history-item mb-2">
-              <p class="text-sm text-gray-600 mb-1">
-                <span class="text-gray-500">Note:</span> No detailed history available.
-              </p>
-            </div>
-          </div>
-        </div>
-      <% end %>
+      <%= render 'proof_history', application: @application, proof_type: :income, activities: proof_histories.fetch(:income, []) %>
 
       <% income_secure_request_forms = proof_secure_request_forms(@application, :income) %>
       <% show_income_secure_proof_button = show_secure_proof_resubmission_button?(@application, :income, secure_request_forms: income_secure_request_forms) %>
@@ -181,9 +43,8 @@
                  proof_type: :income,
                  secure_request_forms: income_secure_request_forms %>
 
-      <div class="mt-4 flex space-x-2">
-
-        <% if @application.income_proof.attached? %>
+      <% if @application.income_proof.attached? %>
+        <div class="mt-4 flex space-x-2">
           <% if @application.proof_review_state("income") == :approved_current %>
             <%= link_to document_download_path(@application.income_proof, disposition: :inline),
                     target: "_blank",
@@ -203,10 +64,8 @@
                <%= proof_review_button_text(@application, "income") %>
              </button>
            <% end %>
-        <% elsif !show_income_secure_proof_button %>
-          <span class="text-sm text-gray-500">Not Attached</span>
-        <% end %>
-      </div>
+        </div>
+      <% end %>
       <% if show_income_secure_proof_button %>
         <div class="mt-4" id="proof_income_request_chooser">
           <%= render "secure_request_recipient_form",
@@ -236,148 +95,9 @@
     </div>
 
     <div class="p-4">
-      <% if @application.residency_proof.attached? %>
-        <div class="mb-3">
-          <p class="text-sm text-gray-600">
-            File: <%= safe_attachment_filename(@application.residency_proof) %>
-            (<%= number_to_human_size(safe_attachment_byte_size(@application.residency_proof)) %>)
-          </p>
-          <%= render 'shared/document_scan_status', document: @application.residency_proof %>
-        </div>
-      <% elsif @application.residency_proof_status == 'rejected' %>
-         <% latest_rejection = get_chronological_proof_history(@application, "residency").find { |activity| activity.activity_type == :rejection } %>
-        <% if latest_rejection %>
-          <div class="mb-3">
-            <p class="text-sm text-gray-600 mb-1">
-              <span class="<%= latest_rejection.icon_class %>"><%= latest_rejection.icon_symbol %></span>
-              <%= proof_rejection_verb(latest_rejection) %>
-              <%= latest_rejection.created_at.strftime('%B %d, %Y at %I:%M %p') %>
-              by <%= latest_rejection.source.admin&.full_name || 'Unknown Admin' %>
-            </p>
-            <% if latest_rejection.details.present? %>
-              <p class="text-sm text-gray-600 ml-4 mb-1">
-                <span class="text-gray-500">Reason:</span> <%= sanitize format_proof_history_detail(latest_rejection.details, @application) %>
-              </p>
-            <% end %>
-            <% if latest_rejection.source.respond_to?(:notes) && latest_rejection.source.notes.present? %>
-              <p class="text-sm text-gray-600 ml-4">
-                <%= sanitize latest_rejection.source.notes %>
-              </p>
-            <% end %>
-          </div>
-        <% else %>
-           <div class="mb-3">
-            <div class="rounded-md bg-warning-50 p-3 border border-warning-300">
-              <div class="flex">
-                <div class="flex-shrink-0">
-                  <svg class="h-5 w-5 text-warning-400" viewBox="0 0 20 20" fill="currentColor">
-                    <path fill-rule="evenodd" d="M8.485 3.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 3.495zM10 6a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 6zm0 9a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd" />
-                  </svg>
-                </div>
-                <div class="ml-3">
-                  <p class="text-sm text-warning-800">
-                    <strong>File missing:</strong> Residency proof is marked as <%= @application.residency_proof_status.titleize %>, but no file is attached.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        <% end %>
-      <% elsif @application.residency_proof_status == 'approved' %>
-         <div class="mb-3">
-            <div class="rounded-md bg-warning-50 p-3 border border-warning-300">
-              <div class="flex">
-                <div class="flex-shrink-0">
-                  <svg class="h-5 w-5 text-warning-400" viewBox="0 0 20 20" fill="currentColor">
-                    <path fill-rule="evenodd" d="M8.485 3.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 3.495zM10 6a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 6zm0 9a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd" />
-                  </svg>
-                </div>
-                <div class="ml-3">
-                  <p class="text-sm text-warning-800">
-                    <strong>File missing:</strong> Residency proof is marked as <%= @application.residency_proof_status.titleize %>, but no file is attached.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-      <% end %>
+      <%= render 'proof_attachment_summary', document: @application.residency_proof %>
 
-      <% chronological_activities = get_chronological_proof_history(@application, "residency") %>
-      <% if chronological_activities.any? %>
-        <div class="mt-4">
-          <h3 class="text-sm font-medium text-gray-700 mb-2">Proof History</h3>
-          <div class="proof-history pl-4 border-l-2 border-gray-200">
-            <% chronological_activities.each do |activity| %>
-              <div class="history-item mb-2">
-                <p class="text-sm text-gray-600 mb-1">
-                  <span class="<%= activity.icon_class %>"><%= activity.icon_symbol %></span>
-
-                  <% case activity.activity_type %>
-                  <% when :submission %>
-                    Submitted on
-                  <% when :resubmission %>
-                    Resubmitted on
-                  <% when :approval %>
-                    Approved on
-                  <% when :rejection %>
-                    <%= proof_rejection_verb(activity) %>
-                  <% end %>
-
-                  <%= activity.created_at.strftime("%B %d, %Y at %I:%M %p") %>
-
-                  <% if [:submission, :resubmission].include?(activity.activity_type) %>
-                    <% if activity.source.respond_to?(:metadata) && activity.source.metadata.present? && activity.source.metadata['submission_method'].present? %>
-                      <span class="text-xs text-gray-500">(via <%= activity.source.metadata['submission_method'] %>)</span>
-                    <% else %>
-                      <span class="text-xs text-gray-500">(via application submission)</span>
-                    <% end %>
-                  <% elsif [:approval, :rejection].include?(activity.activity_type) %>
-                    by <%= activity.source.admin&.full_name || "Unknown Admin" %>
-                  <% end %>
-                </p>
-
-                <% if activity.activity_type == :rejection && activity.details.present? %>
-                  <p class="text-sm text-gray-600 ml-4 mb-1">
-                    <span class="text-gray-500">Reason:</span> <%= sanitize format_proof_history_detail(activity.details, @application) %>
-                  </p>
-                <% elsif activity.activity_type == :approval && activity.details.present? %>
-                  <p class="text-sm text-gray-600 ml-4 mb-1">
-                    <span class="text-gray-500">Note:</span> <%= sanitize format_proof_history_detail(activity.details, @application) %>
-                  </p>
-                <% elsif activity.source.respond_to?(:notes) && activity.source.notes.present? %>
-                  <p class="text-sm text-gray-600 ml-4">
-                    <%= sanitize activity.source.notes %>
-                  </p>
-                <% end %>
-              </div>
-            <% end %>
-          </div>
-        </div>
-      <% elsif show_proof_history_submission_fallback?(@application, :residency) %>
-        <div class="mt-4">
-          <h3 class="text-sm font-medium text-gray-700 mb-2">Proof History</h3>
-          <div class="proof-history pl-4 border-l-2 border-gray-200">
-            <div class="history-item mb-2">
-              <p class="text-sm text-gray-600 mb-1">
-                <span class="text-info-600">→</span> Submitted on
-                <%= @application.created_at.strftime("%B %d, %Y at %I:%M %p") %>
-                <span class="text-xs text-gray-500">(via application submission)</span>
-              </p>
-            </div>
-          </div>
-        </div>
-      <% else %>
-        <div class="mt-4">
-          <h3 class="text-sm font-medium text-gray-700 mb-2">Proof History</h3>
-          <div class="proof-history pl-4 border-l-2 border-gray-200">
-            <div class="history-item mb-2">
-              <p class="text-sm text-gray-600 mb-1">
-                <span class="text-gray-500">Note:</span> No detailed history available.
-              </p>
-            </div>
-          </div>
-        </div>
-      <% end %>
+      <%= render 'proof_history', application: @application, proof_type: :residency, activities: proof_histories.fetch(:residency, []) %>
 
       <% residency_secure_request_forms = proof_secure_request_forms(@application, :residency) %>
       <% show_residency_secure_proof_button = show_secure_proof_resubmission_button?(@application, :residency, secure_request_forms: residency_secure_request_forms) %>
@@ -385,8 +105,8 @@
                  proof_type: :residency,
                  secure_request_forms: residency_secure_request_forms %>
 
-      <div class="mt-4 flex space-x-2">
-        <% if @application.residency_proof.attached? %>
+      <% if @application.residency_proof.attached? %>
+        <div class="mt-4 flex space-x-2">
           <% if @application.proof_review_state("residency") == :approved_current %>
             <%= link_to document_download_path(@application.residency_proof, disposition: :inline),
                     target: "_blank",
@@ -406,10 +126,8 @@
                <%= proof_review_button_text(@application, "residency") %>
              </button>
            <% end %>
-        <% elsif !show_residency_secure_proof_button %>
-          <span class="text-sm text-gray-500">Not Attached</span>
-        <% end %>
-      </div>
+        </div>
+      <% end %>
       <% if show_residency_secure_proof_button %>
         <div class="mt-4" id="proof_residency_request_chooser">
           <%= render "secure_request_recipient_form",
@@ -438,148 +156,9 @@
     </div>
 
     <div class="p-4">
-      <% if @application.id_proof.attached? %>
-        <div class="mb-3">
-          <p class="text-sm text-gray-600">
-            File: <%= safe_attachment_filename(@application.id_proof) %>
-            (<%= number_to_human_size(safe_attachment_byte_size(@application.id_proof)) %>)
-          </p>
-          <%= render 'shared/document_scan_status', document: @application.id_proof %>
-        </div>
-      <% elsif @application.id_proof_status == 'rejected' %>
-        <% latest_rejection = get_chronological_proof_history(@application, "id").find { |activity| activity.activity_type == :rejection } %>
-        <% if latest_rejection %>
-          <div class="mb-3">
-            <p class="text-sm text-gray-600 mb-1">
-              <span class="<%= latest_rejection.icon_class %>"><%= latest_rejection.icon_symbol %></span>
-              <%= proof_rejection_verb(latest_rejection) %>
-              <%= latest_rejection.created_at.strftime('%B %d, %Y at %I:%M %p') %>
-              by <%= latest_rejection.source.admin&.full_name || 'Unknown Admin' %>
-            </p>
-            <% if latest_rejection.details.present? %>
-              <p class="text-sm text-gray-600 ml-4 mb-1">
-                <span class="text-gray-500">Reason:</span> <%= sanitize format_proof_history_detail(latest_rejection.details, @application) %>
-              </p>
-            <% end %>
-            <% if latest_rejection.source.respond_to?(:notes) && latest_rejection.source.notes.present? %>
-              <p class="text-sm text-gray-600 ml-4">
-                <%= sanitize latest_rejection.source.notes %>
-              </p>
-            <% end %>
-          </div>
-        <% else %>
-           <div class="mb-3">
-            <div class="rounded-md bg-warning-50 p-3 border border-warning-300">
-              <div class="flex">
-                <div class="flex-shrink-0">
-                  <svg class="h-5 w-5 text-warning-400" viewBox="0 0 20 20" fill="currentColor">
-                    <path fill-rule="evenodd" d="M8.485 3.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 3.495zM10 6a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 6zm0 9a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd" />
-                  </svg>
-                </div>
-                <div class="ml-3">
-                  <p class="text-sm text-warning-800">
-                    <strong>File missing:</strong> ID proof is marked as <%= @application.id_proof_status.titleize %>, but no file is attached.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        <% end %>
-      <% elsif @application.id_proof_status == 'approved' %>
-         <div class="mb-3">
-            <div class="rounded-md bg-warning-50 p-3 border border-warning-300">
-              <div class="flex">
-                <div class="flex-shrink-0">
-                  <svg class="h-5 w-5 text-warning-400" viewBox="0 0 20 20" fill="currentColor">
-                    <path fill-rule="evenodd" d="M8.485 3.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 3.495zM10 6a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 6zm0 9a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd" />
-                  </svg>
-                </div>
-                <div class="ml-3">
-                  <p class="text-sm text-warning-800">
-                    <strong>File missing:</strong> ID proof is marked as <%= @application.id_proof_status.titleize %>, but no file is attached.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-      <% end %>
+      <%= render 'proof_attachment_summary', document: @application.id_proof %>
 
-      <% chronological_activities = get_chronological_proof_history(@application, "id") %>
-      <% if chronological_activities.any? %>
-        <div class="mt-4">
-          <h3 class="text-sm font-medium text-gray-700 mb-2">Proof History</h3>
-          <div class="proof-history pl-4 border-l-2 border-gray-200">
-            <% chronological_activities.each do |activity| %>
-              <div class="history-item mb-2">
-                <p class="text-sm text-gray-600 mb-1">
-                  <span class="<%= activity.icon_class %>"><%= activity.icon_symbol %></span>
-
-                  <% case activity.activity_type %>
-                  <% when :submission %>
-                    Submitted on
-                  <% when :resubmission %>
-                    Resubmitted on
-                  <% when :approval %>
-                    Approved on
-                  <% when :rejection %>
-                    <%= proof_rejection_verb(activity) %>
-                  <% end %>
-
-                  <%= activity.created_at.strftime("%B %d, %Y at %I:%M %p") %>
-
-                  <% if [:submission, :resubmission].include?(activity.activity_type) %>
-                    <% if activity.source.respond_to?(:metadata) && activity.source.metadata.present? && activity.source.metadata['submission_method'].present? %>
-                      <span class="text-xs text-gray-500">(via <%= activity.source.metadata['submission_method'] %>)</span>
-                    <% else %>
-                      <span class="text-xs text-gray-500">(via application submission)</span>
-                    <% end %>
-                  <% elsif [:approval, :rejection].include?(activity.activity_type) %>
-                    by <%= activity.source.admin&.full_name || "Unknown Admin" %>
-                  <% end %>
-                </p>
-
-                <% if activity.activity_type == :rejection && activity.details.present? %>
-                  <p class="text-sm text-gray-600 ml-4 mb-1">
-                    <span class="text-gray-500">Reason:</span> <%= sanitize format_proof_history_detail(activity.details, @application) %>
-                  </p>
-                <% elsif activity.activity_type == :approval && activity.details.present? %>
-                  <p class="text-sm text-gray-600 ml-4 mb-1">
-                    <span class="text-gray-500">Note:</span> <%= sanitize format_proof_history_detail(activity.details, @application) %>
-                  </p>
-                <% elsif activity.source.respond_to?(:notes) && activity.source.notes.present? %>
-                  <p class="text-sm text-gray-600 ml-4">
-                    <%= sanitize activity.source.notes %>
-                  </p>
-                <% end %>
-              </div>
-            <% end %>
-          </div>
-        </div>
-      <% elsif show_proof_history_submission_fallback?(@application, :id) %>
-        <div class="mt-4">
-          <h3 class="text-sm font-medium text-gray-700 mb-2">Proof History</h3>
-          <div class="proof-history pl-4 border-l-2 border-gray-200">
-            <div class="history-item mb-2">
-              <p class="text-sm text-gray-600 mb-1">
-                <span class="text-info-600">→</span> Submitted on
-                <%= @application.created_at.strftime("%B %d, %Y at %I:%M %p") %>
-                <span class="text-xs text-gray-500">(via application submission)</span>
-              </p>
-            </div>
-          </div>
-        </div>
-      <% else %>
-        <div class="mt-4">
-          <h3 class="text-sm font-medium text-gray-700 mb-2">Proof History</h3>
-          <div class="proof-history pl-4 border-l-2 border-gray-200">
-            <div class="history-item mb-2">
-              <p class="text-sm text-gray-600 mb-1">
-                <span class="text-gray-500">Note:</span> No detailed history available.
-              </p>
-            </div>
-          </div>
-        </div>
-      <% end %>
+      <%= render 'proof_history', application: @application, proof_type: :id, activities: proof_histories.fetch(:id, []) %>
 
       <% id_secure_request_forms = proof_secure_request_forms(@application, :id) %>
       <% show_id_secure_proof_button = show_secure_proof_resubmission_button?(@application, :id, secure_request_forms: id_secure_request_forms) %>
@@ -587,8 +166,8 @@
                  proof_type: :id,
                  secure_request_forms: id_secure_request_forms %>
 
-      <div class="mt-4 flex space-x-2">
-        <% if @application.id_proof.attached? %>
+      <% if @application.id_proof.attached? %>
+        <div class="mt-4 flex space-x-2">
           <% if @application.proof_review_state("id") == :approved_current %>
             <%= link_to document_download_path(@application.id_proof, disposition: :inline),
                     target: "_blank",
@@ -608,10 +187,8 @@
                <%= proof_review_button_text(@application, "id") %>
              </button>
            <% end %>
-        <% elsif !show_id_secure_proof_button %>
-          <span class="text-sm text-gray-500">Not Attached</span>
-        <% end %>
-      </div>
+        </div>
+      <% end %>
       <% if show_id_secure_proof_button %>
         <div class="mt-4" id="proof_id_request_chooser">
           <%= render "secure_request_recipient_form",

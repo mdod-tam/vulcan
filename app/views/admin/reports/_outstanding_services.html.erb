@@ -1,0 +1,17 @@
+<%# locals: (services:) -%>
+<section class="mb-6 space-y-4" aria-labelledby="outstanding-services-heading">
+  <div>
+    <h3 id="outstanding-services-heading" class="text-xl font-semibold text-gray-900">Outstanding services</h3>
+    <p class="mt-1 text-sm text-gray-600">Current counts of constituents across all dates.</p>
+  </div>
+  <% { evaluations: 'Evaluations', training: 'Training' }.each do |key, label| %>
+    <section aria-labelledby="outstanding-<%= key %>-heading">
+      <h4 id="outstanding-<%= key %>-heading" class="mb-2 text-base font-semibold"><%= label %></h4>
+      <%= render 'totals', values: services.fetch(key).transform_keys(
+            unassigned: 'Requested, awaiting assignment',
+            awaiting_date: 'Assigned, awaiting a date',
+            awaiting_report: 'Scheduled, report pending'
+          ) %>
+    </section>
+  <% end %>
+</section>

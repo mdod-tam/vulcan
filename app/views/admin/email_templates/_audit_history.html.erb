@@ -1,0 +1,36 @@
+<%# locals: (events:, pagy:) -%>
+<section id="email-template-audit-history" class="card p-6 mb-6 scroll-mt-8" aria-labelledby="email-template-audit-history-heading"
+         tabindex="-1">
+  <h2 id="email-template-audit-history-heading" class="text-xl font-semibold text-gray-900 mb-4">Email Template Audit History</h2>
+  <% if events.any? %>
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-gray-200" aria-labelledby="email-template-audit-history-heading">
+        <thead class="bg-gray-50">
+          <tr>
+            <% ['Date', 'Template', 'Changed By', 'Activity', 'Details'].each do |column| %>
+              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"><%= column %></th>
+            <% end %>
+          </tr>
+        </thead>
+        <tbody class="bg-white divide-y divide-gray-200">
+          <% events.each do |event| %>
+            <tr class="hover:bg-gray-50">
+              <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                <%= time_tag event.created_at, event.created_at.strftime('%B %d, %Y %I:%M %p') %>
+              </td>
+              <td class="px-6 py-4 text-sm font-medium text-gray-900 [overflow-wrap:anywhere]">
+                <%= email_template_audit_target(event) %>
+              </td>
+              <td class="px-6 py-4 text-sm text-gray-900"><%= event.user&.full_name.presence || 'System' %></td>
+              <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900"><%= email_template_audit_action(event) %></td>
+              <td class="px-6 py-4 text-sm text-gray-500"><%= email_template_audit_details(event) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+    <%= render 'shared/pagination', pagy: pagy, label: 'Email template audit history pages' %>
+  <% else %>
+    <p class="text-sm text-gray-500">No email template changes have been recorded yet.</p>
+  <% end %>
+</section>

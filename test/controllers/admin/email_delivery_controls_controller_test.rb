@@ -69,7 +69,8 @@ module Admin
         get admin_email_templates_path
 
         assert_select "[data-email-control='#{name}']" do
-          assert_select 'span', text: 'Configuration error'
+          label = name == EmailDelivery::GLOBAL_CONTROL ? 'Email - Configuration error' : 'Configuration error'
+          assert_select 'span', text: label
           assert_select 'form', count: 0
           assert_select 'button', count: 0
         end

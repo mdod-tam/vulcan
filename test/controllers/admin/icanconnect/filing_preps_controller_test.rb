@@ -23,6 +23,18 @@ module Admin
         assert_select 'input[name="through"]'
       end
 
+      test 'device activity stays visible when the filing period matches no costs' do
+        yesterday = Date.yesterday.iso8601
+        get admin_icanconnect_filing_prep_path, params: { from: yesterday, through: yesterday, category: 'training' }
+        assert_response :success
+        assert_select 'p', text: /No costs match these filters/
+        assert_select 'section[aria-labelledby="icc-device-activity-heading"] dl' do
+          assert_select 'dt', count: 5
+          assert_select 'dt', 'Past 30 days'
+          assert_select 'dd', text: '1', count: 5
+        end
+      end
+
       test 'invalid export filters render the HTML review page without generating an export' do
         %i[csv zip].each do |format|
           [{ from: 'invalid' }, { category: 'unknown' }, { view: 'unknown' }, { from: Date.tomorrow.iso8601, through: Date.current.iso8601 }].each do |filters|

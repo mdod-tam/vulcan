@@ -32,18 +32,16 @@
 
   <h3 class="mt-5 text-base font-semibold text-gray-900">Delivery channels</h3>
   <p class="mt-1 text-sm text-gray-700"><%= email_delivery_t('channels_help') %></p>
-  <ul role="list" class="mt-2 grid gap-3 md:grid-cols-3">
+  <ul role="list" class="mt-2 flex flex-wrap items-start gap-2">
     <% channels.each do |control| %>
-      <li class="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-gray-200 p-3" data-email-control="<%= control.name %>">
-        <div>
-          <p class="mb-1 text-sm font-semibold text-gray-900"><%= control.label %></p>
-          <%= email_control_state_badge(saved_enabled: control.saved_enabled, suppressed_by: control.suppressed_by) %>
-          <% if control.name == EmailDelivery::CHANNEL_CONTROLS.fetch('sms') %>
-            <p class="mt-1 text-sm text-gray-700"><%= email_delivery_t('sms_help') %></p>
-          <% end %>
-        </div>
+      <li class="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-lg border border-gray-200 px-3 py-2"
+          data-email-control="<%= control.name %>">
+        <%= email_control_state_badge(saved_enabled: control.saved_enabled, suppressed_by: control.suppressed_by, label: control.label) %>
         <%= email_control_button(label: control.label, url: admin_email_delivery_control_path, enabled: control.saved_enabled,
                                  version: EmailDelivery::ControlWriter.version_for(control.row), extra_params: { control: control.name }) %>
+        <% if control.name == EmailDelivery::CHANNEL_CONTROLS.fetch('sms') %>
+          <p class="col-span-full max-w-xs text-xs text-gray-700"><%= email_delivery_t('sms_help') %></p>
+        <% end %>
       </li>
     <% end %>
   </ul>

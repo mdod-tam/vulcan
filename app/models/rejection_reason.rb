@@ -83,6 +83,7 @@ class RejectionReason < ApplicationRecord
   # reasons such as address_mismatch state.
   def self.resolve_for_persistence(code:, proof_type:, fallback:, application: nil, locale: 'en')
     return { text: fallback.to_s.presence, code: nil } if code.blank?
+    return { text: none_provided_text(proof_type, locale: locale, application: application), code: code } if code == 'none_provided'
 
     rr = resolve(code: code, proof_type: proof_type, locale: locale)
     resolved_text = interpolate_body(rr&.body || fallback, application ? interpolations_for(application) : {})

@@ -448,8 +448,9 @@ module Admin
     def prepare_application_show
       # The notes list reads each note's author and assignee.
       @application_notes = @application.application_notes.includes(:admin, :assigned_to).recent_first.to_a
+      @new_application_note = ApplicationNote.new
       # Both the new-note form and the Assign menu on each unassigned note list the same admins.
-      @assignable_admins = User.admins.active.to_a
+      @assignable_admins = ApplicationNote.assignable_admins.to_a
       @guardian_relationship_type = @application.guardian_relationship_type
       load_audit_logs_with_service
       Application.preload_equipment_fulfillment([@application])
@@ -458,6 +459,7 @@ module Admin
       ActiveRecord::Associations::Preloader.new(records: @equipment_items, associations: { events: :user }).call
       @equipment_audit_records = Equipment::AuditRecords.for(@audit_logs + @equipment_items.flat_map { |item| item.events.to_a })
       load_attachment_data
+      load_evaluation_assignment
 
       @training_history = @application.training_sessions.includes(:trainer, :product_trained_on).order(:created_at, :id)
       @max_training_sessions = @application.max_training_sessions
@@ -467,6 +469,18 @@ module Admin
       load_provider_info_request_data(@application)
       load_certification_delivery_data
       load_certification_status_changes
+    end
+
+    def load_evaluation_assignment
+      return unless @application.status_approved?
+
+      @current_evaluation = @application.open_evaluation || @application.latest_evaluation
+      @assignable_evaluators = User.assignable_for(:can_evaluate).order(:last_name, :first_name, :id)
+      @evaluation_assignment_block = if !@application.service_window_active?
+                                       t('evaluator_workflow.dashboard.assignment_window_ended')
+                                     elsif @application.evaluations.completed_sessions.exists?
+                                       'A completed evaluation is already on file.'
+                                     end
     end
 
     # The table shows a dependent's contact through their guardians; other applicants never read them.

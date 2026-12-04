@@ -5,7 +5,10 @@
   <div class="max-w-7xl mx-auto">
     <%= render 'admin/shared/communications_section_nav', current: :email_templates %>
 
-    <h1 class="mb-6 text-3xl font-bold" id="page-title"><%= t('admin.email_templates.index.page_title', locale: :en) %></h1>
+    <div class="mb-6 flex flex-wrap items-baseline justify-between gap-2">
+      <h1 class="text-3xl font-bold" id="page-title"><%= t('admin.email_templates.index.page_title', locale: :en) %></h1>
+      <%= link_to 'View audit history', '#email-template-audit-history', class: email_template_link_class %>
+    </div>
 
     <%= render 'delivery_controls', master: @control_panel.global, channels: @control_panel.channels, categories: @control_panel.categories %>
     <% if @control_panel.pairs.any? %>
@@ -26,12 +29,11 @@
                 <p class="text-sm font-medium text-gray-900">
                   <%= truncate(pair.primary_row.description.presence || pair.name, length: 140) %>
                 </p>
-                <p class="text-xs font-mono text-gray-600 break-all"><%= pair.name %></p>
-                <p class="text-xs text-gray-600">
-                  <%= pair.primary_row.format.titleize %> ·
-                  <%= pair.locales.join(', ') %> · v<%= pair.primary_row.version %>
+                <p class="text-xs font-mono text-gray-600 [overflow-wrap:anywhere]">
+                  <%= pair.name %>; <%= pair.locales.join(', ') %>
                 </p>
-                <div class="mt-1 flex flex-wrap gap-2">
+                <p class="mt-2 text-xs text-gray-600"><%= email_template_version_text(pair.rows) %></p>
+                <div class="mt-2 flex flex-wrap gap-2">
                   <%= email_control_state_badge(saved_enabled: pair.saved_enabled, suppressed_by: pair.suppressed_by,
                                                 category: pair.category, mixed: pair.mixed) %>
                   <% if pair.rows.any?(&:locale_needs_sync?) %>
@@ -62,21 +64,23 @@
       </section>
     <% end %>
 
-    <% if @control_panel.fragments.any? %>
+    <% if @control_panel.fragment_groups.any? %>
       <section aria-labelledby="fragments-heading" class="card mb-6">
         <h2 id="fragments-heading" class="px-6 pt-5 text-lg font-semibold text-gray-900"><%= email_delivery_t('fragments_heading') %></h2>
         <p class="px-6 text-sm text-gray-700 max-w-prose"><%= email_delivery_t('fragments_help') %></p>
         <ul role="list" class="divide-y divide-gray-200">
-          <% @control_panel.fragments.each do |fragment| %>
+          <% @control_panel.fragment_groups.each do |(name, _format), rows| %>
             <li class="px-6 py-3 flex flex-wrap items-center justify-between gap-2">
-              <span class="text-sm font-mono text-gray-700"><%= fragment.name %> · <%= fragment.locale.upcase %></span>
+              <span class="min-w-0 text-sm font-mono text-gray-700 [overflow-wrap:anywhere]">
+                <%= name %> · <%= rows.map { |row| "#{row.locale.upcase} - v#{row.version}" }.join(' · ') %>
+              </span>
               <span class="flex gap-3">
-                <%= link_to t('shared.view'), admin_email_template_path(fragment),
+                <%= link_to t('shared.view'), admin_email_template_path(rows.first),
                             class: email_template_link_class,
-                            aria: { label: t('admin.email_templates.index.view_aria', template_name: fragment.name) } %>
-                <%= link_to t('shared.edit'), edit_admin_email_template_path(fragment),
+                            aria: { label: t('admin.email_templates.index.view_aria', template_name: name) } %>
+                <%= link_to t('shared.edit'), edit_admin_email_template_path(rows.first),
                             class: email_template_link_class,
-                            aria: { label: t('admin.email_templates.index.edit_aria', template_name: fragment.name) } %>
+                            aria: { label: t('admin.email_templates.index.edit_aria', template_name: name) } %>
               </span>
             </li>
           <% end %>
@@ -84,10 +88,12 @@
       </section>
     <% end %>
 
-    <% if @control_panel.pairs.empty? && @control_panel.fragments.empty? %>
+    <% if @control_panel.pairs.empty? && @control_panel.fragment_groups.empty? %>
       <div class="card p-6 text-center">
         <p class="text-gray-600">No email templates found in the database.</p>
       </div>
     <% end %>
+
+    <%= render 'audit_history', events: @template_history, pagy: @history_pagy %>
   </div>
 </div>

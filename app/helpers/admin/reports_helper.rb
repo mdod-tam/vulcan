@@ -3,7 +3,7 @@
 module Admin
   module ReportsHelper
     REPORT_SECTIONS = {
-      index: 'Applications', evaluation_metrics: 'Evaluations and training', equipment_distribution: 'Equipment orders',
+      index: 'Applications', draft_progress: 'Draft progress', evaluation_metrics: 'Evaluations and training', equipment_distribution: 'Equipment orders',
       vendor_performance: 'Vendor performance', mfr: 'MFR reports'
     }.freeze
     SERVICE_VIEWS = {
@@ -16,6 +16,7 @@ module Admin
 
     def report_path(section, **params)
       return admin_reports_path(params) if section == :index
+      return admin_application_analytics_pain_points_path(params) if section == :draft_progress
 
       public_send(:"#{section}_admin_reports_path", params)
     end

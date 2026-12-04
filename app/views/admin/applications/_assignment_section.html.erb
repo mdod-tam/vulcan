@@ -1,19 +1,8 @@
-<%# Shared partial for Evaluator and Trainer assignment sections
-    Parameters:
-    - type: 'evaluator' or 'trainer'
-    - entity: the evaluation or training_session object
-    - assigned_person: the evaluator or trainer person
-    - assign_form_path: URL for the assignment POST (single endpoint; the practitioner id is sent as a form field)
-    - assign_param: :trainer_id or :evaluator_id (the param name the controller expects)
-    - view_path: path for viewing details
-    - unassign_form_path: optional path for removing the current assignment
-    - available_assignees: collection of available people to assign
-    - status_badge_method: method to render badge (evaluation_status_badge or training_session_status_badge)
-    - assignment_heading: optional heading for unassigned assignment form
-    - assignment_submit_label: optional submit label for unassigned assignment form
-    - assignment_select_label: optional accessible label for unassigned assignment select
-    A cancelled entity has no open assignment to transfer, so it offers the assignment form to restart it.
-%>
+<%# locals: (type:, entity:, assigned_person:, assign_form_path:, assign_param:, view_path:, available_assignees:,
+             status_badge_method:, scheduled_date: nil, scheduled_time: false, reassign_form_path: nil,
+             unassign_form_path: nil, unassign_confirm_title: nil, unassign_confirm_message: nil,
+             unassign_confirm_no_label: nil, unassign_confirm_yes_label: nil, assignment_heading: nil,
+             assignment_submit_label: nil, assignment_select_label: nil, assignment_unavailable_message: nil) -%>
 
 <% restart = entity.present? && entity.status_cancelled? # rubocop:disable Lint/UselessAssignment -- Used by later ERB fragments. %>
 <div class="rounded-lg border border-gray-200 bg-gray-50 p-4" data-testid="<%= type %>-assignment-section">
@@ -34,7 +23,7 @@
             <%= assigned_person.full_name %> can no longer take <%= type %> assignments. Reassign this work to an eligible <%= type %>.
           </p>
         <% end %>
-        <% if local_assigns[:scheduled_date].present? %>
+        <% if scheduled_date.present? %>
           <p class="text-sm text-gray-500 mt-1">
             Scheduled for: <%= scheduled_date.strftime("%B %d, %Y" + (scheduled_time ? " at %I:%M %p" : "")) %>
           </p>
@@ -46,7 +35,7 @@
               view_path,
               class: "btn btn-secondary h-10",
               data: { turbo_frame: "_top" }) %>
-          <% if local_assigns[:unassign_form_path].present? %>
+          <% if unassign_form_path.present? %>
             <% unassign_dialog_id = "#{type}-unassign-confirm-dialog" %>
             <button type="button"
                     class="btn btn-danger-outline h-10"
@@ -65,18 +54,18 @@
                     aria-describedby="<%= unassign_dialog_id %>-description">
               <div class="p-6">
                 <h3 id="<%= unassign_dialog_id %>-heading" class="text-lg font-medium text-gray-900">
-                  <%= local_assigns[:unassign_confirm_title].presence || "Unassign #{type.titleize}" %>
+                  <%= unassign_confirm_title.presence || "Unassign #{type.titleize}" %>
                 </h3>
                 <p id="<%= unassign_dialog_id %>-description" class="mt-3 text-sm text-gray-600">
-                  <%= local_assigns[:unassign_confirm_message].presence || "Remove this #{type} assignment?" %>
+                  <%= unassign_confirm_message.presence || "Remove this #{type} assignment?" %>
                 </p>
                 <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
                   <button type="button"
                           class="btn btn-outline min-h-10 w-full text-center sm:w-auto"
                           data-action="click->modal#close">
-                    <%= local_assigns[:unassign_confirm_no_label].presence || "No" %>
+                    <%= unassign_confirm_no_label.presence || "No" %>
                   </button>
-                  <%= button_to local_assigns[:unassign_confirm_yes_label].presence || "Yes",
+                  <%= button_to unassign_confirm_yes_label.presence || "Yes",
                       unassign_form_path,
                       method: :post,
                       form_class: "w-full sm:w-auto",
@@ -88,7 +77,7 @@
         </div>
       <% end %>
     </div>
-    <% if local_assigns[:reassign_form_path].present? && !entity.status_completed? && !restart %>
+    <% if reassign_form_path.present? && !entity.status_completed? && !restart %>
       <%= render 'reassignment_form',
                  type: type,
                  reassign_form_path: reassign_form_path,
@@ -101,23 +90,25 @@
     <% end %>
   <% end %>
   <% if entity.blank? || restart %>
-    <h3 class="text-sm font-semibold text-gray-900 mb-3 <%= 'mt-4' if restart %>"><%= local_assigns[:assignment_heading].presence || "Assign #{type.titleize}" %></h3>
+    <h3 class="text-sm font-semibold text-gray-900 mb-3 <%= 'mt-4' if restart %>"><%= assignment_heading.presence || "Assign #{type.titleize}" %></h3>
     <% if restart %>
       <p class="mb-3 text-sm text-gray-600">This evaluation was cancelled. Assign an evaluator to restart it.</p>
     <% end %>
-    <% if available_assignees.blank? %>
+    <% if assignment_unavailable_message.present? %>
+      <p class="text-sm text-gray-600"><%= assignment_unavailable_message %></p>
+    <% elsif available_assignees.blank? %>
       <p class="text-sm text-gray-500">No <%= type.pluralize %> are currently available for assignment.</p>
     <% else %>
       <%= form_with url: assign_form_path, method: :post, local: true, data: { testid: "#{type}-assignment-form" }, class: "flex max-w-2xl flex-col gap-3 sm:flex-row sm:items-end" do |f| %>
         <div class="w-full sm:max-w-md">
-          <%= label_tag assign_param, local_assigns[:assignment_select_label].presence || "Select #{type.titleize.downcase}", class: "sr-only" %>
+          <%= label_tag assign_param, assignment_select_label.presence || "Select #{type.titleize.downcase}", class: "sr-only" %>
           <%= select_tag assign_param,
                          options_from_collection_for_select(available_assignees, :id, ->(person) { practitioner_assignment_option_label(person) }),
                          include_blank: "Select a #{type}…",
                          class: 'form-input h-10 text-sm',
                          required: true %>
         </div>
-        <%= submit_tag local_assigns[:assignment_submit_label].presence || "Assign #{type.titleize}",
+        <%= submit_tag assignment_submit_label.presence || "Assign #{type.titleize}",
             class: "btn btn-primary h-10" %>
       <% end %>
     <% end %>

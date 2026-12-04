@@ -43,7 +43,37 @@ module Reports
       }
     end
 
+    def outstanding
+      evaluation_dates = Evaluation.requested_sessions.where(evaluation_date: nil)
+      evaluation_reports = Evaluation.active.where(report_submitted_at: nil).where.not(evaluation_date: nil)
+      training_dates = TrainingSession.requested_sessions.where(scheduled_for: nil)
+      training_reports = TrainingSession.active.where(report_submitted_at: nil).where.not(scheduled_for: nil)
+      awaiting_training_date = approved_applications_for(training_dates)
+                               .or(Application.with_pending_training_request.where.not(assigned_trainer_id: nil))
+
+      {
+        evaluations: {
+          unassigned: Application.with_pending_evaluation_request.distinct.count(:user_id),
+          awaiting_date: constituent_count(evaluation_dates),
+          awaiting_report: constituent_count(evaluation_reports)
+        },
+        training: {
+          unassigned: Application.awaiting_trainer_assignment.distinct.count(:user_id),
+          awaiting_date: awaiting_training_date.distinct.count(:user_id),
+          awaiting_report: constituent_count(training_reports)
+        }
+      }
+    end
+
     private
+
+    def constituent_count(appointments)
+      approved_applications_for(appointments).distinct.count(:user_id)
+    end
+
+    def approved_applications_for(appointments)
+      Application.status_approved.where(id: appointments.select(:application_id))
+    end
 
     def trainings
       TrainingSession.status_completed.where(completed_at: period.range)

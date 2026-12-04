@@ -218,14 +218,15 @@
         </div>
       </fieldset>
 
-      <div>
+      <div class="rounded-lg border border-info-200 p-4">
+        <%= badge(t('shared.notes.shared_with_constituent'), :info, class: 'mb-2') %>
         <%= f.label :recommendation_notes, class: 'form-label' do %>
           <%= t('evaluators.evaluations.recommendations.details') %>
           <span data-recommendation-outcome-target="notesRequired" class="hidden">
             <span class="text-danger-600">*</span><span class="sr-only"> (required)</span>
           </span>
         <% end %>
-        <p id="recommendation-notes-help" class="mt-1 text-sm text-gray-700"><strong><%= t('evaluators.evaluations.recommendations.details_help') %></strong></p>
+        <p id="recommendation-notes-help" class="form-hint"><%= t('evaluators.evaluations.recommendations.details_help') %></p>
         <%= f.text_area :recommendation_notes,
                         value: form_values.fetch(:recommendation_notes, evaluation.recommendation_notes),
                         rows: 3,
@@ -256,23 +257,20 @@
         <%= render 'shared/field_errors', action: :submit_report, attribute: :no_suitable_product, form_errors: @evaluation_form_errors %>
       </div>
 
-      <div>
+      <div class="rounded-lg border border-gray-200 bg-gray-50 p-4">
+        <%= badge(t('shared.notes.staff_only'), :neutral, class: 'mb-2') %>
         <%= f.label :notes, class: 'form-label' do %>
           <%= t('evaluators.evaluations.forms.report_internal_notes') %> <span class="text-danger-600">*</span><span class="sr-only"> (required)</span>
         <% end %>
+        <p id="complete-internal-notes-help" class="form-hint"><%= t('evaluators.evaluations.forms.report_internal_notes_help') %></p>
         <%= f.text_area(
               :notes,
               value: form_values.fetch(:notes, ''),
               rows: 3,
               class: 'form-input mt-1',
-              placeholder: 'Evaluation notes, including specific needs...',
               required: true,
               aria: action_form_field_aria(:submit_report, :notes, describedby: 'complete-internal-notes-help', form_errors: @evaluation_form_errors)
             ) %>
-        <p id="complete-internal-notes-help" class="mt-1 text-sm text-gray-700">
-          <strong><%= t('evaluators.evaluations.forms.internal_notes_only') %></strong>
-          <%= t('evaluators.evaluations.forms.report_internal_notes_help') %>
-        </p>
         <%= render 'shared/field_errors', action: :submit_report, attribute: :notes, form_errors: @evaluation_form_errors %>
       </div>
 

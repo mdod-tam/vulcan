@@ -307,31 +307,46 @@ module Admin
 
       assert_response :success
       assert_includes response.body, 'Certification Upload Request Sent'
-      assert_includes response.body, 'Secure certification upload link sent to Dr. Secure'
+      assert_includes response.body, 'Secure certification upload link sent to D*** S*** (s***@example.test)'
     end
 
-    test 'show page activity history includes revoked secure certification upload requests' do
+    test 'certification audit messages use the original request domain and mask names and email usernames' do
       application = create(:application,
-                           certifying_professional_name: 'Awaiting Provider',
-                           certifying_professional_email: 'awaiting.provider@example.com')
-      Event.create!(
-        user: @admin,
+                           certifying_professional_name: 'Current Provider',
+                           certifying_professional_email: 'current@different.test')
+      form = create(:certification_upload_form, application: application, recipient_name: 'Original Provider',
+                                                recipient_email: 'original.provider@example.com')
+      create(:notification, recipient: application.user, actor: @admin, notifiable: application, action: 'cert_upload_requested',
+                            metadata: form.audit_metadata.merge(expires_at: form.expires_at.iso8601))
+      event = AuditEventService.log(
+        actor: @admin,
         auditable: application,
-        action: 'cert_upload_request_revoked',
-        metadata: {
-          'application_id' => application.id,
-          'secure_request_form_id' => 601,
-          'provider_name' => 'Awaiting Provider',
-          'provider_email' => 'awaiting.provider@example.com',
-          'reason' => 'replacement_request'
-        }
+        action: 'cert_upload_request_expired',
+        metadata: form.audit_metadata
       )
 
       get admin_application_path(application)
 
       assert_response :success
-      assert_includes response.body, 'Certification Upload Request Revoked'
-      assert_includes response.body, 'Secure certification upload link revoked for Awaiting Provider (a***@example.com) before sending a replacement link'
+      assert_equal 'o***@e***.com', event.reload.metadata.fetch('provider_email')
+      assert_select '#audit-logs' do
+        assert_select 'td', text: /Secure certification upload link sent to O\*\*\* P\*\*\* \(o\*\*\*@example\.com\)/
+        assert_select 'td', text: 'Secure certification upload link expired for O*** P*** (o***@example.com)'
+        assert_select 'td', text: /Original Provider|original\.provider@example\.com|different\.test/, count: 0
+      end
+    end
+
+    test 'certification audit rendering ignores a request from another application' do
+      application = create(:application)
+      other_form = create(:certification_upload_form, recipient_name: 'Other Provider', recipient_email: 'other@unrelated.test')
+      AuditEventService.log(actor: @admin, auditable: application, action: 'cert_upload_request_revoked',
+                            metadata: { secure_request_form_id: other_form.id, reason: 'replacement_request' })
+
+      get admin_application_path(application)
+
+      assert_response :success
+      assert_select '#audit-logs td', text: 'Secure certification upload link revoked for the provider before sending a replacement link'
+      assert_select '#audit-logs td', text: /unrelated\.test/, count: 0
     end
 
     test 'show page offers secure certification upload link when provider email is present' do

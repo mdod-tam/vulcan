@@ -14,7 +14,9 @@ module Admin
 
     def evaluation_metrics
       @service_view = SERVICE_VIEWS.find { |view| view == params[:view] } || SERVICE_VIEWS.first
-      @metrics = Reports::ServiceActivity.new(@period).public_send(@service_view)
+      activity = Reports::ServiceActivity.new(@period)
+      @metrics = activity.public_send(@service_view)
+      @outstanding_services = activity.outstanding
       @report = Reports::FiscalYearReport.new if @service_view == 'appointments'
     end
 

@@ -19,10 +19,10 @@
 <% if secure_request_forms.present? %>
 
   <div class="mt-4" data-testid="<%= proof_type %>-proof-secure-request-forms-panel">
-    <h3 class="text-sm font-medium text-gray-700 mb-2">
+    <h3 id="<%= proof_type %>-proof-requests-heading" class="mb-2 text-sm font-semibold text-gray-900">
       <%= t('admin.applications.proof_secure_request_forms.panel.title', proof_type: proof_secure_request_forms_label(proof_type)) %>
     </h3>
-    <div class="overflow-x-auto">
+    <div class="overflow-x-auto" role="region" aria-labelledby="<%= proof_type %>-proof-requests-heading" tabindex="0">
       <table class="min-w-full divide-y divide-gray-200 text-sm">
         <thead>
           <tr>
@@ -44,14 +44,14 @@
             <th scope="col" class="px-3 py-2 text-left font-semibold text-gray-900">
               <%= t('admin.applications.secure_request_forms.table.expires') %>
             </th>
-            <th scope="col" class="px-3 py-2 text-right font-semibold text-gray-900">
+            <th scope="col" class="px-3 py-2 text-left font-semibold text-gray-900">
               <%= t('admin.applications.secure_request_forms.table.actions') %>
             </th>
           </tr>
         </thead>
         <tbody class="divide-y divide-gray-100">
           <% secure_request_forms.each do |form| %>
-            <tr id="<%= dom_id(form) %>">
+            <tr id="<%= dom_id(form) %>" class="[&>td]:align-top">
               <td class="px-3 py-3 text-gray-700">
                 <%= link_to secure_request_issued_recipient_label(form), admin_user_path(form.recipient),
                             class: 'text-primary-700 underline', data: { turbo_frame: '_top' } %>
@@ -64,20 +64,22 @@
               <td class="px-3 py-3 text-gray-700"><%= secure_request_row_status(form) %></td>
               <td class="px-3 py-3 text-gray-700"><%= l(form.sent_at, format: :short) %></td>
               <td class="px-3 py-3 text-gray-700"><%= form.recipient_channel_letter? ? 'No link' : l(form.expires_at, format: :short) %></td>
-              <td class="px-3 py-3 text-right">
-                <% if (letter = form.print_queue_items.max_by(&:id)) %>
-                  <%= link_to "Review letter ##{letter.id}", admin_print_queue_path(letter),
-                              class: 'text-primary-700 underline', data: { turbo_frame: '_top' } %>
-                <% end %>
-                <%= secure_proof_email_switch_button(@application, form, letter: letter) %>
-                <% if form.operator_revocable? %>
-                  <%= secure_request_close_button(@application, form,
-                                                  recipient: secure_request_issued_recipient_label(form), proof_type: proof_secure_request_forms_label(proof_type)) %>
-                <% elsif !letter %>
-                  <span class="text-gray-500">
-                    <%= t('admin.applications.proof_secure_request_forms.table.no_actions') %>
-                  </span>
-                <% end %>
+              <td class="px-3 py-3">
+                <div class="flex min-w-max flex-col items-start gap-2">
+                  <% if (letter = form.print_queue_items.max_by(&:id)) %>
+                    <%= link_to "Review letter ##{letter.id}", admin_print_queue_path(letter),
+                                class: 'text-primary-700 underline', data: { turbo_frame: '_top' } %>
+                  <% end %>
+                  <%= secure_proof_email_switch_button(@application, form, letter: letter) %>
+                  <% if form.operator_revocable? %>
+                    <%= secure_request_close_button(@application, form,
+                                                    recipient: secure_request_issued_recipient_label(form), proof_type: proof_secure_request_forms_label(proof_type)) %>
+                  <% elsif !letter %>
+                    <span class="text-gray-600">
+                      <%= t('admin.applications.proof_secure_request_forms.table.no_actions') %>
+                    </span>
+                  <% end %>
+                </div>
               </td>
             </tr>
           <% end %>

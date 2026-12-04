@@ -32,12 +32,12 @@ module Admin
                 form: { class: 'inline', data: { turbo_confirm: email_delivery_t(confirmation, label: label) } }
     end
 
-    def email_control_state_badge(saved_enabled:, suppressed_by:, category: nil, mixed: false)
+    def email_control_state_badge(saved_enabled:, suppressed_by:, category: nil, mixed: false, label: nil)
       tag.span(class: 'inline-flex flex-wrap items-center gap-1 text-xs') do
         if saved_enabled && suppressed_by
-          safe_join([blocked_state_badge(suppressed_by, category), tag.span(email_delivery_t('saved_on'), class: 'text-gray-700')])
+          safe_join([blocked_state_badge(suppressed_by, category), tag.span(control_state_label('saved_on', label), class: 'text-gray-700')])
         else
-          saved_state_badge(saved_enabled, mixed)
+          saved_state_badge(saved_enabled, mixed, label)
         end
       end
     end
@@ -84,9 +84,16 @@ module Admin
       'text-sm text-primary-700 hover:text-primary-900'
     end
 
+    def email_template_version_text(rows)
+      versions = rows.map(&:version).uniq
+      return "v#{versions.first}" if versions.one?
+
+      rows.map { |row| "#{row.locale.upcase} v#{row.version}" }.join(' · ')
+    end
+
     private
 
-    def saved_state_badge(saved_enabled, mixed)
+    def saved_state_badge(saved_enabled, mixed, label)
       return badge(email_delivery_t('pair_mixed'), :attention) if mixed
 
       state = if saved_enabled.nil?
@@ -99,7 +106,12 @@ module Admin
                 else
                   saved_enabled ? :success : :danger
                 end
-      badge(email_delivery_t(state), variant)
+      badge(control_state_label(state, label), variant)
+    end
+
+    def control_state_label(state, label)
+      text = email_delivery_t(state)
+      label ? email_delivery_t('labeled_state', label: label, state: text) : text
     end
 
     def blocked_state_badge(suppressed_by, category)

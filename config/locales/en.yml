@@ -233,6 +233,9 @@ en:
       too_large_strict: "Upload a file smaller than %{max_size} MB."
       too_small: "Upload a file that is not empty."
   constituent_portal:
+    notes:
+      heading: "Notes from program staff"
+      author: "Added by %{name}"
     # The dashboard's Recent Activity card: proof submissions and reviews, newest last.
     activity:
       heading: "Recent Activity"
@@ -791,6 +794,9 @@ en:
 
         If you have questions, please contact %{support_email}.
   shared:
+    notes:
+      staff_only: "Staff only"
+      shared_with_constituent: "Shared with constituent"
     skip_to_main_content: "Skip to main content"
     # Every date-of-birth text field. DateInputNormalizer reads month first in every locale.
     date_of_birth:
@@ -1031,6 +1037,7 @@ en:
       categories_help: "Each category applies to the channels it uses. Template settings still apply."
       state_on: "On"
       state_off: "Off"
+      labeled_state: "%{label} - %{state}"
       state_missing: "Configuration error"
       missing_control_help: "This setting is missing. Contact a system administrator to restore the communication configuration."
       configuration_error: "Communication settings could not be changed because the configuration is missing or invalid. Contact a system administrator."

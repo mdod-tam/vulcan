@@ -2,17 +2,21 @@ es:
   trainer_workflow:
     dashboard:
       limit:
-        heading: "Cerca del límite de sesiones"
+        heading: "Límites de sesiones de capacitación"
+        help: "Personas a quienes les quedan %{count} sesiones o menos. Las sesiones completadas y reservadas cuentan para el límite."
         all_trainers: "Todo el personal de capacitación"
         apply: "Aplicar"
         apply_filter: "Aplicar filtro por capacitador"
-        empty: "Nadie está cerca del límite."
+        empty: "Nadie está cerca del límite ni lo ha alcanzado."
         completed: "Completadas"
         reserved: "Reservadas"
         next_appointment: "Próxima cita"
         unassigned: "Sin personal asignado"
         last_reserved: "Última sesión reservada"
-        one_left: "Queda una sesión"
+        at_limit: "Límite alcanzado"
+        sessions_left:
+          one: "Queda una sesión"
+          other: "Quedan %{count} sesiones"
         none_scheduled: "Sin cita programada"
       skip: "Saltar al panel de capacitación"
       title: "Panel de capacitación"

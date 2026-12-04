@@ -6,6 +6,8 @@ es:
       no_suitable_product: "Ningún producto adecuado"
   evaluators:
     evaluations:
+      forms:
+        report_internal_notes_help: "Anote lo que el personal necesita saber sobre la evaluación. Una vez que envíe el informe, ya no podrá editar estas notas."
       recommendations:
         catalog_heading: "Productos recomendados del catálogo"
         details_help: "La persona solicitante o su tutor leerán este texto tal como lo escriba. Indique qué recomienda y qué hacer después. Si ningún producto es adecuado, explique por qué."

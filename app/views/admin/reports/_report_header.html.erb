@@ -17,26 +17,26 @@
       <h2 class="text-2xl font-bold text-gray-900" id="report-title">
         <%= mfr ? 'Managing for Results (MFR)' : Admin::ReportsHelper::REPORT_SECTIONS.fetch(section) %>
       </h2>
-      <p class="mt-1 text-sm text-gray-600">
-        <% if mfr %>
-          <%= report_date_range(FiscalYear.start_date_for(mfr.year)..FiscalYear.end_date_for(mfr.year)) %>
-        <% else %>
-          <%= report_date_range(period.dates) %>
-        <% end %>
-      </p>
-    </div>
-    <%= form_with url: report_path(section), method: :get, class: 'flex flex-wrap items-center gap-2' do |form| %>
-      <% if mfr %>
-        <%= form.label :year, 'Fiscal year', class: 'form-label' %>
-        <%= form.select :year, options_for_select(mfr.years.map { |year| [FiscalYear.label_for_start_year(year), year] }, mfr.year),
-                        {}, class: 'form-input w-auto' %>
-      <% else %>
-        <%= form.hidden_field :view, value: service_view if service_view %>
-        <%= form.label :period, 'Period', class: 'form-label' %>
-        <%= form.select :period, options_for_select(Reports::Period::MONTHS.map { |months| ["Past #{months} months", months] }, period.length),
-                        {}, class: 'form-input w-auto' %>
+      <% if mfr || period %>
+        <p class="mt-1 text-sm text-gray-600">
+          <%= report_date_range(mfr ? FiscalYear.start_date_for(mfr.year)..FiscalYear.end_date_for(mfr.year) : period.dates) %>
+        </p>
       <% end %>
-      <%= form.button 'Apply', name: nil, class: 'btn btn-outline', aria: { label: (mfr ? 'Apply fiscal year' : 'Apply report period') } %>
+    </div>
+    <% if mfr || period %>
+      <%= form_with url: report_path(section), method: :get, class: 'flex flex-wrap items-center gap-2' do |form| %>
+        <% if mfr %>
+          <%= form.label :year, 'Fiscal year', class: 'form-label' %>
+          <%= form.select :year, options_for_select(mfr.years.map { |year| [FiscalYear.label_for_start_year(year), year] }, mfr.year),
+                          {}, class: 'form-input w-auto' %>
+        <% else %>
+          <%= form.hidden_field :view, value: service_view if service_view %>
+          <%= form.label :period, 'Period', class: 'form-label' %>
+          <%= form.select :period, options_for_select(Reports::Period::MONTHS.map { |months| ["Past #{months} months", months] }, period.length),
+                          {}, class: 'form-input w-auto' %>
+        <% end %>
+        <%= form.button 'Apply', name: nil, class: 'btn btn-outline', aria: { label: (mfr ? 'Apply fiscal year' : 'Apply report period') } %>
+      <% end %>
     <% end %>
   </div>
 </header>

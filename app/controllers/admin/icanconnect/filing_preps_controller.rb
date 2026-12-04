@@ -9,7 +9,7 @@ module Admin
 
       def show
         respond_to do |format|
-          format.html
+          format.html { render_filing_review }
           format.csv do
             csv = @prep.csv
             AuditEventService.log(action: 'export_generated', actor: current_user,
@@ -30,7 +30,7 @@ module Admin
         @error = e.is_a?(ActiveRecord::StaleObjectError) ? 'Some costs or documents changed. Review the updated rows before filing.' : e.message
         @prep = build_filing
         restore_selections
-        render :show, formats: [:html], status: :unprocessable_content
+        render_filing_review(status: :unprocessable_content)
       end
 
       private
@@ -42,7 +42,12 @@ module Admin
         @prep = build_filing
       rescue ArgumentError => e
         @error = e.message
-        render :show, formats: [:html], status: :unprocessable_content
+        render_filing_review(status: :unprocessable_content)
+      end
+
+      def render_filing_review(status: :ok)
+        @equipment_activity = @prep&.equipment_activity
+        render :show, formats: [:html], status:
       end
 
       def build_filing
