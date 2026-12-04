@@ -298,6 +298,19 @@ module Admin
       assert_select 'td', text: /Income proof rejected/, count: 0
     end
 
+    test 'proof summaries show missing files even when staff can send an upload link' do
+      application = create(:application, :with_residency_proof, income_proof_required: true)
+
+      get admin_application_path(application)
+
+      assert_response :success
+      assert_select '#attachments-section' do
+        assert_select 'p', text: /File: residency_proof\.pdf/
+        assert_select 'p', text: 'Nothing attached.', count: 2
+        assert_select '#proof_id_request_chooser', count: 1
+      end
+    end
+
     test 'attachments card says not provided for a proof that never arrived and rejected for a refused one' do
       [[:income, 'none_provided'], [:residency, 'illegible']].each do |proof_type, reason_code|
         ProofAttachmentService.reject_proof_without_attachment(

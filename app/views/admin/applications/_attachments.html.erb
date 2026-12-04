@@ -33,15 +33,7 @@
           </ul>
         </details>
       <% end %>
-      <% if @application.income_proof.attached? %>
-        <div class="mb-3">
-          <p class="text-sm text-gray-600">
-            File: <%= safe_attachment_filename(@application.income_proof) %>
-            (<%= number_to_human_size(safe_attachment_byte_size(@application.income_proof)) %>)
-          </p>
-          <%= render 'shared/document_scan_status', document: @application.income_proof %>
-        </div>
-      <% end %>
+      <%= render 'proof_attachment_summary', document: @application.income_proof %>
 
       <%= render 'proof_history', application: @application, proof_type: :income, activities: proof_histories.fetch(:income, []) %>
 
@@ -51,9 +43,8 @@
                  proof_type: :income,
                  secure_request_forms: income_secure_request_forms %>
 
-      <div class="mt-4 flex space-x-2">
-
-        <% if @application.income_proof.attached? %>
+      <% if @application.income_proof.attached? %>
+        <div class="mt-4 flex space-x-2">
           <% if @application.proof_review_state("income") == :approved_current %>
             <%= link_to document_download_path(@application.income_proof, disposition: :inline),
                     target: "_blank",
@@ -73,10 +64,8 @@
                <%= proof_review_button_text(@application, "income") %>
              </button>
            <% end %>
-        <% elsif !show_income_secure_proof_button %>
-          <span class="text-sm text-gray-500">Not Attached</span>
-        <% end %>
-      </div>
+        </div>
+      <% end %>
       <% if show_income_secure_proof_button %>
         <div class="mt-4" id="proof_income_request_chooser">
           <%= render "secure_request_recipient_form",
@@ -106,15 +95,7 @@
     </div>
 
     <div class="p-4">
-      <% if @application.residency_proof.attached? %>
-        <div class="mb-3">
-          <p class="text-sm text-gray-600">
-            File: <%= safe_attachment_filename(@application.residency_proof) %>
-            (<%= number_to_human_size(safe_attachment_byte_size(@application.residency_proof)) %>)
-          </p>
-          <%= render 'shared/document_scan_status', document: @application.residency_proof %>
-        </div>
-      <% end %>
+      <%= render 'proof_attachment_summary', document: @application.residency_proof %>
 
       <%= render 'proof_history', application: @application, proof_type: :residency, activities: proof_histories.fetch(:residency, []) %>
 
@@ -124,8 +105,8 @@
                  proof_type: :residency,
                  secure_request_forms: residency_secure_request_forms %>
 
-      <div class="mt-4 flex space-x-2">
-        <% if @application.residency_proof.attached? %>
+      <% if @application.residency_proof.attached? %>
+        <div class="mt-4 flex space-x-2">
           <% if @application.proof_review_state("residency") == :approved_current %>
             <%= link_to document_download_path(@application.residency_proof, disposition: :inline),
                     target: "_blank",
@@ -145,10 +126,8 @@
                <%= proof_review_button_text(@application, "residency") %>
              </button>
            <% end %>
-        <% elsif !show_residency_secure_proof_button %>
-          <span class="text-sm text-gray-500">Not Attached</span>
-        <% end %>
-      </div>
+        </div>
+      <% end %>
       <% if show_residency_secure_proof_button %>
         <div class="mt-4" id="proof_residency_request_chooser">
           <%= render "secure_request_recipient_form",
@@ -177,15 +156,7 @@
     </div>
 
     <div class="p-4">
-      <% if @application.id_proof.attached? %>
-        <div class="mb-3">
-          <p class="text-sm text-gray-600">
-            File: <%= safe_attachment_filename(@application.id_proof) %>
-            (<%= number_to_human_size(safe_attachment_byte_size(@application.id_proof)) %>)
-          </p>
-          <%= render 'shared/document_scan_status', document: @application.id_proof %>
-        </div>
-      <% end %>
+      <%= render 'proof_attachment_summary', document: @application.id_proof %>
 
       <%= render 'proof_history', application: @application, proof_type: :id, activities: proof_histories.fetch(:id, []) %>
 
@@ -195,8 +166,8 @@
                  proof_type: :id,
                  secure_request_forms: id_secure_request_forms %>
 
-      <div class="mt-4 flex space-x-2">
-        <% if @application.id_proof.attached? %>
+      <% if @application.id_proof.attached? %>
+        <div class="mt-4 flex space-x-2">
           <% if @application.proof_review_state("id") == :approved_current %>
             <%= link_to document_download_path(@application.id_proof, disposition: :inline),
                     target: "_blank",
@@ -216,10 +187,8 @@
                <%= proof_review_button_text(@application, "id") %>
              </button>
            <% end %>
-        <% elsif !show_id_secure_proof_button %>
-          <span class="text-sm text-gray-500">Not Attached</span>
-        <% end %>
-      </div>
+        </div>
+      <% end %>
       <% if show_id_secure_proof_button %>
         <div class="mt-4" id="proof_id_request_chooser">
           <%= render "secure_request_recipient_form",

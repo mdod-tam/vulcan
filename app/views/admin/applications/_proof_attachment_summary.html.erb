@@ -1,0 +1,12 @@
+<%# locals: (document:) -%>
+<div class="mb-3">
+  <% if document.attached? %>
+    <p class="text-sm text-gray-600">
+      File: <%= safe_attachment_filename(document) %>
+      (<%= number_to_human_size(safe_attachment_byte_size(document)) %>)
+    </p>
+    <%= render 'shared/document_scan_status', document: %>
+  <% else %>
+    <p class="text-sm text-gray-600">Nothing attached.</p>
+  <% end %>
+</div>
