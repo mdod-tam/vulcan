@@ -82,15 +82,15 @@ module EmailDelivery
     end
 
     def pairs
-      @pairs ||= @templates.reject(&:fragment?).group_by { |row| [row.name, row.format] }.map do |(name, format), rows|
+      @pairs ||= group_template_rows(@templates.reject(&:fragment?)).map do |(name, format), rows|
         category = Catalog.template_categories[name] || UNASSIGNED
         Pair.new(name: name, format: format, rows: rows, category: category, saved_enabled: rows.all?(&:enabled),
                  mixed: rows.map(&:enabled).uniq.size > 1, suppressed_by: pair_suppression(category, essential: required_access_template?(name)))
       end
     end
 
-    def fragments
-      @templates.select(&:fragment?)
+    def fragment_groups
+      @fragment_groups ||= group_template_rows(@templates.select(&:fragment?))
     end
 
     def self.category_label(category)
@@ -121,6 +121,10 @@ module EmailDelivery
     end
 
     private
+
+    def group_template_rows(rows)
+      rows.group_by { |row| [row.name, row.format] }
+    end
 
     def pair_channel_suppression(pair, control)
       reason = pair.suppressed_by

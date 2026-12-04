@@ -6,15 +6,14 @@ EmailTemplate.create_or_find_by!(name: 'registration_email_verification', format
   template.body = <<~TEXT
     Hello,
 
-    Someone requested to continue with MAT using this email address.
+    We received a request to create an account with Maryland Accessible Telecommunications.
 
-    Confirm your email and continue:
+    If this was you, use this link to confirm your email and continue:
     %<verification_url>s
 
-    Finish creating your account before this link expires: %<expires_at>s.
-    Confirming your email does not sign you in to an existing account.
+    This link expires %<expires_at>s.
 
-    If you did not request this, ignore this email. Your account has not been changed.
+    If you did not request this, ignore this email. No action will be taken.
   TEXT
   template.variables = { 'required' => %w[verification_url expires_at], 'optional' => [] }
   template.version = 1

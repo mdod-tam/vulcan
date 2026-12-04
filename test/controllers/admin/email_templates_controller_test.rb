@@ -405,6 +405,66 @@ module Admin
       assert_equal(%w[First Second], events.map { |event| event.metadata.dig('changes', 'subject', 'to') })
     end
 
+    test 'index shows edits and both template toggle directions in the audit history' do
+      en, es = template_pair('template_history_test')
+
+      get admin_email_templates_path
+      assert_select '#email-template-audit-history', text: /No email template changes/
+
+      patch admin_email_template_path(es), headers: default_headers, params: {
+        locale: 'es', email_template: { subject: 'New subject that stays outside the audit view', body: es.body }
+      }
+      assert_redirected_to edit_admin_email_template_path(es)
+
+      [false, true].each do |enabled|
+        patch toggle_disabled_admin_email_template_path(en), headers: default_headers, params: { enabled: enabled }
+        assert_redirected_to admin_email_templates_path(anchor: "template-#{en.name}-text".parameterize)
+      end
+
+      get admin_email_template_path(en), headers: default_headers
+      get admin_email_templates_path
+
+      assert_select 'a[href="#email-template-audit-history"]', text: 'View audit history'
+      rows = css_select('#email-template-audit-history tbody tr')
+      assert_equal(['Turned on', 'Turned off', 'Edited'], rows.map { |row| row.css('td')[3].text })
+      assert(rows.all? { |row| row.text.include?(@admin.full_name) })
+      assert(rows.all? { |row| row.text.include?(en.name) })
+      assert_equal 'ES · v2 · Subject', rows.last.css('td').last.text
+      assert_not_includes rows.last.text, 'New subject that stays outside the audit view'
+    end
+
+    test 'template history pages link back to the audit section' do
+      template = create(:email_template, :text)
+      21.times do
+        AuditEventService.log(action: 'email_template_updated', actor: @admin, auditable: template,
+                              metadata: { operation_id: SecureRandom.uuid })
+      end
+
+      get admin_email_templates_path
+
+      assert_select '#email-template-audit-history tbody tr', count: 20
+      next_page = css_select('#email-template-audit-history a[rel="next"]').sole['href']
+      assert_includes next_page, 'audit_page=2#email-template-audit-history'
+      get next_page.split('#', 2).first
+      assert_select '#email-template-audit-history tbody tr', count: 1
+    end
+
+    test 'a failed edit audit rolls back the template and counterpart sync change' do
+      en, es = template_pair('template_audit_rollback_test')
+      original_subject = en.subject
+      AuditEventService.expects(:log).raises(RuntimeError, 'Audit write failed')
+
+      assert_raises(RuntimeError) do
+        patch admin_email_template_path(en), headers: default_headers, params: {
+          locale: 'en', email_template: { subject: 'Attempted edit', body: en.body }
+        }
+      end
+
+      assert_equal original_subject, en.reload.subject
+      assert_equal 1, en.version
+      assert_not es.reload.locale_needs_sync?
+    end
+
     test 'update stores previous content when resolving out-of-sync locale template' do
       en_template = create(:email_template, :text,
                            name: 'out_of_sync_previous_version_test',
@@ -944,7 +1004,10 @@ module Admin
     end
 
     test 'the index shows email controls, templates by category, and shared components' do
-      template_pair('application_notifications_proof_approved')
+      en, es = template_pair('application_notifications_proof_approved')
+      es.update_column(:version, en.version + 1)
+      load_seeded_email_templates('email_header_text', 'email_footer_text')
+      footer = EmailTemplate.find_by!(name: 'email_footer_text', format: :text, locale: 'en')
 
       get admin_email_templates_path, headers: default_headers
 
@@ -957,7 +1020,14 @@ module Admin
       assert_select '#template-settings #bulk-template-actions summary', text: /Bulk template actions/
       assert_select '#email-delivery #bulk-template-actions', count: 0
       assert_select '#templates-proof-heading', text: 'Proof'
-      assert_select "##{'template-application_notifications_proof_approved-text'.parameterize}"
+      assert_select "##{'template-application_notifications_proof_approved-text'.parameterize}" do
+        assert_select 'p', text: 'application_notifications_proof_approved; EN, ES'
+        assert_select 'p', text: "EN v#{en.version} · ES v#{es.version}"
+      end
+      assert_select '#fragments-heading ~ ul > li', count: 2
+      assert_select '#fragments-heading ~ ul li', text: /email_footer_text · EN - v1 · ES - v1/, count: 1 do
+        assert_select 'a[href=?]', edit_admin_email_template_path(footer), text: 'Edit', count: 1
+      end
     end
 
     test 'the index shows a template as suppressed while its category is off' do

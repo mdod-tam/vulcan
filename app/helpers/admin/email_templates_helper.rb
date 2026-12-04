@@ -32,6 +32,28 @@ module Admin
       badge_classes(template&.locale_needs_sync? ? :warning : :success)
     end
 
+    def email_template_audit_target(event)
+      name = event.metadata['email_template_name'].presence || event.auditable&.name || 'Removed template'
+      format = event.metadata['email_template_format'].presence || event.auditable&.format
+      [name, format&.titleize].compact.join(' · ')
+    end
+
+    def email_template_audit_action(event)
+      return 'Edited' if event.action == 'email_template_updated'
+
+      event.metadata['new_value'] ? 'Turned on' : 'Turned off'
+    end
+
+    def email_template_audit_details(event)
+      metadata = event.metadata
+      return metadata['old_values'].to_h.keys.sort.map(&:upcase).join(', ') if event.action == EmailDelivery::ControlWriter::TEMPLATE_AUDIT_ACTION
+
+      locale = metadata['email_template_locale'].presence || metadata['locale'].presence || event.auditable&.locale
+      version = metadata['email_template_version']
+      changed_fields = metadata['changes'].to_h.keys.map(&:humanize).join(', ')
+      [locale&.upcase, ("v#{version}" if version.present?), changed_fields.presence].compact.join(' · ')
+    end
+
     def template_syntax_label(template_or_syntax)
       syntax = template_or_syntax.respond_to?(:render_syntax) ? template_or_syntax.render_syntax : template_or_syntax.to_s
 

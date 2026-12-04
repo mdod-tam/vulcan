@@ -1037,6 +1037,7 @@ en:
       categories_help: "Each category applies to the channels it uses. Template settings still apply."
       state_on: "On"
       state_off: "Off"
+      labeled_state: "%{label} - %{state}"
       state_missing: "Configuration error"
       missing_control_help: "This setting is missing. Contact a system administrator to restore the communication configuration."
       configuration_error: "Communication settings could not be changed because the configuration is missing or invalid. Contact a system administrator."

@@ -12,11 +12,22 @@ module Admin
     end
 
     test 'an admin turns a category, a template pair, and all email off and sees what stops' do
+      load_seeded_email_templates('email_header_text', 'email_footer_text')
       sign_in(@admin, bypass_mfa_enrollment: true)
       visit admin_email_templates_path
 
       assert_text 'Outgoing correspondence is on'
       assert_selector '#email-delivery [data-email-control]', count: EmailDelivery::CONTROL_NAMES.size, visible: :all
+      EmailDelivery::CHANNEL_CONTROLS.each do |channel, name|
+        within("[data-email-control='#{name}']") do
+          assert_selector '.badge-success', exact_text: "#{EmailDelivery::ControlPanel.channel_label(channel)} - On"
+          assert_button 'Turn off'
+        end
+      end
+      within('section[aria-labelledby="fragments-heading"]') do
+        assert_selector 'li', count: 2
+        assert_text 'email_footer_text · EN - v1 · ES - v1'
+      end
       within('#sign-in-and-recovery-exceptions') do
         assert_no_text 'only two-step verification method'
         assert_selector 'summary', text: 'Sign-in and recovery exceptions'
@@ -47,6 +58,10 @@ module Admin
       assert_text 'voucher_notifications_voucher_assigned (EN and ES) is now off.'
       assert_not EmailTemplate.where(name: 'voucher_notifications_voucher_assigned').any?(&:enabled)
       take_screenshot('email-controls-pair-off', html: true)
+
+      click_link 'View audit history'
+      within('#email-template-audit-history') { assert_text 'Turned off' }
+      take_screenshot('email-template-audit-history', html: true, full: true)
 
       voucher_en = EmailTemplate.find_by!(name: 'voucher_notifications_voucher_assigned', locale: 'en')
       visit new_test_email_admin_email_template_path(voucher_en)
@@ -229,7 +244,7 @@ module Admin
       assert_equal '#main-content', page.evaluate_script('document.activeElement.getAttribute("href")')
       take_screenshot('email-controls-skip-link-focused', html: true)
       page.driver.browser.keyboard.type(:Enter)
-      assert_equal 'main-content', page.evaluate_script('document.activeElement.id')
+      assert_selector '#main-content:focus'
 
       %w[email.category.proof email.global].each do |name|
         find('#communication-categories summary').click if name == 'email.category.proof'
