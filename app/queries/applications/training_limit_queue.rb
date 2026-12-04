@@ -2,14 +2,23 @@
 
 module Applications
   class TrainingLimitQueue
-    Entry = Data.define(:application, :completed, :reserved, :remaining, :next_appointment)
+    NEAR_LIMIT_THRESHOLD = 2
 
-    def entries(within: 1, include_at_limit: false)
+    Entry = Data.define(:application, :completed, :reserved, :remaining, :next_appointment) do
+      def availability
+        return :sessions_left if remaining.positive?
+        return :last_reserved if remaining.zero? && reserved.positive?
+
+        :at_limit
+      end
+    end
+
+    def entries
       applications = Application.status_approved
       sessions = TrainingSession.where(application_id: applications.select(:id))
       completed = sessions.completed_sessions.group(:application_id).count
       reserved = sessions.assigned_or_scheduled.group(:application_id).count
-      counts = near_limit_counts(applications, completed, reserved, within:, include_at_limit:)
+      counts = near_limit_counts(applications, completed, reserved)
       applications = applications.where(id: counts.keys).includes(:user, :assigned_trainer, :income_proof_attachment, :disability_certification_attachment)
                                  .select { |application| application.service_window_active? && !application.unlimited_training_sessions? }
       build_entries(applications, counts, sessions)
@@ -17,17 +26,16 @@ module Applications
 
     private
 
-    def near_limit_counts(applications, completed, reserved, within:, include_at_limit:)
+    def near_limit_counts(applications, completed, reserved)
       limit = Policy.max_training_sessions
       candidates = completed.keys | reserved.keys
-      candidates |= applications.ids if include_at_limit && limit <= within
+      candidates |= applications.ids if limit <= NEAR_LIMIT_THRESHOLD
 
       candidates.each_with_object({}) do |id, counts|
         done = completed.fetch(id, 0)
         booked = reserved.fetch(id, 0)
         remaining = limit - done - booked
-        at_limit = include_at_limit ? remaining <= 0 : remaining.zero? && booked.positive?
-        counts[id] = [done, booked, [remaining, 0].max] if remaining.between?(1, within) || at_limit
+        counts[id] = [done, booked, remaining] if remaining <= NEAR_LIMIT_THRESHOLD
       end
     end
 

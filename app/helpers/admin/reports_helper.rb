@@ -59,15 +59,6 @@ module Admin
       end
     end
 
-    def report_training_limit_rows(entries)
-      entries.map do |entry|
-        constituent = link_to entry.application.constituent_full_name, admin_application_path(entry.application, anchor: 'admin-training-heading'),
-                              class: 'text-primary-700 underline'
-        availability = entry.remaining.zero? ? 'At limit' : "#{entry.remaining} left"
-        [constituent, availability, entry.completed, entry.reserved]
-      end
-    end
-
     def report_chart(title, labels, series, category:, unit:, **settings)
       type = settings.fetch(:type, 'bar')
       horizontal = settings.fetch(:horizontal, false)

@@ -1,6 +1,9 @@
 <%# locals: (entries:, trainers:, selected_trainer:) -%>
-<section id="training-limit" class="card mb-6 p-4">
+<section id="training-limit" class="card mb-6 p-4" aria-labelledby="training-limit-heading">
   <h2 id="training-limit-heading" class="text-lg font-semibold"><%= t('trainer_workflow.dashboard.limit.heading') %></h2>
+  <p class="mt-1 text-sm text-gray-600">
+    <%= t('trainer_workflow.dashboard.limit.help', count: Applications::TrainingLimitQueue::NEAR_LIMIT_THRESHOLD) %>
+  </p>
   <% if trainers.present? %>
     <%= form_with url: trainers_dashboard_path(anchor: 'training-limit'), method: :get, class: 'my-3 flex flex-wrap items-end gap-2' do |form| %>
       <div>
@@ -24,10 +27,10 @@
         <thead class="bg-gray-50">
           <tr>
             <th scope="col" class="px-3 py-2"><%= t('trainer_workflow.dashboard.constituent') %></th>
+            <th scope="col" class="px-3 py-2"><%= t('trainer_workflow.dashboard.status') %></th>
             <th scope="col" class="px-3 py-2"><%= t('trainer_workflow.dashboard.trainer') %></th>
             <th scope="col" class="px-3 py-2"><%= t('trainer_workflow.dashboard.limit.completed') %></th>
             <th scope="col" class="px-3 py-2"><%= t('trainer_workflow.dashboard.limit.reserved') %></th>
-            <th scope="col" class="px-3 py-2"><%= t('trainer_workflow.dashboard.status') %></th>
             <th scope="col" class="px-3 py-2"><%= t('trainer_workflow.dashboard.limit.next_appointment') %></th>
           </tr>
         </thead>
@@ -38,10 +41,10 @@
                 <%= link_to entry.application.user.full_name, admin_application_path(entry.application, anchor: 'admin-training-heading'),
                             class: 'text-primary-700 underline' %>
               </th>
+              <td class="px-3 py-2"><%= t("trainer_workflow.dashboard.limit.#{entry.availability}", count: entry.remaining) %></td>
               <td class="px-3 py-2"><%= entry.application.assigned_trainer&.full_name || t('trainer_workflow.dashboard.limit.unassigned') %></td>
               <td class="px-3 py-2 tabular-nums"><%= entry.completed %></td>
               <td class="px-3 py-2 tabular-nums"><%= entry.reserved %></td>
-              <td class="px-3 py-2"><%= t(entry.remaining.zero? ? 'trainer_workflow.dashboard.limit.last_reserved' : 'trainer_workflow.dashboard.limit.one_left') %></td>
               <td class="px-3 py-2"><%= entry.next_appointment ? l(entry.next_appointment, format: :short) : t('trainer_workflow.dashboard.limit.none_scheduled') %></td>
             </tr>
           <% end %>

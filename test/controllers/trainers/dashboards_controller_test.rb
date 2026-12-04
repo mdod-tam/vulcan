@@ -132,6 +132,20 @@ module Trainers
                     text: @other_constituent.full_name
     end
 
+    test 'the training dashboard explains when no constituent is near or at the limit' do
+      Policy.find_or_initialize_by(key: 'max_training_sessions').update!(value: 4, updated_by: @admin)
+      sign_in_for_integration_test(@admin, bypass_mfa_enrollment: true)
+
+      get trainers_dashboard_path
+
+      assert_response :success
+      assert_select '#training-limit' do
+        assert_select 'h2', text: 'Training session limits'
+        assert_select 'p', text: 'No constituents are near or at the limit.'
+        assert_select 'table', count: 0
+      end
+    end
+
     test 'follow-up sessions exclude cancelled sessions superseded by a newer scheduled session' do
       sign_in_for_integration_test(@trainer, bypass_mfa_enrollment: true)
       application = covered_application

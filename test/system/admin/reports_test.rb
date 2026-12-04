@@ -111,12 +111,7 @@ module Admin
       assert_selector '#vendor-activity-heading summary', text: 'Voucher vendor activity'
     end
 
-    test 'admins open draft progress and follow training limits to the application' do
-      Policy.find_or_initialize_by(key: 'max_training_sessions').update!(value: 3, updated_by: @admin)
-      near_limit = create(:training_session, :completed).application
-      at_limit_session = create(:training_session, :completed)
-      at_limit = at_limit_session.application
-      2.times { create(:training_session, :completed, application: at_limit, trainer: at_limit_session.trainer) }
+    test 'admins open draft progress and see outstanding services on the appointments report' do
       create(:application, status: :draft, last_visited_step: 'step_1')
 
       visit admin_reports_path
@@ -126,29 +121,19 @@ module Admin
       assert_selector 'th[scope="col"]', text: /Last field/i
       take_screenshot('admin-reports-draft-progress', html: true)
 
-      report_link 'Evaluations and training'
+      visit evaluation_metrics_admin_reports_path(period: 12, view: 'appointments')
       assert_selector '#outstanding-services-heading', text: 'Outstanding services'
-      within 'section[aria-labelledby="report-training-limits-heading"]' do
-        assert_selector 'tr', text: /#{Regexp.escape(near_limit.constituent_full_name)}.*2 left/m
-        assert_selector 'tr', text: /#{Regexp.escape(at_limit.constituent_full_name)}.*At limit/m
-      end
+      assert_no_text 'Training session limits'
       take_screenshot('admin-reports-outstanding-services', html: true)
       page.current_window.resize_to(390, 844)
       assert_operator page.evaluate_script('document.documentElement.scrollWidth'), :<=, 390
       take_screenshot('admin-reports-outstanding-services-mobile', html: true)
-      training_path = admin_application_path(at_limit, anchor: 'admin-training-heading')
-      within 'section[aria-labelledby="report-training-limits-heading"]' do
-        click_link at_limit.constituent_full_name, href: training_path
-      end
-      assert_current_path admin_application_path(at_limit)
-      assert_equal 'admin-training-heading', URI.parse(page.current_url).fragment
-      assert_selector '#admin-training-heading', text: 'Training'
     ensure
       page.current_window.resize_to(1200, 800)
     end
 
-    test 'admins filter the training-limit report by trainer' do
-      Policy.find_or_initialize_by(key: 'max_training_sessions').update!(value: 2, updated_by: @admin)
+    test 'admins see training limits, filter by trainer, and open the training section' do
+      Policy.find_or_initialize_by(key: 'max_training_sessions').update!(value: 3, updated_by: @admin)
       trainer = create(:trainer, first_name: 'Sam', last_name: 'Chen')
       other_trainer = create(:trainer, first_name: 'Lee', last_name: 'Park')
       constituent = create(:constituent, first_name: 'Morgan', last_name: 'Bell')
@@ -158,14 +143,20 @@ module Admin
       other_application = create(:application, :approved, :with_all_proofs,
                                  application_date: Date.current, user: other_constituent, assigned_trainer: other_trainer)
       create(:training_session, :completed, application:, trainer:)
-      create(:training_session, :completed, application: other_application, trainer: other_trainer)
+      create_list(:training_session, 3, :completed, application: other_application, trainer: other_trainer)
 
       visit admin_dashboard_path
       click_link 'View trainings dashboard'
 
+      find_by_id('training-limit-heading').scroll_to(:center)
       within '#training-limit' do
-        assert_link 'Morgan Bell'
-        assert_link 'Jordan Ellis'
+        assert_selector 'h2', text: 'Training session limits'
+        assert_selector 'tr', text: /Morgan Bell.*2 sessions left/m
+        assert_selector 'tr', text: /Jordan Ellis.*At limit/m
+      end
+      take_screenshot('admin-training-limits-dashboard', html: true)
+
+      within '#training-limit' do
         select 'Sam Chen', from: 'Trainer'
         click_button 'Apply trainer filter'
       end
@@ -176,6 +167,18 @@ module Admin
         assert_field 'Trainer', with: trainer.id.to_s
       end
       take_screenshot('admin-training-limit-filtered', html: true)
+
+      page.current_window.resize_to(390, 844)
+      assert_operator page.evaluate_script('document.documentElement.scrollWidth'), :<=, 390
+      take_screenshot('admin-training-limits-mobile', html: true, full: true)
+
+      training_path = admin_application_path(application, anchor: 'admin-training-heading')
+      within('#training-limit') { click_link 'Morgan Bell', href: training_path }
+      assert_current_path admin_application_path(application)
+      assert_equal 'admin-training-heading', URI.parse(page.current_url).fragment
+      assert_selector '#admin-training-heading', text: 'Training'
+    ensure
+      page.current_window.resize_to(1200, 800)
     end
 
     private

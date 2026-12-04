@@ -17,7 +17,6 @@ module Admin
       activity = Reports::ServiceActivity.new(@period)
       @metrics = activity.public_send(@service_view)
       @outstanding_services = activity.outstanding
-      @training_limits = Applications::TrainingLimitQueue.new.entries(within: 2, include_at_limit: true)
       @report = Reports::FiscalYearReport.new if @service_view == 'appointments'
     end
 
