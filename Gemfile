@@ -63,7 +63,7 @@ gem 'twilio-ruby', '>= 7.11.3'
 # windows does not include zoneinfo files, so bundle the tzinfo-data gem
 gem 'tzinfo-data', '~> 1.2025', '>= 1.2025.2'
 # gem for 2fa
-gem 'webauthn', '~> 3.4', '>= 3.4.3'
+gem 'webauthn', '~> 3.5', '>= 3.5.2'
 
 # use the database-backed adapters for Rails.cache, Active Job, and Action Cable
 gem 'solid_cable', '~> 4.1'
