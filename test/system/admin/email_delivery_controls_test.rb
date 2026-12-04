@@ -14,9 +14,9 @@ module Admin
     test 'an admin turns a category, a template pair, and all email off and sees what stops' do
       load_seeded_email_templates('email_header_text', 'email_footer_text')
       sign_in(@admin, bypass_mfa_enrollment: true)
-      visit admin_email_templates_path
+      visit admin_mail_settings_path
 
-      assert_text 'Outgoing correspondence is on'
+      assert_text 'Sending is on'
       assert_selector '#email-delivery [data-email-control]', count: EmailDelivery::CONTROL_NAMES.size, visible: :all
       EmailDelivery::CHANNEL_CONTROLS.each do |channel, name|
         within("[data-email-control='#{name}']") do
@@ -30,7 +30,7 @@ module Admin
       end
       within('#sign-in-and-recovery-exceptions') do
         assert_no_text 'only two-step verification method'
-        assert_selector 'summary', text: 'Sign-in and recovery exceptions'
+        assert_selector 'summary', text: 'Which messages still send when turned off?'
         page.execute_script("document.querySelector('#sign-in-and-recovery-exceptions summary').focus()")
         page.driver.browser.keyboard.type(:Enter)
         assert_text 'only two-step verification method'
@@ -38,7 +38,7 @@ module Admin
         page.driver.browser.keyboard.type(:Enter)
         assert_no_text 'only two-step verification method'
       end
-      assert_text 'All applicable settings still apply when someone sets up text verification.'
+      assert_text 'Applies when someone sets up text verification.'
       take_screenshot('email-controls-index', html: true)
 
       find('#communication-categories summary').click
@@ -46,8 +46,9 @@ module Admin
         accept_confirm(/unreleased letters will be canceled permanently/) { click_button 'Turn off' }
       end
       assert_text 'Proof is now off.'
+      click_link 'Email Templates'
       within('#templates-proof-heading + ul') do
-        assert_text 'Blocked: proof communications are turned off'
+        assert_text 'Paused: proof messages are turned off'
       end
       take_screenshot('email-controls-category-off', html: true)
 
@@ -55,7 +56,7 @@ module Admin
       within("##{voucher_pair}") do
         accept_confirm { click_button 'Turn off' }
       end
-      assert_text 'voucher_notifications_voucher_assigned (EN and ES) is now off.'
+      assert_text 'Voucher Assigned (English and Spanish) is now off.'
       assert_not EmailTemplate.where(name: 'voucher_notifications_voucher_assigned').any?(&:enabled)
       take_screenshot('email-controls-pair-off', html: true)
 
@@ -65,31 +66,31 @@ module Admin
 
       voucher_en = EmailTemplate.find_by!(name: 'voucher_notifications_voucher_assigned', locale: 'en')
       visit new_test_email_admin_email_template_path(voucher_en)
-      assert_selector '#test-send-controls-note', text: 'Test emails follow delivery settings.'
+      assert_selector '#test-send-controls-note', text: 'Test emails follow mail settings.'
       fill_in 'Recipient Email Address', with: 'tester@example.com'
       click_button 'Send Test Email'
       assert_text 'Test email not sent: this template is turned off.'
       take_screenshot('email-controls-test-send-suppressed', html: true)
 
-      visit admin_email_templates_path
+      visit admin_mail_settings_path
       within('[data-email-control="communications.global"]') do
-        accept_confirm(/Some sign-in and recovery messages can still go out/) { click_button 'Turn off outgoing correspondence' }
+        accept_confirm(/Some sign-in and recovery messages can still go out/) { click_button 'Turn off all sending' }
       end
-      assert_text 'Outgoing correspondence is now off.'
-      assert_text 'Outgoing correspondence is off'
-      assert_text 'Turning off permanently cancels messages and letters still waiting to go out.'
-      assert_button 'Resume outgoing correspondence'
+      assert_text 'Global sending is now off.'
+      assert_text 'Turned off globally'
+      assert_text 'When turned off, queued emails, texts, and letters awaiting download are permanently canceled.'
+      assert_button 'Turn on sending'
       within('[data-email-control="communications.letters"]') do
-        assert_text 'Blocked by master'
-        assert_text 'Saved on'
+        assert_text 'Turned off globally'
+        assert_text 'Individual setting: On'
       end
       take_screenshot('email-controls-master-off', html: true)
       find('[data-email-control="communications.sms"]').scroll_to(:center)
       take_screenshot('email-controls-sms-emergency-stop', html: true)
 
       page.current_window.resize_to(390, 844)
-      visit admin_email_templates_path
-      assert_text 'Outgoing correspondence is off'
+      visit admin_mail_settings_path
+      assert_text 'Turned off globally'
       assert page.evaluate_script('document.documentElement.scrollWidth <= window.innerWidth')
       take_screenshot('email-controls-phone-width', html: true)
     ensure
@@ -146,11 +147,11 @@ module Admin
       assert_no_selector disable_button
       page.execute_script("document.querySelector('#bulk-template-actions summary').focus()")
       page.driver.browser.keyboard.type(:Enter)
-      assert_text 'Applies to email and print templates in all available languages.'
+      assert_text 'Turns both English and Spanish versions on or off together.'
       assert_no_text '0 mixed'
-      assert_selector disable_button, text: "Turn off #{group_count} template groups"
+      assert_selector disable_button, text: "Turn off #{group_count} templates"
       take_screenshot('email-controls-bulk-review', html: true)
-      dismiss_confirm(/template groups in all available languages/) { find(disable_button).click }
+      dismiss_confirm(/templates \(English and Spanish\)/) { find(disable_button).click }
       assert_equal before_state, EmailTemplate.order(:id).pluck(:id, :enabled, :delivery_generation)
       accept_confirm { find(disable_button).click }
 
@@ -172,13 +173,13 @@ module Admin
 
       find('#bulk-template-actions summary').click
       remaining = group_count - 1
-      disable_label = "Turn off #{remaining} #{'template group'.pluralize(remaining)}"
+      disable_label = "Turn off #{remaining} #{'template'.pluralize(remaining)}"
       assert_selector disable_button, text: disable_label
-      assert_button 'Turn on 1 template group'
+      assert_button 'Turn on 1 template'
       take_screenshot('email-controls-bulk-remaining', html: true)
       accept_confirm(/^#{Regexp.escape(disable_label)}/) { find(disable_button).click }
 
-      assert_text(/Turned off \d+ template groups?\./)
+      assert_text(/Turned off \d+ templates?\./)
       assert_link 'View print queue', href: admin_print_queue_index_path
       assert EmailTemplate.deliverable.none?(&:enabled)
       find('#bulk-template-actions summary').click
@@ -208,7 +209,7 @@ module Admin
     test 'turning a control back on keeps canceled email canceled and says so' do
       EmailDelivery::ControlWriter.set(name: 'email.category.proof', enabled: false, actor: @admin, operation_id: 'op-1')
       sign_in(@admin, bypass_mfa_enrollment: true)
-      visit admin_email_templates_path
+      visit admin_mail_settings_path
 
       find('#communication-categories summary').click
       within('[data-email-control="email.category.proof"]') do
@@ -235,7 +236,7 @@ module Admin
 
     test 'keyboard navigation and controls that disappear after page load remain usable' do
       sign_in(@admin, bypass_mfa_enrollment: true)
-      visit admin_email_templates_path
+      visit admin_mail_settings_path
 
       30.times do
         page.driver.browser.keyboard.type(:Tab)
@@ -253,7 +254,7 @@ module Admin
           accept_confirm { click_button 'Turn off' }
         end
 
-        assert_text 'Communication settings could not be changed because the configuration is missing or invalid.'
+        assert_text 'Mail settings could not be changed because the configuration is missing or invalid.'
         find('#communication-categories summary').click if name == 'email.category.proof'
         within("[data-email-control='#{name}']") do
           assert_text 'Configuration error'
@@ -263,6 +264,26 @@ module Admin
         end
         take_screenshot("email-controls-missing-#{name.parameterize}", html: true)
       end
+    end
+
+    test 'admins can filter email templates by keyword and topic' do
+      sign_in(@admin, bypass_mfa_enrollment: true)
+      visit admin_email_templates_path
+
+      assert_text 'Proof Approved'
+      assert_text 'Voucher Assigned'
+
+      fill_in 'Find a template', with: 'voucher'
+      assert_no_text 'Proof Approved'
+      assert_text 'Voucher Assigned'
+
+      fill_in 'Find a template', with: 'nonexistent-query'
+      assert_text 'No templates match your search.'
+
+      fill_in 'Find a template', with: ''
+      select 'Proof', from: 'Topic'
+      assert_text 'Proof Approved'
+      assert_no_text 'Voucher Assigned'
     end
   end
 end

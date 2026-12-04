@@ -209,7 +209,7 @@ class EmailDeliveryBoundaryTest < ActionDispatch::IntegrationTest
                                                         params: { admin_test_email_form: { email: @admin.email, template_id: template.id } }
 
     assert_redirected_to admin_email_template_path(template)
-    assert_equal 'Test email not sent: all email is turned off.', flash[:alert]
+    assert_equal 'Test email not sent: turned off globally.', flash[:alert]
     assert_empty ActionMailer::Base.deliveries
   end
 

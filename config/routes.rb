@@ -257,6 +257,8 @@ Rails.application.routes.draw do
 
     get 'application_analytics/pain_points', to: 'application_analytics#pain_points'
 
+    get 'mail_settings', to: 'mail_settings#show', as: :mail_settings
+
     resource :email_delivery_control, only: :update
 
     resources :email_templates, only: %i[index show edit update] do

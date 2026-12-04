@@ -220,8 +220,9 @@ module Admin
                 expected_enabled: params.key?(:expected_enabled) ? boolean_param(:expected_enabled) : nil,
                 expected_version: params[:expected_version].presence
       )
+      title = helpers.email_template_display_title(@email_template.name)
       redirect_to admin_email_templates_path(anchor: helpers.email_template_pair_anchor(pair)),
-                  **helpers.email_control_flash(result, label: t('admin.email_delivery.pair_label', name: @email_template.name, locale: :en))
+                  **helpers.email_control_flash(result, label: t('admin.email_delivery.pair_label', name: title, locale: :en))
     rescue ArgumentError => e
       redirect_to admin_email_templates_path, alert: e.message
     end

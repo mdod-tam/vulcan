@@ -16,11 +16,11 @@ module Admin
 
     test 'All dominates saved channels and blocked letters remain visible without being selectable' do
       sign_in(@admin, bypass_mfa_enrollment: true)
-      visit admin_email_templates_path
-      within('[data-email-control="communications.global"]') { accept_confirm { click_button 'Turn off outgoing correspondence' } }
+      visit admin_mail_settings_path
+      within('[data-email-control="communications.global"]') { accept_confirm { click_button 'Turn off all sending' } }
       within('[data-email-control="communications.sms"]') do
-        assert_text 'Saved on'
-        assert_text 'Blocked by master'
+        assert_text 'Individual setting: On'
+        assert_text 'Turned off globally'
       end
       take_screenshot('outbound-all-off-channel-saved-on', html: true)
 
@@ -29,14 +29,14 @@ module Admin
       take_full_page_screenshot('outbound-print-queue')
       click_link "Review letter ##{@letter.id}"
       assert_text 'Current mailing address'
-      assert_text 'Outgoing correspondence is turned off'
-      assert_no_button 'Generate PDF'
+      assert_text 'Sending is turned off globally'
+      assert_no_button 'Release and download PDF'
       assert_no_selector 'iframe'
       take_full_page_screenshot('outbound-print-detail')
       click_link 'Back to print queue'
       within('section[aria-labelledby="print-attention-heading"]') do
         assert_link "Review letter ##{@letter.id}"
-        assert_text 'Outgoing correspondence is turned off'
+        assert_text 'Sending is turned off globally'
       end
       assert_no_selector "#letter-#{@letter.id}"
       Letters::ReconcilePendingJob.perform_now
@@ -47,9 +47,9 @@ module Admin
       assert_nil @letter.released_at
       take_full_page_screenshot('outbound-print-release-refused')
 
-      visit admin_email_templates_path
-      within('[data-email-control="communications.global"]') { accept_confirm { click_button 'Resume outgoing correspondence' } }
-      assert_text 'Outgoing correspondence is now on.'
+      visit admin_mail_settings_path
+      within('[data-email-control="communications.global"]') { accept_confirm { click_button 'Turn on sending' } }
+      assert_text 'Global sending is now on.'
       assert @letter.reload.canceled?
       @letter = Letters::Delivery.queue!(recipient: @recipient, application: @application, letter_type: :disability_certification_form,
                                          context: EmailDelivery::Policy.capture(mail_action: 'Letters#disability_certification_form'), actor: @admin) do

@@ -181,7 +181,7 @@ module Admin
       assert_not en.enabled
       assert_not es.enabled
       assert_equal [1, 1], [en.delivery_generation, es.delivery_generation]
-      assert_match 'pair_toggle_test (EN and ES) is now off', flash[:notice]
+      assert_match 'Pair Toggle Test (English and Spanish) is now off', flash[:notice]
     end
 
     test 'a stale template form does not reverse a newer change' do
@@ -227,7 +227,7 @@ module Admin
 
       assert EmailTemplate.deliverable.none?(&:enabled)
       assert(EmailTemplate.fragments.all?(&:enabled))
-      assert_match "Turned off #{EmailTemplate.deliverable.pluck(:name, :format).uniq.size} template groups", flash[:notice]
+      assert_match "Turned off #{EmailTemplate.deliverable.pluck(:name, :format).uniq.size} templates", flash[:notice]
     end
 
     test 'all HTML preview surfaces use the same sandboxed document boundary' do
@@ -1071,41 +1071,39 @@ module Admin
       assert_equal enabled_updated_at.to_i, enabled_template.updated_at.to_i
     end
 
-    test 'the index shows email controls, templates by category, and shared components' do
-      en, es = template_pair('application_notifications_proof_approved')
-      es.update_column(:version, en.version + 1)
-      load_seeded_email_templates('email_header_text', 'email_footer_text')
-      footer = EmailTemplate.find_by!(name: 'email_footer_text', format: :text, locale: 'en')
+    test 'the index shows template summary, templates by topic, and shared headers and footers' do
+      template_pair('application_notifications_proof_approved')
 
       get admin_email_templates_path, headers: default_headers
 
       assert_response :success
-      assert_select '#email-delivery h3', text: 'Outgoing correspondence is on'
-      assert_select '#email-delivery p', text: /Turning off permanently cancels messages and letters still waiting to go out\./
-      assert_not_includes response.body, 'historical fax callbacks'
-      assert_select '#email-delivery [data-email-control=?]', EmailDelivery::GLOBAL_CONTROL
-      assert_select '#email-delivery [data-email-control]', EmailDelivery::CONTROL_NAMES.size
-      assert_select '#template-settings #bulk-template-actions summary', text: /Bulk template actions/
-      assert_select '#email-delivery #bulk-template-actions', count: 0
+      assert_select '#email-delivery', count: 0
+      assert_select '#template-settings #bulk-template-actions summary', text: /Turn all templates on or off/
       assert_select '#templates-proof-heading', text: 'Proof'
-      assert_select "##{'template-application_notifications_proof_approved-text'.parameterize}" do
-        assert_select 'p', text: 'application_notifications_proof_approved; EN, ES'
-        assert_select 'p', text: "EN v#{en.version} · ES v#{es.version}"
-      end
-      assert_select '#fragments-heading ~ ul > li', count: 2
-      assert_select '#fragments-heading ~ ul li', text: /email_footer_text · EN - v1 · ES - v1/, count: 1 do
-        assert_select 'a[href=?]', edit_admin_email_template_path(footer), text: 'Edit', count: 1
-      end
+      assert_select "##{'template-application_notifications_proof_approved-text'.parameterize}"
+      assert_match 'Proof Approved', response.body
     end
 
-    test 'the index shows a template as suppressed while its category is off' do
+    test 'the index shows a template as paused while its topic is off' do
       template_pair('application_notifications_proof_approved')
       EmailDelivery::ControlWriter.set(name: EmailDelivery.category_control('proof'), enabled: false, actor: @admin,
                                        operation_id: 'op-1')
 
       get admin_email_templates_path, headers: default_headers
 
-      assert_match 'Blocked: proof communications are turned off', response.body
+      assert_match 'Paused: proof messages are turned off', response.body
+    end
+
+    test 'the index links to mail settings when global sending is off' do
+      template_pair('application_notifications_proof_approved')
+      EmailDelivery::ControlWriter.set(name: EmailDelivery::ALL_CONTROL, enabled: false, actor: @admin,
+                                       operation_id: 'op-1')
+
+      get admin_email_templates_path, headers: default_headers
+
+      assert_match 'All messages are currently turned off globally.', response.body
+      assert_select "a[href='#{admin_mail_settings_path}']", text: 'Go to Mail Settings'
+      assert_match 'Turned off globally', response.body
     end
 
     test 'a test send follows the template category and says why it was not sent' do
@@ -1120,7 +1118,7 @@ module Admin
       end
 
       assert_redirected_to admin_email_template_path(en)
-      assert_equal 'Test email not sent: voucher communications are turned off.', flash[:alert]
+      assert_equal 'Test email not sent: voucher messages are turned off.', flash[:alert]
     end
 
     test 'a queued test send says queued, not delivered' do

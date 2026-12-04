@@ -1,0 +1,18 @@
+<a href="#main-content" class="skip-link">
+  Skip to main content
+</a>
+<div class="container mx-auto px-4 py-8" id="main-content" tabindex="-1">
+  <div class="max-w-7xl mx-auto">
+    <%= render 'admin/shared/communications_section_nav', current: :mail_settings %>
+
+    <div class="mb-6">
+      <h1 class="text-3xl font-bold text-gray-900" id="page-title"><%= email_delivery_t('heading') %></h1>
+      <p class="mt-2 text-sm text-gray-600"><%= email_delivery_t('page_subtitle') %></p>
+    </div>
+
+    <%= render 'delivery_controls',
+               master: @control_panel.global,
+               channels: @control_panel.channels,
+               categories: @control_panel.categories %>
+  </div>
+</div>

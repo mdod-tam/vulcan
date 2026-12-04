@@ -32,6 +32,26 @@ module Admin
                 form: { class: 'inline', data: { turbo_confirm: email_delivery_t(confirmation, label: label) } }
     end
 
+    TEMPLATE_NAME_PREFIXES = /\A(?:application_notifications|voucher_notifications|vendor_notifications|training_session_notifications|evaluator_mailer|user_mailer)_/
+
+    def email_template_display_title(name)
+      return 'Shared Email Header' if name.to_s == 'email_header_text'
+      return 'Shared Email Footer' if name.to_s == 'email_footer_text'
+
+      name.to_s.sub(TEMPLATE_NAME_PREFIXES, '').tr('_', ' ').titleize
+    end
+
+    def email_template_locales_label(locales)
+      names = Array(locales).map do |locale|
+        case locale.to_s.downcase
+        when 'en' then 'English'
+        when 'es' then 'Spanish'
+        else locale.to_s.upcase
+        end
+      end
+      names.join(' & ')
+    end
+
     def email_control_state_badge(saved_enabled:, suppressed_by:, category: nil, mixed: false, label: nil)
       tag.span(class: 'inline-flex flex-wrap items-center gap-1 text-xs') do
         if saved_enabled && suppressed_by
