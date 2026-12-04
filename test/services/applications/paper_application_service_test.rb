@@ -444,30 +444,18 @@ module Applications
       assert_equal 'not_requested', application.disability_certification_status
     end
 
-    test 'uses Other custom rejection reason text as income rejection reason' do
-      test_timestamp = Time.now.to_i
-      unique_email = generate(:email)
-      unique_phone = unique_paper_phone
-      matching_note = "Please provide a document with your full legal name clearly visible. [#{test_timestamp}]"
-
-      service_params = {
-        constituent: @constituent_params.merge(email: unique_email, phone: unique_phone),
-        application: @application_params,
+    test 'paper income proof custom text that matches a code remains custom text' do
+      params = base_paper_params.merge(
         income_proof_action: 'reject',
         income_proof_rejection_reason: 'other',
-        income_proof_custom_rejection_reason: matching_note
-      }
+        income_proof_custom_rejection_reason: 'none_provided'
+      )
+      service = paper_service_with_proofs(params)
 
-      ProofAttachmentService.expects(:reject_proof_without_attachment).with(
-        has_entries(
-          proof_type: :income,
-          reason: matching_note
-        )
-      ).returns({ success: true })
-
-      service = confirmed_paper_service(service_params)
-      result = service.create
-      assert result, "Failed to create application with custom rejection reason: #{service.errors.inspect}"
+      assert service.create, service.errors.inspect
+      review = service.application.proof_reviews.rejections.find_by!(proof_type: :income)
+      assert_nil review.rejection_reason_code
+      assert_equal 'none_provided', review.rejection_reason
     end
 
     test 'uses Other custom rejection reason text as disability certification rejection reason' do
@@ -526,7 +514,8 @@ module Applications
       end
     end
 
-    test 'paper none provided documents are stored with their code and a reason staff can read' do
+    test 'paper none provided documents preserve the code and readable reason even with a missing catalog entry' do
+      RejectionReason.where(code: 'none_provided', proof_type: 'income').delete_all
       params = base_paper_params
       %i[income residency id].each do |type|
         params.merge!("#{type}_proof_action": 'reject', "#{type}_proof_rejection_reason": 'none_provided')

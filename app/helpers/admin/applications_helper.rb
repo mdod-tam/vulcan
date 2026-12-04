@@ -190,7 +190,7 @@ module Admin
       return false if application.document_attachment_for(proof_type).attached?
 
       latest = application.proof_reviews.rejections.where(proof_type: proof_type).recent.first
-      latest.present? && (latest.none_provided? || latest.rejection_reason == 'none_provided')
+      latest.present? && latest.none_provided?
     end
 
     def proof_status_label(application, proof_type)
@@ -209,7 +209,7 @@ module Admin
 
     # What a proof history entry says for a rejection.
     def proof_rejection_verb(activity)
-      activity.source.try(:none_provided?) || activity.details == 'none_provided' ? 'Marked not provided on' : 'Rejected on'
+      activity.source.none_provided? ? 'Marked not provided on' : 'Rejected on'
     end
 
     def show_proof_history_submission_fallback?(application, proof_type)

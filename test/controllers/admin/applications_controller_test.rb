@@ -299,8 +299,16 @@ module Admin
     end
 
     test 'attachments card says not provided for a proof that never arrived and rejected for a refused one' do
-      [[:income, 'none_provided'], [:residency, 'illegible']].each do |proof_type, reason|
-        ProofAttachmentService.reject_proof_without_attachment(**proof_decision_params(@application, proof_type), application: @application, proof_type: proof_type, admin: @admin, reason: reason, submission_method: :paper)
+      [[:income, 'none_provided'], [:residency, 'illegible']].each do |proof_type, reason_code|
+        ProofAttachmentService.reject_proof_without_attachment(
+          **proof_decision_params(@application, proof_type),
+          application: @application,
+          proof_type: proof_type,
+          admin: @admin,
+          reason: reason_code,
+          reason_code: reason_code,
+          submission_method: :paper
+        )
       end
 
       get admin_application_path(@application)
@@ -314,21 +322,20 @@ module Admin
       end
     end
 
-    test 'proof cards show legacy missing-proof decisions once without their internal reason code' do
-      %i[income residency id].each do |proof_type|
-        create(:proof_review, :rejected, application: @application, admin: @admin, proof_type: proof_type,
-                                         rejection_reason: 'none_provided')
-      end
+    test 'proof history shows the newest decision first and uses the code to identify missing proof' do
+      create(:proof_review, :rejected, application: @application, admin: @admin, proof_type: :income,
+                                       reviewed_at: 2.days.ago, rejection_reason: 'No income proof arrived.',
+                                       rejection_reason_code: 'none_provided')
+      create(:proof_review, :rejected, application: @application, admin: @admin, proof_type: :income,
+                                       reviewed_at: 1.day.ago, rejection_reason: 'none_provided')
 
       get admin_application_path(@application)
 
       assert_response :success
-      %i[income residency id].each do |proof_type|
-        assert_select "section[aria-labelledby='#{proof_type}-proof-history-heading']" do
-          assert_select '.history-item', count: 1, text: /Marked not provided on/
-          assert_select 'p', text: /none_provided/, count: 0
-        end
-      end
+      items = css_select('section[aria-labelledby="income-proof-history-heading"] .history-item').map { |item| item.text.squish }
+      assert_equal 2, items.length
+      assert_match(/\ARejected on .* none_provided\z/, items.first)
+      assert_match(/\AMarked not provided on .* No income proof arrived\.\z/, items.last)
     end
 
     test 'certification card says not provided for a certification that never arrived and rejected for a refused one' do
@@ -924,6 +931,19 @@ module Admin
       assert_match(/Training Sessions \(1\)/, response.body)
       assert_includes response.body, 'Training Duration:'
       assert_includes response.body, '2.5 hours'
+    end
+
+    test 'a pending voucher evaluation shows the request date and lets the assignment panel explain the closed window' do
+      closed_on = (Policy.waiting_period_years + 1).years.ago.to_date
+      voucher_app = create(:application, :approved, :voucher_fulfillment, application_date: closed_on)
+      voucher_app.request_evaluation!(actor: @admin)
+
+      get admin_application_path(voucher_app)
+
+      assert_response :success
+      assert_select '[data-testid="evaluation-request-pending"] p', text: "Evaluation requested on #{Date.current.strftime('%B %d, %Y')}."
+      assert_select 'p', text: I18n.t('evaluator_workflow.dashboard.assignment_window_ended')
+      assert_select '[data-testid="evaluator-assignment-form"]', count: 0
     end
 
     test 'equipment assignment prompt appears only during the approved service window' do

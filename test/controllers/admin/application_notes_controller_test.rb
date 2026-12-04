@@ -112,21 +112,49 @@ module Admin
       assert_equal original, [note.reload.attributes, foreign_note.reload.attributes]
     end
 
-    test 'should create note with assignment' do
+    test 'creates distinct audit events for notes assigned on the same application' do
+      freeze_time
       other_admin = create(:admin)
-      assert_difference('ApplicationNote.count') do
-        post admin_application_notes_path(@application), params: {
-          application_note: {
-            content: 'This is an assigned note',
-            internal_only: true,
-            assigned_to_id: other_admin.id
+      %w[First Second].each do |label|
+        assert_difference(['ApplicationNote.count', -> { @application.events.where(action: 'note_assigned').count }]) do
+          post admin_application_notes_path(@application), params: {
+            application_note: {
+              content: "#{label} assigned note",
+              internal_only: true,
+              assigned_to_id: other_admin.id
+            }
           }
+        end
+        assert_redirected_to notes_path, status: :see_other
+      end
+
+      notes = @application.application_notes.order(:id).to_a
+      events = @application.events.where(action: 'note_assigned').order(:id).to_a
+      assert_equal(notes.map(&:id), events.map { |event| event.metadata['note_id'] })
+      assert_equal [other_admin.id] * 2, notes.map(&:assigned_to_id)
+      assert_equal([other_admin.id] * 2, events.map { |event| event.metadata['assigned_to_id'] })
+      assert_equal [@admin.id] * 2, events.map(&:user_id)
+      assert_no_match(/assigned note/, events.map(&:metadata).to_json)
+      assert_equal 2, Applications::EventDeduplicationService.new.deduplicate(events).size
+
+      assert_no_difference('Event.count') do
+        patch admin_application_note_path(@application, notes.first), params: { assigned_to_id: other_admin.id }
+      end
+      assert_redirected_to notes_path, status: :see_other
+    end
+
+    test 'a failed assignment audit rolls back the new note' do
+      other_admin = create(:admin)
+      AuditEventService.expects(:log).with(has_entries(action: 'note_assigned')).raises(ActiveRecord::RecordNotSaved)
+
+      assert_no_difference(['ApplicationNote.count', 'Event.count']) do
+        post admin_application_notes_path(@application), params: {
+          application_note: { content: 'Follow up', assigned_to_id: other_admin.id }
         }
       end
 
       assert_redirected_to notes_path, status: :see_other
-      note = ApplicationNote.last
-      assert_equal other_admin.id, note.assigned_to_id
+      assert_equal 'Failed to add note with the selected assignee.', flash[:alert]
     end
 
     test 'a missing or unrecognized audience saves an internal note' do

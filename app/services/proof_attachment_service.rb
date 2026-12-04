@@ -65,7 +65,8 @@ class ProofAttachmentService
   # @param rejection_details [Hash] Details about the rejection, including:
   #   - :decision_key [String] Stable identifier for this decision, retained on request retries (required)
   #   - :reviewed_blob_id [Integer, nil] Reviewed document identifier, or nil for a missing document (required)
-  #   - :reason [String] The reason for rejection (e.g., 'unclear', 'incomplete', 'other')
+  #   - :reason [String] Custom reason text or a fallback for a selected code
+  #   - :reason_code [String, nil] The structured reason chosen on the form
   #   - :notes [String, nil] Optional notes explaining the rejection
   #   - :metadata [Hash] Additional metadata to store with the rejection audit
   #
@@ -348,14 +349,15 @@ class ProofAttachmentService
 
     def perform_rejection(application:, proof_type:, admin:, submission_method:, rejection_details:)
       raw_reason = rejection_details.fetch(:reason, 'other')
-      notes      = rejection_details.fetch(:notes, nil)
+      reason_code = rejection_details[:reason_code]
+      notes = rejection_details[:notes]
       decision = ProofReview.record_decision!(
         application: application, decision_key: rejection_details.fetch(:decision_key),
         reviewed_blob_id: rejection_details.fetch(:reviewed_blob_id), proof_type: proof_type, status: :rejected,
-        admin: admin, rejection_reason: raw_reason, notes: notes
+        admin: admin, rejection_reason: raw_reason, rejection_reason_code: reason_code, notes: notes
       ) do |review|
         resolved = RejectionReason.resolve_for_persistence(
-          code: raw_reason, proof_type: proof_type.to_s, fallback: raw_reason, application: application
+          code: reason_code, proof_type: proof_type.to_s, fallback: raw_reason, application: application
         )
         review.record!(rejection_reason: resolved[:text], rejection_reason_code: resolved[:code], submission_method: submission_method)
         application.reject_proof_without_attachment!(

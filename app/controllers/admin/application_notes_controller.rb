@@ -7,15 +7,15 @@ module Admin
     before_action :set_note, only: %i[update]
 
     def create
-      @note = @application.application_notes.new(note_params)
-      @note.admin = current_user
+      attributes = note_params
+      assignee_id = attributes.delete(:assigned_to_id).presence
+      assignee = ApplicationNote.assignable_admins.find_by(id: assignee_id) if assignee_id
+      return redirect_to_notes(alert: 'Choose an active administrator for follow-up.') if assignee_id && !assignee
 
-      if @note.save
-        redirect_to_notes(notice: t('.note_added'))
-      else
-        error_message = "Failed to add note: #{@note.errors.full_messages.join(', ')}"
-        redirect_to_notes(alert: error_message)
-      end
+      @note = @application.application_notes.new(attributes.merge(admin: current_user))
+      redirect_with_result(save_note(assignee), notice: t('.note_added'), alert: 'Failed to add note with the selected assignee.')
+    rescue ActiveRecord::RecordInvalid => e
+      redirect_to_notes(alert: "Failed to add note: #{e.record.errors.full_messages.join(', ')}")
     end
 
     def update
@@ -45,6 +45,15 @@ module Admin
     def note_params
       attributes = params.expect(application_note: %i[content internal_only assigned_to_id])
       attributes.merge(internal_only: [false, 'false'].exclude?(attributes[:internal_only]))
+    end
+
+    def save_note(assignee)
+      @note.transaction(requires_new: true) do
+        @note.save!
+        raise ActiveRecord::Rollback if assignee && !@note.assign_to!(assignee)
+
+        true
+      end
     end
 
     def assign_note

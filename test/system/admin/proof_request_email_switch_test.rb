@@ -12,7 +12,8 @@ module Admin
       admin = create(:admin)
       recipient = create(:constituent, email: 'applicant@example.test', communication_preference: :letter)
       application = create(:application, user: recipient, status: :awaiting_proof, id_proof_status: :rejected)
-      create(:proof_review, :rejected, application: application, admin: admin, proof_type: :id, rejection_reason: 'none_provided')
+      create(:proof_review, :rejected, application: application, admin: admin, proof_type: :id,
+                                       rejection_reason: 'No identity proof was provided.', rejection_reason_code: 'none_provided')
       result = Applications::RequestProofResubmission.new(application: application, actor: admin, proof_type: :id).call
       paper = result.data.fetch(:secure_request_forms).sole
       letter = paper.print_queue_items.sole

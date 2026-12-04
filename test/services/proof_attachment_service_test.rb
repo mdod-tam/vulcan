@@ -267,7 +267,7 @@ class ProofAttachmentServiceTest < ActiveSupport::TestCase
   test 'a paper rejection states the applicant address the way every other rejection does' do
     @constituent.update!(physical_address_1: '123 Main St', physical_address_2: 'Apt 4', city: 'Baltimore', state: 'MD', zip_code: '21201')
 
-    reject_on_paper('residency', reason: 'address_mismatch')
+    reject_on_paper('residency', reason: 'address_mismatch', reason_code: 'address_mismatch')
 
     review = @application.proof_reviews.find_by!(proof_type: 'residency', status: 'rejected')
     assert_equal 'address_mismatch', review.rejection_reason_code
@@ -371,9 +371,16 @@ class ProofAttachmentServiceTest < ActiveSupport::TestCase
 
   private
 
-  def reject_on_paper(proof_type, reason:)
+  def reject_on_paper(proof_type, **reason)
     without_auto_resubmission do
-      ProofAttachmentService.reject_proof_without_attachment(**proof_decision_params(@application, proof_type), application: @application, proof_type: proof_type, admin: @admin, submission_method: :paper, reason: reason)
+      ProofAttachmentService.reject_proof_without_attachment(
+        **proof_decision_params(@application, proof_type),
+        application: @application,
+        proof_type: proof_type,
+        admin: @admin,
+        submission_method: :paper,
+        **reason
+      )
     end
   end
 

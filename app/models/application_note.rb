@@ -23,18 +23,20 @@ class ApplicationNote < ApplicationRecord
 
   def assign_to!(user)
     with_lock do
-      update!(assigned_to: user)
+      if assigned_to_id != user.id
+        update!(assigned_to: user)
 
-      AuditEventService.log(
-        action: 'note_assigned',
-        actor: Current.user,
-        auditable: application,
-        metadata: {
-          note_id: id,
-          assigned_to_id: user.id,
-          assigned_to_name: user.full_name
-        }
-      )
+        AuditEventService.log(
+          action: 'note_assigned',
+          actor: Current.user,
+          auditable: application,
+          metadata: {
+            note_id: id,
+            assigned_to_id: user.id,
+            assigned_to_name: user.full_name
+          }
+        )
+      end
     end
     true
   rescue StandardError => e
