@@ -1,0 +1,34 @@
+<section id="training-limits" class="card space-y-4 p-6" aria-labelledby="training-limits-title">
+  <div>
+    <h2 id="training-limits-title" class="text-lg font-semibold">Training session limits</h2>
+    <p class="mt-1 text-sm text-gray-700">
+      Completed sessions and open appointments count toward their funding source’s limit during the application’s service window.
+    </p>
+  </div>
+  <div class="grid gap-4 sm:grid-cols-2">
+    <% Policy::TRAINING_LIMIT_KEYS.each do |key| %>
+      <% policy = (@policy if @policy&.key == key && @policy.errors.any?) || @policies_by_key[key] || Policy.new(key:) # rubocop:disable Lint/UselessAssignment -- Used below. %>
+      <% details = system_policy_details(key) # rubocop:disable Lint/UselessAssignment -- Used below. %>
+      <%= form_with model: policy, url: (policy.persisted? ? admin_policy_path(policy) : admin_policies_path),
+                    data: { turbo_frame: '_top' }, class: 'min-w-0 space-y-3 rounded-lg border border-gray-200 p-4' do |form| %>
+        <%= form.hidden_field :key, id: nil unless policy.persisted? %>
+        <div>
+          <%= form.label :value, details[:label], for: key, class: 'form-label' %>
+          <p id="<%= key %>-help" class="mb-2 text-sm text-gray-600"><%= details[:description] %></p>
+          <div class="flex flex-wrap items-center gap-2">
+            <%= form.number_field(
+                  :value,
+                  id: key, min: 0, step: 1, required: true, class: 'form-input w-24',
+                  value: policy.value_before_type_cast || (Policy.max_training_sessions if key == 'max_training_sessions'),
+                  aria: { describedby: "#{key}-help" }
+                ) %>
+            <%= form.submit(key == 'max_training_sessions' ? 'Save MAT limit' : 'Save iCanConnect limit', class: 'btn btn-outline') %>
+          </div>
+          <% if key == 'max_icc_training_sessions' && !policy.persisted? %>
+            <p class="mt-2 text-sm text-gray-600">No iCanConnect limit is set.</p>
+          <% end %>
+        </div>
+      <% end %>
+    <% end %>
+  </div>
+</section>

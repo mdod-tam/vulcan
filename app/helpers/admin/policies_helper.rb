@@ -17,9 +17,12 @@ module Admin
 
     SYSTEM_POLICY_DETAILS = {
       'max_training_sessions' => {
-        label: 'Training sessions per application', unit: 'sessions',
-        description: 'Maximum sessions for one application, counting completed sessions and open training requests. ' \
-                     'Applications eligible for iCanConnect have no session-count limit.'
+        label: 'MAT sessions per application', unit: 'sessions',
+        description: 'Applies to MAT-funded training.'
+      },
+      'max_icc_training_sessions' => {
+        label: 'iCanConnect sessions per application', unit: 'sessions',
+        description: 'Applies to iCanConnect-funded training. Enter 0 to pause new iCanConnect training.'
       },
       'waiting_period_years' => {
         label: 'Application waiting and service period', unit: 'years',

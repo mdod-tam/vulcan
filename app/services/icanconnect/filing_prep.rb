@@ -20,21 +20,25 @@ module Icanconnect
     end
     FINANCIAL_PRELOADS = { financial_document_attachment: :blob }.freeze
     CATEGORIES = %w[equipment purchase_order_charges assessment training installation interpretation travel].freeze
+    CATEGORY_OPTIONS = [['Equipment and training', 'equipment_and_training'], *CATEGORIES.map { |category| [category.humanize, category] }].freeze
     EQUIPMENT_LOOKBACKS = {
       'Past 30 days' => 30.days, 'Past 60 days' => 60.days, 'Past 90 days' => 90.days,
       'Past 6 months' => 6.months, 'Past year' => 1.year
     }.freeze
 
-    def initialize(from:, through:, view: 'unclaimed', category: nil)
+    def initialize(from:, through:, view: 'unclaimed', category: nil, delivered_or_completed: false)
       @from = DateInputNormalizer.normalize(from)
       @through = DateInputNormalizer.normalize(through)
       raise ArgumentError, 'Choose valid start and end dates.' unless @from && @through
       raise ArgumentError, 'Choose an end date on or after the start date, within one year' if @through < @from || (@through - @from) > 366
 
       @view = view
-      @category = category.presence
       raise ArgumentError, 'Unknown filing view' unless %w[unclaimed activity].include?(@view)
-      raise ArgumentError, 'Unknown filing category' if @category && CATEGORIES.exclude?(@category)
+      raise ArgumentError, 'Unknown filing category' if category.present? && CATEGORY_OPTIONS.none? { |_label, value| value == category }
+
+      @categories = Array(category.presence).presence || CATEGORIES
+      @categories = %w[equipment training] if category == 'equipment_and_training'
+      @delivered_or_completed = delivered_or_completed
     end
 
     def rows
@@ -190,29 +194,32 @@ module Icanconnect
       result = []
       items = EquipmentItem.arel_table
       orders = PurchaseOrder.arel_table
-      if @category.nil? || @category == 'equipment'
-        result.concat(period_scope(EquipmentItem.left_joins(:purchase_order), equipment_source_on)
+      if @categories.include?('equipment')
+        scope = EquipmentItem.left_joins(:purchase_order)
+        scope = scope.active.where.not(delivered_on: nil) if @delivered_or_completed
+        result.concat(period_scope(scope, equipment_source_on)
                       .includes({ application: :user }, :product, :source_evaluation, purchase_order: [:equipment_items, FINANCIAL_PRELOADS]).to_a)
       end
-      if @category.nil? || @category == 'purchase_order_charges'
+      if @categories.include?('purchase_order_charges')
         received = EquipmentItem.where(items[:purchase_order_id].eq(orders[:id])).select(items[:delivered_on].maximum).arel
         source = coalesce_date(received, orders[:invoice_on], local_date(orders[:created_at]))
         result.concat(period_scope(PurchaseOrder.all, source).includes(:equipment_items, FINANCIAL_PRELOADS).to_a)
       end
-      if @category.nil? || @category == 'assessment'
+      if @categories.include?('assessment')
         evaluations = Evaluation.arel_table
         source = coalesce_date(evaluations[:funding_service_on], local_date(evaluations[:appointment_completed_at]), local_date(evaluations[:created_at]))
         result.concat(period_scope(Evaluation.all, source).includes({ application: :user }, :evaluator, FINANCIAL_PRELOADS).to_a)
       end
-      if @category.nil? || @category == 'training'
+      if @categories.include?('training')
         sessions = TrainingSession.arel_table
         source = coalesce_date(sessions[:funding_service_on], local_date(sessions[:completed_at]), local_date(sessions[:created_at]))
-        result.concat(period_scope(TrainingSession.all, source)
+        scope = @delivered_or_completed ? TrainingSession.completed_sessions : TrainingSession.all
+        result.concat(period_scope(scope, source)
                       .includes({ application: :user }, :trainer, :product_trained_on, { equipment_items: :product }, FINANCIAL_PRELOADS).to_a)
       end
-      if @category.nil? || %w[installation interpretation travel].include?(@category)
-        scope = ApplicationServiceExpense.all
-        scope = scope.where(category: @category) if @category
+      expense_categories = @categories & %w[installation interpretation travel]
+      if expense_categories.any?
+        scope = ApplicationServiceExpense.where(category: expense_categories)
         result.concat(period_scope(scope, ApplicationServiceExpense.arel_table[:service_date])
                       .includes({ application: :user }, { equipment_item: %i[product purchase_order] }, FINANCIAL_PRELOADS).to_a)
       end

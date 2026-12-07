@@ -462,10 +462,7 @@ module Admin
       load_evaluation_assignment
 
       @training_history = @application.training_sessions.includes(:trainer, :product_trained_on).order(:created_at, :id)
-      @max_training_sessions = @application.max_training_sessions
-      @completed_training_sessions_count = @application.completed_training_sessions_count
-      @reserved_training_sessions_count = @application.reserved_training_sessions_count
-      @remaining_training_sessions = @application.remaining_training_sessions
+      @training_balances = TrainingSessions::Capacity.new(@application).balances_for(@application)
       load_provider_info_request_data(@application)
       load_certification_delivery_data
       load_certification_status_changes

@@ -54,11 +54,14 @@ module Trainers
                                    end
       @unassigned_training_requests =
         if current_user.admin?
-          Application.awaiting_trainer_assignment.includes(:user).order(:training_requested_at, :id)
+          Application.awaiting_trainer_assignment.includes(:user, :income_proof_attachment, :disability_certification_attachment).order(:training_requested_at, :id)
         else
           Application.none
         end
-      @needs_trainer_summary = Applications::TrainingQueueSummary.new(applications: @unassigned_training_requests).call if current_user.admin?
+      if current_user.admin?
+        @needs_trainer_summary = Applications::TrainingQueueSummary.new(applications: @unassigned_training_requests).call
+        @assignment_capacity = ::TrainingSessions::Capacity.new(@unassigned_training_requests)
+      end
       @assignable_trainers = User.assignable_for(:can_train).order(:last_name, :first_name, :id).to_a if current_user.admin? && @unassigned_training_requests.load.any?
       @pending_training_requests = @pending_training_requests.where.not(assigned_trainer_id: nil).includes(:assigned_trainer)
       summaries = ServiceDashboardSummary.new(training_sessions, timings: ServiceDashboardSummary::TRAINING,

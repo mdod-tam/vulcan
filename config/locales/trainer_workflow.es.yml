@@ -76,6 +76,7 @@ es:
       choose_canceller: "Seleccione quién canceló"
       saving_outcome: "Guardando resultado…"
     capacity:
+      admin_review: "Pida al personal de MAT que revise las sesiones de capacitación disponibles para esta solicitud."
       heading: "Límite de sesiones de capacitación"
       label: "Capacidad de capacitación"
       completed: "%{count} completadas"

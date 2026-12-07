@@ -7,8 +7,6 @@ module TrainingManagement
     belongs_to :assigned_trainer, class_name: 'User', optional: true
   end
 
-  delegate :max_training_sessions, to: :Policy
-
   def completed_training_sessions_count
     training_sessions.completed_sessions.count
   end
@@ -21,24 +19,12 @@ module TrainingManagement
     completed_training_sessions_count + open_training_sessions_count
   end
 
-  def unlimited_training_sessions?
-    icanconnect_eligible? && Icanconnect::Setting.active?
-  end
-
   def training_capacity_available?
-    status_approved? && (unlimited_training_sessions? || remaining_training_sessions.positive?)
-  end
-
-  def remaining_training_sessions
-    return nil if unlimited_training_sessions?
-
-    [max_training_sessions - reserved_training_sessions_count, 0].max
+    status_approved? && TrainingSessions::Capacity.new(self).available_for?(self)
   end
 
   def training_session_quota_exhausted?
-    return false if unlimited_training_sessions?
-
-    reserved_training_sessions_count >= max_training_sessions
+    !TrainingSessions::Capacity.new(self).available_for?(self)
   end
 
   def current_trainer?(actor)
@@ -65,7 +51,9 @@ module TrainingManagement
   def new_training_work_eligibility_error(actor:, source:)
     return I18n.t('training_rules.current_trainer_create') unless current_trainer?(actor) && source.trainer_id == actor.id
     return I18n.t('training_rules.new_work_service_window') unless service_window_active?
-    return I18n.t('training_rules.quota_reached') if training_session_quota_exhausted?
+
+    balance = TrainingSessions::Capacity.new(self).balance_for(self, source.funding_source)
+    return I18n.t('training_rules.quota_reached') unless balance.available?
     return I18n.t('training_rules.close_open_first') if active_training_session_present?
     return I18n.t('training_rules.latest_source') unless latest_training_session&.id == source.id
 

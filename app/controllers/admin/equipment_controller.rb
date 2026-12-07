@@ -20,8 +20,7 @@ module Admin
       @office_handoff_retry = flash[:office_handoff_retry]&.with_indifferent_access
       flash.delete(:office_handoff_retry)
       office_items = @groups.flat_map(&:last).select(&:ship_to_mat_office?)
-      custody_application_ids = office_items.select(&:in_trainer_custody?).map(&:application_id).uniq
-      @handoff_visits = TrainingSession.latest_per_application_records.where(application_id: custody_application_ids).index_by(&:application_id)
+      @handoff_visits = TrainingSession.assigned_or_scheduled.where(application_id: office_items.map(&:application_id)).index_by(&:application_id)
       @delivery_plan = Equipment::DeliveryPlan.new(office_items.map(&:application).uniq)
       return unless @groups.any? { |_product, items| items.any? { |item| Equipment::OfficeHandoff.next_step(item) } }
 

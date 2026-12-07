@@ -33,7 +33,7 @@ module Admin
       @policy.updated_by = current_user
 
       if @policy.save
-        redirect_to admin_policies_path, notice: "Policy '#{@policy.key}' created successfully."
+        redirect_to policy_destination, notice: "Policy '#{@policy.key}' created successfully."
       else
         flash[:alert] = "Failed to create policy: #{@policy.errors.full_messages.join(', ')}"
         redirect_to admin_policies_path
@@ -43,7 +43,7 @@ module Admin
     def update
       @policy.updated_by = current_user
       if @policy.update(value: params[:policy][:value])
-        redirect_to admin_policies_path, notice: "Policy '#{@policy.key}' updated successfully."
+        redirect_to policy_destination, notice: "Policy '#{@policy.key}' updated successfully."
       else
         load_policies
         flash.now[:alert] = "Failed to update policy: #{@policy.errors.full_messages.join(', ')}"
@@ -66,6 +66,10 @@ module Admin
     end
 
     private
+
+    def policy_destination
+      admin_policies_path(anchor: ('training-limits' if Policy::TRAINING_LIMIT_KEYS.include?(@policy.key)))
+    end
 
     def set_policy
       @policy = Policy.find(params.expect(:id))

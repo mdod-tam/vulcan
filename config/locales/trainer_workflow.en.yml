@@ -76,6 +76,7 @@ en:
       choose_canceller: "Choose who cancelled"
       saving_outcome: "Saving outcome…"
     capacity:
+      admin_review: "Ask MAT staff to review the available training sessions for this request."
       heading: "Training session allowance"
       label: "Training capacity"
       completed: "%{count} completed"

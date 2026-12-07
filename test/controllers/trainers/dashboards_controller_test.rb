@@ -295,7 +295,7 @@ module Trainers
       end
       assert_select '#needs-scheduling-section tr', text: /#{Regexp.escape(covered_application.user.full_name)}/ do
         assert_select 'span', text: 'Awaiting Scheduling'
-        assert_select 'a[href=?][aria-label=?]', admin_application_path(covered_application),
+        assert_select 'a[href=?][aria-label=?]', admin_application_path(covered_application, anchor: 'admin-training-heading'),
                       "Review trainer coverage for #{covered_application.constituent_full_name}", text: 'Review trainer coverage'
       end
       assert_select '#needs-trainer-section tr', text: /#{Regexp.escape(uncovered.user.full_name)}/ do

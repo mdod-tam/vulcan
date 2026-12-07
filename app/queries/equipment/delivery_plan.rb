@@ -20,12 +20,16 @@ module Equipment
       end
     end
 
-    def remaining_visits(application)
-      return if application.unlimited_training_sessions?
+    def balances_for(application)
+      @capacity ||= TrainingSessions::Capacity.new(@applications)
+      @capacity.balances_for(application)
+    end
 
-      @completed_counts ||= TrainingSession.completed_sessions.where(application: @applications).group(:application_id).count
-      @max_sessions ||= Policy.max_training_sessions
-      [@max_sessions - @completed_counts.fetch(application.id, 0), 0].max
+    def remaining_visits(application, appointment:)
+      eligible = balances_for(application).reject { |_source, balance| balance.eligibility_error }
+      return if eligible.values.any? { |balance| balance.limit.nil? }
+
+      eligible.values.sum(&:remaining) + (appointment ? 1 : 0)
     end
 
     private

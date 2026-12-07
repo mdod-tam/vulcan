@@ -214,7 +214,7 @@
       <% @policies
            .reject { |p| p.key.start_with?('fpl_') }
            .reject { |p| p.key.start_with?('proof_submission_rate_') }
-           .reject { |p| p.key.start_with?('voucher_') }
+           .reject { |p| p.key.start_with?('voucher_') || Policy::TRAINING_LIMIT_KEYS.include?(p.key) }
            .each do |policy| %>
         <% details = system_policy_details(policy.key) # rubocop:disable Lint/UselessAssignment -- Used by the following ERB output tags. %>
         <div class="grid gap-3 py-4 sm:grid-cols-[minmax(0,1fr)_12rem] sm:gap-6">

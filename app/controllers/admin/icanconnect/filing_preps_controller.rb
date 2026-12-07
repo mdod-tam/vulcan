@@ -24,8 +24,7 @@ module Admin
         ::Icanconnect::FilingWriter.new(actor: current_user).mark!(
           selections: selected_rows, period: params[:claim_period], external_reference: params[:external_reference]
         )
-        redirect_to admin_icanconnect_filing_prep_path(from: @from, through: @through, view: @view, category: params[:category]), notice: 'Selected costs marked filed.',
-                                                                                                                                  status: :see_other
+        redirect_to admin_icanconnect_filing_prep_path(@filing_filters), notice: 'Selected costs marked filed.', status: :see_other
       rescue ArgumentError, ActiveRecord::RecordInvalid, ActiveRecord::StaleObjectError, DocumentScan::NotCleared => e
         @error = e.is_a?(ActiveRecord::StaleObjectError) ? 'Some costs or documents changed. Review the updated rows before filing.' : e.message
         @prep = build_filing
@@ -39,6 +38,8 @@ module Admin
         @from = params[:from].presence || Date.current.beginning_of_month.iso8601
         @through = params[:through].presence || Date.current.iso8601
         @view = params[:view].presence || 'unclaimed'
+        @filing_filters = { from: @from, through: @through, view: @view, category: params[:category],
+                            delivered_or_completed: (params[:delivered_or_completed] if params[:delivered_or_completed] == '1') }
         @prep = build_filing
       rescue ArgumentError => e
         @error = e.message
@@ -51,7 +52,7 @@ module Admin
       end
 
       def build_filing
-        ::Icanconnect::FilingPrep.new(from: @from, through: @through, view: @view, category: params[:category])
+        ::Icanconnect::FilingPrep.new(**@filing_filters, delivered_or_completed: @filing_filters[:delivered_or_completed] == '1')
       end
 
       def selected_rows

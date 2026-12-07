@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_123000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_07_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -1125,7 +1125,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_123000) do
     t.string "summary_locale"
     t.datetime "report_submitted_at"
     t.string "assignment_operation_id"
-    t.string "funding_source"
+    t.string "funding_source", default: "mat", null: false
     t.date "funding_service_on"
     t.decimal "hourly_rate", precision: 12, scale: 2
     t.decimal "billable_hours", precision: 8, scale: 2

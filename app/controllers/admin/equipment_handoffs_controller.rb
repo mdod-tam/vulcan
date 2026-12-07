@@ -21,7 +21,7 @@ module Admin
     end
 
     def complete
-      outcomes = handoff.complete!(expected_version:)
+      outcomes = handoff.complete!(expected_version:, funding_source: params[:funding_source])
       flash[:alert] = 'Handoff saved. The training assignment notice could not be queued.' if outcomes.any?(&:warning?)
       back_to_equipment(notice: 'Handoff to trainer recorded. The training appointment is ready.', completed: true)
     end
@@ -48,7 +48,7 @@ module Admin
     end
 
     def handoff_failed(error)
-      selection = params.permit(:handoff_method, :trainer_id)
+      selection = params.permit(:handoff_method, :trainer_id, :funding_source)
       flash[:office_handoff_retry] = selection.to_h.merge(item_id: @item.id) if selection.present?
       back_to_equipment(alert: error.message)
     end

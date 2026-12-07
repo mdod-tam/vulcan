@@ -18,7 +18,8 @@ module TrainingSessions
         raise OperationError, I18n.t('training_sessions.schedule_additional.invalid_source') unless source.status_completed?
 
         @training_session = application.training_sessions.create!(
-          trainer: application.assigned_trainer, status: :scheduled, scheduled_for: @params[:scheduled_for],
+          trainer: application.assigned_trainer, funding_source: source.funding_source,
+          status: :scheduled, scheduled_for: @params[:scheduled_for],
           location: @params[:location], internal_notes: @params[:internal_notes], reschedule_reason: @params[:reschedule_reason]
         )
         AuditEventService.log(

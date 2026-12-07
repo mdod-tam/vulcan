@@ -53,11 +53,12 @@ module Equipment
       end
     end
 
-    def complete!(expected_version:)
+    def complete!(expected_version:, funding_source: nil)
       application = @item.application
       raise Conflict, 'This device is no longer awaiting a MAT handoff.' unless application
 
-      result = Applications::TrainerAssignment.new(application, actor: @actor).prepare_equipment_visit(@item.handoff_trainer) do |trainer|
+      assignment = Applications::TrainerAssignment.new(application, actor: @actor)
+      result = assignment.prepare_equipment_visit(@item.handoff_trainer, funding_source:) do |trainer|
         @item.lock!
         Mutation.version!(@item, expected_version)
         unless @item.application_id == application.id && @item.office_transfer_ready? && @item.available_at_mat? &&

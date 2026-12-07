@@ -20,7 +20,7 @@
   <% end %>
   <section class="card p-4" aria-labelledby="icc-review-period-heading">
     <h2 id="icc-review-period-heading" class="mb-3 text-lg font-semibold">Filing review period</h2>
-    <%= form_with url: admin_icanconnect_filing_prep_path, method: :get, class: 'grid gap-3 sm:grid-cols-2 lg:grid-cols-5 lg:items-end' do |form| %>
+    <%= form_with url: admin_icanconnect_filing_prep_path, method: :get, class: 'grid gap-4 sm:grid-cols-2 lg:grid-cols-4' do |form| %>
       <div>
         <%= form.label :from, 'From', class: 'form-label' %>
         <%= form.text_field :from, typed_date_field_options(value: accessible_date_value(@from), required: true, class: 'form-input w-full') %>
@@ -36,11 +36,16 @@
       </div>
       <div>
         <%= form.label :category, class: 'form-label' %>
-        <%= form.select :category, Icanconnect::FilingPrep::CATEGORIES.map { |category|
-              [category.humanize, category]
-            }, { include_blank: 'All categories', selected: params[:category] }, class: 'form-input w-full' %>
+        <%= form.select :category, Icanconnect::FilingPrep::CATEGORY_OPTIONS,
+                        { include_blank: 'All categories', selected: @filing_filters[:category] }, class: 'form-input w-full' %>
       </div>
-      <%= form.submit 'Review period', class: 'btn btn-outline justify-self-start' %>
+      <div class="flex flex-wrap items-center justify-between gap-3 sm:col-span-2 lg:col-span-4">
+        <div class="flex items-start gap-2 text-sm text-gray-900">
+          <%= form.check_box :delivered_or_completed, checked: @filing_filters[:delivered_or_completed] == '1', class: 'mt-1' %>
+          <%= form.label :delivered_or_completed, 'Only delivered equipment and completed training' %>
+        </div>
+        <%= form.submit 'Review period', class: 'btn btn-outline' %>
+      </div>
     <% end %>
   </section>
   <% if @prep.nil? %>
@@ -66,16 +71,17 @@
     </dl>
     <div class="flex gap-4">
       <%= link_to 'Download filing worksheet (CSV)',
-                  admin_icanconnect_filing_prep_path(from: @from, through: @through, view: @view, category: params[:category], format: :csv),
+                  admin_icanconnect_filing_prep_path(@filing_filters.merge(format: :csv)),
                   class: 'btn btn-outline' %>
       <%= link_to 'Download supporting documents (ZIP)',
-                  admin_icanconnect_filing_prep_path(from: @from, through: @through, view: @view, category: params[:category], format: :zip), class: 'btn btn-outline' %>
+                  admin_icanconnect_filing_prep_path(@filing_filters.merge(format: :zip)), class: 'btn btn-outline' %>
     </div>
     <%= form_with url: admin_icanconnect_filing_prep_path, method: :patch, class: 'space-y-4' do |form| %>
       <%= form.hidden_field :from, value: @from, id: nil %>
       <%= form.hidden_field :through, value: @through, id: nil %>
       <%= form.hidden_field :view, value: @view, id: nil %>
-      <%= form.hidden_field :category, value: params[:category], id: nil %>
+      <%= form.hidden_field :category, value: @filing_filters[:category], id: nil %>
+      <%= form.hidden_field :delivered_or_completed, value: @filing_filters[:delivered_or_completed], id: nil %>
       <div class="overflow-x-auto"><table class="min-w-full border-collapse text-left text-sm">
         <caption class="sr-only">ICC costs, service and receipt dates, and missing documents</caption>
         <thead><tr><th class="p-3">Select cost</th><th class="p-3">Cost / details</th><th class="p-3">Applicant</th><th class="p-3">Service / receipt date</th><th class="p-3">Cost</th><th class="p-3">Documents / readiness</th><th class="p-3">Filed</th></tr></thead>

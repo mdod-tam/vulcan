@@ -342,8 +342,8 @@ module Admin
 
       assert_response :success
       assert_select 'form[data-testid="trainer-assignment-form"]', count: 0
-      assert_select 'section[aria-labelledby="admin-training-heading"] p', text: /3 completed,\s+0 reserved,\s+0 remaining of 3\./
-      assert_select 'p', text: 'New training assignment is unavailable because capacity or the service window has ended.'
+      assert_select '[data-training-funding="mat"]', text: '0 of 3 sessions left'
+      assert_select 'p', text: 'No training sessions are available.'
     end
 
     test 'admin can inspect and remove coverage at the final reserved quota slot' do
@@ -356,7 +356,8 @@ module Admin
 
       assert_response :success
       assert_select 'form[data-testid="trainer-assignment-form"]', count: 0
-      assert_select 'section[aria-labelledby="admin-training-heading"] p', text: /2 completed,\s+1 reserved,\s+0 remaining of 3\./
+      assert_select '[data-training-funding="mat"]', text: '0 of 3 sessions left'
+      assert_select 'dd', text: '2 completed · 1 reserved'
       assert_select '[data-testid="trainer-assignment-section"] a[href=?]', trainers_training_session_path(scheduled), text: 'View Details'
       assert_coverage_removal_form
 

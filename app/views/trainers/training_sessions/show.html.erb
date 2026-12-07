@@ -63,13 +63,13 @@
   <% if @current_training_access %>
     <section class="mb-6 card p-6" aria-labelledby="training-capacity-heading">
       <h2 id="training-capacity-heading" class="mb-3 text-lg font-semibold"><%= t('trainer_workflow.capacity.heading') %></h2>
-      <p><strong><%= t('trainer_workflow.capacity.completed', count: @completed_training_sessions_count) %></strong>,
-        <%= t('trainer_workflow.capacity.reserved', count: @reserved_training_sessions_count - @completed_training_sessions_count) %>,
-        <% if @application.unlimited_training_sessions? %>
-          <%= t('icanconnect.unlimited') %>
-        <% else %>
-          <%= t('trainer_workflow.capacity.remaining', count: @remaining_training_session_slots, max: @max_training_sessions) %>
+      <p><strong><%= t('trainer_workflow.capacity.completed', count: @training_balance.completed) %></strong>,
+        <%= t('trainer_workflow.capacity.reserved', count: @training_balance.reserved) %><% if @training_balance.limit %>,
+          <%= t('trainer_workflow.capacity.remaining', count: @training_balance.remaining, max: @training_balance.limit) %>
         <% end %></p>
+      <% if !current_user.admin? && !@training_session.open_status? && @application.training_request_pending? && !@training_balance.available? %>
+        <p class="mt-2 text-sm text-gray-700"><%= t('trainer_workflow.capacity.admin_review') %></p>
+      <% end %>
       <% @open_training_sessions.each do |session| %>
         <% unless session.id == @training_session.id %>
           <p class="mt-2">
@@ -89,7 +89,7 @@
       </h2>
       <% if @delivery_plan %>
         <%= render 'delivery_plan', application: @application, plan: @delivery_plan, trainer: current_user,
-                                    last_visit: @remaining_training_session_slots&.zero? %>
+                                    last_visit: @training_balance.remaining&.zero? %>
       <% end %>
       <% if @application.training_request_pending? %>
         <p class="mb-4 rounded-lg bg-info-50 p-4 font-medium"><%= t('trainer_workflow.show.request_pending') %></p>

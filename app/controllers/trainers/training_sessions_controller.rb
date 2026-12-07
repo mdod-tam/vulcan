@@ -117,10 +117,8 @@ module Trainers
       return unless @current_training_access
 
       @contact_context = ::Applications::ContactContext.new(application: @application)
-      @max_training_sessions = @application.max_training_sessions
-      @completed_training_sessions_count = @application.completed_training_sessions_count
-      @remaining_training_session_slots = @application.remaining_training_sessions
-      @reserved_training_sessions_count = @application.reserved_training_sessions_count
+      capacity = ::TrainingSessions::Capacity.new(@application)
+      @training_balance = capacity.balance_for(@application, @training_session.funding_source)
       @open_training_sessions = @application.training_sessions.assigned_or_scheduled.includes(:trainer).order(:created_at, :id)
       @previous_training_sessions = @training_session.previous_completed_sessions.includes(:trainer, :product_trained_on)
       @evaluation_recommendations = @application.evaluations.completed_sessions.by_report_submission.includes(:recommended_products).first

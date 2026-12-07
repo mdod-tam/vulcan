@@ -1,5 +1,5 @@
-<%# locals: (item:, plan:) -%>
-<% remaining = plan.remaining_visits(item.application) # rubocop:disable Lint/UselessAssignment -- Used below. %>
+<%# locals: (item:, plan:, appointment:) -%>
+<% remaining = plan.remaining_visits(item.application, appointment:) # rubocop:disable Lint/UselessAssignment -- Used below. %>
 <% siblings = plan.items_for(item.application).reject { |device| device.id == item.id } # rubocop:disable Lint/UselessAssignment -- Used below. %>
 <% requests = plan.requests_for(item.application) # rubocop:disable Lint/UselessAssignment -- Used below. %>
 <% if remaining&.zero? || (remaining == 1 && (siblings.any? || requests.any?)) %>
