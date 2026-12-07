@@ -35,7 +35,8 @@ module Seeds
       { first_name: 'Chloe', last_name: 'Davis', age: 22, stage: :training_scheduling, disabilities: %w[vision], program_group: 'low_vision_blind' },
       { first_name: 'Isaac', last_name: 'Green', age: 49, stage: :training_scheduled, disabilities: %w[hearing], program_group: 'hard_of_hearing' },
       { first_name: 'Amara', last_name: 'Owens', age: 54, stage: :training_completed, disabilities: %w[mobility], program_group: 'mobility' },
-      { first_name: 'Nora', last_name: 'Ellis', age: 41, stage: :training_completed, disabilities: %w[hearing vision], program_group: 'deafblind', icc: true }
+      { first_name: 'Nora', last_name: 'Ellis', age: 41, stage: :training_completed, disabilities: %w[hearing vision], program_group: 'deafblind', icc: true },
+      { first_name: 'Tessa', last_name: 'Morgan', age: 46, stage: :awaiting_trainer_handoff, disabilities: %w[hearing vision], program_group: 'deafblind' }
     ].freeze
     MERGE_EXAMPLES = [
       { email: 'user2@example.com', stage: :approved, disabilities: %w[hearing] },

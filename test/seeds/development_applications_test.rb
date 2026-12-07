@@ -147,7 +147,7 @@ class DevelopmentApplicationsTest < ActiveSupport::TestCase
       'samuel.reed@example.com' => :needs_evaluator, 'leah.patel@example.com' => :awaiting_report,
       'ethan.cole@example.com' => :needs_fulfillment, 'fatima.ali@example.com' => :awaiting_bid_award,
       'theo.martin@example.com' => :ready_to_send_po, 'nadia.bennett@example.com' => :awaiting_shipment,
-      'mateo.santos@example.com' => :shipment_recorded
+      'mateo.santos@example.com' => :shipment_recorded, 'tessa.morgan@example.com' => :awaiting_trainer_handoff
     }
     Application.preload_equipment_fulfillment(applications.select(&:status_approved?))
     expected_stages.each do |email, stage|
@@ -169,7 +169,12 @@ class DevelopmentApplicationsTest < ActiveSupport::TestCase
     awaiting_shipment = by_email.fetch('nadia.bennett@example.com').equipment_items.sole
     assert_not_nil awaiting_shipment.purchase_order.sent_at
     assert_not_nil awaiting_shipment.shipment_wait_started_at
+    mat_bound = by_email.fetch('tessa.morgan@example.com').equipment_items.sole
+    assert_predicate mat_bound, :ship_to_mat_office?
+    assert_equal ProgramContact.office_shipping_snapshot, mat_bound.shipping_snapshot
+    assert_includes EquipmentItem.needs_handoff_trainer, mat_bound
     shipped = by_email.fetch('mateo.santos@example.com').equipment_items.find_by!(funding_source: 'icanconnect')
+    assert_predicate shipped, :ship_to_constituent?
     assert_operator shipped.shipped_at, :>=, shipped.purchase_order.sent_at
     assert shipped.serial_number.start_with?('DEMO-UNIT-')
 
