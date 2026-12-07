@@ -35,7 +35,7 @@ module Equipment
     end
 
     def dispatch_groups
-      grouped = loaded_items.group_by { |item| [item.application.user_id, item.shipping_snapshot, item.stock?] }
+      grouped = loaded_items.group_by { |item| [item.application.user_id, item.destination_snapshot, item.stock?] }
       result = grouped.map do |(_beneficiary_id, _destination, stock), units|
         dates = units.filter_map(&:shipment_wait_started_at).map(&:to_time)
         DispatchGroup.new(beneficiary: units.first.application.user, stock:, items: units, oldest_wait_at: dates.min)
@@ -44,7 +44,7 @@ module Equipment
     end
 
     def selection(need_ids: [], item_ids: [])
-      raise Conflict, 'Select requests in Needs bid number.' unless @tab == 'needs_ordering'
+      raise Conflict, 'Select requests in Equipment to fulfill.' unless @tab == 'needs_ordering'
 
       result = { needs: @all_needs.where(id: need_ids).includes(:product, application: :user).order(:id).to_a,
                  items: @all_items.where(id: item_ids).includes(:product, application: :user).order(:id).to_a }
@@ -60,7 +60,10 @@ module Equipment
     private
 
     def shipped_items(delivery)
-      items = EquipmentItem.shipped
+      return EquipmentItem.awaiting_trainer_handoff if delivery == 'trainer_handoff'
+      return EquipmentItem.needs_handoff_trainer if delivery == 'needs_trainer'
+
+      items = EquipmentItem.shipment_and_handoff_history
       delivery == 'awaiting' ? items.where(delivered_on: nil) : items
     end
 
@@ -69,7 +72,8 @@ module Equipment
     end
 
     def loaded_items
-      @loaded_items ||= items.includes(:product, { application: :user }, :purchase_order, :acquisition_bid_group_line,
+      @loaded_items ||= items.includes(:product, { application: %i[user assigned_trainer] }, :purchase_order, :acquisition_bid_group_line,
+                                       { handoff_trainer: :role_capabilities },
                                        bid_group_lines: :bid_group).to_a
     end
   end

@@ -149,8 +149,11 @@ class ApplicationEquipmentFulfillmentTest < ActiveSupport::TestCase
     group.bid_group_lines.create!(equipment_need: reserved, product: reserved.product, quantity: 1)
     create(:equipment_item, application: applications[4], purchase_order: create(:purchase_order, sent_at: nil))
     create(:equipment_item, application: applications[5])
-    create(:equipment_item, application: applications[6], shipped_at: Date.current, tracking_number: 'PRELOADED-SHIPMENT')
-    create(:equipment_item, application: applications[7], shipped_at: Date.current, delivered_on: Date.current, tracking_number: 'PRELOADED-DELIVERY')
+    create(:equipment_item, **ProgramContact.office_shipping_snapshot.symbolize_keys,
+                            application: applications[6], shipping_destination: :mat_office, handoff_trainer: create(:trainer),
+                            shipped_at: Date.current, tracking_number: 'PRELOADED-MAT-SHIPMENT')
+    create(:equipment_item, application: applications[7], shipped_at: Date.current, tracking_number: 'PRELOADED-SHIPMENT')
+    create(:equipment_item, application: applications[8], shipped_at: Date.current, delivered_on: Date.current, tracking_number: 'PRELOADED-DELIVERY')
     loaded = Application.where(id: applications).order(:id).to_a
 
     Application.preload_equipment_fulfillment(loaded, include_display_details: false)

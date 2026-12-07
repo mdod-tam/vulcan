@@ -217,7 +217,7 @@ module Applications
       assert_equal 0, pipeline.rows.find { |row| row.application.id == recent.id }.days
       assert_equal 10, summary.average_days
       assert_equal 1, summary.unknown_dates
-      assert_equal 8, pipeline.summaries(:equipment).length
+      assert_equal Equipment::FulfillmentStage::DEFINITIONS.map(&:key), pipeline.summaries(:equipment).map(&:stage)
       assert_no_queries do
         pipeline.rows
         pipeline.groups

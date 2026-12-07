@@ -24,6 +24,14 @@ module Letters
       assert first.pdf_letter.attached?
     end
 
+    test 'print-only certification forms retain their supplied layout' do
+      @recipient.update!(large_print_letters: true)
+
+      letter = queue
+
+      assert_not letter.large_print?
+    end
+
     test 'letter channel refusal happens before rendering or admission' do
       toggle(EmailDelivery::CHANNEL_CONTROLS['letter'], false)
       assert_no_difference 'PrintQueueItem.count' do

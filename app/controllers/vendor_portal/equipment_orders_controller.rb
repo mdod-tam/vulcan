@@ -38,7 +38,10 @@ module VendorPortal
 
     def load_destinations
       items = @order.equipment_items.active.direct_vendor.includes(:product, application: :user).order(:id)
-      groups = items.select { |item| item.application&.status_approved? }.group_by { |item| [item.application.user_id, item.shipping_snapshot] }
+      eligible = items.select do |item|
+        item.application&.status_approved?
+      end
+      groups = eligible.group_by { |item| [item.application.user_id, item.destination_snapshot] }
       @destinations = groups.values.map do |units|
         first = units.first
         shipped, remaining = units.partition(&:shipped_at?)

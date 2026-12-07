@@ -3,6 +3,7 @@
 class EquipmentItem < ApplicationRecord
   include TypedDateInput
   include EquipmentShipping
+  include EquipmentDestination
   include Icanconnect::FundedEquipment
 
   DISPATCH_READY_SQL = <<~SQL.squish.freeze
@@ -14,11 +15,13 @@ class EquipmentItem < ApplicationRecord
   CARRIERS = { 'ups' => 'UPS', 'fedex' => 'FedEx', 'usps' => 'USPS', 'dhl' => 'DHL', 'other' => 'Other / Not recorded' }.freeze
 
   belongs_to :application, optional: true
+  belongs_to :handoff_trainer, class_name: 'User', optional: true
   belongs_to :acquisition_bid_group_line, class_name: 'BidGroupLine', optional: true
   belongs_to :allocation_equipment_need, class_name: 'EquipmentNeed', optional: true
   belongs_to :replaced_by_equipment_item, class_name: 'EquipmentItem', optional: true
   has_many :bid_group_lines, dependent: :restrict_with_error
   enum :fulfillment_source, { direct_vendor: 'direct_vendor', program_stock_po: 'program_stock_po', existing_stock: 'existing_stock' }, validate: true
+  enum :trainer_handoff_method, { pickup: 'pickup', staff_delivery: 'staff_delivery' }, prefix: :handoff, validate: { allow_nil: true }
   belongs_to :product
   belongs_to :purchase_order, optional: true
   belongs_to :source_evaluation, class_name: 'Evaluation', optional: true
@@ -45,22 +48,35 @@ class EquipmentItem < ApplicationRecord
   validate :withdrawal_is_consistent
   validate :receipt_is_consistent
   validate :shipment_is_consistent
+  validate :mat_handoff_is_consistent
   validate :active_identifiers_are_unique
 
   scope :active, -> { where(withdrawn_at: nil) }
+  scope :received_by_constituent, ->(by: Date.current) { active.where(delivered_on: ..by) }
   scope :needs_ordering, -> { active.direct_vendor.where(purchase_order_id: nil, shipped_at: nil) }
   scope :ordered, lambda {
     active.left_joins(:purchase_order).where(shipped_at: nil).where.not(application_id: nil).where(DISPATCH_READY_SQL)
+          .where("equipment_items.shipping_destination <> 'mat_office' OR equipment_items.fulfillment_source = 'direct_vendor'")
   }
   scope :portal_visible, lambda {
     active.where.not(application_id: nil).left_joins(:purchase_order)
           .where("equipment_items.shipped_at IS NOT NULL OR (#{DISPATCH_READY_SQL})")
   }
   scope :shipped, -> { active.where.not(shipped_at: nil) }
+  scope :shipment_and_handoff_history, -> { shipped.or(active.where.not(trainer_handed_off_at: nil)) }
+  scope :in_trainer_custody, -> { active.ship_to_mat_office.where(delivered_on: nil).where.not(trainer_handed_off_at: nil) }
+  scope :awaiting_trainer_handoff, lambda {
+    at_risk = active.ship_to_mat_office.where(trainer_handed_off_at: nil, application_id: Application.status_approved.select(:id))
+    at_risk.where.not(shipped_at: nil).or(at_risk.stock.where.not(stock_received_on: nil))
+  }
+  scope :needs_handoff_trainer, lambda {
+    pending = awaiting_trainer_handoff
+    pending.where(handoff_trainer_id: nil).or(pending.where.not(handoff_trainer_id: User.assignable_for(:can_train).select(:id)))
+  }
   scope :stock, -> { where.not(fulfillment_source: 'direct_vendor') }
   scope :available_stock, -> { active.stock.where(application_id: nil, shipped_at: nil).where.not(stock_received_on: nil) }
   scope :incoming_stock, -> { active.program_stock_po.joins(:purchase_order).where(stock_received_on: nil).where.not(purchase_orders: { sent_at: nil }) }
-  scope :reserved_stock, -> { active.stock.where(shipped_at: nil).where.not(application_id: nil).where.not(stock_received_on: nil) }
+  scope :reserved_stock, -> { active.stock.where(shipped_at: nil, trainer_handed_off_at: nil).where.not(application_id: nil).where.not(stock_received_on: nil) }
 
   def self.normalize_identity(value)
     ProductIdentity.normalize(value)
@@ -93,11 +109,44 @@ class EquipmentItem < ApplicationRecord
   end
 
   def awaiting_shipment?
-    !withdrawn_at? && application_id? && !shipped_at? && (direct_vendor? ? purchase_order&.sent_at.present? : stock_received_on.present?)
+    !withdrawn_at? && application_id? && !shipped_at? && !mat_stock_transfer? &&
+      (direct_vendor? ? purchase_order&.sent_at.present? : stock_received_on.present?)
   end
 
   def awaiting_delivery?
-    !withdrawn_at? && shipped_at? && !delivered_on?
+    !withdrawn_at? && (shipped_at? || trainer_handed_off_at?) && !delivered_on?
+  end
+
+  def constituent_delivery_recordable?
+    awaiting_delivery? && (!ship_to_mat_office? || trainer_handed_off_at?)
+  end
+
+  def direct_delivery_recordable?
+    ship_to_constituent? && constituent_delivery_recordable?
+  end
+
+  def in_trainer_custody?
+    ship_to_mat_office? && trainer_handed_off_at? && awaiting_delivery?
+  end
+
+  def mat_stock_transfer?
+    stock? && ship_to_mat_office? && application_id? && stock_received_on?
+  end
+
+  def office_transfer_ready?
+    !withdrawn_at? && ship_to_mat_office? && !delivered_on? && !trainer_handed_off_at? && (shipped_at? || mat_stock_transfer?)
+  end
+
+  def needs_handoff_trainer?
+    !handoff_trainer&.assignable_trainer?
+  end
+
+  def available_at_mat?
+    mat_stock_transfer? || mat_received_at?
+  end
+
+  def office_transfer_started_at
+    shipped_at || stock_allocated_at
   end
 
   def destination_and_setup_ready?
@@ -116,7 +165,7 @@ class EquipmentItem < ApplicationRecord
   end
 
   def portal_visible?
-    (!withdrawn_at? && application_id? && shipped_at?) || awaiting_shipment?
+    (!withdrawn_at? && application_id? && (shipped_at? || mat_stock_transfer?)) || awaiting_shipment?
   end
 
   def available_quantity
@@ -128,6 +177,7 @@ class EquipmentItem < ApplicationRecord
 
   def queue_status
     return 'withdrawn' if withdrawn_at?
+    return mat_stock_queue_status if mat_stock_transfer?
     return 'shipped' if shipped_at?
     return 'available_stock' if stock? && !application_id? && stock_received_on?
     return 'incoming_stock' if stock? && !stock_received_on?
@@ -138,6 +188,23 @@ class EquipmentItem < ApplicationRecord
   end
 
   private
+
+  def mat_stock_queue_status
+    return 'delivered' if delivered_on?
+    return 'awaiting_delivery' if trainer_handed_off_at?
+
+    'awaiting_trainer_handoff'
+  end
+
+  def mat_handoff_is_consistent
+    if mat_received_at? && (!ship_to_mat_office? || !direct_vendor? || !shipped_at || shipped_at > mat_received_at.to_date)
+      errors.add(:shipping_destination, 'cannot conflict with the recorded MAT receipt')
+    end
+    return unless ship_to_mat_office? && delivered_on?
+    return if trainer_handed_off_at? && delivered_on >= trainer_handed_off_at.to_date
+
+    errors.add(:delivered_on, 'must be on or after the trainer handoff')
+  end
 
   def record_identity
     if product && (new_record? || will_save_change_to_product_id?)
@@ -204,7 +271,7 @@ class EquipmentItem < ApplicationRecord
     errors.add(:shipped_at, 'cannot be in the future') if shipped_at > Date.current
     direct_vendor? ? direct_shipment_is_consistent : stock_dispatch_is_consistent
     errors.add(:tracking_number, 'is required when recording shipment') if tracking_number.blank?
-    errors.add(:base, 'Confirm destination and setup before shipment') unless destination_and_setup_ready?
+    errors.add(:base, 'Confirm destination and setup before shipment') unless shipping_ready? && disability_setup_group.present?
     errors.add(:withdrawn_at, 'cannot withdraw shipped equipment') if withdrawn_at?
   end
 
@@ -216,6 +283,7 @@ class EquipmentItem < ApplicationRecord
   end
 
   def stock_dispatch_is_consistent
+    errors.add(:shipping_destination, 'MAT stock routed through the office must use a trainer handoff') if ship_to_mat_office?
     errors.add(:application, 'is required before dispatch') unless application_id?
     errors.add(:shipped_at, 'requires received stock and cannot precede receipt') unless stock_received_on && shipped_at >= stock_received_on
     errors.add(:setup_confirmed_at, 'confirm the constituent setup before dispatch') unless setup_confirmed_at

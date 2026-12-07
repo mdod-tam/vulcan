@@ -8,8 +8,9 @@ module Admin
   class PrintQueueTest < ApplicationSystemTestCase
     setup do
       @admin = create(:admin)
-      @pending_letter = create(:print_queue_item, :pending, letter_type: :registration_confirmation)
-      @pending_letter2 = create(:print_queue_item, :pending, letter_type: :other_notification)
+      load_seeded_email_templates('application_notifications_registration_confirmation')
+      @pending_letter = queue_registration_letter(large_print: true)
+      @pending_letter2 = queue_registration_letter(large_print: false)
       @printed_letter = create(:print_queue_item, letter_type: :account_created, admin: @admin)
 
       sign_in(@admin, bypass_mfa_enrollment: true)
@@ -31,9 +32,33 @@ module Admin
     test 'each letter opens its review page' do
       visit admin_print_queue_index_path
 
+      assert_text 'Large print', count: 1
+      take_screenshot('print-queue-large-print', html: true, full: true)
       click_link "Review letter ##{@pending_letter.id}"
 
       assert_selector 'h1', text: "Letter ##{@pending_letter.id}"
+      assert_text 'Large print'
+    end
+
+    test 'staff can change the large print preference on a constituent profile' do
+      user = @pending_letter2.constituent
+      visit edit_admin_user_path(user)
+
+      check 'Large print for mailed letters'
+      take_screenshot('constituent-large-print-preference', html: true, full: true)
+      click_button 'Update User'
+
+      assert_current_path admin_user_path(user)
+      assert_text 'Mailed letters: Large print'
+      assert_predicate user.reload, :large_print_letters?
+    end
+
+    private
+
+    def queue_registration_letter(large_print:)
+      recipient = create(:constituent, communication_preference: :letter, large_print_letters: large_print)
+      ApplicationNotificationsMailer.registration_confirmation(recipient).deliver_now
+      PrintQueueItem.where(constituent: recipient, letter_type: :registration_confirmation).sole
     end
   end
 end

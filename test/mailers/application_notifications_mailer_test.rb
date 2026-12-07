@@ -140,6 +140,25 @@ class ApplicationNotificationsMailerTest < ActionMailer::TestCase
   end
 
   %w[en es].each do |locale|
+    test "#{locale} missing certification letter gives applicants a postal response path" do
+      use_real_email_templates('application_notifications_disability_certification_not_provided')
+      user = Current.instance.set(paper_context: true) do
+        create(:constituent, email: nil, locale: locale, communication_preference: :letter)
+      end
+      application = create(:application, user: user)
+
+      assert_no_emails { ApplicationNotificationsMailer.disability_certification_not_provided(application).deliver_now }
+
+      letter = PrintQueueItem.find_by!(application: application, constituent: user)
+      text = extracted_pdf_text(letter.pdf_letter.download).squish
+      assert_includes text, locale == 'en' ? 'Mail a copy of the completed form' : 'Envíe por correo postal una copia del formulario'
+      assert_includes text, ProgramContact.office_address
+      assert_includes text, locale == 'en' ? "application number #{application.id}" : "número de solicitud #{application.id}"
+      assert_includes text, locale == 'en' ? 'If you need a blank form' : 'Si necesita un formulario en blanco'
+      assert_not_includes text, 'NEXT STEPS'
+      assert_not_includes text, 'PRÓXIMOS PASOS'
+    end
+
     test "#{locale} pending proof request uses normal application review copy in email and letter" do
       use_real_email_templates('application_notifications_proof_requested')
       @user.update!(locale: locale)

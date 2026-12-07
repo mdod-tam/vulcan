@@ -1,7 +1,14 @@
 # frozen_string_literal: true
 
 module ProgramContact
-  OFFICE_ADDRESS = '301 W. Preston Street, Suite 1008A, Baltimore MD 21201'
+  OFFICE_ADDRESS_FIELDS = {
+    address_1: '301 W. Preston Street',
+    address_2: 'Suite 1008A',
+    city: 'Baltimore',
+    state: 'MD',
+    zip_code: '21201'
+  }.freeze
+  OFFICE_ADDRESS = format('%<address_1>s, %<address_2>s, %<city>s %<state>s %<zip_code>s', OFFICE_ADDRESS_FIELDS).freeze
   SUPPORT_PHONE = '410-767-6960'
   SUPPORT_EMAIL = 'mat.program1@maryland.gov'
   SUPPORT_VIDEOPHONE = '443-453-5970'
@@ -11,6 +18,10 @@ module ProgramContact
 
   def office_address
     OFFICE_ADDRESS
+  end
+
+  def office_shipping_snapshot
+    OFFICE_ADDRESS_FIELDS.transform_keys { |field| "shipping_#{field}" }.merge('shipping_care_of' => nil)
   end
 
   def support_phone

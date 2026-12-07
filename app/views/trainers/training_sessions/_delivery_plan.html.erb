@@ -1,0 +1,25 @@
+<%# locals: (application:, plan:, trainer:, last_visit:) -%>
+<% items = plan.items_for(application) # rubocop:disable Lint/UselessAssignment -- Used below. %>
+<% requests = plan.requests_for(application) # rubocop:disable Lint/UselessAssignment -- Used below. %>
+<% if items.any? || requests.any? %>
+  <section class="mb-4 space-y-2 rounded-lg bg-info-50 p-4" aria-labelledby="training-delivery-plan-heading">
+    <h3 id="training-delivery-plan-heading" class="font-semibold"><%= t('equipment_deliveries.visit_devices') %></h3>
+    <% if plan.awaiting_trainer?(application, trainer) %>
+      <% if last_visit %>
+        <p class="font-medium"><%= t('equipment_deliveries.last_visit_help') %></p>
+      <% end %>
+      <p><%= t('equipment_deliveries.combined_visit_help') %></p>
+    <% else %>
+      <p><%= t('equipment_deliveries.appointment_help') %></p>
+    <% end %>
+    <ul class="space-y-1 text-sm" role="list">
+      <% items.each do |item| %>
+        <li><%= item.product.name %> #<%= item.id %> <span class="text-gray-700">· <%= training_delivery_status(item, trainer) %></span></li>
+      <% end %>
+      <% requests.each do |request| %>
+        <li><%= t('equipment_deliveries.pending_quantity', product: request.product.name, count: request.remaining_quantity) %>
+          <span class="text-gray-700">· <%= t('equipment_deliveries.awaiting_fulfillment') %></span></li>
+      <% end %>
+    </ul>
+  </section>
+<% end %>

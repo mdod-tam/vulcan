@@ -28,7 +28,7 @@ module Equipment
       result[:category] = nil unless Product::CATEGORIES.key?(result[:category])
       result[:program_group] = nil unless Product::PROGRAM_GROUPS.key?(result[:program_group])
       result[:source] = nil unless %w[stock vendor].include?(result[:source])
-      result[:delivery] = nil unless result[:tab] == 'shipped' && result[:delivery] == 'awaiting'
+      result[:delivery] = nil unless result[:tab] == 'shipped' && %w[awaiting trainer_handoff needs_trainer].include?(result[:delivery])
     end
 
     def record_versions(source)

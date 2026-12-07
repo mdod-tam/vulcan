@@ -52,7 +52,11 @@ module Icanconnect
     end
 
     def equipment_evidence_dates_consistent
-      validate_evidence_date(:delivered_on, shipped_at, 'shipment')
+      if mat_stock_transfer?
+        validate_evidence_date(:delivered_on, trainer_handed_off_at&.to_date, 'trainer handoff')
+      else
+        validate_evidence_date(:delivered_on, shipped_at, 'shipment')
+      end
       validate_evidence_date(:installed_on, delivered_on, 'delivery')
     end
 

@@ -1,7 +1,7 @@
 <%# locals: (first:, shipped:, remaining:, draft:, token:) -%>
 <section class="card space-y-4 p-5" aria-labelledby="destination-<%= first.id %>">
   <div>
-    <h2 id="destination-<%= first.id %>" class="text-lg font-semibold">Ship to <%= first.application.user.full_name %></h2>
+    <h2 id="destination-<%= first.id %>" class="text-lg font-semibold">Ship to <%= first.shipping_recipient_name(first.application) %></h2>
     <p class="whitespace-pre-line"><%= first.shipping_label %></p>
   </div>
   <% if shipped.any? %>

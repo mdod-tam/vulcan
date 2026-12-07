@@ -58,10 +58,11 @@
             <p class="mt-1 text-gray-600"><%= pluralize(available_stock, 'device') %> available</p>
           </td>
           <td class="min-w-48 p-3">
+            <p class="font-medium"><%= destination.shipping_recipient_name(row.application) %></p>
             <% if destination.shipping_ready? %>
               <p class="whitespace-pre-line"><%= destination.shipping_label %></p>
             <% else %>
-              <span class="font-medium text-warning-900">Address needs review</span>
+              <span class="font-medium text-warning-900">Confirm shipping details</span>
             <% end %>
           </td>
           <td class="p-3">

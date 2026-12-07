@@ -8,6 +8,7 @@ import EmailPreviewController from "./admin/email_preview_controller"
 import NoteVisibilityController from "./admin/note_visibility_controller"
 import AutosubmitController from "./admin/autosubmit_controller"
 import ProductClassificationController from "./admin/product_classification_controller"
+import EquipmentAddressController from "./admin/equipment_address_controller"
 import EquipmentSelectionController from "./admin/equipment_selection_controller"
 import StockPurchaseController from "./admin/stock_purchase_controller"
 
@@ -68,6 +69,7 @@ application.register("protected-variables", ProtectedVariablesController)
 application.register("email-preview", EmailPreviewController)
 application.register("note-visibility", NoteVisibilityController)
 application.register("autosubmit", AutosubmitController)
+application.register("equipment-address", EquipmentAddressController)
 application.register("equipment-selection", EquipmentSelectionController)
 application.register("stock-purchase", StockPurchaseController)
 application.register("product-classification", ProductClassificationController)

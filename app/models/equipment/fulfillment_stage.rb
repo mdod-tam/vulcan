@@ -10,13 +10,15 @@ module Equipment
     DEFINITIONS = [
       Definition.new(:needs_evaluator, 'Assign evaluator', 'Assign evaluator'),
       Definition.new(:awaiting_report, 'Evaluation in progress', 'View evaluation'),
-      Definition.new(:needs_fulfillment, 'Needs bid number', 'Enter bid number'),
+      Definition.new(:needs_fulfillment, 'Equipment to fulfill', 'Enter bid number'),
       Definition.new(:awaiting_bid_award, 'Enter PO details', 'Enter PO details'),
       Definition.new(:ready_to_send_po, 'Record PO sent date', 'Record PO sent date'),
       Definition.new(:awaiting_shipment, 'Enter shipping info', 'Enter shipping info'),
+      Definition.new(:awaiting_trainer_handoff, 'Awaiting MAT handoff', 'View MAT handoff'),
       Definition.new(:awaiting_delivery, 'Awaiting delivery', 'Record delivery'),
       Definition.new(:shipment_recorded, 'View shipment history', 'View shipment history')
     ].freeze
+    HANDOFF_ACTIONS = { assign: 'Assign trainer', receipt: 'Confirm arrival at MAT', plan: 'Plan trainer handoff', complete: 'Complete trainer handoff' }.freeze
 
     def initialize(application, now: Time.current)
       @application = application
@@ -74,7 +76,7 @@ module Equipment
     end
 
     def outstanding
-      [evaluation_work, fulfillment_work, bid_work, unsent_work, shipment_work, delivery_work].compact
+      [evaluation_work, fulfillment_work, bid_work, unsent_work, shipment_work, office_handoff_work, delivery_work].compact
     end
 
     def evaluation_work
@@ -121,18 +123,45 @@ module Equipment
     end
 
     def shipment_work
-      awaiting = items.select(&:awaiting_shipment?)
+      awaiting = shipment_items
       return if awaiting.empty?
 
       dates = awaiting.map(&:shipment_wait_started_at)
       Outstanding.new(stage: :awaiting_shipment, quantity: awaiting.size, entered_at: oldest(dates))
     end
 
+    def shipment_items
+      items.select(&:awaiting_shipment?)
+    end
+
     def delivery_work
-      awaiting = items.select(&:awaiting_delivery?)
+      awaiting = items.select(&:constituent_delivery_recordable?)
       return if awaiting.empty?
 
-      Outstanding.new(stage: :awaiting_delivery, quantity: awaiting.size, entered_at: oldest(awaiting.map(&:shipped_at)))
+      dates = awaiting.map { |item| item.trainer_handed_off_at || item.shipped_at }
+      Outstanding.new(stage: :awaiting_delivery, quantity: awaiting.size, entered_at: oldest(dates))
+    end
+
+    def office_handoff_work
+      return if office_handoffs.empty?
+
+      Outstanding.new(stage: :awaiting_trainer_handoff, quantity: office_handoffs.size, entered_at: next_office_handoff.last)
+    end
+
+    def next_office_handoff
+      @next_office_handoff ||= office_handoffs.min_by { |item, step, entered_at| [HANDOFF_ACTIONS.keys.index(step), entered_at&.to_f || Float::INFINITY, item.id] }
+    end
+
+    def office_handoffs
+      @office_handoffs ||= items.filter_map do |item|
+        step = OfficeHandoff.next_step(item)
+        entered_at = case step
+                     when :assign, :receipt then item.office_transfer_started_at
+                     when :plan then item.mat_received_at || item.stock_allocated_at
+                     when :complete then item.trainer_handoff_planned_at
+                     end
+        [item, step, entered_at&.to_time] if step
+      end
     end
 
     def oldest(dates)
@@ -140,7 +169,7 @@ module Equipment
     end
 
     def completed_stage
-      return :shipment_recorded if items.any?(&:shipped_at?)
+      return :shipment_recorded if items.any? { |item| item.shipped_at? || item.trainer_handed_off_at? }
       return :no_equipment if application.equipment_needs_decided?
 
       :needs_fulfillment
@@ -158,6 +187,8 @@ module Equipment
       return 'Choose equipment for bid' if stage == :needs_fulfillment && equipment_selection_needed?
       return 'Prepare bid' if stage == :needs_fulfillment && requests_need_review?
       return 'View application' if stage == :no_equipment
+      return HANDOFF_ACTIONS.fetch(next_office_handoff[1]) if stage == :awaiting_trainer_handoff
+      return 'View trainer delivery' if stage == :awaiting_delivery && items.none?(&:direct_delivery_recordable?)
 
       DEFINITIONS.find { |definition| definition.key == stage }.action
     end
@@ -188,8 +219,9 @@ module Equipment
       case stage
       when :awaiting_bid_award then { bid_group_ids: reservations.map(&:bid_group_id).uniq }
       when :ready_to_send_po then { purchase_order_ids: unsent_items.map(&:purchase_order_id).uniq }
+      when :awaiting_trainer_handoff then { equipment_item_id: next_office_handoff.first.id }
       when :awaiting_shipment
-        sources = items.select(&:awaiting_shipment?).map(&:stock?).uniq
+        sources = shipment_items.map(&:stock?).uniq
         return {} unless sources.size == 1
 
         { source: sources.first ? 'stock' : 'vendor' }
@@ -205,6 +237,10 @@ module Equipment
       total = items.size + needs.sum(&:remaining_quantity)
       return 'Review equipment' if stage == :needs_fulfillment && total.zero?
 
+      if stage == :awaiting_trainer_handoff
+        quantity = office_handoffs.size
+        return "#{quantity} #{'device'.pluralize(quantity)} awaiting MAT handoff"
+      end
       return "#{items.count(&:delivered_on?)} of #{total} #{'unit'.pluralize(total)} delivered" if %i[awaiting_delivery shipment_recorded].include?(stage)
 
       "#{items.count(&:shipped_at?)} of #{total} #{'unit'.pluralize(total)} shipped"

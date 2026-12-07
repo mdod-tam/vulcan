@@ -814,6 +814,16 @@ es:
       all_proofs_approved: "Todos los documentos requeridos para su solicitud ya han sido aprobados."
     registration_confirmation:
       no_active_vendors: "No hay proveedores autorizados en este momento."
+    disability_certification_not_provided:
+      letter_body: |-
+        Para seguir revisando su solicitud, necesitamos una certificación de discapacidad firmada por un profesional calificado.
+
+        Envíe por correo postal una copia del formulario completado o el nombre y los datos de contacto del profesional para que podamos solicitar el formulario. Incluya su nombre y el número de solicitud %{application_id}.
+
+        Telecomunicaciones Accesibles de Maryland
+        %{office_address}
+
+        Si necesita un formulario en blanco, escríbanos a la dirección indicada, llame al %{support_phone} o use el videoteléfono %{support_videophone}.
     provider_info_requested:
       email_instructions: |-
         Enlace seguro para información del profesional certificador:

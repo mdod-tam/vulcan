@@ -19,6 +19,19 @@ module Trainers
       completed_at&.strftime('%Y-%m-%dT%H:%M')
     end
 
+    def training_delivery_status(item, trainer)
+      status = if item.trainer_handed_off_at?
+                 item.handoff_trainer_id == trainer.id ? :in_your_care : :with_trainer
+               elsif item.available_at_mat?
+                 :at_mat
+               elsif item.shipped_at?
+                 :in_transit
+               else
+                 :awaiting_shipment
+               end
+      t("equipment_deliveries.#{status}")
+    end
+
     def training_action_url(action, session)
       case action
       when :schedule then schedule_trainers_training_session_path(session)

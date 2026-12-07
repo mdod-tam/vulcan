@@ -17,17 +17,28 @@ module Admin
 
     def update
       submitted = params.expect(equipment_needs: [:expected_initialized_at, :expected_profile_version, :reason,
-                                                  { profile: [*EquipmentShipping::FIELDS, { program_disability_groups: [] }],
+                                                  { profile: [*EquipmentDestination::ADDRESS_FIELDS, :confirm_constituent_address, { program_disability_groups: [] }],
                                                     rows: [%i[id product_id remaining_quantity lock_version disability_setup_group]] }])
       @rows = Array(submitted[:rows]).map(&:to_h)
       @expected_initialized_at = submitted[:expected_initialized_at]
       @expected_profile_version = submitted[:expected_profile_version]
       @reason = submitted[:reason]
-      @profile_values = @application.shipping_snapshot.merge(submitted[:profile].to_h.slice(*EquipmentShipping::FIELDS)) if submitted[:profile]
+      profile = submitted[:profile]
       ApplicationRecord.transaction do
         @application.lock!
+        if profile
+          profile = profile.to_h.stringify_keys
+          @confirm_constituent_address = profile.delete('confirm_constituent_address') == '1'
+          @profile_values = @application.destination_snapshot.merge(profile.slice(*EquipmentDestination::ADDRESS_FIELDS))
+          if @application.awaiting_constituent_shipping_confirmation? && profile['shipping_destination'] == 'constituent' && !@confirm_constituent_address
+            profile.except!(*EquipmentShipping::FIELDS)
+          end
+        end
         Equipment::Mutation.profile_versions!([@application], { @application.id.to_s => @expected_profile_version })
-        @application.update_equipment_profile!(submitted[:profile], actor: current_user, reason: @reason) if submitted[:profile]
+        if profile
+          confirmed = @confirm_constituent_address && profile['shipping_destination'] == 'constituent'
+          @application.update_equipment_profile!(profile, actor: current_user, reason: @reason, shipping_confirmed: confirmed)
+        end
         EquipmentNeeds::Writer.update!(@application, rows: @rows, expected_initialized_at: @expected_initialized_at,
                                                      actor: current_user, reason: @reason)
       end
@@ -50,7 +61,7 @@ module Admin
       @history = @application.events.where(action: %w[equipment_needs_initialized equipment_needs_updated equipment_profile_updated])
                              .includes(:user).order(created_at: :desc, id: :desc).to_a
       @equipment_audit_records = Equipment::AuditRecords.for(@history)
-      @profile_values ||= @application.suggested_shipping_snapshot
+      @profile_values ||= @application.suggested_shipping_snapshot.merge(@application.attributes.slice(*EquipmentDestination::FIELDS))
       @return_context = Equipment::RequestParameters.return_context(params[:return_context])
       @products = Product.where(id: @rows.filter_map { |row| row['product_id'].presence }).index_by { |product| product.id.to_s }
       unless @rows.any? { |row| row['id'].blank? }

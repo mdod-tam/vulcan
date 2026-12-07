@@ -1,0 +1,27 @@
+<%# locals: (form:, application:, values:) -%>
+<div class="flex flex-wrap items-end gap-3">
+  <div>
+    <%= form.label :shipping_destination, 'Ship to', class: 'form-label' %>
+    <%= form.select(
+          :shipping_destination,
+          [['Constituent', 'constituent'], ['MAT office', 'mat_office']],
+          { selected: values['shipping_destination'] },
+          class: 'form-input',
+          data: { equipment_address_target: 'destination', action: 'equipment-address#changeDestination' }
+        ) %>
+  </div>
+</div>
+<p class="sr-only" role="status" data-equipment-address-target="status"></p>
+<div data-equipment-address-target="address">
+  <div class="grid gap-3 sm:grid-cols-2">
+    <% direct_address = application.suggested_constituent_shipping_snapshot # rubocop:disable Lint/UselessAssignment -- Used below. %>
+    <% office_address = ProgramContact.office_shipping_snapshot # rubocop:disable Lint/UselessAssignment -- Used below. %>
+    <% EquipmentShipping::FIELDS.each do |field| %>
+      <div>
+        <%= form.label field, class: 'form-label' %>
+        <%= form.text_field field, value: values[field], class: 'form-input',
+                                   data: { office_value: office_address[field], constituent_value: direct_address[field] } %>
+      </div>
+    <% end %>
+  </div>
+</div>

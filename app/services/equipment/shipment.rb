@@ -85,7 +85,7 @@ module Equipment
     end
 
     def require_group!(items)
-      destinations = items.map { |item| [item.application.user_id, item.fulfillment_source == 'direct_vendor', item.shipping_snapshot] }.uniq
+      destinations = items.map { |item| [item.application.user_id, item.direct_vendor?, item.destination_snapshot] }.uniq
       raise SelectionChanged, 'One shipment must have one beneficiary, destination and fulfillment source.' unless destinations.one?
     end
 

@@ -2,8 +2,13 @@
   <%= link_to 'Skip to main content', '#main-content', class: 'skip-link' %>
 <% end %>
 <div id="main-content" tabindex="-1" class="max-w-7xl mx-auto px-4 py-6 space-y-6 [overflow-wrap:anywhere]" data-controller="equipment-selection">
-  <%= render 'admin/shared/index_header',
-             title: { 'needs_ordering' => 'Needs bid number', 'ordered' => 'Enter shipping info' }.fetch(@context[:tab], 'View shipment history') %>
+  <%= render(
+        'admin/shared/index_header',
+        title: {
+          'needs_trainer' => 'Needs trainer', 'trainer_handoff' => 'MAT handoffs',
+          'needs_ordering' => 'Equipment to fulfill', 'ordered' => 'Enter shipping info'
+        }.fetch(@context[:delivery] || @context[:tab], 'View shipment history')
+      ) %>
   <%= render 'admin/equipment/navigation' %>
   <% if @context[:tab] == 'shipped' %>
     <nav class="flex flex-wrap gap-2" aria-label="Shipment history filters">
@@ -11,8 +16,14 @@
                   class: (@context[:delivery] ? 'btn btn-outline' : 'btn btn-secondary'),
                   aria: { current: ('page' unless @context[:delivery]) } %>
       <%= link_to 'Awaiting delivery', admin_equipment_index_path(@context.merge(delivery: 'awaiting')),
-                  class: (@context[:delivery] ? 'btn btn-secondary' : 'btn btn-outline'),
-                  aria: { current: ('page' if @context[:delivery]) } %>
+                  class: (@context[:delivery] == 'awaiting' ? 'btn btn-secondary' : 'btn btn-outline'),
+                  aria: { current: ('page' if @context[:delivery] == 'awaiting') } %>
+      <%= link_to 'Awaiting trainer handoff', admin_equipment_index_path(@context.merge(delivery: 'trainer_handoff')),
+                  class: (@context[:delivery] == 'trainer_handoff' ? 'btn btn-secondary' : 'btn btn-outline'),
+                  aria: { current: ('page' if @context[:delivery] == 'trainer_handoff') } %>
+      <%= link_to 'Needs trainer', admin_equipment_index_path(@context.merge(delivery: 'needs_trainer')),
+                  class: (@context[:delivery] == 'needs_trainer' ? 'btn btn-secondary' : 'btn btn-outline'),
+                  aria: { current: ('page' if @context[:delivery] == 'needs_trainer') } %>
     </nav>
   <% end %>
   <%= form_with url: admin_equipment_index_path, method: :get, id: 'equipment-filters',
@@ -62,9 +73,13 @@
     </div>
     <%= form.submit 'Apply filters', class: 'btn btn-secondary' %>
   <% end %>
-  <%= tag.p 'No equipment matches these filters.', class: 'rounded bg-gray-50 p-4', data: { equipment_selection_target: 'empty' }, hidden: @groups.any? %>
+  <%= tag.p(
+        @context[:delivery] == 'needs_trainer' ? 'No matching devices need a trainer.' : 'No equipment matches these filters.',
+        class: 'rounded bg-gray-50 p-4', data: { equipment_selection_target: 'empty' }, hidden: @groups.any?
+      ) %>
   <% if @context[:tab] == 'shipped' %>
-    <%= render 'product_groups', groups: @groups, return_context: @context, available_counts: @available_counts %>
+    <%= render 'product_groups', groups: @groups, return_context: @context, available_counts: @available_counts,
+                                 handoff_trainers: Array(@handoff_trainers), office_handoff_retry: @office_handoff_retry %>
   <% else %>
     <%= form_with url: (@context[:tab] == 'ordered' ? new_admin_equipment_shipment_path : new_admin_bid_group_path), method: :get,
                   id: 'equipment-selection-form', class: 'space-y-4' do |form| %>

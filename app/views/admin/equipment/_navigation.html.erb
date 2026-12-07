@@ -21,11 +21,16 @@
           <% if key == :fulfillment %>
             <%= render 'admin/equipment/navigation_metric', metric: summary.requests, noun: 'device request', suffix: 'to fulfill', tab: 'needs_ordering' %>
             <%= render 'admin/equipment/navigation_metric', metric: summary.shipments, noun: 'device', suffix: 'awaiting shipment', tab: 'ordered' %>
+            <%= link_to admin_equipment_index_path(tab: 'shipped', delivery: 'needs_trainer'),
+                        class: 'flex items-baseline gap-2 text-sm font-medium text-primary-700 hover:underline',
+                        data: { turbo_frame: '_top' } do %>
+              <strong class="text-2xl font-semibold"><%= summary.needs_trainer_count %></strong> Needs trainer
+            <% end %>
           <% elsif key == :purchasing %>
             <%= render 'admin/equipment/navigation_metric', metric: summary.bids, noun: 'bid', suffix: 'awaiting award' %>
             <%= render 'admin/equipment/navigation_metric', metric: summary.purchase_orders, noun: 'purchase order', suffix: 'missing a sent date' %>
           <% elsif key == :stock %>
-            <% [[:available, 'available'], [:reserved, 'reserved for dispatch'], [:incoming, 'awaiting receipt']].each do |stock_key, stock_label| %>
+            <% [[:available, 'available'], [:reserved, 'reserved for constituents'], [:incoming, 'awaiting receipt']].each do |stock_key, stock_label| %>
               <p class="text-sm">
                 <strong class="text-2xl font-semibold text-primary-700"><%= summary.stock_counts.fetch(stock_key) %></strong>
                 <%= 'device'.pluralize(summary.stock_counts.fetch(stock_key)) %> <%= stock_label %>

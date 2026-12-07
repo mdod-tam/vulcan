@@ -27,13 +27,13 @@ module EquipmentHelper
   end
 
   def equipment_navigation_label(section)
-    { fulfillment: 'Needs bid number', purchasing: 'Enter PO details', stock: 'Stock' }.fetch(section)
+    { fulfillment: 'Equipment to fulfill', purchasing: 'Enter PO details', stock: 'Stock' }.fetch(section)
   end
 
   def equipment_navigation_views(tab:)
     case equipment_navigation_section
     when :fulfillment
-      [['Needs bid number', 'needs_ordering'], ['Enter shipping info', 'ordered'], ['View shipment history', 'shipped']].map do |label, view_tab|
+      [['Equipment to fulfill', 'needs_ordering'], ['Enter shipping info', 'ordered'], ['View shipment history', 'shipped']].map do |label, view_tab|
         [label, admin_equipment_index_path(tab: view_tab), tab == view_tab]
       end
     when :purchasing
@@ -90,8 +90,8 @@ module EquipmentHelper
   EQUIPMENT_AUDIT_FIELDS = (Equipment::Correction::EDITABLE_ITEM_FIELDS + Equipment::Correction::PO_FIELDS +
     %w[equipment_needs bid_lines bid_group_ids remaining_quantity withdrawn_at purchase_order_id vendor_name unit_cost purpose funding_source
        shipping_cost tax_cost other_cost other_cost_category invoice_total vendor_invoice_number invoice_on delivered_on installed_on
-       replaced_by_equipment_item_id amount service_date category hourly_rate billable_hours mileage mileage_rate
-       funding_service_on equipment_item_id po_assigned_at]).freeze
+       replaced_by_equipment_item_id amount service_date category hourly_rate billable_hours mileage mileage_rate mat_received_at
+       funding_service_on equipment_item_id po_assigned_at trainer_handoff_method handoff_trainer_id trainer_handoff_planned_at trainer_handed_off_at]).freeze
 
   EQUIPMENT_AUDIT_ACTION_LABELS = {
     'equipment_bid_created' => 'Bid created', 'equipment_bid_amended' => 'Bid updated',
@@ -181,12 +181,12 @@ module EquipmentHelper
   end
 
   def equipment_queue_badge(item)
-    labels = { 'needs_ordering' => 'Needs bid number', 'ready_to_send_po' => 'PO sent date needed',
+    labels = { 'needs_ordering' => 'Equipment to fulfill', 'ready_to_send_po' => 'PO sent date needed',
                'available_stock' => 'Available stock', 'incoming_stock' => 'Incoming stock',
-               'awaiting_shipment' => 'Shipping info needed',
+               'awaiting_shipment' => 'Shipping info needed', 'awaiting_trainer_handoff' => 'Awaiting MAT handoff',
                'shipped' => 'Shipment recorded', 'withdrawn' => 'Withdrawn' }
     state = item.queue_status
-    status_badge(:equipment, state, label: labels.fetch(state))
+    status_badge(:equipment, state, label: labels.fetch(state) { state.humanize })
   end
 
   def equipment_item_context_link(item, return_context:)
@@ -221,7 +221,7 @@ module EquipmentHelper
     money_fields = %w[unit_cost shipping_cost tax_cost other_cost invoice_total amount hourly_rate mileage_rate]
     return number_to_currency(value, precision: { 'mileage_rate' => 3 }.fetch(field, 2)) if money_fields.include?(field)
     return equipment_funding_source_label(value) if field == 'funding_source'
-    return value.humanize if field == 'purpose'
+    return value.humanize if field.in?(%w[purpose shipping_destination trainer_handoff_method])
     return EquipmentItem::CARRIERS.fetch(value, value) if field == 'carrier'
     if field.in?(%w[shipped_at sent_at stock_received_on withdrawn_at delivered_on installed_on invoice_on service_date funding_service_on po_assigned_at])
       return equipment_date_value(field, value)

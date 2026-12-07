@@ -424,6 +424,10 @@
             </label>
           </div>
         <% end %>
+        <div class="mt-4">
+          <%= render 'admin/shared/large_print_letters_field',
+                     form: d, id: 'dependent_constituent_large_print_letters', checked: dependent&.large_print_letters? %>
+        </div>
         <div id="dependent_document_delivery_feedback" data-contact-feedback-target="deliveryFeedback" class="hidden" role="status" aria-atomic="true"></div>
       </fieldset>
     </div>

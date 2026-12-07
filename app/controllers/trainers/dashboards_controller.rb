@@ -14,6 +14,7 @@ module Trainers
     ].freeze
 
     def show
+      @equipment_delivery_count = Equipment::ConstituentDelivery.for_trainer(current_user).count
       load_training_sessions
       load_display_data
       load_recent_activity

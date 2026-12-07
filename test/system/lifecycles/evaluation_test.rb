@@ -106,6 +106,7 @@ module Evaluators
         fill_in 'Report internal notes', with: 'Corrected report observations'
         replace_product_selection('products_tried_inputs', @replacement_product)
         replace_product_selection('recommended_product_ids', @replacement_product)
+        choose 'Ship to the constituent'
       end
       within '#complete-evaluation-form' do
         click_button 'Submit completed report'

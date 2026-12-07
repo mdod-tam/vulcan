@@ -3,12 +3,11 @@
 module Icanconnect
   class FilingWriter
     def initialize(actor:)
-      raise ArgumentError, 'Administrator required' unless actor.admin?
-
       @actor = actor
     end
 
     def mark!(selections:, period:, external_reference:)
+      require_admin!
       raise ArgumentError, 'Period and external filing reference are required' if period.blank? || external_reference.blank?
       raise ArgumentError, 'Choose at least one actual cost row' if selections.empty?
 
@@ -37,11 +36,19 @@ module Icanconnect
       records&.each { |record| record.icc_financial_write = false }
     end
 
-    def update_evidence!(record:, attributes:, lock_version:)
+    def update_evidence!(record:, attributes:, lock_version:, direct_delivery: false, delivery_session: nil)
+      delivery_action = direct_delivery || delivery_session.present?
+      require_admin! unless delivery_action
       ApplicationRecord.transaction do
+        actor = delivery_action ? User.lock_for_merge_integrity!(@actor).fetch(@actor.id) : @actor
         FinancialContext.lock!([record])
         record.lock!
         check_version!(record, lock_version)
+        if delivery_action
+          validate_delivery!(record, attributes, actor, delivery_session)
+        else
+          require_report_for_mat_delivery!(record, attributes)
+        end
         attributes = resolve_financial_document(record, attributes)
         if record.is_a?(EquipmentItem) && attributes.key?(:unit_cost)
           Equipment::PurchaseCosts.update_unit!(item: record, amount: attributes.delete(:unit_cost), expected_version: record.lock_version, actor: @actor)
@@ -50,7 +57,7 @@ module Icanconnect
         save_financial_attributes!(record, attributes)
         after = financial_audit_state(record)
         if before != after
-          AuditEventService.log(action: 'icc_financial_evidence_updated', actor: @actor, auditable: record,
+          AuditEventService.log(action: 'icc_financial_evidence_updated', actor: actor, auditable: record,
                                 metadata: audit_context(record, previous_equipment_item_id: before['equipment_item_id'])
                                           .merge(changed_fields: changed_fields(record, before, after), before: before, after: after))
         end
@@ -59,6 +66,7 @@ module Icanconnect
     end
 
     def correct!(record:, attributes:, lock_version:, reason:, external_reference:)
+      require_admin!
       raise ArgumentError, 'Reason and external correction reference are required' if reason.blank? || external_reference.blank?
 
       ApplicationRecord.transaction do
@@ -67,6 +75,7 @@ module Icanconnect
         check_version!(record, lock_version)
         raise ArgumentError, 'This correction path is for filed costs and their shared invoice evidence' unless record.icc_financial_evidence_locked?
 
+        require_report_for_mat_delivery!(record, attributes)
         attributes = resolve_financial_document(record, attributes)
         attributes[:unit_cost] = Equipment::PurchaseCosts.parse_unit_cost!(attributes[:unit_cost]) if record.is_a?(EquipmentItem) && attributes.key?(:unit_cost)
         before = financial_audit_state(record)
@@ -85,6 +94,24 @@ module Icanconnect
     end
 
     private
+
+    def require_admin!
+      raise ArgumentError, 'Administrator required' unless @actor.admin?
+    end
+
+    def validate_delivery!(record, attributes, actor, session)
+      unless record.is_a?(EquipmentItem) && attributes.keys == [:delivered_on] && attributes[:delivered_on].is_a?(Date)
+        raise ArgumentError, 'Delivery evidence can only record an equipment delivery date'
+      end
+
+      Equipment::ConstituentDelivery.validate_locked!(record, actor:, date: attributes.fetch(:delivered_on), session:)
+    end
+
+    def require_report_for_mat_delivery!(record, attributes)
+      return unless record.is_a?(EquipmentItem) && record.ship_to_mat_office? && attributes.keys.map(&:to_s).include?('delivered_on')
+
+      raise Equipment::Conflict, 'The trainer records delivery through the completed training report.'
+    end
 
     def audit_context(record, previous_equipment_item_id: nil)
       context = { operation_id: SecureRandom.uuid, application_ids: [record.try(:application_id)].compact }

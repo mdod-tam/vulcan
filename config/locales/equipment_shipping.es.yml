@@ -1,5 +1,7 @@
 es:
   equipment_shipping:
+    pickup_subject: El equipo de MAT está listo para recoger
+    pickup_intro: El equipo para %{name} está listo en la oficina de MAT, en %{address}. Recójalo y lléveselo a la persona participante para su primera sesión de capacitación.
     subject: Su equipo de MAT está en camino
     corrected_subject: Seguimiento actualizado de su equipo de MAT
     greeting: "Hola, %{name}:"
@@ -12,4 +14,5 @@ es:
     signature: Programa de Telecomunicaciones Accesibles de Maryland
   notifications:
     actions:
+      equipment_pickup_ready: Equipo listo para que lo recoja el capacitador
       equipment_shipment_notice: Aviso de envío de equipo

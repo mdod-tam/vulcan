@@ -4,9 +4,10 @@ module Equipment
   class Correction
     class InvalidImpactToken < Conflict; end
 
-    EDITABLE_ITEM_FIELDS = (%w[product_id shipped_at stock_received_on tracking_number carrier serial_number imei disability_setup_group] + EquipmentShipping::FIELDS).freeze
+    EDITABLE_ITEM_FIELDS = (%w[product_id shipped_at stock_received_on tracking_number carrier serial_number imei disability_setup_group] +
+                            EquipmentShipping::FIELDS + EquipmentDestination::FIELDS).freeze
     ITEM_FIELDS = (EDITABLE_ITEM_FIELDS + %w[purchase_order_id withdrawn_at unfulfilled_since manufacturer_model_identity normalized_manufacturer normalized_imei
-                                             normalized_serial_number]).freeze
+                                             normalized_serial_number handoff_trainer_id]).freeze
     PO_FIELDS = (%w[number sent_at] + EquipmentShipping::FIELDS).freeze
 
     def self.impact_token(record:, attributes:, extra: {})
@@ -50,12 +51,10 @@ module Equipment
         previous = item.attributes.slice(*ITEM_FIELDS)
         require_unchanged_item_details!(item, attributes) unless operation == 'update'
         apply_item_operation!(item, operation, attributes)
-        if item.shipped_at_in_database.present?
-          require_confirmation!(item, attributes, impact_token, confirmed_impact,
-                                operation: operation)
-        end
+        resend_vendor_instructions = review_item_change!(item, attributes, impact_token, confirmed_impact, operation: operation)
         validate_product_correction!(item)
         item.save!
+        retire_vendor_shipping_link!(item.purchase_order) if resend_vendor_instructions
         if previous['purchase_order_id'] && previous['purchase_order_id'] != item.purchase_order_id
           PurchaseOrder.find(previous['purchase_order_id']).update!(updated_at: Time.current)
         end
@@ -99,11 +98,31 @@ module Equipment
 
     private
 
+    def review_item_change!(item, attributes, token, confirmed, operation:)
+      destination_changed = item.changed.intersect?(EquipmentDestination::ADDRESS_FIELDS)
+      if item.will_save_change_to_shipping_destination? && item.ship_to_constituent?
+        raise Conflict, 'Resolve the MAT handoff before changing the destination.' if item.trainer_handoff_planned_at? || item.mat_received_at?
+
+        item.handoff_trainer = nil
+      end
+      shipped = item.shipped_at_in_database.present?
+      raise Conflict, 'Resolve the recorded shipment before changing the destination.' if destination_changed && shipped
+
+      resend_vendor_instructions = destination_changed && item.direct_vendor? && item.purchase_order&.sent_at?
+      require_confirmation!(item, attributes, token, confirmed, operation: operation) if shipped || resend_vendor_instructions
+      resend_vendor_instructions
+    end
+
+    def retire_vendor_shipping_link!(order)
+      order.shipping_requests.open.order(:id).each { |request| request.revoke!(actor: @actor, reason: :shipping_destination_corrected) }
+      order.update!(updated_at: Time.current)
+    end
+
     def record_shipment_notice(item, previous, notify_tracking)
       return unless item.shipped_at? && item.application&.status_approved?
 
       corrected = previous['shipped_at'].present?
-      return if corrected && (!notify_tracking || !item.saved_changes.keys.intersect?(EquipmentItem::TRACKING_FIELDS))
+      return if corrected && (!notify_tracking || !item.saved_changes.keys.intersect?(EquipmentItem::TRACKING_FIELDS + EquipmentDestination::FIELDS))
 
       ShipmentNotice.record!([item], actor: @actor, corrected:)
     end
@@ -173,6 +192,7 @@ module Equipment
       return item.assign_attributes(attributes) if operation == 'update'
 
       require_disposition_change!(item, operation)
+      item.handoff_trainer = nil
       if item.direct_vendor?
         item.purchase_order = nil
         item.unfulfilled_since = Time.current if operation == 'detach'

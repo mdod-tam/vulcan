@@ -87,6 +87,10 @@
               t('trainer_workflow.show.actions_heading')
             end %>
       </h2>
+      <% if @delivery_plan %>
+        <%= render 'delivery_plan', application: @application, plan: @delivery_plan, trainer: current_user,
+                                    last_visit: @remaining_training_session_slots&.zero? %>
+      <% end %>
       <% if @application.training_request_pending? %>
         <p class="mb-4 rounded-lg bg-info-50 p-4 font-medium"><%= t('trainer_workflow.show.request_pending') %></p>
       <% end %>

@@ -143,4 +143,44 @@ describe("RecommendationOutcomeController", () => {
     expect(form.querySelector("#braille-model").hidden).toBe(false)
   })
 
+  test("only the selected catalog shipping route submits its controls and drafts survive a route change", async () => {
+    await restore()
+    form.insertAdjacentHTML("beforeend", `
+      <fieldset id="shipping" hidden disabled data-recommendation-outcome-target="shipping">
+        <input type="radio" id="constituent" name="evaluation[shipping_destination]" value="constituent" required
+               data-recommendation-outcome-target="shippingDestination">
+        <input type="radio" id="mat-office" name="evaluation[shipping_destination]" value="mat_office" required
+               data-recommendation-outcome-target="shippingDestination">
+        <fieldset hidden disabled data-recommendation-outcome-target="shippingAddress">
+          <input id="address" name="evaluation[shipping_address_1]" value="Verified address" data-shipping-address-required="true">
+          <input id="confirmed" type="checkbox" value="1" name="evaluation[shipping_confirmed]"
+                 data-recommendation-outcome-target="shippingConfirmed">
+        </fieldset>
+        <div id="office" hidden data-recommendation-outcome-target="shippingOffice">MAT address</div>
+      </fieldset>
+    `)
+    const catalog = form.querySelector("#catalog")
+    change(catalog, true)
+    expect(form.querySelector("#shipping")).toBeVisible()
+    form.querySelector("#constituent").click()
+    expect(form.querySelector("#address").required).toBe(false)
+    change(form.querySelector("#confirmed"), true)
+    expect(form.querySelector("#address").required).toBe(true)
+    expect(new FormData(form).get("evaluation[shipping_address_1]")).toBe("Verified address")
+
+    form.querySelector("#mat-office").click()
+    expect(form.querySelector("#office")).toBeVisible()
+    expect(new FormData(form).has("evaluation[shipping_address_1]")).toBe(false)
+    expect(new FormData(form).has("evaluation[shipping_confirmed]")).toBe(false)
+
+    change(catalog, false)
+    expect(form.querySelector("#shipping")).not.toBeVisible()
+    expect(new FormData(form).has("evaluation[shipping_destination]")).toBe(false)
+    change(catalog, true)
+    expect(new FormData(form).get("evaluation[shipping_destination]")).toBe("mat_office")
+    form.querySelector("#constituent").click()
+    expect(new FormData(form).get("evaluation[shipping_address_1]")).toBe("Verified address")
+    expect(new FormData(form).get("evaluation[shipping_confirmed]")).toBe("1")
+  })
+
 })

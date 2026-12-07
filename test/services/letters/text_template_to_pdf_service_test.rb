@@ -50,6 +50,31 @@ module Letters
       pdf_file.unlink
     end
 
+    test 'queues a reflowed 18-point PDF using the postal recipient preference' do
+      @user.update!(large_print_letters: true)
+      final_line = 'This is the end of the letter.'
+      body = (Array.new(22, 'Please contact the program if you need help using your equipment.') << final_line).join("\n\n")
+      service = TextTemplateToPdfService.new(
+        template_name: @template.name, recipient: @user, variables: @variables, letter_body: -> { body }
+      )
+
+      letter = service.queue_for_printing
+      @user.update!(large_print_letters: false)
+
+      assert_predicate letter.reload, :large_print?
+      assert_match(/_large_print\.pdf\z/, letter.pdf_filename)
+      pages = PDF::Reader.new(StringIO.new(letter.pdf_letter.download)).pages
+      assert_operator pages.size, :>, 1
+      assert_includes pages.last.text, final_line
+      assert_includes pages.last.text, ProgramContact.support_email
+
+      font_sizes = []
+      receiver = Object.new
+      receiver.define_singleton_method(:set_text_font_and_size) { |_font, size| font_sizes << size }
+      pages.each { |page| page.walk(receiver) }
+      assert_equal [18], font_sizes.uniq
+    end
+
     test 'correctly substitutes variables in template' do
       service = TextTemplateToPdfService.new(
         template_name: 'application_notifications_account_created',

@@ -276,11 +276,13 @@ class NotificationComposer
 
   # A trainer, or an evaluator granted training. Administrators keep the admin application page.
   def trainer_viewer?
-    @viewer.can_train? && !@viewer.admin?
+    @viewer&.can_train? && !@viewer.admin?
   end
 
   def application_path_for_viewer(application)
     routes = Rails.application.routes.url_helpers
+
+    return routes.trainers_equipment_deliveries_path if @action == 'equipment_pickup_ready' && trainer_viewer?
 
     if application.current_trainer?(@viewer) && (trainer_viewer? || (@action == 'training_requested' && metadata_value('recipient_audience') == 'assigned_trainer'))
       routes.trainers_training_session_path(application.latest_training_session)

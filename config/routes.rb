@@ -239,6 +239,12 @@ Rails.application.routes.draw do
     resources :equipment, only: [:index]
     resources :equipment_items, only: %i[edit update] do
       patch :record_delivery, on: :member
+      resource :handoff, only: :update, controller: :equipment_handoffs do
+        patch :assign
+        patch :plan
+        patch :complete
+        patch :record_return
+      end
     end
     resources :purchase_orders, only: %i[index show new create] do
       patch :send_order, on: :member
@@ -386,6 +392,8 @@ Rails.application.routes.draw do
 
   namespace :trainers do
     resource :dashboard, only: [:show], controller: :dashboards
+
+    resources :equipment_deliveries, only: :index
 
     resources :training_sessions, only: %i[index show] do
       resource :follow_up, only: :create, controller: 'training_sessions/follow_ups'

@@ -1,0 +1,75 @@
+<%# locals: (item:, step:, trainers:, return_context:, retry_values:) -%>
+<% if step || item.in_trainer_custody? %>
+  <%= render 'delivery_capacity', item:, plan: @delivery_plan %>
+<% end %>
+<% if item.trainer_handed_off_at? %>
+  <p>Handed off to <%= item.handoff_trainer.full_name %> on <%= l(item.trainer_handed_off_at.to_date, format: :long) %>.</p>
+  <% if item.in_trainer_custody? %>
+    <p class="text-sm">The trainer records delivery in the training report.</p>
+    <% if (visit = @handoff_visits[item.application_id]) %>
+      <%= link_to 'View training appointment', trainers_training_session_path(visit), class: 'text-sm text-primary-700 underline' %>
+    <% end %>
+    <details class="text-sm">
+      <summary class="cursor-pointer text-primary-700 underline">Device returned to MAT?</summary>
+      <p class="my-2">Record the return once the device is back at MAT. The training appointment stays in place.</p>
+      <%= button_to 'Record return to MAT', record_return_admin_equipment_item_handoff_path(item, return_context:),
+                    method: :patch, params: { expected_version: item.lock_version }, class: 'btn btn-outline' %>
+    </details>
+  <% end %>
+<% elsif step %>
+  <div class="grid items-start gap-3 lg:grid-cols-2">
+    <section aria-labelledby="device-arrival-<%= item.id %>" class="min-w-0 space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4">
+      <h4 id="device-arrival-<%= item.id %>" class="font-semibold">Device arrival</h4>
+      <div class="space-y-1 text-sm">
+        <% if item.mat_stock_transfer? %>
+          <p>Reserved at MAT</p>
+        <% elsif item.mat_received_at? %>
+          <p>Arrived at MAT on <%= l(item.mat_received_at.to_date, format: :long) %></p>
+        <% else %>
+          <p><%= step == :receipt ? 'Awaiting arrival at MAT' : 'In transit to MAT' %></p>
+          <p>Tracking <%= item.tracking_number %>
+            <% if (tracking_url = equipment_tracking_url(item)) %>
+              · <%= link_to 'Track package', tracking_url, rel: 'noreferrer', class: 'text-primary-700 underline' %>
+            <% end %>
+          </p>
+        <% end %>
+      </div>
+      <% unless item.available_at_mat? %>
+        <%= button_to 'Confirm arrival at MAT', admin_equipment_item_handoff_path(item, return_context:),
+                      method: :patch, params: { expected_version: item.lock_version }, class: (step == :receipt ? 'btn btn-primary' : 'btn btn-outline') %>
+      <% end %>
+    </section>
+
+    <section aria-labelledby="trainer-handoff-<%= item.id %>" class="min-w-0 space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4">
+      <h4 id="trainer-handoff-<%= item.id %>" class="font-semibold"><%= step == :assign ? 'Trainer assignment' : 'Device handoff to trainer' %></h4>
+      <% if item.handoff_trainer %>
+        <p class="text-sm">Trainer: <%= item.handoff_trainer.full_name %><%= ' (unavailable)' if step == :assign %></p>
+      <% end %>
+
+      <% case step
+         when :plan %>
+        <%= render 'handoff_plan', item:, return_context:, retry_values: %>
+      <% when :complete %>
+        <p class="text-sm font-medium"><%= item.handoff_pickup? ? 'Ready for trainer pickup' : 'MAT staff will deliver' %></p>
+        <p class="text-sm">Assign this device to a trainer to bring to the constituent and to train them on how to use it. Bring all devices in one visit.</p>
+        <%= button_to 'Device was given to trainer', complete_admin_equipment_item_handoff_path(item, return_context:),
+                      method: :patch, params: { expected_version: item.lock_version }, class: 'btn btn-primary' %>
+        <%= tag.details open: retry_values&.key?(:handoff_method), class: 'space-y-2' do %>
+          <summary class="text-sm text-primary-700 underline">Edit handoff plan</summary>
+          <%= render 'handoff_plan', item:, return_context:, retry_values: %>
+        <% end %>
+      <% end %>
+
+      <% if trainers.any? && step == :assign %>
+        <%= render 'handoff_assignment', item:, trainers:, return_context:, retry_values:, submit_label: 'Assign trainer' %>
+      <% elsif trainers.any? %>
+        <%= tag.details open: retry_values&.key?(:trainer_id), class: 'space-y-2' do %>
+          <summary class="text-sm text-primary-700 underline">Change trainer</summary>
+          <%= render 'handoff_assignment', item:, trainers:, return_context:, retry_values:, submit_label: 'Save trainer change' %>
+        <% end %>
+      <% elsif step == :assign %>
+        <p class="text-sm">No active trainers are available for handoff.</p>
+      <% end %>
+    </section>
+  </div>
+<% end %>

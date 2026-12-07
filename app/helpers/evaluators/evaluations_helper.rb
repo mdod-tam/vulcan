@@ -44,7 +44,7 @@ module Evaluators
     end
 
     def evaluation_equipment_profile_values(evaluation, form_values)
-      values = evaluation.application.suggested_shipping_snapshot
+      values = evaluation.application.suggested_constituent_shipping_snapshot
       values.merge(form_values.slice(*EquipmentShipping::FIELDS.map(&:to_s)))
     end
 
@@ -53,6 +53,7 @@ module Evaluators
         products_tried_inputs: 'products-tried-group',
         recommended_product_ids: 'catalog-recommendations-group',
         no_suitable_product: 'recommendation-outcome-group',
+        shipping_destination: 'report-shipping-destination',
         program_disability_groups: 'program-groups-group'
       }
     end

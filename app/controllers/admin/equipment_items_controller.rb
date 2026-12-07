@@ -11,14 +11,9 @@ module Admin
     end
 
     def record_delivery
-      return redirect_to_delivery(alert: 'This device is no longer awaiting delivery.') unless @item.awaiting_delivery?
-
       input = params.expect(:delivered_on)
-      date = DateInputNormalizer.normalize(input)
-      raise Equipment::Conflict, 'Enter a valid date received.' unless date
-
-      ::Icanconnect::FilingWriter.new(actor: current_user).update_evidence!(
-        record: @item, attributes: { delivered_on: date }, lock_version: params.expect(:expected_version)
+      Equipment::ConstituentDelivery.record_shipment!(
+        item: @item, actor: current_user, delivered_on: input, expected_version: params.expect(:expected_version)
       )
       redirect_to_delivery(notice: 'Delivery recorded.')
     rescue ActiveRecord::StaleObjectError
@@ -30,8 +25,8 @@ module Admin
 
     def update
       @disposition_submission = !params.key?(:equipment_item) && params.key?(:operation) && params.expect(:operation).in?(%w[detach withdraw])
-      @draft_attributes = item_params.to_h
-      return render_correction_step if !@disposition_submission && (params[:review] == '1' || params[:back_to_edit] == '1')
+      @draft_attributes = item_params.to_h.stringify_keys
+      return render_correction_step if correction_review_requested?
 
       Equipment::Correction.new(actor: current_user).update_item!(
         item: @item, attributes: @draft_attributes, expected_version: params[:expected_version], reason: params[:reason],
@@ -39,8 +34,8 @@ module Admin
         impact_token: params[:impact_token], notify_tracking: params[:notify_tracking] == '1'
       )
       notice = 'Equipment item updated.'
-      if @item.direct_vendor? && @item.purchase_order&.sent_at? && @item.saved_changes.keys.intersect?(EquipmentShipping::FIELDS)
-        notice += ' Contact the vendor to confirm the new shipping address.'
+      if @item.direct_vendor? && @item.purchase_order&.sent_at? && @item.saved_changes.keys.intersect?(EquipmentDestination::ADDRESS_FIELDS)
+        notice += ' Send the updated PO instructions and a new tracking link to the vendor.'
       end
       redirect_to success_path, notice: notice, status: :see_other
     rescue Equipment::Conflict, ActiveRecord::RecordInvalid => e
@@ -52,6 +47,16 @@ module Admin
     end
 
     private
+
+    def correction_review_requested?
+      !@disposition_submission && (params[:review] == '1' || params[:back_to_edit] == '1' || destination_review_needed?)
+    end
+
+    def destination_review_needed?
+      return false if params[:confirmed_impact] == '1' || !@item.direct_vendor? || !@item.purchase_order&.sent_at?
+
+      @draft_attributes.slice(*EquipmentDestination::ADDRESS_FIELDS).any? { |field, value| @item.public_send(field).to_s != value.to_s.strip }
+    end
 
     def redirect_to_delivery(anchor: nil, **messages)
       redirect_to admin_equipment_index_path(@return_context.merge(tab: 'shipped', anchor:)), status: :see_other, **messages

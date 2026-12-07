@@ -31,6 +31,8 @@ module Applications
         lines = requests.flat_map(&:bid_group_lines).reject(&:released_at?)
         ActiveRecord::Associations::Preloader.new(records: lines, associations: :bid_group).call
         ActiveRecord::Associations::Preloader.new(records: items.select(&:direct_vendor?), associations: :purchase_order).call
+        handoffs = items.select { |item| item.handoff_trainer_id? && !item.trainer_handed_off_at? }
+        ActiveRecord::Associations::Preloader.new(records: handoffs, associations: { handoff_trainer: :role_capabilities }).call
       end
 
       def preload_equipment_stages(applications)

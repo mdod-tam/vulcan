@@ -65,7 +65,7 @@ module TrainingSessions
       assert_no_difference ['TrainingSessionEquipmentItem.count', "Event.where(action: 'training_completed').count"] do
         result = CompleteService.new(@session, @trainer, completion_params.merge(equipment_item_ids: [unit.id])).call
         assert_not result.success?
-        assert_match(/Select active equipment/, result.message)
+        assert_equal 'Select only devices the constituent had received by this visit.', result.message
       end
       assert @session.reload.status_scheduled?
       assert_nil @session.report_submitted_at

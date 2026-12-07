@@ -272,7 +272,7 @@ module Admin
         visit path
         within('nav[aria-label="Equipment sections"]') do
           assert_selector 'article', count: 3
-          assert_link 'Needs bid number', href: admin_equipment_index_path(tab: 'needs_ordering')
+          assert_link 'Equipment to fulfill', href: admin_equipment_index_path(tab: 'needs_ordering')
           assert_link 'Enter PO details', href: admin_bid_groups_path
           assert_link 'Stock', href: admin_stock_index_path
           assert_text 'device requests to fulfill'
@@ -292,17 +292,19 @@ module Admin
         take_screenshot("#{name}-grouped-navigation-narrow", html: true, full: true)
         page.current_window.resize_to(1200, 800)
       end
-      within('nav[aria-label="Equipment sections"]') { click_link 'Needs bid number' }
+      within('nav[aria-label="Equipment sections"]') { click_link 'Equipment to fulfill' }
       assert_current_path admin_equipment_index_path(tab: 'needs_ordering')
-      getting_bids = find('nav[aria-label="Equipment sections"] a', text: 'Needs bid number', exact_text: true)
-      getting_bids.execute_script('this.focus()')
-      assert_selector 'nav[aria-label="Equipment sections"] a:focus', text: 'Needs bid number'
+      fulfillment_link = find('nav[aria-label="Equipment sections"] a', text: 'Equipment to fulfill', exact_text: true)
+      fulfillment_link.execute_script('this.focus()')
+      assert_selector 'nav[aria-label="Equipment sections"] a:focus', text: 'Equipment to fulfill'
+      page.driver.browser.keyboard.type(:Tab)
+      assert_selector "nav[aria-label='Equipment sections'] a[href='#{admin_equipment_index_path(tab: 'shipped', delivery: 'needs_trainer')}']:focus"
       page.driver.browser.keyboard.type(:Tab)
       assert_selector "nav[aria-label='Equipment sections'] a[href='#{admin_bid_groups_path}']:focus"
       take_screenshot('equipment-section-keyboard-focus', html: true, full: true)
-      within('nav[aria-label="Needs bid number views"]') { click_link 'Enter shipping info' }
+      within('nav[aria-label="Equipment to fulfill views"]') { click_link 'Enter shipping info' }
       assert_current_path admin_equipment_index_path(tab: 'ordered')
-      within('nav[aria-label="Needs bid number views"]') { click_link 'View shipment history' }
+      within('nav[aria-label="Equipment to fulfill views"]') { click_link 'View shipment history' }
       assert_current_path admin_equipment_index_path(tab: 'shipped')
       within('nav[aria-label="Equipment sections"]') { click_link 'Enter PO details' }
       assert_current_path admin_bid_groups_path
@@ -310,7 +312,7 @@ module Admin
       assert_current_path admin_purchase_orders_path
       within('nav[aria-label="Equipment sections"]') { click_link 'Stock' }
       assert_current_path admin_stock_index_path
-      assert_no_selector 'nav[aria-label="Needs bid number views"], nav[aria-label="Enter PO details views"]'
+      assert_no_selector 'nav[aria-label="Equipment to fulfill views"], nav[aria-label="Enter PO details views"]'
       click_link 'Back to Applications'
       assert_current_path admin_applications_path
       assert_selector '#page-title', text: 'Applications'
@@ -325,7 +327,7 @@ module Admin
       end
       within('section[aria-labelledby="configuration-tools-heading"]') do
         assert_link 'Manage Products', href: admin_products_path
-        assert_link 'Feature Flags', href: admin_feature_flags_path
+        assert_link 'Edit Policies', href: admin_policies_path
       end
       take_screenshot('dashboard-equipment-and-program-links', html: true, full: true)
     ensure
@@ -503,7 +505,7 @@ module Admin
       Equipment::StockReceipt.new(actor: @admin).existing!(product: all_product, quantity: 1, received_on: Date.current, provenance: 'Verified shelf stock')
       system_test_sign_in(@admin, bypass_mfa_enrollment: true)
       visit admin_equipment_index_path
-      within('nav[aria-label="Equipment sections"] article', text: 'Needs bid number') do
+      within('nav[aria-label="Equipment sections"] article', text: 'Equipment to fulfill') do
         assert_text 'Longest wait: 5 weeks'
         assert_link 'Samuel Reed', href: admin_equipment_index_path(tab: 'needs_ordering', application_id: application.id)
         within(find_link('Samuel Reed').find(:xpath, '..')) { assert_text '— Deaf iPad' }
@@ -555,7 +557,7 @@ module Admin
       within(row) { assert_selector '[data-stock-coverage]', text: 'All' }
       take_screenshot('fulfillment-stock-quantity-selected', html: true, full: true)
       click_button 'Use stock'
-      assert_text 'Reserve stock for dispatch'
+      assert_text 'Reserve stock for constituents'
       assert_field "allocate-#{need.id}", with: '2'
       assert_text '101 Confirmed Street'
       assert(stock.all? { |item| item.reload.application_id.nil? })

@@ -130,17 +130,19 @@ class TrainingSessionNotificationsMailer < ApplicationMailer
     text_template = find_text_template(template_name, locale: locale)
     actual_completion = notification_time(notification, 'completed_at') || training_session.completed_at
     contact = application_contact_context_for(constituent)
-    recipient = prefers_letter_delivery?(constituent) ? contact.address_owner : contact.email_owner
+    letter_delivery = prefers_letter_delivery?(constituent)
+    recipient = letter_delivery ? contact.address_owner : contact.email_owner
     report_accessible = @application.accessible_by?(recipient)
+    portal_access = report_accessible && can_sign_in_to_portal?(recipient)
     variables = {
       recipient_full_name: recipient&.full_name,
       constituent_full_name: constituent.full_name,
       trainer_full_name: trainer.full_name,
       completed_date_formatted: formatted_training_date(actual_completion),
       completed_time_formatted: formatted_training_time(actual_completion),
-      report_access_text: I18n.t("training_session_notifications.training_completed.#{report_accessible ? 'report_accessible' : 'report_managed'}", locale: locale),
+      report_access_text: I18n.t("training_session_notifications.training_completed.#{portal_access ? 'report_accessible' : 'report_managed'}", locale: locale),
       # Existing edited templates may require this scalar even when the contact owner cannot open the report.
-      report_url: report_accessible ? constituent_portal_training_session_url(training_session) : '',
+      report_url: portal_access ? constituent_portal_training_session_url(training_session) : '',
       footer_text: footer_text(contact_email: ProgramContact.support_email, website_url: ProgramContact.website_url,
                                organization_name: Policy.get('organization_name') || 'Maryland Accessible Telecommunications Program',
                                show_automated_message: true, locale: locale)
@@ -148,7 +150,12 @@ class TrainingSessionNotificationsMailer < ApplicationMailer
     title = header_title_from_template_subject(template: text_template, subject_variables: variables,
                                                fallback: I18n.t("letters.pdf.titles.#{template_name}", locale: locale))
     variables[:header_text] = header_text(title: title, locale: locale)
-    return noop_letter_delivery if queue_letter_if_preferred(constituent, template_name, variables, locale: locale, application: @application)
+    if letter_delivery
+      letter_body = completion_letter_body(training_session, recipient, variables, locale: locale) if report_accessible && !portal_access
+      queue_letter_delivery(recipient: constituent, template_name: template_name, variables: variables, locale: locale,
+                            application: @application, print_recipient: recipient, letter_body: letter_body)
+      return noop_letter_delivery
+    end
 
     send_email(recipient_email_for(constituent), text_template, variables)
   rescue StandardError => e
@@ -157,6 +164,29 @@ class TrainingSessionNotificationsMailer < ApplicationMailer
   end
 
   private
+
+  def can_sign_in_to_portal?(recipient)
+    recipient.email_backed_public_portal_account? && recipient.public_login_active?
+  end
+
+  def completion_letter_body(training_session, recipient, variables, locale:)
+    lambda do
+      # Letter admission reloads the application before rendering and checks the same authority again when saving.
+      raise DeliverySkipped.new(reason: 'letter_recipient_ineligible') unless @application.accessible_by?(recipient)
+
+      I18n.t(
+        'training_session_notifications.training_completed.letter_body',
+        locale: locale,
+        constituent: variables.fetch(:constituent_full_name),
+        trainer: variables.fetch(:trainer_full_name),
+        date: variables.fetch(:completed_date_formatted),
+        time: variables.fetch(:completed_time_formatted),
+        summary: training_session.constituent_summary,
+        support_phone: ProgramContact.support_phone,
+        support_videophone: ProgramContact.support_videophone
+      )
+    end
+  end
 
   # The notices that tell the constituent about their session share one shape: a participants block, the
   # notice's own variables, and the common envelope.

@@ -468,6 +468,7 @@ module Admin
         zip_code: user.zip_code,
         phone_type: user.phone_type,
         communication_preference: user.communication_preference,
+        large_print_letters: user.large_print_letters?,
         preferred_means_of_communication: user.preferred_means_of_communication,
         locale: user.locale,
         referral_source: user.try(:referral_source)
@@ -603,7 +604,7 @@ module Admin
       params.expect(
         user: %i[first_name last_name email phone phone_type
                  physical_address_1 physical_address_2 city state zip_code
-                 communication_preference newsletter_signup date_of_birth]
+                 communication_preference large_print_letters newsletter_signup date_of_birth]
       )
     end
 
@@ -618,14 +619,14 @@ module Admin
           user: %i[first_name last_name email phone phone_type
                    physical_address_1 physical_address_2
                    city state zip_code date_of_birth
-                   communication_preference locale]
+                   communication_preference large_print_letters locale]
         )
       else
         params.permit(
           :first_name, :last_name, :email, :phone, :phone_type,
           :physical_address_1, :physical_address_2,
           :city, :state, :zip_code, :date_of_birth,
-          :communication_preference, :locale
+          :communication_preference, :large_print_letters, :locale
         )
       end
     end

@@ -282,6 +282,10 @@
 
       <div data-contact-feedback-target="deliveryFeedback" class="hidden" role="status" aria-atomic="true"></div>
 
+      <fieldset class="mt-6" data-adult-picker-target="largePrintField">
+        <%= render 'admin/shared/large_print_letters_field', form: c %>
+      </fieldset>
+
       <div class="mt-6 flex items-start">
         <%= c.check_box :newsletter_signup, 
             class: "mt-1 h-4 w-4 text-primary-600 border-gray-300 rounded" %>

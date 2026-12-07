@@ -352,9 +352,11 @@ module Admin
         { success: false, error: StandardError.new('Income proof was rejected by storage') }
       )
 
-      post admin_paper_applications_path, headers: default_headers, params: rollback_probe_params
+      params = rollback_probe_params.deep_merge(constituent: { large_print_letters: '1' })
+      post admin_paper_applications_path, headers: default_headers, params: params
 
       assert_select 'form[action=?][method=?]', admin_paper_applications_path, 'post'
+      assert_select '#constituent_large_print_letters[checked]'
       assert_match(/RollbackProbe/, response.body)
       assert_match(/rollback-probe@example.com/, response.body)
     end
@@ -1639,6 +1641,7 @@ module Admin
             email: 'ignored@example.com',
             phone: '555-000-9999',
             physical_address_1: '200 Letter Lane',
+            large_print_letters: '1',
             city: 'Baltimore',
             state: 'MD',
             zip_code: '21201',
@@ -1664,6 +1667,7 @@ module Admin
       assert_nil user.email
       assert_nil user.phone
       assert_predicate user, :contact_letter?
+      assert_predicate user, :large_print_letters?
       assert user.deliver_via_letter?
       assert_not user.portal_access_eligible?
       assert_not user.force_password_change?

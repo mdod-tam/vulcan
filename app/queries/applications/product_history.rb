@@ -26,7 +26,8 @@ module Applications
         end
         equipment_items.each do |item|
           status = item_status(item)
-          source = Source.new(occurred_on: item.shipped_at, identity: "equipment:#{item.id}",
+          occurred_on = item.ship_to_constituent? ? item.shipped_at : item.delivered_on
+          source = Source.new(occurred_on: occurred_on, identity: "equipment:#{item.id}",
                               quantity: 1, status:, application_id: item.application_id)
           add(entries, item.application, item.product, source)
         end
@@ -48,7 +49,10 @@ module Applications
 
     def fulfillment_in_progress?
       @applications.status_approved.fulfillment_type_equipment.includes(:equipment_needs, :equipment_items, :equipment_source_evaluation).any? do |application|
-        application.equipment_items.any? { |item| !item.withdrawn_at? && item.shipped_at.nil? } ||
+        pending_equipment = application.equipment_items.any? do |item|
+          !item.withdrawn_at? && (item.ship_to_constituent? ? !item.shipped_at? : !item.delivered_on?)
+        end
+        pending_equipment ||
           application.equipment_needs.any? { |need| need.remaining_quantity.positive? } ||
           application.equipment_catalog_product_pending?
       end
@@ -66,12 +70,13 @@ module Applications
     end
 
     def equipment_items
-      scope = @mode == :portal_visible ? EquipmentItem.portal_visible : EquipmentItem.shipped
+      scope = @mode == :portal_visible ? EquipmentItem.portal_visible : EquipmentItem.shipped.or(EquipmentItem.active.where.not(trainer_handed_off_at: nil))
       scope.where(application_id: @applications.select(:id))
            .includes({ product: { product_resources: { document_attachment: :blob } } }, :purchase_order, application: :user).order(:id)
     end
 
     def item_status(item)
+      return item.delivered_on? ? :trainer_delivery_complete : :trainer_delivery_pending if item.ship_to_mat_office?
       return :program_shipment if item.shipped_at?
 
       item.stock? ? :stock_preparation : :order_in_progress

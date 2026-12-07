@@ -38,6 +38,7 @@ module Trainers
       assert_select 'main main', count: 0
       assert_select 'div#main-content[tabindex="-1"][aria-labelledby="trainer-dashboard-title"]'
       assert_select 'h1#trainer-dashboard-title', count: 1
+      assert_select 'a[href=?]', trainers_equipment_deliveries_path, text: 'Equipment to deliver (0)'
       assert_select 'a.skip-link[href="#main-content"]', count: 1
       assert_select '#needs-scheduling-section[tabindex="-1"]'
       assert_select '.summary-card .summary-card-content', count: 3

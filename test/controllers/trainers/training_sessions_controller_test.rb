@@ -45,8 +45,12 @@ module Trainers
       assert_select '#complete_internal_notes[aria-describedby=complete-observations-help]'
     end
 
-    test 'completion equipment choices stay scoped to active beneficiary devices and preserve a rejected selection' do
-      unit = create(:equipment_item, application: @application, product: @product)
+    test 'completion equipment choices stay scoped to received beneficiary devices and preserve a rejected selection' do
+      unit = create(:equipment_item, application: @application, product: @product,
+                                     shipped_at: 2.days.ago.to_date, tracking_number: 'RECEIVED', delivered_on: Date.yesterday)
+      in_transit = create(:equipment_item, **ProgramContact.office_shipping_snapshot.symbolize_keys,
+                                          application: @application, product: @product, shipping_destination: :mat_office,
+                                          shipped_at: Date.yesterday, tracking_number: 'IN-TRANSIT', handoff_trainer: @trainer)
       withdrawn = create(:equipment_item, application: @application, product: @product, purchase_order: nil, withdrawn_at: Time.current)
       unrelated = create(:equipment_item)
 
@@ -54,13 +58,89 @@ module Trainers
 
       assert_response :success
       assert_select "input[name='equipment_item_ids[]'][value='#{unit.id}']"
-      [withdrawn, unrelated].each { |item| assert_select "input[name='equipment_item_ids[]'][value='#{item.id}']", count: 0 }
+      [withdrawn, unrelated, in_transit].each { |item| assert_select "input[name='equipment_item_ids[]'][value='#{item.id}']", count: 0 }
 
       post complete_trainers_training_session_path(@session), params: completion_params.merge(duration_hours: '', equipment_item_ids: [unit.id.to_s])
 
       assert_response :unprocessable_content
       assert_select "input[name='equipment_item_ids[]'][value='#{unit.id}'][checked]"
-      [withdrawn, unrelated].each { |item| assert_select "input[name='equipment_item_ids[]'][value='#{item.id}']", count: 0 }
+      [withdrawn, unrelated, in_transit].each { |item| assert_select "input[name='equipment_item_ids[]'][value='#{item.id}']", count: 0 }
+
+      post complete_trainers_training_session_path(@session), params: completion_params.merge(equipment_item_ids: [in_transit.id.to_s])
+
+      assert_response :unprocessable_content
+      assert_select '#complete-errors', text: /Select only devices the constituent had received by this visit/
+      assert_predicate @session.reload, :status_scheduled?
+      assert_empty @session.equipment_items
+    end
+
+    test 'completion requires confirming every device in custody and retains partial choices on error' do
+      Policy.stubs(:max_training_sessions).returns(1)
+      address = ProgramContact::OFFICE_ADDRESS_FIELDS.transform_keys { |key| :"shipping_#{key}" }
+      unit = create(:equipment_item, **address, application: @application, product: @product, shipping_destination: :mat_office,
+                                                shipped_at: Date.yesterday, tracking_number: 'FOR-VISIT', mat_received_at: 1.day.ago,
+                                                handoff_trainer: @trainer, trainer_handoff_method: :pickup,
+                                                trainer_handoff_planned_at: 1.day.ago, trainer_handed_off_at: 1.day.ago)
+      linked_only = create(:equipment_item, application: @application, product: @product, shipping_destination: :constituent,
+                                            shipped_at: 2.days.ago.to_date, tracking_number: 'LINK-ONLY', delivered_on: Date.yesterday)
+      session_path = complete_trainers_training_session_path(@session)
+      attempted = completion_params.merge(delivered_equipment_item_ids: [unit.id.to_s])
+
+      pending = create(:equipment_item, **address, application: @application, product: @product, shipping_destination: :mat_office,
+                                                   shipped_at: Date.yesterday, tracking_number: 'ALSO-FOR-VISIT', mat_received_at: 1.day.ago,
+                                                   handoff_trainer: @trainer, trainer_handoff_method: :pickup,
+                                                   trainer_handoff_planned_at: 1.day.ago, trainer_handed_off_at: 1.day.ago)
+      post session_path, params: attempted.merge(equipment_item_ids: [linked_only.id.to_s])
+
+      assert_response :unprocessable_content
+      assert_select '[data-testid="flash-alert"][role="alert"]', text: 'Invalid action! Deliver the device before completing the training session!'
+      assert_select "input[name='delivered_equipment_item_ids[]'][value='#{unit.id}'][checked]"
+      assert_select "input[name='delivered_equipment_item_ids[]'][value='#{pending.id}']:not([checked])"
+      assert_select "input[name='delivered_equipment_item_ids[]'][value='#{linked_only.id}']", count: 0
+      assert_predicate @session.reload, :status_scheduled?
+      assert_nil @session.report_submitted_at
+      assert_empty @session.equipment_items
+      assert_nil unit.reload.delivered_on
+      assert_nil pending.reload.delivered_on
+
+      post session_path, params: attempted.merge(delivered_equipment_item_ids: [unit.id.to_s, pending.id.to_s], equipment_item_ids: [linked_only.id.to_s])
+
+      assert_redirected_to trainers_training_session_path(@session)
+      assert_predicate @session.reload, :status_completed?
+      assert_equal [unit.id, pending.id, linked_only.id].sort, @session.equipment_item_ids.sort
+      assert_equal @session.completed_at.to_date, unit.reload.delivered_on
+      assert_equal @session.completed_at.to_date, pending.reload.delivered_on
+      assert_equal Date.yesterday, linked_only.reload.delivered_on
+      assert_predicate @application.reload, :training_session_quota_exhausted?
+    end
+
+    test 'completion rejects confirming a late handoff and lets the trainer finish the earlier visit' do
+      address = ProgramContact.office_shipping_snapshot.symbolize_keys
+      first = create(:equipment_item, **address, application: @application, product: @product, shipping_destination: :mat_office,
+                                                 shipped_at: Date.yesterday, tracking_number: 'FIRST-VISIT', mat_received_at: 1.day.ago,
+                                                 handoff_trainer: @trainer, trainer_handoff_method: :pickup,
+                                                 trainer_handoff_planned_at: 1.day.ago, trainer_handed_off_at: 1.day.ago)
+      late = create(:equipment_item, **address, application: @application, product: @product, shipping_destination: :mat_office,
+                                                shipped_at: Date.yesterday, tracking_number: 'LATE-HANDOFF', mat_received_at: 1.day.ago,
+                                                handoff_trainer: @trainer, trainer_handoff_method: :pickup,
+                                                trainer_handoff_planned_at: 1.day.ago, trainer_handed_off_at: 10.minutes.ago)
+      path = complete_trainers_training_session_path(@session)
+
+      post path, params: completion_params.merge(delivered_equipment_item_ids: [first.id.to_s, late.id.to_s])
+
+      assert_response :unprocessable_content
+      assert_select '#complete-errors', text: /Remove any confirmed device that MAT handed off after this visit/
+      assert_select "input[name='delivered_equipment_item_ids[]'][value='#{first.id}'][checked]"
+      assert_select "input[name='delivered_equipment_item_ids[]'][value='#{late.id}'][checked]"
+      assert_predicate @session.reload, :status_scheduled?
+      assert_nil first.reload.delivered_on
+
+      post path, params: completion_params.merge(delivered_equipment_item_ids: [first.id.to_s])
+
+      assert_redirected_to trainers_training_session_path(@session)
+      assert_equal [first.id], @session.reload.equipment_item_ids
+      assert_equal @session.completed_at.to_date, first.reload.delivered_on
+      assert_nil late.reload.delivered_on
     end
 
     test 'completion defaults use recorded appointment details but rejected blanks still win' do

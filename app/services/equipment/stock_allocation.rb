@@ -75,9 +75,9 @@ module Equipment
           raise Conflict, 'Choose an available stock unit of the same exact model.'
         end
 
-        snapshot = item.shipping_snapshot.merge(application_id: item.application_id, disability_setup_group: item.disability_setup_group,
-                                                stock_allocated_at: item.stock_allocated_at, allocation_equipment_need_id: item.allocation_equipment_need_id,
-                                                source_evaluation_id: item.source_evaluation_id)
+        snapshot = item.destination_snapshot.merge(application_id: item.application_id, disability_setup_group: item.disability_setup_group,
+                                                   stock_allocated_at: item.stock_allocated_at, allocation_equipment_need_id: item.allocation_equipment_need_id,
+                                                   source_evaluation_id: item.source_evaluation_id, handoff_trainer_id: item.handoff_trainer_id)
         detached = EquipmentItem.find_by(replaced_by_equipment_item_id: item.id)
         if detached
           detached.update!(replaced_by_equipment_item: replacement)
@@ -159,9 +159,11 @@ module Equipment
       destination = target.is_a?(EquipmentNeed) ? application : target
       stock.each do |unit|
         unit.allocation_mutation = true
-        unit.update!(destination.shipping_snapshot.merge(application: application, disability_setup_group: setup,
-                                                         stock_allocated_at: Time.current, source_evaluation_id: target.source_evaluation_id,
-                                                         allocation_equipment_need_id: (target.id if type == EquipmentNeed)))
+        attributes = {
+          application: application, disability_setup_group: setup, stock_allocated_at: Time.current,
+          source_evaluation_id: target.source_evaluation_id, allocation_equipment_need_id: (target.id if type == EquipmentNeed)
+        }
+        unit.update!(destination.destination_snapshot.merge(attributes))
         Mutation.audit!(unit, actor: @actor, action: 'equipment_stock_allocated', changes: unit.saved_changes.except('updated_at', 'lock_version'),
                               application_ids: [application.id], equipment_item_ids: [unit.id, (target.id if type == EquipmentItem)].compact)
       end
@@ -215,6 +217,8 @@ module Equipment
     end
 
     def require_reserved!(item)
+      raise Conflict, 'Resolve the MAT handoff before changing this allocation.' if item.trainer_handoff_planned_at?
+
       return if item.stock? && item.application_id? && item.stock_received_on && !item.shipped_at? && !item.withdrawn_at?
 
       raise Conflict,
@@ -224,6 +228,7 @@ module Equipment
     def clear_allocation!(item)
       item.allocation_mutation = true
       item.update!(EquipmentShipping::FIELDS.index_with(nil).merge(application: nil, disability_setup_group: nil, stock_allocated_at: nil,
+                                                                   shipping_destination: :constituent, handoff_trainer_id: nil,
                                                                    allocation_equipment_need: nil, source_evaluation: nil, setup_confirmed_at: nil,
                                                                    delivered_on: nil, installed_on: nil))
     end

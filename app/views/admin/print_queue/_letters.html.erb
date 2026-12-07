@@ -30,6 +30,9 @@
               <p class="break-words"><strong><%= print_letter_type_label(letter) %> #<%= letter.id %></strong><br><%= letter.constituent.full_name %></p>
             <% end %>
             <div class="text-gray-800">
+              <% if letter.large_print? %>
+                <p class="font-semibold">Large print</p>
+              <% end %>
               <% if mode != :ready %>
                 <p class="font-medium"><%= print_letter_stage(letter) %></p>
               <% end %>

@@ -39,7 +39,7 @@ module Admin
         assert_select 'form', count: 0
         assert_select 'a[href=?]', edit_admin_application_equipment_needs_path(@application), text: 'Edit equipment needs'
         assert_select '.sr-only', text: 'Fulfillment Status:'
-        assert_select 'span.badge.badge-warning', text: /Fulfillment Status:\s*Needs bid number/
+        assert_select 'span.badge.badge-warning', text: /Fulfillment Status:\s*Equipment to fulfill/
       end
 
       get evaluators_evaluation_path(evaluation)
@@ -114,7 +114,7 @@ module Admin
         assert_response :success
         assert_select '#equipment', text: /Written specialist recommendation/
         assert_select '#equipment', text: /An available catalog model still needs to be selected for this recommendation/
-        assert_select '#equipment span.badge.badge-warning', text: /Needs bid number/
+        assert_select '#equipment span.badge.badge-warning', text: /Equipment to fulfill/
         assert_select '#equipment', text: /No equipment needed/, count: 0
         assert_select '#equipment', text: /No devices have been assigned yet/
         assert_not_includes response.body, report.working_notes

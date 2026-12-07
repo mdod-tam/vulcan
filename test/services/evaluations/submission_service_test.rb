@@ -95,9 +95,11 @@ module Evaluations
       bookkeeping = %w[needs_review_since equipment_needs_initialized_at equipment_source_evaluation_id updated_at lock_version]
       original = application.attributes.except(*bookkeeping)
       assert application.valid?
+      parameters = submission_params
+      parameters[:evaluation].merge!(application.shipping_snapshot.merge('shipping_confirmed' => '1'))
 
       assert_difference 'Event.where(action: "evaluation_completed").count', 1 do
-        result = SubmissionService.new(@evaluation, submission_params, actor: @evaluator).call
+        result = SubmissionService.new(@evaluation, parameters, actor: @evaluator).call
         assert result.success?, result.message
       end
 
@@ -583,6 +585,7 @@ module Evaluations
           location: 'Main Office',
           appointment_completed_at: Time.current,
           recommended_product_ids: [@product.id],
+          shipping_destination: 'constituent',
           products_tried_inputs: { @product.id.to_s => { selected: '1', reaction: 'Satisfied' } },
           attendees_field: 'Test Constituent'
         }

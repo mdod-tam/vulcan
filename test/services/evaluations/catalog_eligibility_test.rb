@@ -65,14 +65,14 @@ module Evaluations
       assert_not_includes raw, '71 Private Street'
     end
 
-    test 'unconfirmed shipping suggestions leave the saved destination unchanged' do
-      original = @application.shipping_snapshot
+    test 'unconfirmed direct shipping stores the route and leaves the address pending' do
       result = SubmissionService.new(@evaluation, report(shipping_address_1: 'Unconfirmed suggestion', program_disability_groups: ['deafblind']), actor: @evaluation.evaluator).call
 
       assert result.success?, result.message
-      assert_equal original, @application.reload.shipping_snapshot
+      assert_predicate @application.reload, :ship_to_constituent?
+      assert_not @application.shipping_ready?
+      assert_predicate @evaluation.reload, :ship_to_constituent?
       event = @application.events.find_by!(action: 'equipment_profile_updated')
-      assert_equal ['program_disability_groups'], event.field_changes.keys
       assert_not_includes event.metadata.to_json, 'Unconfirmed suggestion'
     end
 
@@ -84,7 +84,7 @@ module Evaluations
       assert_no_difference('Event.count') do
         result = SubmissionService.new(@evaluation, parameters, actor: @evaluation.evaluator).call
         assert result.failure?
-        assert_includes result.message, 'Complete the confirmed shipping destination'
+        assert_includes @evaluation.errors[:shipping_city], I18n.t('errors.messages.blank')
       end
 
       assert_equal original, @application.reload.attributes
@@ -92,12 +92,74 @@ module Evaluations
       assert_empty @application.equipment_needs
     end
 
+    test 'catalog report requires an explicit destination' do
+      Rails.logger.expects(:error).with("Evaluation submission failed for ID #{@evaluation.id}: ActiveRecord::RecordInvalid").once
+      parameters = report(shipping_destination: nil, program_disability_groups: ['deafblind'])
+
+      assert_no_difference(['Event.count', 'EquipmentNeed.count']) do
+        result = SubmissionService.new(@evaluation, parameters, actor: @evaluation.evaluator).call
+        assert result.failure?
+        assert @evaluation.errors.added?(:shipping_destination, :blank)
+      end
+      assert_equal 'scheduled', @evaluation.reload.status
+      assert_equal ['deaf'], @application.reload.program_disability_groups
+    end
+
+    test 'office delivery uses the program address and ignores submitted address and trainer fields' do
+      parameters = report(shipping_destination: 'mat_office', shipping_care_of: 'Wrong recipient', shipping_address_1: 'Wrong address',
+                          shipping_trainer_id: create(:trainer).id, program_disability_groups: ['deafblind'])
+      result = SubmissionService.new(@evaluation, parameters, actor: @evaluation.evaluator).call
+
+      assert result.success?, result.message
+      assert_equal ProgramContact.office_shipping_snapshot, @application.reload.shipping_snapshot
+      assert_predicate @application, :ship_to_mat_office?
+      assert_predicate @evaluation.reload, :ship_to_mat_office?
+    end
+
+    test 'a catalog report rejects a shipping destination outside the two offered routes' do
+      Rails.logger.expects(:error).with("Evaluation submission failed for ID #{@evaluation.id}: ActiveRecord::RecordInvalid").once
+      parameters = report(shipping_destination: 'trainer', program_disability_groups: ['deafblind'])
+
+      assert_no_difference(['Event.count', 'EquipmentNeed.count']) do
+        result = SubmissionService.new(@evaluation, parameters, actor: @evaluation.evaluator).call
+        assert result.failure?
+        assert @evaluation.errors.added?(:shipping_destination, :blank)
+      end
+      assert_equal 'scheduled', @evaluation.reload.status
+      assert_equal ['deaf'], @application.reload.program_disability_groups
+    end
+
+    test 'a follow-up report records its own choice without replacing the existing purchase route' do
+      @application.update!(equipment_needs_initialized_at: 1.day.ago)
+      original = @application.destination_snapshot
+      parameters = report(shipping_destination: 'mat_office', program_disability_groups: ['deafblind'])
+      result = SubmissionService.new(@evaluation, parameters, actor: @evaluation.evaluator).call
+
+      assert result.success?, result.message
+      assert_predicate @evaluation.reload, :ship_to_mat_office?
+      assert_equal original, @application.reload.destination_snapshot
+      assert_equal ['deafblind'], @application.program_disability_groups
+    end
+
+    test 'an outside-catalog report ignores stale shipping inputs and can confirm program groups' do
+      original = @application.destination_snapshot
+      parameters = report(recommended_product_ids: [], recommendation_notes: 'Use a device outside the catalog.',
+                          shipping_destination: 'trainer', shipping_trainer_id: create(:trainer).id,
+                          program_disability_groups: ['deafblind'])
+      result = SubmissionService.new(@evaluation, parameters, actor: @evaluation.evaluator).call
+
+      assert result.success?, result.message
+      assert_nil @evaluation.reload.shipping_destination
+      assert_equal original, @application.reload.destination_snapshot
+      assert_equal ['deafblind'], @application.program_disability_groups
+    end
+
     private
 
     def report(**changes)
       ActionController::Parameters.new(evaluation: {
         appointment_completed_at: 1.hour.ago, location: 'Library', notes: 'Actual assessment notes',
-        no_suitable_product: '0', recommended_product_ids: [@product.id.to_s],
+        no_suitable_product: '0', recommended_product_ids: [@product.id.to_s], shipping_destination: 'constituent',
         products_tried_inputs: { @product.id.to_s => { selected: '1', reaction: 'Neutral' } }
       }.merge(changes))
     end

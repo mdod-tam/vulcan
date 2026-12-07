@@ -1,0 +1,26 @@
+<%# locals: (item:, plan:) -%>
+<% remaining = plan.remaining_visits(item.application) # rubocop:disable Lint/UselessAssignment -- Used below. %>
+<% siblings = plan.items_for(item.application).reject { |device| device.id == item.id } # rubocop:disable Lint/UselessAssignment -- Used below. %>
+<% requests = plan.requests_for(item.application) # rubocop:disable Lint/UselessAssignment -- Used below. %>
+<% if remaining&.zero? || (remaining == 1 && (siblings.any? || requests.any?)) %>
+  <section class="space-y-2 rounded-lg border border-warning-300 bg-warning-50 p-4 text-sm text-warning-900"
+           aria-labelledby="delivery-capacity-<%= item.id %>">
+    <% if remaining&.zero? %>
+      <h4 id="delivery-capacity-<%= item.id %>" class="font-semibold">No training sessions remain</h4>
+      <p>Review the delivery plan before arranging a trainer handoff.</p>
+    <% else %>
+      <h4 id="delivery-capacity-<%= item.id %>" class="font-semibold">Last available training session</h4>
+      <p>Other devices are still pending. Coordinate with the trainer to bring all devices on one visit.</p>
+      <ul class="list-disc pl-5">
+        <% siblings.each do |device| %>
+          <li><%= device.product.name %> #<%= device.id %></li>
+        <% end %>
+        <% requests.each do |request| %>
+          <li><%= t('equipment_deliveries.pending_quantity', product: request.product.name, count: request.remaining_quantity) %> · Awaiting fulfillment</li>
+        <% end %>
+      </ul>
+    <% end %>
+    <%= link_to 'View all equipment for this constituent', admin_application_path(item.application_id, anchor: 'equipment'),
+                class: 'font-medium underline' %>
+  </section>
+<% end %>

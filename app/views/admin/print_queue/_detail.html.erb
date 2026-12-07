@@ -12,6 +12,9 @@
         <dd class="inline"><%= link_to @letter.constituent.full_name, admin_user_path(@letter.constituent), class: 'text-primary-700 underline' %></dd>
       </div>
       <div><dt class="inline font-semibold">Type:</dt> <dd class="inline"><%= print_letter_type_label(@letter) %></dd></div>
+      <% if @letter.large_print? %>
+        <div><dt class="inline font-semibold">Print format:</dt> <dd class="inline">Large print</dd></div>
+      <% end %>
       <div><dt class="inline font-semibold">Stage:</dt> <dd class="inline"><%= print_letter_stage(@letter) %></dd></div>
       <div>
         <dt class="font-semibold">Current mailing address</dt>

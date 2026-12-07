@@ -1,14 +1,34 @@
-<%# locals: (form:, application:, values:) -%>
-<fieldset class="rounded border p-4 space-y-3">
+<%# locals: (form:, application:, values:, show_shipping:) -%>
+<fieldset class="rounded border p-4 space-y-3" data-controller="equipment-address">
   <legend class="font-semibold">Program groups and shipping address</legend>
   <% Product::PROGRAM_GROUPS.each do |key, label| %>
     <label class="inline-flex items-center gap-2 mr-4"><%= form.check_box :program_disability_groups, { multiple: true }, key, nil %><%= label %></label>
   <% end %>
   <%= form.hidden_field :program_disability_groups, value: '', multiple: true %>
-  <p>Enter the shipping address you know. You can save an unfinished address here; it must be complete before ordering or shipping. Use Care of for a contact name and Address 2 for an apartment or unit.</p>
-  <div class="grid gap-3 sm:grid-cols-2">
-    <% EquipmentShipping::FIELDS.each do |field| %>
-      <div><%= form.label field, class: 'form-label' %><%= form.text_field field, value: values[field], class: 'form-input' %></div>
+  <% if application.equipment_source_evaluation&.shipping_destination.present? %>
+    <p>
+      <strong>Shipping destination</strong> · <%= application.shipping_recipient_name(application) %>
+      <% if application.shipping_ready? %>
+        <span class="text-sm text-gray-700">· <%= [application.shipping_city, application.shipping_state].compact_blank.join(', ') %></span>
+      <% end %>
+    </p>
+    <%= tag.details class: 'space-y-3', open: show_shipping || !application.shipping_ready? do %>
+      <summary class="cursor-pointer text-primary-700 underline">
+        <%= application.shipping_ready? ? 'Change destination' : 'Confirm shipping details' %>
+      </summary>
+      <p class="form-hint">Applies to devices still to be ordered or reserved. Use the device correction after a PO or stock allocation.</p>
+      <%= render 'admin/equipment/shipping_route', form: form, application: application, values: values %>
+      <% if application.awaiting_constituent_shipping_confirmation? %>
+        <div data-equipment-address-target="confirmation">
+          <label class="flex items-center gap-2">
+            <%= check_box_tag 'equipment_needs[profile][confirm_constituent_address]', '1', @confirm_constituent_address %>
+            Confirm this address for direct shipment to the constituent
+          </label>
+        </div>
+      <% end %>
     <% end %>
-  </div>
+  <% else %>
+    <p class="form-hint">The address must be complete before ordering. Use Care of for a contact name and Address 2 for an apartment or unit.</p>
+    <%= render 'admin/equipment/shipping_route', form: form, application: application, values: values %>
+  <% end %>
 </fieldset>

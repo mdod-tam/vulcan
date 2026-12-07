@@ -6,6 +6,7 @@ module Applications
 
     included do
       include EquipmentShipping
+      include EquipmentDestination
 
       normalizes :program_disability_groups, with: ->(value) { Array(value).compact_blank.uniq }
       validate :confirmed_program_groups_allowed
@@ -18,6 +19,10 @@ module Applications
 
     def default_equipment_setup_group
       program_disability_groups.first if program_disability_groups.one?
+    end
+
+    def awaiting_constituent_shipping_confirmation?
+      ship_to_constituent? && !shipping_ready? && equipment_source_evaluation&.shipping_destination == 'constituent'
     end
 
     def update_equipment_profile!(attributes, actor:, shipping_confirmed: false, **metadata)
@@ -37,6 +42,12 @@ module Applications
 
     def suggested_shipping_snapshot
       return shipping_snapshot unless shipping_snapshot.values.all?(&:blank?)
+
+      suggested_constituent_shipping_snapshot
+    end
+
+    def suggested_constituent_shipping_snapshot
+      return shipping_snapshot if ship_to_constituent? && shipping_snapshot.values.any?(&:present?)
 
       owner = Applications::ContactContext.new(application: self).address_owner
       {

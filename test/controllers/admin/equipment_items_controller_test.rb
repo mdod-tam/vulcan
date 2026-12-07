@@ -74,6 +74,70 @@ module Admin
       assert_equal 'fedex', @item.reload.carrier
     end
 
+    test 'early MAT assignment preserves custody, survives a tracking correction and sends one pickup email when ready' do
+      trainer = create(:trainer)
+      @item.application.update!(application_date: Date.current)
+      @item.update!(ProgramContact.office_shipping_snapshot.merge(shipping_destination: :mat_office))
+      rows = [{ id: @item.id, lock_version: @item.lock_version }]
+      assert_no_enqueued_emails do
+        Equipment::Shipment.new(actor: @admin).call(rows:, attributes: { shipped_at: Date.current, tracking_number: 'OFFICE-PACKAGE' })
+      end
+      @item.reload
+      context = { tab: 'shipped', delivery: 'needs_trainer' }
+      get admin_equipment_index_path(context)
+      assert_select 'h1', 'Needs trainer'
+      assert_select "article#equipment-item-#{@item.id}", text: /In transit to MAT/
+      assert_select "article#equipment-item-#{@item.id} summary", text: 'Record delivery', count: 0
+
+      assert_no_enqueued_emails do
+        patch assign_admin_equipment_item_handoff_path(@item), params: { expected_version: @item.lock_version, trainer_id: trainer.id, return_context: context }
+      end
+      context = { tab: 'shipped', delivery: 'trainer_handoff' }
+      assert_redirected_to admin_equipment_index_path(context.merge(anchor: "equipment-item-#{@item.id}"))
+      assert_equal trainer, @item.reload.handoff_trainer
+      assert_nil @item.mat_received_at
+      assert_nil @item.trainer_handoff_planned_at
+      assert_nil @item.application.assigned_trainer
+      assert_empty @item.application.training_sessions
+      assert_equal @admin, @item.events.find_by!(action: 'equipment_handoff_trainer_assigned').user
+
+      correct_office_tracking
+      assert_equal trainer, @item.reload.handoff_trainer
+      assert_nil @item.mat_received_at
+
+      params = { expected_version: @item.lock_version, handoff_method: 'pickup', return_context: context }
+      assert_no_enqueued_emails { patch plan_admin_equipment_item_handoff_path(@item), params: params }
+      assert_nil @item.reload.trainer_handoff_planned_at
+      assert_no_enqueued_emails { patch admin_equipment_item_handoff_path(@item), params: params.except(:handoff_method) }
+      assert_predicate @item.reload, :mat_received_at?
+
+      params[:expected_version] = @item.lock_version
+      mail = capture_emails { patch plan_admin_equipment_item_handoff_path(@item), params: params }.sole
+      assert_equal [trainer.email], mail.to
+      assert_includes mail.body.decoded, @item.application.user.full_name
+      assert_includes mail.body.decoded, ProgramContact.office_address
+      assert_includes mail.body.decoded, 'Pick it up and bring it to the constituent for their initial training session.'
+      params[:expected_version] = @item.reload.lock_version
+      assert_no_difference -> { Notification.where(action: 'equipment_pickup_ready', notifiable: @item.application).count } do
+        assert_no_enqueued_emails { patch plan_admin_equipment_item_handoff_path(@item), params: params }
+      end
+
+      patch complete_admin_equipment_item_handoff_path(@item), params: { expected_version: @item.lock_version, return_context: context }
+      assert_redirected_to admin_equipment_index_path(context)
+      assert_predicate @item.reload, :trainer_handed_off_at?
+      assert_nil @item.delivered_on
+      assert_equal @admin, @item.events.find_by!(action: 'equipment_trainer_handed_off').user
+      appointment = @item.application.training_sessions.sole
+      assert_predicate appointment, :status_requested?
+      assert_equal trainer, appointment.trainer
+      version = @item.application.training_assignment_version
+      change = Applications::TrainerAssignment.reassign(@item.application, create(:trainer), actor: @admin, expected_version: version)
+      assert_not change.success?
+      assert_match(/return to MAT/, change.message)
+      follow_redirect!
+      assert_select "article#equipment-item-#{@item.id}", count: 0
+    end
+
     test 'item forms and writes require an administrator' do
       sign_in_for_integration_test(create(:evaluator), bypass_mfa_enrollment: true)
       get edit_admin_equipment_item_path(@item)
@@ -354,6 +418,19 @@ module Admin
       assert_redirected_to admin_stock_index_path
       assert_equal 'STOCK-RECORDED', stock.reload.serial_number
       assert_nil stock.application_id
+    end
+
+    private
+
+    def correct_office_tracking
+      submitted = { expected_version: @item.lock_version, reason: 'Correct the parcel reference', equipment_item: { tracking_number: 'CORRECT-MAT-PACKAGE' } }
+      patch admin_equipment_item_path(@item), params: submitted.merge(review: '1')
+      assert_response :success
+      token = css_select('input[name=impact_token]').sole['value']
+      assert_no_enqueued_emails do
+        patch admin_equipment_item_path(@item), params: submitted.merge(impact_token: token, confirmed_impact: '1', notify_tracking: '1')
+      end
+      assert_equal 'CORRECT-MAT-PACKAGE', @item.reload.tracking_number
     end
   end
 end

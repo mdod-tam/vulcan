@@ -14,14 +14,9 @@
     <%= form.label :disability_setup_group, 'Setup for this recipient', class: 'form-label' %>
     <%= form.select :disability_setup_group, Product::PROGRAM_GROUPS.map { |key, label| [label, key] }, { include_blank: 'Setup needed' }, class: 'form-input mt-1' %>
   </div>
-  <fieldset class="grid gap-4 sm:grid-cols-2">
+  <fieldset class="space-y-3" data-controller="equipment-address">
     <legend class="font-medium">Shipping address for this device</legend>
-    <% EquipmentShipping::FIELDS.each do |field| %>
-      <div>
-        <%= form.label field, class: 'form-label' %>
-        <%= form.text_field field, class: 'form-input mt-1' %>
-      </div>
-    <% end %>
+    <%= render 'admin/equipment/shipping_route', form: form, application: item.application, values: item.destination_snapshot %>
   </fieldset>
 <% end %>
 <% if item.stock? && item.portal_visible? && !item.shipped_at? %>

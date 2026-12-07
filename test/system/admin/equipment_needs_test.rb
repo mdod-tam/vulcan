@@ -4,6 +4,44 @@ require 'application_system_test_case'
 
 module Admin
   class EquipmentNeedsTest < ApplicationSystemTestCase
+    test 'staff fill the MAT shipping address and save it through purchasing needs' do
+      FeatureFlag.disable!(:vouchers_enabled)
+      admin = create(:admin)
+      application = create(:application, :approved, :with_all_proofs)
+      original_shipping = application.shipping_snapshot
+      system_test_sign_in(admin, bypass_mfa_enrollment: true)
+      visit edit_admin_application_equipment_needs_path(application)
+
+      fill_in 'equipment_needs[profile][shipping_care_of]', with: 'Equipment desk'
+      assert_no_button 'Use MAT address'
+      select 'MAT office', from: 'Ship to'
+      assert_field 'equipment_needs[profile][shipping_zip_code]', with: '21201'
+      fill_in 'equipment_needs[profile][shipping_zip_code]', with: '00000'
+      fill_in 'Reason for adjustment', with: 'Ship this device to the office.'
+      click_button 'Save purchasing needs'
+      assert_selector '[role="alert"]', text: /Change Ship to, then choose MAT office again to refill it/
+      assert_selector :select, 'Ship to', selected: 'MAT office'
+      assert_field 'equipment_needs[profile][shipping_zip_code]', with: '00000'
+      assert_field 'equipment_needs[profile][shipping_care_of]', with: 'Equipment desk'
+      assert_selector :select, 'Ship to', options: ['Constituent', 'MAT office']
+      select 'Constituent', from: 'Ship to'
+      fill_in 'equipment_needs[profile][shipping_care_of]', with: 'Equipment desk'
+      select 'MAT office', from: 'Ship to'
+      assert_field 'equipment_needs[profile][shipping_address_1]', with: '301 W. Preston Street'
+      assert_field 'equipment_needs[profile][shipping_address_2]', with: 'Suite 1008A'
+      assert_field 'equipment_needs[profile][shipping_city]', with: 'Baltimore'
+      assert_field 'equipment_needs[profile][shipping_state]', with: 'MD'
+      assert_field 'equipment_needs[profile][shipping_zip_code]', with: '21201'
+      assert_field 'equipment_needs[profile][shipping_care_of]', with: 'Equipment desk'
+      assert_equal original_shipping, application.reload.shipping_snapshot
+      take_screenshot('equipment-needs-mat-address-filled', html: true, full: true)
+
+      click_button 'Save purchasing needs'
+      assert_text 'Purchasing needs updated.'
+      assert_equal ['Equipment desk', '301 W. Preston Street', 'Suite 1008A', 'Baltimore', 'MD', '21201'],
+                   application.reload.shipping_snapshot.values_at(*EquipmentShipping::FIELDS)
+    end
+
     test 'staff replace a model through validation retry and keep an intentional empty list' do
       FeatureFlag.disable!(:vouchers_enabled)
       admin = create(:admin)
@@ -185,7 +223,7 @@ module Admin
       system_test_sign_in(admin, bypass_mfa_enrollment: true)
       visit admin_application_path(application, anchor: 'equipment', return_context: context)
       within '#equipment' do
-        assert_selector 'span.badge.badge-warning', text: 'Needs bid number'
+        assert_selector 'span.badge.badge-warning', text: 'Equipment to fulfill'
         assert_selector '.sr-only', text: 'Fulfillment Status:', visible: :all
         assert_text report.recommendation_notes
         take_screenshot('equipment-needs-outside-catalog-pending', html: true, full: true)
@@ -206,7 +244,7 @@ module Admin
         assert_selector 'span.badge.badge-neutral', text: 'No equipment needed'
         assert_selector '.sr-only', text: 'Fulfillment Status:', visible: :all
         assert_text 'No new devices are currently needed.'
-        assert_no_text 'Needs bid number'
+        assert_no_text 'Equipment to fulfill'
         assert_text report.recommendation_notes
         take_screenshot('equipment-needs-outside-catalog-confirmed-empty', html: true, full: true)
         click_link 'Edit equipment needs'

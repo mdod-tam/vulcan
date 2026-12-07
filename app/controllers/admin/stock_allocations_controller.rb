@@ -30,10 +30,11 @@ module Admin
         return
       end
 
-      Equipment::StockAllocation.new(actor: current_user).allocate!(needs: @need_rows, items: @item_rows,
-                                                                    application_versions: @application_versions, confirm_discontinued: data[:confirm_discontinued] == '1',
-                                                                    confirm_mat_funding: data[:confirm_mat_funding] == '1')
-      redirect_to admin_equipment_index_path(@return_context.merge(tab: 'ordered', source: 'stock')), notice: 'Stock reserved for dispatch.', status: :see_other
+      items = Equipment::StockAllocation.new(actor: current_user).allocate!(
+        needs: @need_rows, items: @item_rows, application_versions: @application_versions, confirm_discontinued: data[:confirm_discontinued] == '1',
+        confirm_mat_funding: data[:confirm_mat_funding] == '1'
+      )
+      redirect_after_reservation(items)
     rescue Equipment::Conflict, ActiveRecord::RecordInvalid => e
       @form_errors = equipment_form_errors(e)
       load_submitted_selection
@@ -58,6 +59,22 @@ module Admin
     end
 
     private
+
+    def redirect_after_reservation(items)
+      context = @return_context.merge(source: 'stock')
+      notice = if items.any?(&:ship_to_mat_office?)
+                 context.merge!(tab: 'shipped', delivery: 'needs_trainer')
+                 if items.any?(&:ship_to_constituent?)
+                   'Stock reserved. Assign trainers for MAT handoffs and open Enter shipping info for the direct shipments.'
+                 else
+                   'Stock reserved at MAT. Assign a trainer to deliver it.'
+                 end
+               else
+                 context.merge!(tab: 'ordered')
+                 'Stock reserved for dispatch.'
+               end
+      redirect_to admin_equipment_index_path(context), notice:, status: :see_other
+    end
 
     def load_submitted_selection
       @needs = EquipmentNeed.includes(:product, application: :user).where(id: @need_rows.pluck('id')).order(:id).to_a

@@ -1,0 +1,77 @@
+<% content_for :head, tag.meta(name: 'turbo-cache-control', content: 'no-cache') %>
+<% content_for :skip_link do %>
+  <a href="#main-content" class="skip-link"><%= t('trainer_workflow.dashboard.skip') %></a>
+<% end %>
+<div id="main-content" class="mx-auto max-w-5xl px-4 py-8" tabindex="-1">
+  <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+    <h1 class="text-2xl font-bold"><%= t('equipment_deliveries.title') %></h1>
+    <%= link_to t('trainer_workflow.list.back'), trainers_dashboard_path, class: 'btn btn-outline' %>
+  </div>
+
+  <% if @devices_by_application.empty? %>
+    <p class="rounded bg-gray-50 p-4 text-gray-700"><%= t('equipment_deliveries.empty') %></p>
+  <% else %>
+    <ul role="list" class="space-y-3">
+      <% @devices_by_application.each do |application, devices| %>
+        <% contact = Applications::ContactContext.new(application:) # rubocop:disable Lint/UselessAssignment %>
+        <% visit = @visits[application.id] # rubocop:disable Lint/UselessAssignment %>
+        <% scheduled = visit&.scheduled_for && visit.open_status? # rubocop:disable Lint/UselessAssignment %>
+        <% waiting_for_equipment = @delivery_plan.awaiting_trainer?(application, current_user) # rubocop:disable Lint/UselessAssignment %>
+        <li class="card p-5">
+          <h2 id="<%= dom_id(application, :delivery) %>" class="mb-3 text-lg font-semibold"><%= contact.applicant.full_name %></h2>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div>
+              <h3 class="font-medium"><%= t('equipment_deliveries.in_your_care') %></h3>
+              <ul role="list" class="mt-1 space-y-2">
+                <% devices.each do |item| %>
+                  <li id="<%= dom_id(item) %>">
+                    <%= item.product.name %> #<%= item.id %>
+                    <p class="text-sm text-gray-600"><%= t('equipment_deliveries.received_from_mat', date: l(item.trainer_handed_off_at.to_date, format: :long)) %></p>
+                  </li>
+                <% end %>
+              </ul>
+            </div>
+            <div class="min-w-0">
+              <h3 class="font-medium"><%= t('equipment_deliveries.next_steps') %></h3>
+              <% if waiting_for_equipment %>
+                <p class="mb-2 text-sm text-gray-700"><%= t('equipment_deliveries.review_device_list') %></p>
+              <% else %>
+                <p class="mb-2 text-sm text-gray-700"><%= t(scheduled ? 'equipment_deliveries.confirm_visit' : 'equipment_deliveries.arrange_visit') %></p>
+              <% end %>
+              <% if contact.email.present? && (contact.communication_preference.to_s == 'email' || contact.phone.blank?) %>
+                <% if contact.email_owner != contact.applicant %><p><%= contact.email_owner.full_name %></p><% end %>
+                <%= mail_to contact.email, class: 'break-words text-primary-700 underline' %>
+              <% elsif contact.phone.present? %>
+                <% if contact.phone_owner != contact.applicant %><p><%= contact.phone_owner.full_name %></p><% end %>
+                <%= link_to contact.phone, "#{contact.phone_type == 'text' ? 'sms' : 'tel'}:#{contact.phone}", class: 'text-primary-700 underline' %>
+                <p class="text-sm text-gray-700"><%= localized_contact_label(:phone_methods, contact.phone_type) %></p>
+              <% elsif contact.address_owner.complete_mailing_address? %>
+                <p><%= t('application_contact.address') %></p>
+                <p><%= contact.address_owner.full_name %></p>
+                <% contact.address_owner.mailing_address_lines.each do |line| %>
+                  <p><%= line %></p>
+                <% end %>
+              <% else %>
+                <p><%= t('equipment_deliveries.contact_mat') %></p>
+              <% end %>
+            </div>
+          </div>
+          <div class="mt-4 space-y-2 border-t border-gray-200 pt-4">
+            <% if visit %>
+              <% if scheduled %>
+                <p class="font-medium"><%= t('equipment_deliveries.scheduled_for', date: l(visit.scheduled_for, format: :long)) %></p>
+              <% end %>
+              <p class="text-sm text-gray-700"><%= t(waiting_for_equipment ? 'equipment_deliveries.combined_visit_help' : 'equipment_deliveries.appointment_help') %></p>
+              <%= link_to t(visit.status_requested? ? 'equipment_deliveries.schedule_training' : 'equipment_deliveries.open_training'),
+                          trainers_training_session_path(visit, anchor: 'session-actions'),
+                          class: 'btn btn-primary', aria: { describedby: dom_id(application, :delivery) } %>
+            <% else %>
+              <p><%= t('equipment_deliveries.contact_mat') %></p>
+            <% end %>
+          </div>
+        </li>
+      <% end %>
+    </ul>
+    <%= render 'shared/pagination', pagy: @pagy, label: t('equipment_deliveries.title') %>
+  <% end %>
+</div>

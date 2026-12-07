@@ -138,6 +138,25 @@ module Admin
       assert_select '#purchasing-needs-history', text: /Shipping address or device setup updated/
     end
 
+    test 'saving purchasing quantities does not confirm the evaluator’s pending direct address' do
+      @evaluation.update!(shipping_destination: 'constituent')
+      @application.update!(EquipmentShipping::FIELDS.index_with(nil))
+      address = { shipping_destination: 'constituent', shipping_address_1: '40 Confirmed Avenue',
+                  shipping_city: 'Baltimore', shipping_state: 'MD', shipping_zip_code: '21201' }
+      parameters = submission
+      parameters[:equipment_needs][:profile] = address
+      patch admin_application_equipment_needs_path(@application), params: parameters
+      assert_response :see_other
+      assert_not @application.reload.shipping_ready?
+
+      parameters = submission
+      parameters[:equipment_needs][:profile] = address.merge(confirm_constituent_address: '1')
+      patch admin_application_equipment_needs_path(@application), params: parameters
+      assert_response :see_other
+      assert_equal '40 Confirmed Avenue', @application.reload.shipping_address_1
+      assert @application.shipping_ready?
+    end
+
     test 'a model archived before save stays selected on its failed form so staff can choose a replacement' do
       product = create(:product, :archived)
       parameters = submission

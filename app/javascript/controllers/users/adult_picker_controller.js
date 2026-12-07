@@ -15,6 +15,7 @@ export default class extends Controller {
     "incomeCopyButton",
     "certifyingProfessionalCopyButton",
     "contactModeRadio",
+    "largePrintField",
     "verificationCheckbox",
     "verificationSection",
     "contactModeSection"
@@ -118,6 +119,11 @@ export default class extends Controller {
       this._lockRadioGroups(false)
     }
 
+    if (this.hasLargePrintFieldTarget) {
+      const onFile = mode === "on_file"
+      this.largePrintFieldTarget.disabled = onFile
+      if (onFile) this._setLargePrintCheckbox(this._onFileData.large_print_letters)
+    }
     this.element.dataset.onFileDeliveryPreference = mode === "on_file" ? this._onFileData.communication_preference || "" : ""
     this.dispatch("contactModeChange")
   }
@@ -222,6 +228,7 @@ export default class extends Controller {
       state: user.state || "",
       zip_code: user.zip_code || "",
       communication_preference: user.communication_preference || "",
+      large_print_letters: user.large_print_letters,
       preferred_means_of_communication: user.preferred_means_of_communication || "",
       locale: user.locale || ""
     }
@@ -229,6 +236,8 @@ export default class extends Controller {
 
   _autopopulateFields(user) {
     if (!user) return
+
+    this._setLargePrintCheckbox(user.large_print_letters)
 
     const fieldMap = {
       'constituent[first_name]': user.first_name,
@@ -398,6 +407,9 @@ export default class extends Controller {
   }
 
   _clearPrefillFields() {
+    this._setLargePrintCheckbox(false)
+    if (this.hasLargePrintFieldTarget) this.largePrintFieldTarget.disabled = false
+
     const fields = [
       'constituent[first_name]', 'constituent[middle_initial]', 'constituent[last_name]',
       'constituent[date_of_birth]', 'constituent[email]', 'constituent[phone]',
@@ -437,6 +449,12 @@ export default class extends Controller {
     return contactFieldNames
       .map(name => document.querySelector(`[name="${name}"]`))
       .filter(Boolean)
+  }
+
+  _setLargePrintCheckbox(value) {
+    if (this.hasLargePrintFieldTarget) {
+      this.largePrintFieldTarget.querySelector('input[type="checkbox"]').checked = value === true
+    }
   }
 
   _lockRadioGroups(lock) {

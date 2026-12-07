@@ -1,4 +1,4 @@
-<%# locals: (groups:, return_context:, available_counts:) -%>
+<%# locals: (groups:, return_context:, available_counts:, handoff_trainers: [], office_handoff_retry: nil) -%>
 <% groups.each do |product, rows| %>
   <section class="card border border-gray-200 p-4 space-y-3" data-equipment-selection-target="group">
     <h2 class="text-lg font-semibold"><%= equipment_catalog_label(product) %></h2>
@@ -7,6 +7,7 @@
       <%= render 'needs_table', product: product, rows: rows, available_stock: available_counts[product.id].to_i, return_context: return_context %>
     <% else %>
     <% rows.each do |row| %>
+      <% handoff_step = Equipment::OfficeHandoff.next_step(row) # rubocop:disable Lint/UselessAssignment -- Used below. %>
       <article id="equipment-item-<%= row.id %>" class="space-y-3 border-t border-gray-200 py-3" data-equipment-selection-target="row"
                data-model="<%= product.id %>" data-manufacturer="<%= product.manufacturer %>" data-category="<%= product.category %>"
                data-program-groups="<%= row.application.program_disability_groups.join(',') %>"
@@ -20,9 +21,13 @@
             </h3>
             <p class="text-sm text-gray-600">Application #<%= row.application_id %> · Device #<%= row.id %></p>
           </div>
-          <% if row.awaiting_delivery? %>
+          <% if handoff_step %>
+            <%= status_badge(:equipment, :awaiting_trainer_handoff, label: (handoff_step == :assign ? 'Needs trainer' : 'Awaiting MAT handoff')) %>
+          <% elsif row.in_trainer_custody? %>
+            <%= status_badge(:equipment, :awaiting_delivery, label: 'Training report pending') %>
+          <% elsif row.awaiting_delivery? %>
             <%= status_badge(:equipment, :awaiting_delivery, label: 'Awaiting delivery') %>
-          <% else %>
+          <% elsif row.delivered_on? %>
             <%= status_badge(:equipment, :shipment_recorded, label: 'Delivered') %>
           <% end %>
         </div>
@@ -42,7 +47,11 @@
             <div><dt class="font-medium text-gray-700">Date received</dt><dd><%= accessible_date_value(row.delivered_on) %></dd></div>
           <% end %>
         </dl>
-        <% if row.awaiting_delivery? %>
+        <% if row.ship_to_mat_office? %>
+          <%= render 'office_handoff', item: row, step: handoff_step, trainers: handoff_trainers, return_context: return_context,
+                                       retry_values: (office_handoff_retry if office_handoff_retry&.[](:item_id) == row.id) %>
+        <% end %>
+        <% if row.direct_delivery_recordable? %>
           <%= render 'delivery_form', item: row, return_context: return_context, retry_values: (@delivery_retry if @delivery_retry&.[](:item_id) == row.id) %>
         <% end %>
         <div class="flex flex-wrap gap-x-4 gap-y-2 text-sm">

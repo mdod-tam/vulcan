@@ -45,6 +45,13 @@
   <%= form_with url: admin_icanconnect_financial_record_path(@key), method: :patch, multipart: true, class: 'space-y-4' do |form| %>
     <%= form.hidden_field :lock_version, value: @expected_version %>
     <% Admin::Icanconnect::FinancialRecordsController::FINANCE_FIELDS.fetch(@record.class.name).each do |field| %>
+      <% if field == :delivered_on && @record.ship_to_mat_office? %>
+        <div>
+          <p class="font-medium"><%= icc_financial_field_label(field) %></p>
+          <p><%= accessible_date_value(@record.delivered_on).presence || 'Recorded through the completed training report.' %></p>
+        </div>
+        <% next %>
+      <% end %>
       <div>
         <%= label_tag "finance_#{field}", icc_financial_field_label(field), class: 'form-label' %>
         <% if field == :funding_source %>

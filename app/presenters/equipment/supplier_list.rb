@@ -76,7 +76,7 @@ module Equipment
 
     def grouping_key(item)
       stock = stock_supplier?
-      recipient = stock ? 'Program stock' : item.application.user.full_name
+      recipient = stock ? 'Program stock' : item.shipping_recipient_name(item.application)
       setup = item.disability_setup_group unless purchase_order
       address = address_for(stock ? purchase_order : item)
       completed = item.shipped_at.present? unless purchase_order

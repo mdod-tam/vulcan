@@ -277,7 +277,7 @@ module Admin
       take_screenshot('approved-pipeline-fulfillment-device-narrow', html: true, full: true)
       within(card_selector) { click_link 'Samuel Reed — iPhone' }
       assert_current_path equipment_path
-      assert_selector 'h1', text: 'Needs bid number'
+      assert_selector 'h1', text: 'Equipment to fulfill'
       assert_text product.name
       assert_text 'Samuel Reed'
 
@@ -285,7 +285,7 @@ module Admin
       page.current_window.resize_to(1200, 800)
       visit pipeline_path
       within(card_selector) do
-        assert_text 'Needs bid number'
+        assert_text 'Equipment to fulfill'
         assert_link 'Samuel Reed — iPhone', href: equipment_path
       end
       within("#application_#{application.id}") { assert_link 'Enter bid number', href: equipment_path }
