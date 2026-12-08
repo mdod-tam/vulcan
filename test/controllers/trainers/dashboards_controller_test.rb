@@ -124,6 +124,12 @@ module Trainers
       assert_select 'meta[name="turbo-cache-control"][content="no-cache"]'
       assert_select '#training-limit tbody tr', count: 2
       assert_select '#training-limit tbody tr', text: /Last session reserved/
+      assert_select '#training-limit thead th', text: 'Funding'
+
+      get trainers_dashboard_path(locale: 'es')
+      assert_response :success
+      assert_select '#training-limit thead th', text: 'Financiamiento'
+      assert_select '#training-limit tbody td', text: 'MAT', count: 2
 
       get trainers_dashboard_path(training_limit_trainer: @other_trainer.id)
 

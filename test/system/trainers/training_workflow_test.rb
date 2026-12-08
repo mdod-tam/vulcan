@@ -183,7 +183,8 @@ module Trainers
       switch_user(admin, bypass_mfa_enrollment: true)
       visit admin_application_path(@application)
       within 'section[aria-labelledby="admin-training-heading"]' do
-        assert_text '2 completed, 1 reserved, 0 remaining of 3'
+        assert_selector 'dd[data-training-funding="mat"]', text: '0 of 3 sessions left'
+        assert_text '2 completed · 1 reserved'
         assert_link 'View Details'
         assert_button 'Unassign Trainer'
       end
@@ -217,7 +218,8 @@ module Trainers
       switch_user(admin, bypass_mfa_enrollment: true)
       visit admin_application_path(managed)
       within 'section[aria-labelledby="admin-training-heading"]' do
-        assert_text '3 completed, 0 reserved, 0 remaining of 3'
+        assert_selector 'dd[data-training-funding="mat"]', text: '0 of 3 sessions left'
+        assert_text '3 completed · 0 reserved'
         assert_text @trainer.full_name
         assert_link 'View Details', href: trainers_training_session_path(requested)
         assert_button 'Unassign Trainer'

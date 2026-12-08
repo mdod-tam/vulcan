@@ -596,20 +596,20 @@ class Application < ApplicationRecord
     end
   end
 
-  def service_window_active?
+  def service_window_active?(waiting_period_years: nil)
     return false unless status_approved?
     return false if application_date.blank?
 
-    end_date = service_window_end_date
+    end_date = service_window_end_date(waiting_period_years:)
     end_date.present? && end_date > Date.current
   end
 
   # The current waiting_period_years policy sets the service window end. It returns nil when application_date is absent.
   # Eligibility and constituent copy share this calculation.
-  def service_window_end_date
+  def service_window_end_date(waiting_period_years: nil)
     return nil if application_date.blank?
 
-    application_date.to_date + Policy.waiting_period_years.years
+    application_date.to_date + (waiting_period_years || Policy.waiting_period_years).years
   end
 
   def guardian_relationship_type

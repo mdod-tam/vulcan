@@ -133,7 +133,10 @@ module Admin
         take_screenshot('mat-handoff-complete', html: true, full: true)
         find('summary', text: 'Device returned to MAT?').click
         take_screenshot('mat-return-to-office', html: true, full: true)
-        click_button 'Record return to MAT'
+        confirm_return = 'Confirm the device is back at MAT and clear trainer custody?'
+        dismiss_confirm(confirm_return) { click_button 'Record return to MAT' }
+        assert_predicate item.reload, :in_trainer_custody?
+        accept_confirm(confirm_return) { click_button 'Record return to MAT' }
       end
 
       assert_selector 'h1', text: 'Needs trainer'
@@ -176,6 +179,17 @@ module Admin
         check 'Confirm the device is set up for the constituent'
         choose 'Ready for trainer pickup'
         take_screenshot('mat-stock-confirm-setup', html: true, full: true)
+        item.update!(serial_number: 'STOCK-UPDATED')
+        click_button 'Save handoff plan'
+      end
+
+      assert_text 'Equipment changed. Refresh and review your selection.'
+      within "#equipment-item-#{item.id}" do
+        assert_checked_field 'Ready for trainer pickup'
+        assert_unchecked_field 'Confirm the device is set up for the constituent'
+        assert_nil item.reload.setup_confirmed_at
+        take_screenshot('mat-stock-setup-reconfirmation', html: true, full: true)
+        check 'Confirm the device is set up for the constituent'
         click_button 'Save handoff plan'
 
         assert_button 'Device was given to trainer'

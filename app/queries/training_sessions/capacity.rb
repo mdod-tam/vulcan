@@ -21,13 +21,17 @@ module TrainingSessions
       Icanconnect::FUNDING_SOURCES.index_with { |source| balance_for(application, source) }
     end
 
-    def balance_for(application, source)
-      limit = limits.fetch(source)
-      completed = counts.fetch([application.id, source, 'completed'], 0)
-      reserved = TrainingSession::OPEN_STATUSES.sum do |status|
-        counts.fetch([application.id, source, status.to_s], 0)
+    def limited_balances_for(applications)
+      icc_ids = Icanconnect::Funding.eligible_application_ids(applications) if limits['icanconnect']
+      applications.to_h do |application|
+        balances = { 'mat' => build_balance(application, 'mat') }
+        balances['icanconnect'] = build_balance(application, 'icanconnect') if icc_ids&.include?(application.id)
+        [application.id, balances]
       end
-      Balance.new(limit, completed, reserved, funding_error(application, source))
+    end
+
+    def balance_for(application, source)
+      build_balance(application, source, eligibility_error: funding_error(application, source))
     end
 
     def available_for?(application)
@@ -35,6 +39,14 @@ module TrainingSessions
     end
 
     private
+
+    def build_balance(application, source, eligibility_error: nil)
+      completed = counts.fetch([application.id, source, 'completed'], 0)
+      reserved = TrainingSession::OPEN_STATUSES.sum do |status|
+        counts.fetch([application.id, source, status.to_s], 0)
+      end
+      Balance.new(limits.fetch(source), completed, reserved, eligibility_error)
+    end
 
     def limits
       @limits ||= { 'mat' => Policy.max_training_sessions, 'icanconnect' => Policy.max_icc_training_sessions }

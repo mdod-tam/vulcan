@@ -14,7 +14,8 @@
       <summary class="cursor-pointer text-primary-700 underline">Device returned to MAT?</summary>
       <p class="my-2">Record the return once the device is back at MAT. The training appointment stays in place.</p>
       <%= button_to 'Record return to MAT', record_return_admin_equipment_item_handoff_path(item, return_context:),
-                    method: :patch, params: { expected_version: item.lock_version }, class: 'btn btn-outline' %>
+                    method: :patch, params: { expected_version: item.lock_version }, class: 'btn btn-outline',
+                    form: { data: { turbo_confirm: 'Confirm the device is back at MAT and clear trainer custody?' } } %>
     </details>
   <% end %>
 <% elsif step %>

@@ -14,15 +14,17 @@ module Applications
     end
 
     def entries
+      years = Policy.waiting_period_years
       applications = Application.status_approved.includes(:user, :assigned_trainer, :income_proof_attachment, :disability_certification_attachment)
-      capacity = TrainingSessions::Capacity.new(applications)
+                                .select { |application| application.service_window_active?(waiting_period_years: years) }
+      return [] if applications.empty?
+
+      balances = TrainingSessions::Capacity.new(applications).limited_balances_for(applications)
       appointments = TrainingSession.assigned_or_scheduled.where(application: applications, scheduled_for: Time.current..)
                                     .group(:application_id, :funding_source).minimum(:scheduled_for)
       entries = applications.flat_map do |application|
-        next [] unless application.service_window_active?
-
-        capacity.balances_for(application).filter_map do |source, balance|
-          next if balance.eligibility_error || balance.limit.nil? || balance.remaining > NEAR_LIMIT_THRESHOLD
+        balances.fetch(application.id).filter_map do |source, balance|
+          next if balance.remaining > NEAR_LIMIT_THRESHOLD
 
           Entry.new(application, source, balance.completed, balance.reserved, balance.remaining, appointments[[application.id, source]])
         end

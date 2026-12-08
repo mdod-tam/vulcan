@@ -2,6 +2,7 @@ es:
   trainer_workflow:
     dashboard:
       limit:
+        funding: "Financiamiento"
         heading: "Límites de sesiones de capacitación"
         help: "Personas a quienes les quedan %{count} sesiones o menos. Las sesiones completadas y reservadas cuentan para el límite."
         all_trainers: "Todo el personal de capacitación"

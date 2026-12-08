@@ -1061,6 +1061,7 @@ es:
         next_step_message: "Use al menos %{minimum_redemption_amount} antes de la fecha de vencimiento para evitar perder el valor no utilizado."
   time:
     formats:
+      short: "%-d %b %H:%M"
       long: "%d de %B de %Y %H:%M"
   letters:
     pdf:
