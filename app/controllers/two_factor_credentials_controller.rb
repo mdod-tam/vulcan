@@ -195,7 +195,7 @@ class TwoFactorCredentialsController < ApplicationController
     redirect_path = new_reauthentication_path(return_to: path)
     respond_to do |format|
       format.json { render json: { error: t('reauthentication.required'), redirect_url: redirect_path }, status: :forbidden }
-      format.any { redirect_to redirect_path, alert: t('reauthentication.required'), status: :see_other }
+      format.any { redirect_to redirect_path, status: :see_other }
     end
   end
 

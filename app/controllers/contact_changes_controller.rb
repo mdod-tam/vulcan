@@ -146,7 +146,7 @@ class ContactChangesController < ApplicationController
 
   def require_recent_identity
     destination = @contact_change&.persisted? ? contact_change_path(@contact_change) : new_contact_change_path
-    redirect_to new_reauthentication_path(return_to: destination), alert: t('reauthentication.required'), status: :see_other
+    redirect_to new_reauthentication_path(return_to: destination), status: :see_other
   end
 
   def contact_params

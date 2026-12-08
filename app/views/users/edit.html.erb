@@ -20,21 +20,24 @@
     <div>
       <%= f.label :first_name, class: "form-label" %>
       <%= f.text_field :first_name,
-            class: "form-input mt-1",
-            'aria-invalid': @user.errors[:first_name].any?,
-            'aria-describedby': (@user.errors[:first_name].any? ? 'error_explanation' : nil) %>
+                       class: 'form-input mt-1 border-gray-500',
+                       autocomplete: 'given-name',
+                       'aria-invalid': @user.errors[:first_name].any?,
+                       'aria-describedby': (@user.errors[:first_name].any? ? 'error_explanation' : nil) %>
     </div>
 
     <div>
       <%= f.label :last_name, class: "form-label" %>
       <%= f.text_field :last_name,
-            class: "form-input mt-1",
-            'aria-invalid': @user.errors[:last_name].any?,
-            'aria-describedby': (@user.errors[:last_name].any? ? 'error_explanation' : nil) %>
+                       class: 'form-input mt-1 border-gray-500',
+                       autocomplete: 'family-name',
+                       'aria-invalid': @user.errors[:last_name].any?,
+                       'aria-describedby': (@user.errors[:last_name].any? ? 'error_explanation' : nil) %>
     </div>
 
     <div class="flex justify-end">
-      <%= f.submit "Update Profile", class: "btn btn-primary" %>
+      <%= f.submit 'Update Profile',
+                   class: 'btn btn-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-700' %>
     </div>
   <% end %>
 
@@ -42,7 +45,6 @@
     <h2 id="contact-heading" class="text-lg font-medium"><%= t('contact_changes.title') %></h2>
     <p class="mt-2"><%= t('contact_changes.email') %>: <%= display_contact_email(@user) %></p>
     <p class="mt-2"><%= t('contact_changes.phone') %>: <%= display_contact_phone(@user) %></p>
-    <p class="mt-2"><%= t('contact_changes.explanation') %></p>
     <%= link_to t('contact_changes.title'), new_contact_change_path, class: 'btn btn-primary mt-4' %>
     <% if @pending_contact_change %>
       <%= link_to t('contact_changes.view_pending'), contact_change_path(@pending_contact_change), class: 'block mt-3 underline' %>

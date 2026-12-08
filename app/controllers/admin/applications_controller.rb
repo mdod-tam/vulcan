@@ -117,11 +117,8 @@ module Admin
     # Charts show the fiscal-year cohort by current status.
     def charts
       service_result = Applications::ReportingService.new.generate_index_chart_data
-      @metrics = if service_result.is_a?(BaseService::Result) && service_result.success?
-                   service_result.data
-                 else
-                   empty_index_chart_metrics
-                 end
+      available = service_result.is_a?(BaseService::Result) && service_result.success?
+      @metrics = service_result.data if available
 
       render partial: 'charts_section', layout: false
     end
@@ -543,18 +540,6 @@ module Admin
 
       @filter_failed = true
       Applications::FilterService.with_list_details(scope, filters)
-    end
-
-    def empty_index_chart_metrics
-      start_year = FiscalYear.current_start_year
-      empty_counts = Application.statuses.keys.index_with { 0 }
-      {
-        current_fy: start_year,
-        current_fy_label: FiscalYear.label_for_start_year(start_year),
-        current_fy_range_label: '',
-        status_chart_data: empty_counts.transform_keys { |k| k.to_s.humanize },
-        status_counts: empty_counts
-      }
     end
   end
 end

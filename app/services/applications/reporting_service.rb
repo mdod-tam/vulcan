@@ -53,13 +53,11 @@ module Applications
       cohort_range = FiscalYear.time_range(fy_start, cohort_end)
 
       status_counts = snapshot_status_counts(cohort_range)
-      chart_data = status_counts.transform_keys { |status| status.to_s.humanize }
 
       success(nil, {
                 current_fy: start_year,
                 current_fy_label: FiscalYear.label_for_start_year(start_year),
                 current_fy_range_label: FiscalYear.cohort_range_label(start_year: start_year, cohort_end_date: cohort_end),
-                status_chart_data: chart_data,
                 status_counts: status_counts
               })
     rescue StandardError => e

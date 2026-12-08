@@ -67,10 +67,23 @@ class PublicAuthEvidenceTest < ApplicationSystemTestCase
     assert_text 'Edit Profile'
     assert_text I18n.t('contact_changes.title')
     assert_no_selector 'input[name="user[email]"], input[name="user[phone]"]'
+    assert_no_text I18n.t('contact_changes.explanation').squish
+    assert_field 'First name', with: user.first_name
+    assert_field 'Last name', with: user.last_name
     assert_button 'Update Profile', disabled: false
+    find_field('Last name').send_keys(:tab)
+    assert_selector 'input[type=submit]:focus-visible', count: 1
+    assert_operator page.evaluate_script('parseFloat(getComputedStyle(document.activeElement).outlineWidth)'), :>=, 2
+    find_button('Update Profile').send_keys(:tab)
+    assert_selector "a[href='#{new_contact_change_path}']:focus-visible"
     take_screenshot('public-auth-profile-edit', html: true)
 
-    visit edit_password_path
+    resize_browser_to(width: 320, height: 850)
+    assert page.evaluate_script('document.documentElement.scrollWidth <= window.innerWidth')
+    assert_link 'Change Password', href: edit_password_path
+    take_screenshot('public-auth-profile-edit-narrow', html: true, full: true)
+    click_link 'Change Password'
+    resize_browser_to(width: 1200, height: 800)
     fill_in 'Current Password', with: 'wrong-password-1234'
     fill_in 'New Password', with: 'NewValid*Password123'
     fill_in 'Confirm New Password', with: 'NewValid*Password123'

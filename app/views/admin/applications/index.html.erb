@@ -24,8 +24,9 @@
         <%= render 'review_tasks', summaries: @review_summaries %>
       <% elsif @applications_view == 'pipeline' %>
         <% pipeline_summaries = @pipeline.summaries(@pipeline_group) # rubocop:disable Lint/UselessAssignment -- Used by later ERB fragments. %>
+        <% pipeline_card_summaries = pipeline_stage_card_summaries(pipeline_summaries, selected_stage: @pipeline_stage) # rubocop:disable Lint/UselessAssignment -- Used by later ERB fragments. %>
         <% pipeline_group_labels = { equipment: 'Equipment fulfillment', voucher: 'Vouchers', none: 'No equipment needed' } # rubocop:disable Lint/UselessAssignment -- Used by later ERB fragments. %>
-        <%= render 'approved_pipeline_cards', summaries: pipeline_summaries, group_labels: pipeline_group_labels %>
+        <%= render 'approved_pipeline_cards', summaries: pipeline_card_summaries, group_labels: pipeline_group_labels %>
       <% end %>
       <section aria-labelledby="applications-heading" class="card mb-6" id="application-table">
         <h2 id="applications-heading" class="sr-only"><%= @applications_view == 'pipeline' ? 'Approved pipeline' : 'Applications' %></h2>
@@ -148,19 +149,24 @@
           </div>
         <% end %>
       </section>
+
+      <% if @applications_view == 'all' %>
+        <%= render 'status_snapshot_frame' %>
+      <% else %>
+        <section id="application-queue-chart" class="mb-6 card p-6" aria-labelledby="application-queue-chart-heading">
+          <% if @applications_view == 'review' %>
+            <h2 id="application-queue-chart-heading" class="mb-2 text-lg font-medium text-gray-900">Review queues</h2>
+            <p class="mb-4 text-sm text-gray-600">An application can appear in more than one queue.</p>
+            <%= render 'application_count_bars', counts: application_review_queue_tasks.to_h { |label, _, key| [label, @review_summaries.fetch(key).count] } %>
+          <% else %>
+            <h2 id="application-queue-chart-heading" class="mb-2 text-lg font-medium text-gray-900">
+              <%= pipeline_group_labels.fetch(@pipeline_group) %> by stage
+            </h2>
+            <%= render 'application_count_bars', counts: pipeline_card_summaries.to_h { |summary| [summary.label, summary.count] } %>
+          <% end %>
+        </section>
+      <% end %>
     <% end %>
 
     <%= render 'admin/shared/recent_notifications', notifications: @recent_notifications %>
-
-    <%= turbo_frame_tag "charts_section", src: charts_admin_applications_path, loading: "lazy" do %>
-      <div class="card mb-6 p-6">
-        <div class="flex items-center justify-center">
-          <svg class="animate-spin h-8 w-8 text-primary-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-          </svg>
-          <span class="ml-2 text-gray-600">Loading charts...</span>
-        </div>
-      </div>
-    <% end %>
 </div>

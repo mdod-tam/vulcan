@@ -1,0 +1,19 @@
+<%# locals: (counts:) -%>
+<% maximum = [1, counts.values.max].max # rubocop:disable Lint/UselessAssignment -- Used by later ERB fragments. %>
+<dl class="space-y-3">
+  <% counts.each do |label, count| %>
+    <div class="grid gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:items-center">
+      <dt class="text-sm text-gray-800"><%= label %></dt>
+      <dd class="flex items-center gap-3">
+        <meter min="0" max="<%= maximum %>" value="<%= count %>" aria-hidden="true"
+               class="h-3 w-full appearance-none rounded bg-gray-100
+                      [&::-moz-meter-bar]:rounded [&::-moz-meter-bar]:bg-primary-700
+                      [&::-webkit-meter-bar]:rounded [&::-webkit-meter-bar]:border-0
+                      [&::-webkit-meter-bar]:bg-gray-100 [&::-webkit-meter-bar]:bg-none
+                      [&::-webkit-meter-optimum-value]:rounded
+                      [&::-webkit-meter-optimum-value]:bg-primary-700 [&::-webkit-meter-optimum-value]:bg-none"></meter>
+        <span class="min-w-8 text-right text-sm font-medium tabular-nums text-gray-900"><%= count %></span>
+      </dd>
+    </div>
+  <% end %>
+</dl>

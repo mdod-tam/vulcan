@@ -2,34 +2,56 @@ import { Controller } from "@hotwired/stimulus"
 import * as WebAuthnJSON from "@github/webauthn-json"
 
 export default class extends Controller {
-  static targets = ["password", "factor", "code", "codeFields", "smsFields", "credential", "feedback", "submit"]
-  static values = { optionsUrl: String, smsUrl: String, error: String, preparing: String, sending: String }
+  static targets = ["password", "method", "methodButton", "code", "codePanel", "credential", "feedback"]
+  static values = { optionsUrl: String, smsUrl: String, error: String, preparing: String, sending: String, chooseMethod: String }
 
   connect() {
-    this.changeMethod()
-  }
-
-  changeMethod() {
-    if (!this.hasFactorTarget) return
-
-    const method = this.factorTarget.value
-    this.codeFieldsTarget.hidden = method === "webauthn"
-    this.smsFieldsTarget.hidden = method !== "sms"
-    this.codeTarget.required = method !== "webauthn"
     this.clearProof()
   }
 
+  async useMethod(event) {
+    const method = event.currentTarget.dataset.verificationMethod
+    if (method === "webauthn" && !this.passwordTarget.reportValidity()) return
+
+    this.methodTarget.value = method
+    this.clearProof()
+    let activePanel
+    this.codePanelTargets.forEach(panel => {
+      const selected = panel.dataset.verificationMethod === method
+      panel.hidden = !selected
+      panel.disabled = !selected
+      if (selected) activePanel = panel
+    })
+    this.methodButtonTargets.forEach(button => {
+      button.hidden = button.dataset.verificationMethod === activePanel?.dataset.verificationMethod
+    })
+
+    if (activePanel) {
+      activePanel.querySelector("select, input").focus()
+    } else {
+      await this.verifyDevice()
+    }
+  }
+
   clearProof() {
-    this.codeTarget.value = ""
+    this.codeTargets.forEach(code => { code.value = "" })
     this.credentialTarget.value = ""
     this.feedbackTarget.textContent = ""
   }
 
-  async submit(event) {
-    if (!this.hasFactorTarget || this.factorTarget.value !== "webauthn" || this.credentialTarget.value) return
+  submit(event) {
+    const method = this.methodTarget.value
+    if (method && (method !== "webauthn" || this.credentialTarget.value)) return
 
     event.preventDefault()
-    this.submitTarget.disabled = true
+    if (this.methodButtonTargets.some(button => button.disabled)) return
+
+    this.feedbackTarget.textContent = this.chooseMethodValue
+    this.feedbackTarget.focus()
+  }
+
+  async verifyDevice() {
+    this.methodButtonTargets.forEach(button => { button.disabled = true })
     this.feedbackTarget.textContent = this.preparingValue
     try {
       const options = await this.request(this.optionsUrlValue)
@@ -40,7 +62,7 @@ export default class extends Controller {
       this.feedbackTarget.textContent = this.errorValue
       this.feedbackTarget.focus()
     } finally {
-      this.submitTarget.disabled = false
+      this.methodButtonTargets.forEach(button => { button.disabled = false })
     }
   }
 
@@ -52,10 +74,15 @@ export default class extends Controller {
     this.feedbackTarget.textContent = this.sendingValue
     try {
       const result = await this.request(this.smsUrlValue)
+      if (this.methodTarget.value !== "sms") return
+
       this.feedbackTarget.textContent = result.message
-      this.codeTarget.focus()
+      button.closest("fieldset").querySelector('input[name="code"]').focus()
     } catch {
+      if (this.methodTarget.value !== "sms") return
+
       this.feedbackTarget.textContent = this.errorValue
+      this.feedbackTarget.focus()
     } finally {
       button.disabled = false
     }
