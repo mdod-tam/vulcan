@@ -2,11 +2,18 @@ import { Controller } from "@hotwired/stimulus"
 import { setVisible } from "../../utils/visibility"
 
 export default class extends Controller {
-  static targets = ["category", "type"]
+  static targets = ["category", "type", "modelConfirmed", "modelField", "modelRequiredMarker"]
   static values = { choices: Object }
 
   connect() {
     this.update()
+    this.updateModelRequirements()
+  }
+
+  updateModelRequirements() {
+    const required = this.modelConfirmedTarget.checked
+    this.modelRequiredMarkerTargets.forEach(marker => { marker.hidden = !required })
+    this.modelFieldTargets.forEach(field => field.setAttribute("aria-required", String(required)))
   }
 
   update() {

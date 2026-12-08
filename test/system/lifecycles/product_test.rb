@@ -10,17 +10,34 @@ module Admin
       visit admin_products_path
       click_link 'Add product'
       assert_selector 'h1', count: 1, text: 'New Product'
-      assert_link 'Back to Dashboard', href: admin_dashboard_path
-      assert_link 'Back to Products', href: admin_products_path
+      assert_text 'Fields marked * are required.'
+      assert_selector 'label[for="product_name"] .text-danger-700', exact_text: '*'
+      assert_selector 'label[for="product_category"] .text-danger-700', exact_text: '*'
+      assert_selector 'legend .text-danger-700', exact_text: '*', count: 2
+      assert_no_selector '[data-product-classification-target="modelRequiredMarker"]'
+      within('nav[aria-label="Return navigation"]') do
+        assert_link 'Back to Dashboard', href: admin_dashboard_path
+        assert_link 'Back to Products', href: admin_products_path
+        link_tops = all('a').map { |link| link.evaluate_script('this.getBoundingClientRect().top') }
+        assert_equal 1, link_tops.uniq.size
+      end
       assert_link 'Cancel', href: admin_products_path
       find_link('Back to Dashboard', exact: true).execute_script('this.focus()')
       page.driver.browser.keyboard.type(:Tab)
-      assert_selector "a[href='#{admin_products_path}']:focus", text: 'Back to Products'
+      assert_selector "nav a[href='#{admin_products_path}']:focus-visible", text: 'Back to Products'
+      take_screenshot('new-product-navigation', html: true, full: true)
+      page.current_window.resize_to(320, 844)
+      assert_no_horizontal_overflow
+      take_screenshot('new-product-navigation-320', html: true, full: true)
+      page.current_window.resize_to(1200, 900)
       select 'Devices', from: 'Category'
       check 'I have verified the manufacturer and exact model'
+      assert_selector '[data-product-classification-target="modelRequiredMarker"]', exact_text: '*', count: 2
+      assert_selector 'input#product_manufacturer[aria-required="true"]'
+      assert_selector 'input#product_model_number[aria-required="true"]'
       check 'Deaf'
       fill_in 'Manufacturer', with: 'Journey Devices'
-      fill_in 'Name', with: 'Resource Journey Tablet'
+      fill_in 'Product name', with: 'Resource Journey Tablet'
       fill_in 'Model number', with: 'JOURNEY-001'
       fill_in 'MSRP (USD)', with: '1299.00'
       find('input[name="product[device_types][]"][value="Tablet"]').check
@@ -35,11 +52,12 @@ module Admin
         assert_selector '[role=alert]', text: /Documentation url/
       end
       assert_field 'Manufacturer', with: 'Journey Devices'
-      assert_field 'Name', with: 'Resource Journey Tablet'
+      assert_field 'Product name', with: 'Resource Journey Tablet'
       assert_field 'Model number', with: 'JOURNEY-001'
       assert_equal BigDecimal('1299.00'), find_field('MSRP (USD)').value.to_d
       assert_field 'Category', with: 'devices'
       assert_checked_field 'I have verified the manufacturer and exact model'
+      assert_selector '[data-product-classification-target="modelRequiredMarker"]', exact_text: '*', count: 2
       assert_checked_field 'Tablet'
       assert_checked_field 'Deaf', exact: true
       assert_field 'Description', with: 'A tablet awaiting public guidance.'
@@ -94,7 +112,7 @@ module Admin
       fill_in 'Manufacturer', with: 'Journey Devices Updated'
       fill_in 'Model number', with: 'JOURNEY-002'
       fill_in 'MSRP (USD)', with: ''
-      fill_in 'Name', with: 'Updated Resource Journey Tablet'
+      fill_in 'Product name', with: 'Updated Resource Journey Tablet'
       fill_in 'Description', with: 'An accessible tablet with public guidance.'
       fill_in 'Features', with: 'Updated tactile controls.'
       fill_in 'Compatibility notes', with: 'Supports updated Bluetooth keyboards.'
@@ -106,7 +124,7 @@ module Admin
       assert_field 'Manufacturer', with: 'Journey Devices Updated'
       assert_field 'Model number', with: 'JOURNEY-002'
       assert_field 'MSRP (USD)', with: ''
-      assert_field 'Name', with: 'Updated Resource Journey Tablet'
+      assert_field 'Product name', with: 'Updated Resource Journey Tablet'
       assert_field 'Description', with: 'An accessible tablet with public guidance.'
       assert_field 'Features', with: 'Updated tactile controls.'
       assert_field 'Compatibility notes', with: 'Supports updated Bluetooth keyboards.'

@@ -44,7 +44,7 @@ Proof and provider-information requests sent by letter give the recipient a post
 
 When a proof arrives by mail, staff use **Upload mailed proof** on the existing application. The file goes through the usual scan and enters proof review. Staff record provider information received by phone through the application editor. Recording a response closes matching paper requests and cancels letters that staff have yet to download.
 
-The print queue supports **Replace paper request** for the same logical recipient when the proof or provider information is still needed. Replacement prepares the new PDF before retiring the previous request. A preparation failure leaves the original subject to its current release checks. After a request closes, use **Mark as Printed** if it was printed. Otherwise discard the download and select **Discard unused copy**.
+The print queue supports **Replace paper request** for the same logical recipient when the proof or provider information is still needed. Replacement prepares the new PDF before retiring the previous request. A preparation failure leaves the original subject to its current release checks. After a request closes, use **Mark as printed** if it was printed. Otherwise discard the download and select **Discard unused copy**.
 
 ### Certification request state and counts
 

@@ -9,11 +9,14 @@ describe("ProductClassificationController", () => {
     document.body.innerHTML = ""
   })
 
-  test("category changes limit choices while keeping invalid selected types editable", async () => {
+  test("category changes retain selected types and model verification updates required fields", async () => {
     document.body.innerHTML = `
       <style>.flex { display: flex; } .hidden { display: none; }</style>
       <form data-controller="product-classification" data-product-classification-choices-value='{"devices":["Smartphone"],"accessories":["Signaler"]}'>
         <select data-product-classification-target="category" data-action="product-classification#update"><option value="accessories">Accessories</option><option value="devices">Devices</option></select>
+        <input type="checkbox" data-product-classification-target="modelConfirmed" data-action="change->product-classification#updateModelRequirements">
+        <label for="manufacturer">Manufacturer <span data-product-classification-target="modelRequiredMarker">*</span></label>
+        <input id="manufacturer" data-product-classification-target="modelField">
         <div id="phone" class="flex" data-product-classification-target="type" data-device-type="Smartphone"><input type="checkbox" checked></div>
         <div id="signaler" class="flex" data-product-classification-target="type" data-device-type="Signaler"><input type="checkbox"></div>
       </form>
@@ -35,5 +38,17 @@ describe("ProductClassificationController", () => {
     expect(document.querySelector("#signaler").hidden).toBe(false)
     expect(document.querySelector("#signaler")).toBeVisible()
     expect(document.querySelector("#signaler input").disabled).toBe(false)
+
+    const verified = document.querySelector("[data-product-classification-target=modelConfirmed]")
+    const marker = document.querySelector("[data-product-classification-target=modelRequiredMarker]")
+    const manufacturer = document.querySelector("#manufacturer")
+    expect(marker.hidden).toBe(true)
+    expect(manufacturer).toHaveAttribute("aria-required", "false")
+    verified.click()
+    expect(marker.hidden).toBe(false)
+    expect(manufacturer).toHaveAttribute("aria-required", "true")
+    verified.click()
+    expect(marker.hidden).toBe(true)
+    expect(manufacturer).toHaveAttribute("aria-required", "false")
   })
 })

@@ -25,12 +25,12 @@ module Admin
       take_screenshot('outbound-all-off-channel-saved-on', html: true)
 
       visit admin_print_queue_index_path
-      assert_text 'Awaiting release'
+      assert_text 'Ready to print'
       take_full_page_screenshot('outbound-print-queue')
       click_link "Review letter ##{@letter.id}"
       assert_text 'Current mailing address'
       assert_text 'Outgoing correspondence is turned off'
-      assert_no_button 'Release and download PDF'
+      assert_no_button 'Generate PDF'
       assert_no_selector 'iframe'
       take_full_page_screenshot('outbound-print-detail')
       click_link 'Back to print queue'
@@ -41,6 +41,7 @@ module Admin
       assert_no_selector "#letter-#{@letter.id}"
       Letters::ReconcilePendingJob.perform_now
       refresh
+      find('summary', exact_text: 'Recent activity').click
       within('section[aria-label="Recently canceled"]') { assert_link "Review letter ##{@letter.id}" }
       assert @letter.reload.canceled?
       assert_nil @letter.released_at
@@ -55,11 +56,11 @@ module Admin
         StringIO.new('%PDF new letter')
       end
       visit admin_print_queue_path(@letter)
-      click_button 'Release and download PDF'
-      assert_button 'Mark as Printed'
-      assert_text 'Awaiting print confirmation'
+      click_button 'Generate PDF'
+      assert_button 'Mark as printed'
+      assert_text 'Print confirmation needed'
       take_full_page_screenshot('outbound-print-released')
-      click_button 'Mark as Printed'
+      click_button 'Mark as printed'
       assert_text 'Letter marked as printed.'
       assert @letter.reload.printed?
       take_full_page_screenshot('outbound-print-confirmed')
@@ -72,19 +73,20 @@ module Admin
       take_full_page_screenshot('print-queue-dashboard')
       click_link 'View print queue'
       click_link "Review letter ##{@letter.id}"
-      click_button 'Release and download PDF'
-      assert_button 'Mark as Printed'
+      click_button 'Generate PDF'
+      assert_button 'Mark as printed'
       page.current_window.resize_to(390, 844)
       take_full_page_screenshot('print-letter-released-phone')
 
       accept_confirm(/Discard unused copies/) { click_button 'Cancel letter' }
       assert_text 'Letter canceled.'
-      assert_no_button 'Mark as Printed'
-      assert_text 'Released:'
+      assert_no_button 'Mark as printed'
+      assert_text 'PDF prepared'
       take_full_page_screenshot('print-letter-canceled')
 
       click_link 'Back to print queue'
-      within('section[aria-label="Released — awaiting print confirmation"]') { assert_no_link "Review letter ##{@letter.id}" }
+      within('section[aria-label="Confirm printing"]') { assert_no_link "Review letter ##{@letter.id}" }
+      find('summary', exact_text: 'Recent activity').click
       within('section[aria-label="Recently canceled"]') { assert_link "Review letter ##{@letter.id}" }
     ensure
       page.current_window.resize_to(1200, 800)
@@ -104,13 +106,13 @@ module Admin
         sign_in(@admin, bypass_mfa_enrollment: true)
         visit admin_print_queue_path(letter)
         assert_text 'ID proof request'
-        click_button 'Release and download PDF'
-        assert_text 'Awaiting print confirmation'
+        click_button 'Generate PDF'
+        assert_text 'Print confirmation needed'
         take_full_page_screenshot('expired-paper-request-released')
         accept_confirm(/Discard unused copies/) { click_button 'Replace paper request' }
         assert_text 'Replacement letter queued.'
         assert_text 'Canceled'
-        assert_no_button 'Mark as Printed'
+        assert_no_button 'Mark as printed'
         take_full_page_screenshot('expired-paper-request-replaced')
       end
 
@@ -120,8 +122,8 @@ module Admin
         sign_in(@admin, bypass_mfa_enrollment: true)
         replacement_letter = replacement.print_queue_items.sole
         visit admin_print_queue_path(replacement_letter)
-        click_button 'Release and download PDF'
-        assert_button 'Mark as Printed'
+        click_button 'Generate PDF'
+        assert_button 'Mark as printed'
         visit admin_application_path(application)
         assert_selector '#mailed-id-document[aria-describedby~="mailed-id-formats"]'
         assert_selector '#mailed-id-formats', text: /up to/
@@ -205,19 +207,19 @@ module Admin
       end
       sign_in(@admin, bypass_mfa_enrollment: true)
       visit admin_print_queue_index_path
-      assert_button 'Release and download selected', disabled: true
-      within('section[aria-label="Awaiting release"]') do
-        check 'Select all letters in Awaiting release'
+      assert_button 'Generate PDF', disabled: true
+      within('section[aria-label="Ready to print"]') do
+        check 'Select all letters in Ready to print'
         assert_selector 'input[name="letter_ids[]"]:checked', count: 2
         take_full_page_screenshot('print-batch-selected')
-        click_button 'Release and download selected'
+        click_button 'Generate PDF'
       end
       assert_selector 'h1', text: 'Print batch'
       within('section[aria-label="Batch letters"]') do
         assert_selector 'input[name="letter_ids[]"]:checked', count: 2
         assert_link "Review letter ##{@letter.id}"
         assert_link "Review letter ##{second.id}"
-        assert_button 'Mark 2 printed'
+        assert_button 'Mark 2 as printed'
       end
       assert @letter.reload.released_at
       assert second.reload.released_at
@@ -234,7 +236,7 @@ module Admin
       visit admin_print_queue_index_path
       find("#letter-#{@letter.id}").check
       ActiveStorage::Blob.any_instance.stubs(:download).raises(IOError)
-      click_button 'Release and download selected'
+      click_button 'Generate PDF'
       assert_text 'Couldn’t prepare the PDF. Nothing was released.'
       assert_selector "#letter-#{@letter.id}:checked"
       assert_nil @letter.reload.released_at
@@ -242,29 +244,50 @@ module Admin
 
       ActiveStorage::Blob.any_instance.unstub(:download)
       find("#letter-#{@letter.id}").uncheck
-      assert_button 'Release and download selected', disabled: true
+      assert_button 'Generate PDF', disabled: true
       assert_no_selector "#letter-#{@letter.id}:checked"
       find("#letter-#{@letter.id}").check
-      click_button 'Release and download selected'
+      click_button 'Generate PDF'
       within('section[aria-label="Batch letters"]') { assert_link "Review letter ##{@letter.id}" }
       take_full_page_screenshot('outbound-print-storage-retried')
     end
 
-    test 'a released letter can be marked as printed' do
+    test 'a staff member can record printing and placement in outgoing mail separately' do
+      context = EmailDelivery::Policy.capture(mail_action: 'ApplicationNotificationsMailer#account_created')
+      letter = Letters::Delivery.queue!(recipient: @recipient, application: nil, letter_type: :account_created, context: context, actor: @admin) do
+        StringIO.new('%PDF letter')
+      end
       sign_in(@admin, bypass_mfa_enrollment: true)
       visit admin_print_queue_index_path
-      within('section[aria-label="Awaiting release"]') do
-        find("#letter-#{@letter.id}").check
-        click_button 'Release and download selected'
+      within('section[aria-label="Ready to print"]') do
+        find("#letter-#{letter.id}").check
+        click_button 'Generate PDF'
       end
       within('section[aria-label="Batch letters"]') do
-        assert_selector "#letter-#{@letter.id}:checked"
-        click_button 'Mark 1 printed'
+        assert_selector "#letter-#{letter.id}:checked"
+        click_button 'Mark 1 as printed'
       end
 
       assert_text 'Selected letters marked as printed.'
       within('section[aria-label="Batch letters"]') { assert_text 'Printed' }
-      assert @letter.reload.printed_at
+      assert letter.reload.printed_at
+      assert_nil letter.mail_handoff_at
+
+      click_link 'Back to print queue'
+      within('section[aria-label="Printed, waiting for mail"]') do
+        assert_link "Review letter ##{letter.id}"
+        find("#letter-#{letter.id}").check
+        take_full_page_screenshot('printed-waiting-for-mail')
+        click_button 'Confirm 1 placed in outgoing mail'
+      end
+      assert_text 'Marked in outgoing mail.'
+      assert letter.reload.mail_handoff_at
+      within('section[aria-label="Printed, waiting for mail"]') { assert_no_link "Review letter ##{letter.id}" }
+      find('summary', exact_text: 'Recent activity').click
+      within('section[aria-label="Print history"]') do
+        assert_link "Review letter ##{letter.id}"
+        assert_text 'In outgoing mail'
+      end
     end
 
     test 'a keyboard user can leave out an unsafe copy and record outgoing mail once' do
@@ -279,21 +302,21 @@ module Admin
       sign_in(@admin, bypass_mfa_enrollment: true)
       visit admin_print_queue_index_path
       letters.each { |letter| find("#letter-#{letter.id}").check }
-      click_button 'Release and download selected'
-      assert_button 'Mark 2 in outgoing mail'
+      click_button 'Generate PDF'
+      assert_button 'Confirm 2 placed in outgoing mail'
       stale.constituent.update!(physical_address_1: '76 New Street')
       refresh
       page.current_window.resize_to(390, 844)
       assert_text 'Do not mail.'
       assert_selector "#letter-#{stale.id}[aria-describedby='mail_warning_print_queue_item_#{stale.id}']"
-      assert_button 'Mark 2 in outgoing mail', disabled: true
+      assert_button 'Confirm 2 placed in outgoing mail', disabled: true
       take_full_page_screenshot('print-batch-do-not-mail-phone')
 
       page.execute_script("document.getElementById('letter-#{stale.id}').focus()")
       page.driver.browser.keyboard.type(:Space)
       assert_selector "#letter-#{first.id}:checked"
-      assert_button 'Mark 1 in outgoing mail', disabled: false
-      click_button 'Mark 1 in outgoing mail'
+      assert_button 'Confirm 1 placed in outgoing mail', disabled: false
+      click_button 'Confirm 1 placed in outgoing mail'
 
       assert_text 'Marked in outgoing mail.'
       assert first.reload.mail_handoff_at?

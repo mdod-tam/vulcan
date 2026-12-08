@@ -392,8 +392,15 @@ module Admin
       assert_select "form[action='#{action}'][data-controller~=product-classification]"
       assert_select "form[action='#{action}'][aria-labelledby=form-title]" do
         assert_select 'select#product_category.form-select[required]'
-        assert_select '#product_name[required]'
-        assert_select 'fieldset legend', text: 'Disability groups (required)'
+        assert_select 'label[for=product_category] .sr-only', text: '(required)'
+        assert_select 'label[for=product_name]', text: 'Product name *'
+        assert_select '#product_name[required][aria-describedby=product-name-example]'
+        assert_select '#product-name-example', text: 'e.g., iPhone 14'
+        assert_select '#product_model_number[aria-describedby~="product-model-number-example"][aria-describedby~="model-identity-hint"]'
+        assert_select '#product-model-number-example', text: 'e.g., A2649'
+        assert_select 'fieldset legend', text: 'Disability groups * (required)' do
+          assert_select 'span.text-danger-700[aria-hidden=true]', text: '*'
+        end
         assert_select 'textarea.form-textarea', count: 3
         controls = css_select('input:not([type=hidden]):not([type=submit]), select, textarea')
         ids = controls.pluck('id')

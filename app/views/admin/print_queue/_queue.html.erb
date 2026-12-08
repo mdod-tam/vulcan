@@ -3,15 +3,26 @@
   <% if error %>
     <p role="alert" tabindex="-1" data-print-release-error class="mb-4 rounded bg-danger-50 p-4 text-danger-800"><%= error %></p>
   <% end %>
-  <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
-    <h1 class="text-2xl font-bold">Print Queue</h1>
-    <%= link_to 'Communication settings', admin_email_templates_path(anchor: 'email-delivery'), class: 'text-primary-700 underline' %>
-    <%= link_to 'Back to Dashboard', admin_dashboard_path, class: 'text-primary-700 underline' %>
+  <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+    <h1 class="text-2xl font-bold">Print and mail queue</h1>
+    <nav aria-label="Print queue navigation" class="flex flex-wrap gap-3">
+      <%= link_to 'Communication settings', admin_email_templates_path(anchor: 'email-delivery'), class: 'btn btn-outline', data: { turbo_frame: '_top' } %>
+      <%= link_to 'Back to Dashboard', admin_dashboard_path, class: 'btn btn-outline', data: { turbo_frame: '_top' } %>
+    </nav>
   </div>
   <%= render 'attention' if @preparation_notices.any? || @attention_letters.any? %>
-  <%= render 'letters', letters: @pending_letters, title: 'Awaiting release', mode: :ready %>
-  <%= render 'letters', letters: @released_letters, title: 'Released — awaiting print confirmation', mode: :released %>
-  <%= render 'letters', letters: @mail_letters, title: 'Awaiting outgoing mail', mode: :mail %>
-  <%= render 'letters', letters: @printed_letters, title: 'Recently printed', mode: :history %>
-  <%= render 'letters', letters: @canceled_letters, title: 'Recently canceled', mode: :history %>
+  <%= render 'letters', letters: @pending_letters, title: 'Ready to print', mode: :ready %>
+  <%= render 'letters', letters: @released_letters, title: 'Confirm printing', mode: :released %>
+  <%= render 'letters', letters: @mail_letters, title: 'Printed, waiting for mail', mode: :mail %>
+  <details class="card px-4 py-2">
+    <summary class="w-fit cursor-pointer py-2 font-semibold text-primary-800">Recent activity</summary>
+    <div class="pt-3">
+      <% if @printed_letters.any? || @canceled_letters.any? %>
+        <%= render 'letters', letters: @printed_letters, title: 'Print history', mode: :history if @printed_letters.any? %>
+        <%= render 'letters', letters: @canceled_letters, title: 'Recently canceled', mode: :history if @canceled_letters.any? %>
+      <% else %>
+        <p class="pb-3 text-gray-700">No recent activity.</p>
+      <% end %>
+    </div>
+  </details>
 </main>
