@@ -103,7 +103,7 @@ module Trainers
       assert_selector '[data-training-outcome-target="status"]',
                       text: 'Reschedule at constituent request form opened.'
       assert_field 'reschedule_scheduled_for', with: ''
-      assert_no_selector '#complete_completed_at:not([disabled])', visible: :all
+      assert_selector '#complete_completed_at:disabled', visible: :hidden
       select 'Complete training', from: 'training-outcome'
       assert_field 'complete_completed_at', with: rejected_time
       assert_field 'complete_constituent_summary', with: 'We practised caption settings and saving contacts.'
