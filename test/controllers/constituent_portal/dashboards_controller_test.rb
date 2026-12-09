@@ -43,6 +43,20 @@ module ConstituentPortal
     test 'should get show' do
       get constituent_portal_dashboard_path
       assert_response :success
+      assert_select '#my-equipment-heading', count: 0
+    end
+
+    test 'equipment section appears when fulfillment is in progress without history' do
+      application = create(:application, :approved, :with_all_proofs, user: @user, fulfillment_type: :equipment,
+                                                               equipment_needs_initialized_at: Time.current,
+                                                               equipment_needs_decided_at: Time.current)
+      create(:equipment_need, application:)
+
+      get constituent_portal_dashboard_path
+
+      assert_response :success
+      assert_select '#my-equipment-heading'
+      assert_select 'p', text: 'Check here for your devices and instructions as they become available.'
     end
 
     test 'approved status card keeps blocking admission separate from remaining service duration' do

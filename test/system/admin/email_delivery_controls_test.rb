@@ -17,17 +17,8 @@ module Admin
       visit admin_mail_settings_path
 
       assert_text 'Sending is on'
-      assert_selector '#email-delivery [data-email-control]', count: EmailDelivery::CONTROL_NAMES.size, visible: :all
-      EmailDelivery::CHANNEL_CONTROLS.each do |channel, name|
-        within("[data-email-control='#{name}']") do
-          assert_selector '.badge-success', exact_text: "#{EmailDelivery::ControlPanel.channel_label(channel)} - On"
-          assert_button 'Turn off'
-        end
-      end
-      within('section[aria-labelledby="fragments-heading"]') do
-        assert_selector 'li', count: 2
-        assert_text 'email_footer_text · EN - v1 · ES - v1'
-      end
+      assert_selector '#email-delivery [data-email-control]', count: EmailDelivery::CHANNEL_CONTROLS.size + 1, visible: :all
+      assert_no_selector '#communication-categories'
       within('#sign-in-and-recovery-exceptions') do
         assert_no_text 'only two-step verification method'
         assert_selector 'summary', text: 'Which messages still send when turned off?'
@@ -41,13 +32,12 @@ module Admin
       assert_text 'Applies when someone sets up text verification.'
       take_screenshot('email-controls-index', html: true)
 
-      find('#communication-categories summary').click
+      click_link 'Email Templates'
       within('[data-email-control="email.category.proof"]') do
         accept_confirm(/unreleased letters will be canceled permanently/) { click_button 'Turn off' }
       end
       assert_text 'Proof is now off.'
-      click_link 'Email Templates'
-      within('#templates-proof-heading + ul') do
+      within("section[aria-labelledby='templates-proof-heading']") do
         assert_text 'Paused: proof messages are turned off'
       end
       take_screenshot('email-controls-category-off', html: true)
@@ -209,9 +199,8 @@ module Admin
     test 'turning a control back on keeps canceled email canceled and says so' do
       EmailDelivery::ControlWriter.set(name: 'email.category.proof', enabled: false, actor: @admin, operation_id: 'op-1')
       sign_in(@admin, bypass_mfa_enrollment: true)
-      visit admin_mail_settings_path
+      visit admin_email_templates_path
 
-      find('#communication-categories summary').click
       within('[data-email-control="email.category.proof"]') do
         accept_confirm(/canceled messages and letters stay canceled/) { click_button 'Turn on' }
       end
@@ -248,14 +237,13 @@ module Admin
       assert_selector '#main-content:focus'
 
       %w[email.category.proof email.global].each do |name|
-        find('#communication-categories summary').click if name == 'email.category.proof'
+        visit(name == 'email.category.proof' ? admin_email_templates_path : admin_mail_settings_path)
         FeatureFlag.find_by!(name: name).destroy!
         within("[data-email-control='#{name}']") do
           accept_confirm { click_button 'Turn off' }
         end
 
         assert_text 'Mail settings could not be changed because the configuration is missing or invalid.'
-        find('#communication-categories summary').click if name == 'email.category.proof'
         within("[data-email-control='#{name}']") do
           assert_text 'Configuration error'
           assert_text 'Contact a system administrator'

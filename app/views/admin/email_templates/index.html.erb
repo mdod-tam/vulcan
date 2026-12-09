@@ -62,9 +62,23 @@
         <section aria-labelledby="templates-<%= category %>-heading"
                  class="card mb-6"
                  data-admin-email-template-filter-target="section">
-          <h2 id="templates-<%= category %>-heading" class="px-6 pt-5 pb-2 text-lg font-semibold text-gray-900">
-            <%= EmailDelivery::ControlPanel.category_label(category) %>
-          </h2>
+          <% category_control = @control_panel.category_control(category) unless category == EmailDelivery::ControlPanel::UNASSIGNED %>
+          <div class="px-6 pt-5 pb-2 flex flex-wrap items-center justify-between gap-3">
+            <h2 id="templates-<%= category %>-heading" class="text-lg font-semibold text-gray-900">
+              <%= EmailDelivery::ControlPanel.category_label(category) %>
+            </h2>
+            <% if category_control %>
+              <div class="flex flex-wrap items-center gap-2" data-email-control="<%= category_control.name %>">
+                <%= email_control_state_badge(saved_enabled: category_control.saved_enabled,
+                                              suppressed_by: category_control.suppressed_by,
+                                              show_saved_note: true) %>
+                <%= email_control_button(label: category_control.label, url: admin_email_delivery_control_path,
+                                         enabled: category_control.saved_enabled,
+                                         version: EmailDelivery::ControlWriter.version_for(category_control.row),
+                                         extra_params: { control: category_control.name }) %>
+              </div>
+            <% end %>
+          </div>
           <ul role="list" class="divide-y divide-gray-200">
             <% pairs.each do |pair| %>
               <% display_title = email_template_display_title(pair.name) %>

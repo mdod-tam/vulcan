@@ -1045,8 +1045,6 @@ en:
       resume_correspondence_confirm: "Turn on sending? Only new messages will send. Anything already canceled stays canceled."
       blocked_by_master: "Turned off globally"
       saved_on: "Individual setting: On"
-      categories_heading: "Advanced: Manage by topic"
-      categories_help: "Turn off all messages for a topic without changing individual template settings."
       state_on: "On"
       state_off: "Off"
       labeled_state: "%{label} - %{state}"

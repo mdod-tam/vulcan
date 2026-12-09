@@ -36,7 +36,7 @@ module Admin
     end
 
     def redirect_back_to_controls(**flash)
-      redirect_to admin_mail_settings_path(anchor: 'email-delivery'), **flash
+      redirect_back_or_to admin_mail_settings_path(anchor: 'email-delivery'), **flash
     end
   end
 end

@@ -10,16 +10,25 @@ module Admin
     end
 
     test 'turning a category off cancels its pending mail and leaves other categories on' do
-      patch admin_email_delivery_control_path, headers: default_headers,
+      patch admin_email_delivery_control_path, headers: default_headers.merge('HTTP_REFERER' => admin_email_templates_url),
                                                params: { control: 'email.category.proof', enabled: false,
                                                          expected_enabled: true, operation_id: 'op-1' }
 
-      assert_redirected_to admin_mail_settings_path(anchor: 'email-delivery')
+      assert_redirected_to admin_email_templates_path
       assert_match 'Proof is now off', flash[:notice]
       proof = FeatureFlag.find_by!(name: 'email.category.proof')
       assert_not proof.enabled
       assert_equal 1, proof.delivery_generation
       assert FeatureFlag.find_by!(name: 'email.category.voucher').enabled
+    end
+
+    test 'mail settings contains only global and channel controls' do
+      get admin_mail_settings_path
+
+      assert_response :success
+      assert_select '#email-delivery [data-email-control]',
+                    count: EmailDelivery::CHANNEL_CONTROLS.size + 1
+      assert_select '#communication-categories', count: 0
     end
 
     test 'turning the master control off keeps each category setting' do
@@ -64,9 +73,9 @@ module Admin
 
     %w[email.global email.category.proof].each do |name|
       test "a missing #{name} control reports misconfiguration without offering a toggle" do
+        load_seeded_email_templates('application_notifications_proof_approved') if name == 'email.category.proof'
         FeatureFlag.find_by!(name: name).destroy!
-
-        get admin_mail_settings_path
+        get(name == 'email.category.proof' ? admin_email_templates_path : admin_mail_settings_path)
 
         assert_select "[data-email-control='#{name}']" do
           label = name == EmailDelivery::GLOBAL_CONTROL ? 'Email - Configuration error' : 'Configuration error'
