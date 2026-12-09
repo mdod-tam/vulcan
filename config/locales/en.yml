@@ -1032,7 +1032,7 @@ en:
       correspondence_help: "Turning off permanently cancels messages and letters still waiting to go out."
       released_help: "Downloaded letters and messages already accepted for delivery can’t be recalled."
       account_access_heading: "Sign-in and recovery exceptions"
-      account_access_help: "These messages can still be sent when sending is turned off or Account security is disabled:"
+      account_access_help: "These messages can still be sent when sending is turned off"
       account_access_sign_in: "Sign-in codes for people who use texts as their only two-step verification method."
       account_access_recovery: "Account recovery messages for everyone."
       channels_help: "Each channel keeps its saved setting. Turning off a channel stops all messages on it, including sign-in and recovery."
