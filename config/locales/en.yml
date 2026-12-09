@@ -1033,7 +1033,7 @@ en:
       correspondence_help: "When turned off, queued emails, texts, and letters awaiting download are permanently canceled."
       released_help: "Letters already downloaded and messages already sent can’t be recalled."
       account_access_heading: "Which messages still send when turned off?"
-      account_access_help: "Even when global sending or Account security is turned off, these urgent messages still send:"
+      account_access_help: "Even when global sending is turned off, these urgent messages still send:"
       account_access_sign_in: "Sign-in codes for people who use texts as their only two-step verification method."
       account_access_recovery: "Account recovery messages for everyone."
       channels_heading: "By channel"
