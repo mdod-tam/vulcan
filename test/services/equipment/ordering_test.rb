@@ -46,6 +46,20 @@ module Equipment
       assert_equal 1, @need.reload.remaining_quantity
     end
 
+    test 'a bid preserves the reviewed MAT route without assigning a trainer' do
+      @need.application.update!(ProgramContact.office_shipping_snapshot.merge(shipping_destination: :mat_office))
+
+      order = award(bid(needs: [row(@need)]))
+      item = order.equipment_items.sole
+      assert_equal @need.application.destination_snapshot, item.destination_snapshot
+      assert_nil item.handoff_trainer_id
+      assert_nil @need.application.assigned_trainer_id
+
+      @writer.mark_sent!(order: order, sent_at: Date.current, expected_version: order.lock_version)
+      assert_equal Date.current, order.reload.sent_at
+      assert_not EquipmentItem.needs_handoff_trainer.exists?(item.id)
+    end
+
     test 'stock award records the quoted price on every unit and permits an unknown price' do
       group = Bidding.new(actor: @admin).create!(number: 'PRICED-STOCK', purpose: 'program_stock', stock: [
                                                    { product_id: @phone.id, quantity: 2, supplier_setup_group: 'deaf' },

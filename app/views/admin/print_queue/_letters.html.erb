@@ -30,10 +30,13 @@
               <p class="break-words"><strong><%= print_letter_type_label(letter) %> #<%= letter.id %></strong><br><%= letter.constituent.full_name %></p>
             <% end %>
             <div class="text-gray-800">
-              <% if mode != :ready %>
+              <% if letter.large_print? %>
+                <p class="font-semibold">Large print</p>
+              <% end %>
+              <% if mode.in?(%i[batch history]) || letter.downloaded_copy_to_resolve? %>
                 <p class="font-medium"><%= print_letter_stage(letter) %></p>
               <% end %>
-              <% if mode == :batch && !letter.outgoing_letter? && letter.pending? %>
+              <% if !letter.outgoing_letter? && letter.pending? %>
                 <p>Print only</p>
               <% end %>
               <% if letter.mail_handoff_at %>
@@ -43,7 +46,7 @@
               <% elsif letter.canceled_at %>
                 <p><%= l(letter.canceled_at.to_date, format: :long) %></p>
               <% elsif letter.released_at %>
-                <p>Released <%= l(letter.released_at.to_date, format: :long) %></p>
+                <p>PDF prepared <%= l(letter.released_at.to_date, format: :long) %></p>
               <% else %>
                 <p>Created <%= l(letter.created_at.to_date, format: :long) %></p>
               <% end %>
@@ -57,23 +60,27 @@
       </ul>
       <% if mode != :history && letters.any? { |letter| print_queue_selectable?(letter) } %>
         <% if mode == :ready %>
-          <p class="mt-3 text-gray-800">Check the addresses. Review the PDF before printing.</p>
-        <% elsif mode == :batch && letters.any?(&:pending?) %>
-          <p class="mt-3 text-gray-800">Review the PDF before printing.</p>
+          <p class="mt-3 text-gray-800">Check the addresses and review the PDFs before printing. Multiple letters download in a ZIP file.</p>
+        <% elsif mode.in?(%i[batch released]) && letters.any?(&:pending?) %>
+          <p class="mt-3 text-gray-800">Review the PDFs before printing. Mark copies as printed if they’re still waiting to go in the mail or are for printing only.</p>
         <% end %>
         <div class="mt-3 flex flex-wrap gap-3">
           <% if mode != :ready && letters.any? { |letter| print_queue_selectable?(letter) && print_queue_can_mail?(letter, @mail_refusals) } %>
-            <%= button_tag('Mark in outgoing mail',
+            <p class="w-full text-gray-800">
+              Confirm placement after putting the letters in outgoing mail.
+              <%= 'This also records them as printed.' if letters.any?(&:pending?) %>
+            </p>
+            <%= button_tag('Confirm placed in outgoing mail',
                            type: :submit, formaction: mark_in_outgoing_mail_admin_print_queue_index_path,
-                           data: { print_release_target: 'submit', count_label: 'Mark {count} in outgoing mail', mail: true }, class: 'btn btn-primary') %>
+                           data: { print_release_target: 'submit', count_label: 'Confirm {count} placed in outgoing mail', mail: true }, class: 'btn btn-primary') %>
           <% end %>
           <% if mode.in?(%i[batch released]) && letters.any?(&:pending?) %>
-            <%= button_tag('Mark selected as printed',
+            <%= button_tag('Mark as printed',
                            type: :submit, formaction: mark_batch_as_printed_admin_print_queue_index_path,
-                           data: { print_release_target: 'submit', count_label: 'Mark {count} printed' }, class: 'btn btn-secondary') %>
+                           data: { print_release_target: 'submit', count_label: 'Mark {count} as printed' }, class: 'btn btn-secondary') %>
           <% end %>
           <% if mode.in?(%i[ready released]) %>
-            <%= submit_tag(mode == :ready ? 'Release and download selected' : 'Download selected again',
+            <%= submit_tag(mode == :ready ? 'Generate PDF' : 'Download selected again',
                            data: { print_release_target: 'submit' }, class: mode == :ready ? 'btn btn-primary' : 'btn btn-secondary') %>
           <% end %>
         </div>

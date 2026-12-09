@@ -41,13 +41,38 @@ module Letters
         variables: @variables
       )
 
-      pdf_file = service.generate_pdf
+      pdf_file = service.generate_pdf(large_print: false)
 
       assert pdf_file.is_a?(Tempfile)
       assert_match '%PDF', pdf_file.read[0, 10] # PDF files start with %PDF
 
       pdf_file.close
       pdf_file.unlink
+    end
+
+    test 'queues a reflowed 18-point PDF using the postal recipient preference' do
+      @user.update!(large_print_letters: true)
+      final_line = 'This is the end of the letter.'
+      body = (Array.new(22, 'Please contact the program if you need help using your equipment.') << final_line).join("\n\n")
+      service = TextTemplateToPdfService.new(
+        template_name: @template.name, recipient: @user, variables: @variables, letter_body: -> { body }
+      )
+
+      letter = service.queue_for_printing
+      @user.update!(large_print_letters: false)
+
+      assert_predicate letter.reload, :large_print?
+      assert_match(/_large_print\.pdf\z/, letter.pdf_filename)
+      pages = PDF::Reader.new(StringIO.new(letter.pdf_letter.download)).pages
+      assert_operator pages.size, :>, 1
+      assert_includes pages.last.text, final_line
+      assert_includes pages.last.text, ProgramContact.support_email
+
+      font_sizes = []
+      receiver = Object.new
+      receiver.define_singleton_method(:set_text_font_and_size) { |_font, size| font_sizes << size }
+      pages.each { |page| page.walk(receiver) }
+      assert_equal [18], font_sizes.uniq
     end
 
     test 'correctly substitutes variables in template' do
@@ -57,7 +82,7 @@ module Letters
         variables: @variables
       )
 
-      result = service.send(:render_template_with_variables)
+      result = pdf_text(service)
 
       assert_includes result, "Hello #{@user.first_name},"
       assert_includes result, 'Questions? Contact mat.program1@maryland.gov.'
@@ -107,8 +132,9 @@ module Letters
         variables: { recipient: { first_name: 'Alex' } }
       )
 
-      assert_equal 'Hello Alex.', service.send(:render_template_with_variables)
-      assert_equal 'Letter for Alex', service.send(:determine_letter_title)
+      result = pdf_text(service)
+      assert_includes result, 'Hello Alex.'
+      assert_includes result, 'Letter for Alex'
     end
 
     test 'returns nil when template not found' do
@@ -118,7 +144,7 @@ module Letters
         variables: @variables
       )
 
-      pdf_file = service.generate_pdf
+      pdf_file = service.generate_pdf(large_print: false)
       assert_nil pdf_file
     end
 
@@ -140,7 +166,7 @@ module Letters
 
       assert_equal 'es', service.send(:resolved_locale)
       assert_equal 'es', service.template.locale
-      assert_equal 'Su cuenta ha sido creada', service.send(:determine_letter_title)
+      assert_equal 'Su cuenta ha sido creada', service.send(:determine_letter_title, service.template.subject)
     end
 
     test 'template shared-partials check uses matching format only' do
@@ -174,7 +200,7 @@ module Letters
       @template.update!(body: 'Updated body %<constituent_first_name>s',
                         variables: { 'required' => ['constituent_first_name'], 'optional' => [] })
 
-      assert_includes service.send(:render_template_with_variables), 'Header text for testing'
+      assert_includes pdf_text(service), 'Header text for testing'
       assert service.send(:template_requires_shared_partials?)
     end
 
@@ -218,7 +244,7 @@ module Letters
                                      align: :center)
       footer_pdf.expects(:text).with(regexp_matches(/www\.mdmat\.org/), align: :center)
 
-      service.send(:add_footer, footer_pdf)
+      service.send(:add_footer, footer_pdf, large_print: false)
     end
 
     test 'letter footer shows the program phone number, not a placeholder' do
@@ -236,7 +262,16 @@ module Letters
       footer_pdf.expects(:text).with(all_of(includes("Phone: #{ProgramContact.support_phone}"),
                                             includes(ProgramContact.support_email)), align: :center)
 
-      service.send(:add_footer, footer_pdf)
+      service.send(:add_footer, footer_pdf, large_print: false)
+    end
+
+    private
+
+    def pdf_text(service)
+      pdf = service.generate_pdf(large_print: false)
+      PDF::Reader.new(pdf).pages.map(&:text).join("\n")
+    ensure
+      pdf&.close!
     end
   end
 end

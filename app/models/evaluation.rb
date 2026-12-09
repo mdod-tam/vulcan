@@ -22,6 +22,9 @@ class Evaluation < ApplicationRecord
        { catalog_products: 'catalog_products', outside_catalog: 'outside_catalog', no_suitable_product: 'no_suitable_product' },
        prefix: true, validate: true
 
+  enum :shipping_destination, EquipmentDestination::DESTINATIONS,
+       prefix: :ship_to, validate: { allow_nil: true }
+
   scope :by_report_submission, -> { order(Arel.sql('report_submitted_at DESC NULLS LAST'), updated_at: :desc) }
 
   # Open assigned work for access changes and recovery queues: everything neither completed nor cancelled.

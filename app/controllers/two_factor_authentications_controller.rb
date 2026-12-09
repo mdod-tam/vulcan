@@ -73,7 +73,6 @@ class TwoFactorAuthenticationsController < ApplicationController
     @webauthn_enabled = @user.webauthn_credentials.exists?
     @totp_enabled = @user.totp_credentials.exists?
     @sms_enabled = @user.sms_credentials.verified.exists?
-    @platform_key_available = @user.webauthn_credentials.exists?(authenticator_type: 'platform')
 
     render_verification_template(@type)
   end

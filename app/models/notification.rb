@@ -145,7 +145,7 @@ class Notification < ApplicationRecord
 
   # The human-readable message for this notification, composed by NotificationComposer.
   def message(viewer = nil, locale: nil)
-    NotificationComposer.generate(action, notifiable, actor, metadata, viewer: viewer, locale: locale)
+    NotificationComposer.generate(action, notifiable, actor, metadata, viewer:, locale:, recipient_id:)
   end
 
   def proof_resubmission_rejected?

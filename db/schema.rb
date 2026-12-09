@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_03_154000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -90,7 +90,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_154000) do
     t.index ["application_id"], name: "index_application_service_expenses_on_application_id"
     t.index ["equipment_item_id"], name: "index_application_service_expenses_on_equipment_item_id"
     t.index ["icc_claimed_by_id"], name: "index_application_service_expenses_on_icc_claimed_by_id"
-    t.check_constraint "(category::text = ANY (ARRAY['installation'::character varying, 'interpretation'::character varying, 'travel'::character varying]::text[])) AND funding_source::text = 'icanconnect'::text", name: "icc_service_expense_category_and_fund"
+    t.check_constraint "(category::text = ANY (ARRAY['installation'::character varying::text, 'interpretation'::character varying::text, 'travel'::character varying::text])) AND funding_source::text = 'icanconnect'::text", name: "icc_service_expense_category_and_fund"
     t.check_constraint "amount IS NULL OR amount >= 0::numeric", name: "application_service_expenses_amount_nonnegative"
     t.check_constraint "icc_claimed_at IS NULL AND icc_claimed_by_id IS NULL AND icc_claim_period IS NULL AND icc_external_filing_reference IS NULL OR icc_claimed_at IS NOT NULL AND icc_claimed_by_id IS NOT NULL AND icc_claim_period IS NOT NULL AND icc_external_filing_reference IS NOT NULL", name: "application_service_expenses_icc_claim_complete"
   end
@@ -183,6 +183,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_154000) do
     t.bigint "equipment_source_evaluation_id"
     t.datetime "needs_evaluator_since"
     t.datetime "report_wait_started_at"
+    t.string "shipping_destination", default: "constituent", null: false
     t.index ["assigned_trainer_id"], name: "index_applications_on_assigned_trainer_id"
     t.index ["certifying_professional_email", "status"], name: "index_applications_on_certifying_professional_email_and_status"
     t.index ["disability_certification_status"], name: "index_applications_on_disability_certification_status"
@@ -207,6 +208,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_154000) do
     t.check_constraint "id_proof_status = ANY (ARRAY[0, 1, 2])", name: "id_proof_status_check"
     t.check_constraint "income_proof_status = ANY (ARRAY[0, 1, 2])", name: "income_proof_status_check"
     t.check_constraint "residency_proof_status = ANY (ARRAY[0, 1, 2])", name: "residency_proof_status_check"
+    t.check_constraint "shipping_destination::text = ANY (ARRAY['constituent'::character varying, 'mat_office'::character varying]::text[])", name: "applications_shipping_destination"
   end
 
   create_table "auth_rate_limit_counters", force: :cascade do |t|
@@ -252,8 +254,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_154000) do
     t.string "funding_source", default: "mat", null: false
     t.index ["normalized_number"], name: "index_bid_groups_on_normalized_number", unique: true
     t.index ["purchase_order_id"], name: "index_bid_groups_on_purchase_order_id"
-    t.check_constraint "funding_source::text = ANY (ARRAY['mat'::character varying, 'icanconnect'::character varying]::text[])", name: "bid_groups_funding_source"
-    t.check_constraint "purpose::text = ANY (ARRAY['direct_to_constituents'::character varying, 'program_stock'::character varying]::text[])", name: "bid_groups_purpose"
+    t.check_constraint "funding_source::text = ANY (ARRAY['mat'::character varying::text, 'icanconnect'::character varying::text])", name: "bid_groups_funding_source"
+    t.check_constraint "purpose::text = ANY (ARRAY['direct_to_constituents'::character varying::text, 'program_stock'::character varying::text])", name: "bid_groups_purpose"
   end
 
   create_table "contact_change_requests", force: :cascade do |t|
@@ -501,9 +503,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_154000) do
     t.string "icc_external_filing_reference"
     t.datetime "icc_claimed_at"
     t.bigint "icc_claimed_by_id"
+    t.string "shipping_destination", default: "constituent", null: false
+    t.datetime "mat_received_at"
+    t.string "trainer_handoff_method"
+    t.bigint "handoff_trainer_id"
+    t.datetime "trainer_handoff_planned_at"
+    t.datetime "trainer_handed_off_at"
     t.index ["acquisition_bid_group_line_id"], name: "index_equipment_items_on_acquisition_bid_group_line_id"
     t.index ["allocation_equipment_need_id"], name: "index_equipment_items_on_allocation_equipment_need_id"
     t.index ["application_id"], name: "index_equipment_items_on_application_id"
+    t.index ["handoff_trainer_id"], name: "index_equipment_items_on_handoff_trainer_id"
     t.index ["icc_claimed_by_id"], name: "index_equipment_items_on_icc_claimed_by_id"
     t.index ["manufacturer_model_identity", "normalized_serial_number"], name: "active_equipment_model_serial", unique: true, where: "((withdrawn_at IS NULL) AND (normalized_serial_number IS NOT NULL))"
     t.index ["normalized_imei"], name: "active_equipment_imei", unique: true, where: "((withdrawn_at IS NULL) AND (normalized_imei IS NOT NULL))"
@@ -511,16 +520,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_154000) do
     t.index ["purchase_order_id"], name: "index_equipment_items_on_purchase_order_id"
     t.index ["replaced_by_equipment_item_id"], name: "index_equipment_items_on_replaced_by_equipment_item_id", unique: true
     t.index ["source_evaluation_id"], name: "index_equipment_items_on_source_evaluation_id"
+    t.check_constraint "(mat_received_at IS NULL OR shipping_destination::text = 'mat_office'::text AND fulfillment_source::text = 'direct_vendor'::text AND shipped_at IS NOT NULL AND application_id IS NOT NULL) AND (handoff_trainer_id IS NULL OR shipping_destination::text = 'mat_office'::text AND application_id IS NOT NULL) AND (trainer_handoff_method IS NULL AND trainer_handoff_planned_at IS NULL OR (trainer_handoff_method::text = ANY (ARRAY['pickup'::character varying, 'staff_delivery'::character varying]::text[])) AND trainer_handoff_method IS NOT NULL AND handoff_trainer_id IS NOT NULL AND trainer_handoff_planned_at IS NOT NULL AND (mat_received_at IS NOT NULL OR fulfillment_source::text <> 'direct_vendor'::text AND stock_received_on IS NOT NULL AND setup_confirmed_at IS NOT NULL)) AND (trainer_handed_off_at IS NULL OR trainer_handoff_planned_at IS NOT NULL) AND (shipping_destination::text <> 'mat_office'::text OR delivered_on IS NULL OR trainer_handed_off_at IS NOT NULL)", name: "equipment_mat_trainer_handoff"
     t.check_constraint "fulfillment_source::text <> 'direct_vendor'::text OR application_id IS NOT NULL", name: "direct_equipment_beneficiary"
     t.check_constraint "fulfillment_source::text <> 'existing_stock'::text OR purchase_order_id IS NULL", name: "existing_stock_no_po"
     t.check_constraint "fulfillment_source::text <> 'existing_stock'::text OR stock_received_on IS NOT NULL AND intake_provenance IS NOT NULL", name: "existing_stock_provenance_required"
     t.check_constraint "fulfillment_source::text <> 'program_stock_po'::text OR purchase_order_id IS NOT NULL AND acquisition_bid_group_line_id IS NOT NULL", name: "stock_acquisition_required"
     t.check_constraint "fulfillment_source::text = 'direct_vendor'::text OR (application_id IS NULL) = (stock_allocated_at IS NULL)", name: "stock_allocation_beneficiary_paired"
     t.check_constraint "fulfillment_source::text = 'direct_vendor'::text OR application_id IS NULL OR stock_received_on IS NOT NULL AND stock_allocated_at IS NOT NULL", name: "stock_allocation_received"
-    t.check_constraint "fulfillment_source::text = ANY (ARRAY['direct_vendor'::character varying, 'program_stock_po'::character varying, 'existing_stock'::character varying]::text[])", name: "equipment_source_allowed"
-    t.check_constraint "funding_source::text = ANY (ARRAY['mat'::character varying, 'icanconnect'::character varying]::text[])", name: "equipment_items_funding_source"
+    t.check_constraint "fulfillment_source::text = ANY (ARRAY['direct_vendor'::character varying::text, 'program_stock_po'::character varying::text, 'existing_stock'::character varying::text])", name: "equipment_source_allowed"
+    t.check_constraint "funding_source::text = ANY (ARRAY['mat'::character varying::text, 'icanconnect'::character varying::text])", name: "equipment_items_funding_source"
     t.check_constraint "icc_claimed_at IS NULL AND icc_claimed_by_id IS NULL AND icc_claim_period IS NULL AND icc_external_filing_reference IS NULL OR icc_claimed_at IS NOT NULL AND icc_claimed_by_id IS NOT NULL AND icc_claim_period IS NOT NULL AND icc_external_filing_reference IS NOT NULL", name: "equipment_items_icc_claim_complete"
     t.check_constraint "shipped_at IS NULL OR application_id IS NOT NULL AND (fulfillment_source::text = 'direct_vendor'::text AND purchase_order_id IS NOT NULL OR fulfillment_source::text <> 'direct_vendor'::text AND stock_received_on IS NOT NULL)", name: "shipped_equipment_has_source"
+    t.check_constraint "shipping_destination::text = ANY (ARRAY['constituent'::character varying, 'mat_office'::character varying]::text[])", name: "equipment_items_shipping_destination"
     t.check_constraint "unit_cost IS NULL OR unit_cost >= 0::numeric", name: "equipment_items_unit_cost_nonnegative"
     t.check_constraint "withdrawn_at IS NULL OR shipped_at IS NULL AND (fulfillment_source::text = 'direct_vendor'::text AND purchase_order_id IS NULL OR fulfillment_source::text <> 'direct_vendor'::text AND application_id IS NULL)", name: "withdrawn_equipment_source_resolved"
   end
@@ -577,6 +588,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_154000) do
     t.string "icc_external_filing_reference"
     t.datetime "icc_claimed_at"
     t.bigint "icc_claimed_by_id"
+    t.string "shipping_destination"
     t.index ["application_id"], name: "index_evaluations_on_application_id"
     t.index ["application_id"], name: "index_evaluations_one_open_per_application", unique: true, where: "(status <> ALL (ARRAY[3, 4]))"
     t.index ["constituent_id"], name: "index_evaluations_on_constituent_id"
@@ -584,11 +596,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_154000) do
     t.index ["icc_claimed_by_id"], name: "index_evaluations_on_icc_claimed_by_id"
     t.check_constraint "assessment_source::text = ANY (ARRAY['direct_assessment'::character varying::text, 'outside_specialist'::character varying::text])", name: "evaluation_assessment_source"
     t.check_constraint "billable_hours IS NULL OR billable_hours >= 0::numeric", name: "evaluations_billable_hours_nonnegative"
-    t.check_constraint "funding_source IS NULL OR (funding_source::text = ANY (ARRAY['mat'::character varying, 'icanconnect'::character varying]::text[]))", name: "evaluations_funding_source"
+    t.check_constraint "funding_source IS NULL OR (funding_source::text = ANY (ARRAY['mat'::character varying::text, 'icanconnect'::character varying::text]))", name: "evaluations_funding_source"
     t.check_constraint "hourly_rate IS NULL OR hourly_rate >= 0::numeric", name: "evaluations_hourly_rate_nonnegative"
     t.check_constraint "icc_claimed_at IS NULL AND icc_claimed_by_id IS NULL AND icc_claim_period IS NULL AND icc_external_filing_reference IS NULL OR icc_claimed_at IS NOT NULL AND icc_claimed_by_id IS NOT NULL AND icc_claim_period IS NOT NULL AND icc_external_filing_reference IS NOT NULL", name: "evaluations_icc_claim_complete"
     t.check_constraint "mileage IS NULL OR mileage >= 0::numeric", name: "evaluations_mileage_nonnegative"
     t.check_constraint "mileage_rate IS NULL OR mileage_rate >= 0::numeric", name: "evaluations_mileage_rate_nonnegative"
+    t.check_constraint "shipping_destination::text = ANY (ARRAY['constituent'::character varying, 'mat_office'::character varying]::text[])", name: "evaluations_shipping_plan"
   end
 
   create_table "evaluations_products", id: false, force: :cascade do |t|
@@ -773,6 +786,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_154000) do
     t.bigint "mail_handoff_by_id"
     t.datetime "mail_discarded_at"
     t.datetime "follow_up_closed_at"
+    t.boolean "large_print", default: false, null: false
     t.index ["admin_id"], name: "index_print_queue_items_on_admin_id"
     t.index ["application_id"], name: "index_print_queue_items_on_application_id"
     t.index ["constituent_id"], name: "index_print_queue_items_on_constituent_id"
@@ -897,11 +911,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_154000) do
     t.decimal "tax_cost", precision: 12, scale: 2
     t.index ["icc_claimed_by_id"], name: "index_purchase_orders_on_icc_claimed_by_id"
     t.index ["normalized_number"], name: "index_purchase_orders_on_unique_number", unique: true
-    t.check_constraint "funding_source::text = ANY (ARRAY['mat'::character varying, 'icanconnect'::character varying]::text[])", name: "purchase_orders_funding_source"
+    t.check_constraint "funding_source::text = ANY (ARRAY['mat'::character varying::text, 'icanconnect'::character varying::text])", name: "purchase_orders_funding_source"
     t.check_constraint "icc_claimed_at IS NULL AND icc_claimed_by_id IS NULL AND icc_claim_period IS NULL AND icc_external_filing_reference IS NULL OR icc_claimed_at IS NOT NULL AND icc_claimed_by_id IS NOT NULL AND icc_claim_period IS NOT NULL AND icc_external_filing_reference IS NOT NULL", name: "purchase_orders_icc_claim_complete"
     t.check_constraint "invoice_total IS NULL OR invoice_total >= 0::numeric", name: "purchase_orders_invoice_total_nonnegative"
     t.check_constraint "other_cost IS NULL OR other_cost >= 0::numeric", name: "purchase_orders_other_cost_nonnegative"
-    t.check_constraint "purpose::text = ANY (ARRAY['direct_to_constituents'::character varying, 'program_stock'::character varying]::text[])", name: "purchase_orders_purpose"
+    t.check_constraint "purpose::text = ANY (ARRAY['direct_to_constituents'::character varying::text, 'program_stock'::character varying::text])", name: "purchase_orders_purpose"
     t.check_constraint "shipping_cost IS NULL OR shipping_cost >= 0::numeric", name: "purchase_orders_shipping_cost_nonnegative"
     t.check_constraint "tax_cost IS NULL OR tax_cost >= 0::numeric", name: "purchase_orders_tax_cost_nonnegative"
   end
@@ -1085,9 +1099,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_154000) do
     t.bigint "equipment_item_id", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "purpose", default: "used_for_training", null: false
     t.index ["equipment_item_id"], name: "index_training_session_equipment_items_on_equipment_item_id"
-    t.index ["training_session_id", "equipment_item_id"], name: "unique_training_equipment_link", unique: true
+    t.index ["training_session_id", "equipment_item_id", "purpose"], name: "unique_training_equipment_purpose", unique: true
     t.index ["training_session_id"], name: "index_training_session_equipment_items_on_training_session_id"
+    t.check_constraint "purpose::text = ANY (ARRAY['used_for_training'::character varying, 'delivered_during_visit'::character varying]::text[])", name: "training_equipment_purpose_valid"
   end
 
   create_table "training_sessions", force: :cascade do |t|
@@ -1111,7 +1127,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_154000) do
     t.string "summary_locale"
     t.datetime "report_submitted_at"
     t.string "assignment_operation_id"
-    t.string "funding_source"
+    t.string "funding_source", null: false
     t.date "funding_service_on"
     t.decimal "hourly_rate", precision: 12, scale: 2
     t.decimal "billable_hours", precision: 8, scale: 2
@@ -1129,7 +1145,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_154000) do
     t.index ["product_trained_on_id"], name: "index_training_sessions_on_product_trained_on_id"
     t.index ["trainer_id"], name: "index_training_sessions_on_trainer_id"
     t.check_constraint "billable_hours IS NULL OR billable_hours >= 0::numeric", name: "training_sessions_billable_hours_nonnegative"
-    t.check_constraint "funding_source IS NULL OR (funding_source::text = ANY (ARRAY['mat'::character varying, 'icanconnect'::character varying]::text[]))", name: "training_sessions_funding_source"
+    t.check_constraint "funding_source IS NULL OR (funding_source::text = ANY (ARRAY['mat'::character varying::text, 'icanconnect'::character varying::text]))", name: "training_sessions_funding_source"
     t.check_constraint "hourly_rate IS NULL OR hourly_rate >= 0::numeric", name: "training_sessions_hourly_rate_nonnegative"
     t.check_constraint "icc_claimed_at IS NULL AND icc_claimed_by_id IS NULL AND icc_claim_period IS NULL AND icc_external_filing_reference IS NULL OR icc_claimed_at IS NOT NULL AND icc_claimed_by_id IS NOT NULL AND icc_claim_period IS NOT NULL AND icc_external_filing_reference IS NOT NULL", name: "training_sessions_icc_claim_complete"
     t.check_constraint "mileage IS NULL OR mileage >= 0::numeric", name: "training_sessions_mileage_nonnegative"
@@ -1213,6 +1229,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_154000) do
     t.integer "totp_failed_attempts", default: 0, null: false
     t.datetime "totp_attempt_window_started_at"
     t.bigint "security_version", default: 0, null: false
+    t.boolean "large_print_letters", default: false, null: false
     t.index ["business_name"], name: "index_users_on_business_name"
     t.index ["certifying_professional_id"], name: "index_users_on_certifying_professional_id"
     t.index ["dependent_email"], name: "index_users_on_dependent_email"
@@ -1424,6 +1441,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_154000) do
   add_foreign_key "equipment_items", "evaluations", column: "source_evaluation_id"
   add_foreign_key "equipment_items", "products"
   add_foreign_key "equipment_items", "purchase_orders"
+  add_foreign_key "equipment_items", "users", column: "handoff_trainer_id"
   add_foreign_key "equipment_items", "users", column: "icc_claimed_by_id"
   add_foreign_key "equipment_needs", "applications"
   add_foreign_key "equipment_needs", "evaluations", column: "source_evaluation_id"

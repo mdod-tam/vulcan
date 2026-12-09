@@ -2,6 +2,10 @@ en:
   equipment_shipping:
     subject: Your MAT equipment is on its way
     corrected_subject: Updated tracking for your MAT equipment
+    pickup_subject: MAT equipment is ready for pickup
+    pickup_intro: Equipment is ready for pickup at the MAT office, %{address}.
+    pickup_link: Sign in to view your pickup list.
+    pickup_help: If you have questions about pickup, email %{email}.
     greeting: Hi %{name},
     intro: A package with your equipment from the Maryland Accessible Telecommunications (MAT) Program shipped on %{date}.
     guardian_intro: A package with MAT equipment for %{name} shipped on %{date}.
@@ -13,3 +17,4 @@ en:
   notifications:
     actions:
       equipment_shipment_notice: Equipment shipment notice
+      equipment_pickup_ready: MAT equipment pickup

@@ -18,7 +18,7 @@ module Admin
     test 'metadata and legacy GET routes never release a PDF' do
       get admin_print_queue_index_path
       assert_response :success
-      assert_select 'h1', text: 'Print Queue'
+      assert_select 'h1', text: 'Print and mail queue'
       assert_select 'input[name="letter_ids[]"]', count: 2
       get admin_print_queue_path(@letters.first)
       assert_response :success

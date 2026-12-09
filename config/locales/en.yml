@@ -622,6 +622,16 @@ en:
       all_proofs_approved: "All required documents for your application have now been approved."
     registration_confirmation:
       no_active_vendors: "No authorized vendors found at this time."
+    disability_certification_not_provided:
+      letter_body: |-
+        We need a disability certification signed by a qualified professional to continue reviewing your application.
+
+        Mail a copy of the completed form, or send us the professional’s name and contact information so we can request the form. Include your name and application number %{application_id}.
+
+        Maryland Accessible Telecommunications
+        %{office_address}
+
+        If you need a blank form, write to us at the address above, call %{support_phone}, or use videophone %{support_videophone}.
     provider_info_requested:
       email_instructions: |-
         Secure provider information link:
@@ -1229,6 +1239,8 @@ en:
         signin_pass_2fa: "Signed in successfully"
   letters:
     pdf:
+      preview:
+        training_summary: "We practiced adjusting the device settings and reviewed the steps to use it at home."
       date_label: "Date"
       salutation: "Dear %{first_name},"
       closing: "Sincerely,"

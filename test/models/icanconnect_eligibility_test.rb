@@ -70,26 +70,33 @@ class IcanconnectEligibilityTest < ActiveSupport::TestCase
     assert qualified.status_approved?
   end
 
-  test 'ICC eligibility removes the training count limit without a second approval state' do
+  test 'ICC has its own allowance and never extends the MAT limit' do
     start_icanconnect!(on: nil)
     Policy.stubs(:max_training_sessions).returns(1)
     trainer = create(:trainer)
-    application = qualified_application(assigned_trainer: trainer)
-    create(:training_session, :completed, application: application, trainer: trainer)
+    application = qualified_application
+    create(:training_session, :completed, application:, trainer:)
 
-    assert_not application.unlimited_training_sessions?
+    assert_predicate application, :training_session_quota_exhausted?
     start_icanconnect!(on: Date.current)
-    assert application.unlimited_training_sessions?
-    assert_nil application.remaining_training_sessions
-    assert_not application.training_session_quota_exhausted?
-    assert application.training_capacity_available?
-    assert build(:training_session, application: application, trainer: trainer).valid?
+    assert_nil TrainingSessions::Capacity.new(application).balance_for(application, 'icanconnect').remaining
+    assert_not build(:training_session, application:, trainer:).valid?
 
-    application.user.vision_disability = false
-    assert_not application.unlimited_training_sessions?
-    assert_equal 0, application.remaining_training_sessions
-    assert application.training_session_quota_exhausted?
-    assert_not application.training_capacity_available?
+    Policy.set('max_icc_training_sessions', 1)
+    result = Applications::TrainerAssignment.assign(application, trainer, actor: @admin, funding_source: 'icanconnect')
+    assert_predicate result, :success?
+    appointment = application.active_training_session
+    assert_equal 'icanconnect', appointment.funding_source
+    balances = TrainingSessions::Capacity.new(application).balances_for(application)
+    assert_equal 1, balances.fetch('mat').completed
+    assert_equal 1, balances.fetch('icanconnect').reserved
+    assert_predicate application, :training_session_quota_exhausted?
+
+    appointment.update!(status: :cancelled, cancellation_reason: 'Rescheduling')
+    assert application.training_capacity_available?
+    Policy.find_by!(key: 'max_icc_training_sessions').update!(value: 0, updated_by: @admin)
+    assert_predicate application, :training_session_quota_exhausted?
+    assert_not build(:training_session, application:, trainer:, funding_source: 'icanconnect').valid?
   end
 
   test 'ICC eligibility does not create a different application service window' do

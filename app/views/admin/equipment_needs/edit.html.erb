@@ -20,7 +20,8 @@
         <%= hidden_field_tag "return_context[#{key}]", value %>
       <% end %>
       <%= fields_for 'equipment_needs[profile]', @application do |profile| %>
-        <%= render 'admin/equipment/profile', form: profile, application: @application, values: @profile_values %>
+        <%= render 'admin/equipment/profile', form: profile, application: @application, values: @profile_values,
+                                              show_shipping: @form_errors.present?, confirm_address: @confirm_constituent_address %>
       <% end %>
       <% @rows.each_with_index do |row, index| %>
         <fieldset class="rounded-md border border-gray-200 p-4">

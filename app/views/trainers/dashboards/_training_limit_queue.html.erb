@@ -27,6 +27,7 @@
         <thead class="bg-gray-50">
           <tr>
             <th scope="col" class="px-3 py-2"><%= t('trainer_workflow.dashboard.constituent') %></th>
+            <th scope="col" class="px-3 py-2"><%= t('trainer_workflow.dashboard.limit.funding') %></th>
             <th scope="col" class="px-3 py-2"><%= t('trainer_workflow.dashboard.status') %></th>
             <th scope="col" class="px-3 py-2"><%= t('trainer_workflow.dashboard.trainer') %></th>
             <th scope="col" class="px-3 py-2"><%= t('trainer_workflow.dashboard.limit.completed') %></th>
@@ -41,6 +42,7 @@
                 <%= link_to entry.application.user.full_name, admin_application_path(entry.application, anchor: 'admin-training-heading'),
                             class: 'text-primary-700 underline' %>
               </th>
+              <td class="px-3 py-2"><%= entry.funding_source == 'mat' ? 'MAT' : 'iCanConnect' %></td>
               <td class="px-3 py-2"><%= t("trainer_workflow.dashboard.limit.#{entry.availability}", count: entry.remaining) %></td>
               <td class="px-3 py-2"><%= entry.application.assigned_trainer&.full_name || t('trainer_workflow.dashboard.limit.unassigned') %></td>
               <td class="px-3 py-2 tabular-nums"><%= entry.completed %></td>

@@ -16,13 +16,17 @@
     <h2 id="session-heading" class="text-lg font-semibold"><%= t('trainer_workflow.show.training_for', name: @constituent.full_name) %></h2>
     <p class="mt-2"><%= training_session_status_badge(@training_session, label: t("trainer_workflow.statuses.#{@training_session.status}")) %></p>
     <dl class="mt-4 space-y-3">
-      <div><dt class="font-medium"><%= t('trainer_workflow.show.agreed_appointment', zone: Time.zone.name) %></dt>
-        <dd><%= if @training_session.scheduled_for
-                  l(@training_session.scheduled_for,
-                    format: :long)
-                else
-                  t('trainer_workflow.show.not_scheduled')
-                end %></dd>
+      <div>
+        <dt class="font-medium"><%= t('trainer_workflow.show.scheduled_appointment') %></dt>
+        <dd>
+          <% if @training_session.scheduled_for %>
+            <%= time_tag @training_session.scheduled_for do %>
+              <%= l(@training_session.scheduled_for, format: :scheduled_appointment) %> <%= date_time_zone_label %>
+            <% end %>
+          <% else %>
+            <%= t('trainer_workflow.show.not_scheduled') %>
+          <% end %>
+        </dd>
       </div>
       <div><dt class="font-medium"><%= t('trainer_workflow.show.trainer') %></dt>
         <dd><%= @training_session.trainer.full_name %></dd>
@@ -63,13 +67,13 @@
   <% if @current_training_access %>
     <section class="mb-6 card p-6" aria-labelledby="training-capacity-heading">
       <h2 id="training-capacity-heading" class="mb-3 text-lg font-semibold"><%= t('trainer_workflow.capacity.heading') %></h2>
-      <p><strong><%= t('trainer_workflow.capacity.completed', count: @completed_training_sessions_count) %></strong>,
-        <%= t('trainer_workflow.capacity.reserved', count: @reserved_training_sessions_count - @completed_training_sessions_count) %>,
-        <% if @application.unlimited_training_sessions? %>
-          <%= t('icanconnect.unlimited') %>
-        <% else %>
-          <%= t('trainer_workflow.capacity.remaining', count: @remaining_training_session_slots, max: @max_training_sessions) %>
+      <p><strong><%= t('trainer_workflow.capacity.completed', count: @training_balance.completed) %></strong>,
+        <%= t('trainer_workflow.capacity.reserved', count: @training_balance.reserved) %><% if @training_balance.limit %>,
+          <%= t('trainer_workflow.capacity.remaining', count: @training_balance.remaining, max: @training_balance.limit) %>
         <% end %></p>
+      <% if !current_user.admin? && !@training_session.open_status? && @application.training_request_pending? && !@training_balance.available? %>
+        <p class="mt-2 text-sm text-gray-700"><%= t('trainer_workflow.capacity.admin_review') %></p>
+      <% end %>
       <% @open_training_sessions.each do |session| %>
         <% unless session.id == @training_session.id %>
           <p class="mt-2">
@@ -79,6 +83,9 @@
         <% end %>
       <% end %>
     </section>
+    <% if @delivery_plan %>
+      <%= render 'delivery_plan', application: @application, plan: @delivery_plan, trainer: current_user %>
+    <% end %>
     <section id="session-actions" class="mb-6" aria-labelledby="session-actions-heading" tabindex="-1">
       <h2 id="session-actions-heading" class="mb-4 text-xl font-semibold">
         <%= if @training_session.status_scheduled? || @training_session.status_confirmed?
@@ -107,11 +114,11 @@
                          data: { training_outcome_target: 'selection', action: 'training-outcome#change' } %>
           <p class="mt-2 text-sm text-gray-600" role="status" aria-live="polite" aria-atomic="true" data-training-outcome-target="status"></p>
           <% training_available_actions(@training_session, can_manage: @can_manage_training_session).each do |action| %>
-            <div data-training-outcome-target="panel" data-outcome="<%= action %>">
+            <fieldset class="min-w-0" data-training-outcome-target="panel" data-outcome="<%= action %>">
               <% if action == :complete %><%= render 'completion_form', training_session: @training_session %>
               <% elsif action == :reschedule %><%= render 'appointment_form', action: action, training_session: @training_session %>
               <% else %><%= render 'outcome_reason_form', action: action, training_session: @training_session %><% end %>
-            </div>
+            </fieldset>
           <% end %>
         </section>
       <% else %>

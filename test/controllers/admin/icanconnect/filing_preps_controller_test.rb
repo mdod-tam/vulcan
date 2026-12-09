@@ -51,6 +51,25 @@ module Admin
         end
       end
 
+      test 'worksheet filters to delivered ICC devices and completed ICC training' do
+        application = @unit.application
+        _, incoming = icc_order_with_unit(application:)
+        incoming.update!(delivered_on: nil)
+        completed = create(:training_session, :completed, application:, funding_source: 'icanconnect', funding_service_on: Date.current)
+        pending = create(:training_session, :requested, application:, funding_source: 'icanconnect', created_at: Time.current)
+        mat = create(:training_session, :completed, application:, funding_source: 'mat', funding_service_on: Date.current)
+
+        get admin_icanconnect_filing_prep_path(format: :csv),
+            params: { category: 'equipment_and_training', delivered_or_completed: '1' }
+
+        assert_response :success
+        keys = CSV.parse(response.body, headers: true)['LocalRecord']
+        assert_equal ["EquipmentItem:#{@unit.id}", "TrainingSession:#{completed.id}"].sort, keys.sort
+        assert_not_includes keys, "EquipmentItem:#{incoming.id}"
+        assert_not_includes keys, "TrainingSession:#{pending.id}"
+        assert_not_includes keys, "TrainingSession:#{mat.id}"
+      end
+
       test 'missing filing reference keeps unchanged selected costs for a corrected retry' do
         rows = [@unit, @order].each_with_index.to_h do |record, index|
           [index.to_s, filing_selection(record).merge('selected' => '1')]

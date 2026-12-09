@@ -30,6 +30,8 @@ es:
       sources:
         voucher_purchase: Comprado con vale
         program_shipment: Enviado por el programa
+        trainer_delivery_pending: Preparando la entrega por un capacitador
+        trainer_delivery_complete: Entregado por un capacitador
         order_in_progress: Pedido en curso
         stock_preparation: Preparando el envío desde el inventario
     heading_for: "Guías de %{product}"

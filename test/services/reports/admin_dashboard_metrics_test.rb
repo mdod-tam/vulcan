@@ -104,7 +104,7 @@ module Reports
       AdminDashboardMetrics.call
       assert @cache.exist?(AdminDashboardMetrics::CACHE_KEY)
 
-      result = Applications::TrainerAssignment.assign(application, create(:trainer), actor: create(:admin))
+      result = Applications::TrainerAssignment.assign(application, create(:trainer), actor: create(:admin), funding_source: 'mat')
 
       assert_predicate result, :success?
       assert_not @cache.exist?(AdminDashboardMetrics::CACHE_KEY)
@@ -114,7 +114,7 @@ module Reports
       application = create(:application, status: :approved, application_date: 2.years.ago.to_date)
       AdminDashboardMetrics.call
 
-      result = Applications::TrainerAssignment.assign(application, nil, actor: create(:admin))
+      result = Applications::TrainerAssignment.assign(application, nil, actor: create(:admin), funding_source: 'mat')
 
       assert_predicate result, :failure?
       assert @cache.exist?(AdminDashboardMetrics::CACHE_KEY)

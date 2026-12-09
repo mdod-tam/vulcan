@@ -24,6 +24,7 @@ module Evaluators
         fill_in 'Report internal notes', with: 'Recommendations supplied in the outside specialist written consultation.'
         replace_product_selection('products_tried_inputs')
         replace_product_selection('recommended_product_ids', product)
+        choose 'Ship to the constituent'
         assert_selector '#complete_evaluation_location:not([required])[aria-required="false"]'
         click_button 'Submit completed report'
       end
@@ -50,6 +51,7 @@ module Evaluators
         fill_in 'Recommendation details', with: 'Restored consultation context for an external model.'
         assert_field 'Recommendation details', with: 'Restored consultation context for an external model.'
         replace_product_selection('recommended_product_ids', product)
+        choose 'Ship to the constituent'
         assert_selector '#complete_evaluation_recommendation_notes:not([required])[aria-required="false"]'
         fill_in 'Recommendation details', with: ''
         replace_product_selection('products_tried_inputs', product, reaction: 'Neutral')
@@ -61,6 +63,7 @@ module Evaluators
         fill_in 'Assessment or consultation date and time', with: actual_time
         fill_in 'Report internal notes', with: 'Corrected written specialist recommendation and consultation context.'
         replace_product_selection('recommended_product_ids', replacement)
+        choose 'Ship to the constituent'
       end
       take_screenshot('outside-specialist-corrected-inputs', html: true, full: true)
       within '#complete-evaluation-form' do
@@ -98,6 +101,7 @@ module Evaluators
         fill_in 'Location', with: ''
         fill_in 'Report internal notes', with: 'Outside specialist written consultation context.'
         replace_product_selection('recommended_product_ids', product)
+        choose 'Ship to the constituent'
         replace_product_selection('products_tried_inputs')
         click_button 'Submit completed report'
       end

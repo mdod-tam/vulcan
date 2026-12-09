@@ -7,9 +7,9 @@ module Admin
 
     before_action :set_template,
                   only: %i[show edit update new_test_email send_test toggle_disabled mark_synced create_counterpart
-                           preview preview_document]
+                           preview preview_document preview_postal]
     before_action :load_locale_templates, only: %i[show edit update preview]
-    prepend_before_action :protect_preview_document, only: %i[preview preview_document]
+    prepend_before_action :protect_preview_document, only: %i[preview preview_document preview_postal]
 
     # GET /admin/email_templates
     # Email controls, then template pairs grouped by category, then shared components.
@@ -99,6 +99,20 @@ module Admin
       return head :not_found unless @email_template.html?
 
       render_preview_document(**draft_preview_locals_for(@email_template).except(:frame_id))
+    end
+
+    # GET /admin/email_templates/:id/preview_postal
+    def preview_postal
+      return head :not_found unless Letters::PostalBody.available_for?(@email_template)
+
+      pdf = Letters::PostalPreview.generate(@email_template)
+      return head :not_found unless pdf
+
+      send_data pdf.read, filename: "sample-postal-letter-#{@email_template.locale}.pdf", type: 'application/pdf', disposition: 'attachment'
+    rescue ArgumentError, EmailDelivery::ConfigurationError
+      render plain: 'The sample postal letter could not be generated. Review the saved subject and try again.', status: :unprocessable_content
+    ensure
+      pdf&.close!
     end
 
     # PATCH/PUT /admin/email_templates/:id

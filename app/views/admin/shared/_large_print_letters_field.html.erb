@@ -1,0 +1,15 @@
+<%# locals: (form:, id: form.field_id(:large_print_letters), checked: form.object&.large_print_letters?, include_hidden: true) -%>
+<div class="flex items-start gap-2">
+  <%= form.check_box(
+        :large_print_letters,
+        id: id,
+        checked: checked,
+        include_hidden: include_hidden,
+        class: 'mt-1 h-4 w-4 rounded border-gray-300 text-primary-600',
+        aria: { describedby: "#{id}_hint" }
+      ) %>
+  <div>
+    <%= form.label :large_print_letters, 'Large print for mailed letters', for: id, class: 'form-label' %>
+    <p id="<%= id %>_hint" class="text-sm text-gray-700">Use 18-point type for future letters addressed to this person.</p>
+  </div>
+</div>

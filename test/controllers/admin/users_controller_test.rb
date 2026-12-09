@@ -625,6 +625,7 @@ module Admin
           state: 'MD',
           zip_code: '21201',
           date_of_birth: '01/01/1980',
+          large_print_letters: '1',
           communication_preference: 'letter'
         }, as: :json
       end
@@ -634,6 +635,7 @@ module Admin
       assert_nil user.email
       assert_nil user.phone
       assert user.deliver_via_letter?
+      assert_predicate user, :large_print_letters?
       assert_not user.portal_access_eligible?
       assert_empty(session[PaperQuickCreatePortalMarkers::SESSION_KEY] || {})
     end
@@ -662,6 +664,7 @@ module Admin
           city: 'Baltimore',
           state: 'MD',
           zip_code: '21201',
+          large_print_letters: '1',
           communication_preference: 'letter'
         }
       }
@@ -671,6 +674,12 @@ module Admin
       assert_equal 'Updated', user.first_name
       assert_nil user.email
       assert_nil user.phone
+      assert_predicate user, :large_print_letters?
+
+      patch admin_user_path(user), params: { user: { large_print_letters: '0' } }
+
+      assert_redirected_to admin_user_path(user)
+      assert_not user.reload.large_print_letters?
     end
 
     %i[inactive suspended].each do |status|

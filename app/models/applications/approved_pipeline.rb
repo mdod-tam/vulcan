@@ -119,7 +119,7 @@ module Applications
       return unless application.equipment_needs_initialized_at?
 
       work = application.equipment_fulfillment_stage(now: @now)
-      work if work.stage.in?(%i[needs_fulfillment awaiting_bid_award ready_to_send_po awaiting_shipment awaiting_delivery])
+      work if work.stage.in?(%i[needs_fulfillment awaiting_bid_award ready_to_send_po awaiting_shipment awaiting_trainer_handoff awaiting_delivery])
     end
 
     def voucher_selection(vouchers)

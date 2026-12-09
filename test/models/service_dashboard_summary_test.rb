@@ -147,7 +147,7 @@ class ServiceDashboardSummaryTest < ActiveSupport::TestCase
 
   def assigned_training(at)
     application = create(:application, :approved, :with_all_proofs, application_date: Date.current)
-    travel_to(at) { assert_predicate Applications::TrainerAssignment.assign(application, @trainer, actor: @admin), :success? }
+    travel_to(at) { assert_predicate Applications::TrainerAssignment.assign(application, @trainer, actor: @admin, funding_source: 'mat'), :success? }
     application.training_sessions.sole
   end
 

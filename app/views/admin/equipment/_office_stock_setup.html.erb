@@ -1,0 +1,6 @@
+<%# locals: (item:) -%>
+<p class="text-sm">Stock setup: <%= equipment_ordered_stock_setup(item) %> · Required setup: <%= equipment_request_setup(item) %></p>
+<label class="flex items-center gap-2">
+  <%= check_box_tag :confirm_setup, '1', false, id: nil, required: true %>
+  <span>Confirm the device is set up for the constituent</span>
+</label>

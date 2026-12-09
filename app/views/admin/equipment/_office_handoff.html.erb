@@ -1,0 +1,114 @@
+<%# locals: (item:, step:, trainers:, return_context:, retry_values:) -%>
+<% visit = @handoff_visits[item.application_id] # rubocop:disable Lint/UselessAssignment -- Used below. %>
+<% if step || item.in_trainer_custody? %>
+  <%= render 'delivery_capacity', item:, plan: @delivery_plan, appointment: visit %>
+<% end %>
+<% if item.trainer_handed_off_at? %>
+  <p>Handed off to <%= item.handoff_trainer.full_name %> on <%= l(item.trainer_handed_off_at.to_date, format: :long) %>.</p>
+  <% if item.in_trainer_custody? %>
+    <p class="text-sm">The trainer records delivery in the training report.</p>
+    <% if visit %>
+      <%= link_to 'View training appointment', trainers_training_session_path(visit), class: 'text-sm text-primary-700 underline' %>
+    <% end %>
+    <details class="text-sm">
+      <summary class="cursor-pointer text-primary-700 underline">Device returned to MAT?</summary>
+      <p class="my-2">Record the return once the device is back at MAT. The training appointment stays in place.</p>
+      <%= button_to 'Record return to MAT', record_return_admin_equipment_item_handoff_path(item, return_context:),
+                    method: :patch, params: { expected_version: item.lock_version }, class: 'btn btn-outline',
+                    form: { data: { turbo_confirm: 'Confirm the device is back at MAT and clear trainer custody?' } } %>
+    </details>
+  <% end %>
+<% elsif step %>
+  <div class="grid items-start gap-3 lg:grid-cols-2">
+    <section aria-labelledby="device-arrival-<%= item.id %>" class="min-w-0 space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4">
+      <h4 id="device-arrival-<%= item.id %>" class="font-semibold">Device arrival</h4>
+      <div class="space-y-1 text-sm">
+        <% if item.mat_stock_transfer? %>
+          <p>Reserved at MAT</p>
+        <% elsif item.mat_received_at? %>
+          <p>Arrived at MAT on <%= l(item.mat_received_at.to_date, format: :long) %></p>
+        <% else %>
+          <p><%= step == :receipt ? 'Awaiting arrival at MAT' : 'In transit to MAT' %></p>
+          <p>Tracking <%= item.tracking_number %>
+            <% if (tracking_url = equipment_tracking_url(item)) %>
+              · <%= link_to 'Track package', tracking_url, rel: 'noreferrer', class: 'text-primary-700 underline' %>
+            <% end %>
+          </p>
+        <% end %>
+      </div>
+      <% unless item.available_at_mat? %>
+        <%= button_to 'Confirm arrival at MAT', admin_equipment_item_handoff_path(item, return_context:),
+                      method: :patch, params: { expected_version: item.lock_version }, class: (step == :receipt ? 'btn btn-primary' : 'btn btn-outline') %>
+      <% end %>
+    </section>
+
+    <section aria-labelledby="trainer-handoff-<%= item.id %>" class="min-w-0 space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4">
+      <h4 id="trainer-handoff-<%= item.id %>" class="font-semibold"><%= step == :assign ? 'Trainer assignment' : 'Device handoff to trainer' %></h4>
+      <% if item.handoff_trainer %>
+        <p class="text-sm">Trainer: <%= item.handoff_trainer.full_name %><%= ' (unavailable)' if step == :assign %></p>
+      <% end %>
+
+      <% case step
+         when :plan %>
+        <%= render 'handoff_plan', item:, return_context:, retry_values: %>
+      <% when :complete %>
+        <p class="text-sm font-medium"><%= item.handoff_pickup? ? 'Ready for trainer pickup' : 'MAT staff will deliver' %></p>
+        <p class="text-sm">Assign this device to a trainer to bring to the constituent and to train them on how to use it. Bring all devices in one visit.</p>
+        <% balances = @delivery_plan.balances_for(item.application) # rubocop:disable Lint/UselessAssignment -- Used below. %>
+        <% if visit && !visit.assigned_to?(item.handoff_trainer) %>
+          <p class="text-sm text-gray-700">
+            This constituent has an open appointment with another trainer.
+            <%= link_to 'Review training assignment', admin_application_path(item.application, anchor: 'admin-training-heading'), class: 'text-primary-700 underline' %>
+          </p>
+        <% elsif visit && Equipment::DeliveryPlan.overdue_appointment?(visit) %>
+          <p class="text-sm text-gray-700">
+            Record the outcome of the past training appointment before handing off this device.
+            <%= link_to 'View training appointment', trainers_training_session_path(visit, anchor: 'session-actions'), class: 'text-primary-700 underline' %>
+          </p>
+        <% else %>
+          <%= form_with url: complete_admin_equipment_item_handoff_path(item, return_context:), method: :patch, class: 'space-y-3' do %>
+            <%= hidden_field_tag :expected_version, item.lock_version, id: nil %>
+            <%= hidden_field_tag :funding_source, visit.funding_source, id: nil if visit %>
+            <%= render(
+                  'admin/shared/training_funding',
+                  balances:, field_id: "handoff-funding-#{item.id}", field_label: 'Training funding source',
+                  appointment: visit, selected: retry_values&.[](:funding_source)
+                ) %>
+            <% if visit && @delivery_plan.last_visit?(item.application, appointment: visit) %>
+              <label class="flex items-start gap-2 text-sm font-medium">
+                <%= check_box_tag :upcoming_visit_id, visit.id, false, required: true, id: nil, class: 'mt-1 h-4 w-4 rounded border-gray-500' %>
+                <span>I confirmed the last allowed training visit has not happened yet.</span>
+              </label>
+            <% end %>
+            <% if visit || balances.values.any?(&:available?) %>
+              <%= submit_tag 'Device was given to trainer', class: 'btn btn-primary' %>
+            <% else %>
+              <p class="text-sm text-gray-700">No training sessions are available for a new appointment.</p>
+            <% end %>
+          <% end %>
+        <% end %>
+        <%= tag.details open: retry_values&.key?(:handoff_method), class: 'space-y-2' do %>
+          <summary class="text-sm text-primary-700 underline">Edit handoff plan</summary>
+          <%= render 'handoff_plan', item:, return_context:, retry_values: %>
+        <% end %>
+      <% end %>
+
+      <% if item.available_at_mat? && item.trainer_handoff_planned_at? %>
+        <%= button_to 'Cancel handoff plan', cancel_plan_admin_equipment_item_handoff_path(item, return_context:),
+                      method: :patch, params: { expected_version: item.lock_version }, class: 'btn btn-outline',
+                      form: { data: { turbo_confirm: 'Cancel this handoff plan? The device will stay at MAT.' } } %>
+      <% end %>
+
+      <% if trainers.any? && step == :assign %>
+        <%= render 'handoff_assignment', item:, trainers:, return_context:, retry_values:, submit_label: 'Assign trainer' %>
+      <% elsif trainers.any? %>
+        <%= tag.details open: retry_values&.key?(:trainer_id), class: 'space-y-2' do %>
+          <summary class="text-sm text-primary-700 underline">Change trainer</summary>
+          <%= render 'handoff_assignment', item:, trainers:, return_context:, retry_values:, submit_label: 'Save trainer change' %>
+        <% end %>
+      <% elsif step == :assign %>
+        <p class="text-sm">No active trainers are available for handoff.</p>
+      <% end %>
+    </section>
+  </div>
+<% end %>

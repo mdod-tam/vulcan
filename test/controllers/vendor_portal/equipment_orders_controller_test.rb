@@ -85,6 +85,37 @@ module VendorPortal
       assert_nil @first.reload.shipped_at
     end
 
+    test 'vendor tracking on a MAT shipment adds a trainer assignment task without sending tracking email' do
+      @first.update!(ProgramContact.office_shipping_snapshot.merge(shipping_destination: :mat_office))
+      path = send_order_link
+      sign_out
+      get path
+      assert_select 'h2', text: 'Ship to MAT office'
+      assert_not EquipmentItem.needs_handoff_trainer.exists?(@first.id)
+
+      assert_no_difference 'PrintQueueItem.count' do
+        assert_no_enqueued_emails { patch path, params: shipment(@first) }
+      end
+      assert_redirected_to path
+      assert_equal 'FIRST-PACKAGE', @first.reload.tracking_number
+      assert_nil @first.mat_received_at
+      assert EquipmentItem.needs_handoff_trainer.exists?(@first.id)
+    end
+
+    test 'a direct shipment to a mail-only constituent records tracking without queuing a letter' do
+      recipient = @first.application.user
+      recipient.update!(email: nil, communication_preference: :letter, large_print_letters: true,
+                        physical_address_1: '80 Postal Drive', city: 'Baltimore', state: 'MD', zip_code: '21201')
+      path = send_order_link
+      sign_out
+
+      assert_no_difference 'PrintQueueItem.count' do
+        assert_no_enqueued_emails { patch path, params: shipment(@first) }
+      end
+      assert_redirected_to path
+      assert_equal 'FIRST-PACKAGE', @first.reload.tracking_number
+    end
+
     test 'sending a PO refuses incomplete shipping details and links staff to the device' do
       sign_in_as(@admin, bypass_mfa_enrollment: true)
       patch admin_equipment_item_path(@first), params: {
@@ -104,12 +135,24 @@ module VendorPortal
       assert_match(/Confirm the shipping address and setup/, flash[:alert])
 
       @first.update!(shipping_zip_code: '21201')
-      send_order_link
-      patch admin_equipment_item_path(@first), params: {
+      original_link = send_order_link
+      correction = {
         equipment_item: { shipping_address_1: '400 Corrected Test Ave' }, expected_version: @first.lock_version, reason: 'Confirm new address'
       }
+      patch admin_equipment_item_path(@first), params: correction
+      assert_response :success
+      assert_select 'p', text: /revokes the current vendor tracking link/
+      impact_token = css_select('input[name=impact_token]').first['value']
+      assert_not @order.shipping_requests.sole.revoked?
+      patch admin_equipment_item_path(@first), params: correction.merge(impact_token: impact_token, confirmed_impact: '1')
       assert_response :see_other
-      assert_match(/Contact the vendor to confirm the new shipping address/, flash[:notice])
+      assert_match(/Send the updated PO instructions/, flash[:notice])
+      assert @order.shipping_requests.sole.revoked?
+
+      sign_out
+      get original_link
+      assert_select 'h1', 'Purchase order link unavailable'
+      assert_not_includes response.body, @first.reload.shipping_address_1
     end
 
     test 'a failed first email leaves the PO unsent and allows another attempt' do

@@ -1,0 +1,36 @@
+<%# locals: (application:, trainers:, balances:, dashboard: false, covering_trainer: nil) -%>
+<% retry_values = flash[:training_funding_retry]&.with_indifferent_access # rubocop:disable Lint/UselessAssignment -- Used below. %>
+<% retry_values = nil unless retry_values&.fetch(:application_id) == application.id # rubocop:disable Lint/UselessAssignment -- Used below. %>
+<% if balances.values.none?(&:available?) %>
+  <%= render 'admin/shared/training_funding', balances:, field_id: "training-funding-summary-#{application.id}", select_source: false %>
+  <p class="mt-2 text-sm text-gray-600">No training sessions are available.</p>
+<% elsif trainers.empty? %>
+  <p class="text-sm text-gray-600"><%= t('trainer_workflow.dashboard.no_assignable_trainers') %></p>
+<% else %>
+  <%= form_with url: assign_trainer_admin_application_path(application), method: :post,
+                data: { testid: 'trainer-assignment-form' }, class: 'max-w-sm space-y-3' do %>
+    <%= hidden_field_tag :return_context, 'training_dashboard', id: nil if dashboard %>
+    <% if covering_trainer %>
+      <%= hidden_field_tag :trainer_id, covering_trainer.id, id: nil %>
+    <% else %>
+      <% trainer_field_id = dashboard ? "trainer_id_#{application.id}" : 'trainer_id' # rubocop:disable Lint/UselessAssignment -- Used below. %>
+      <div>
+        <%= label_tag trainer_field_id,
+                      dashboard ? t('trainer_workflow.dashboard.select_trainer_for', name: application.user.full_name) : 'Trainer',
+                      class: (dashboard ? 'sr-only' : 'form-label') %>
+        <%= select_tag :trainer_id, options_from_collection_for_select(trainers, :id, method(:practitioner_assignment_option_label), retry_values&.fetch(:trainer_id)),
+                       id: trainer_field_id, include_blank: 'Select a trainer…', required: true, class: 'form-input w-full' %>
+      </div>
+    <% end %>
+    <%= render 'admin/shared/training_funding', balances:, field_id: "training-funding-#{application.id}", selected: retry_values&.fetch(:funding_source) %>
+    <% if dashboard %>
+      <%= submit_tag(
+            t('trainer_workflow.dashboard.assign_trainer'),
+            class: 'btn btn-primary',
+            aria: { label: t('trainer_workflow.dashboard.assign_trainer_for', name: application.user.full_name) }
+          ) %>
+    <% else %>
+      <%= submit_tag(covering_trainer ? 'Open training appointment' : 'Assign Trainer', class: 'btn btn-primary') %>
+    <% end %>
+  <% end %>
+<% end %>

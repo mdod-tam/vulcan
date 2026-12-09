@@ -12,7 +12,11 @@
   <p class="font-medium">Correction reason</p>
   <p class="whitespace-pre-wrap"><%= reason %></p>
 </div>
-<% if item.shipped_at? && item.changed.intersect?(EquipmentItem::TRACKING_FIELDS) && item.tracking_number.present? && item.application&.status_approved? %>
+<% if Equipment::Correction.resend_vendor_instructions?(item, changes: item.changes_to_save) %>
+  <p class="rounded bg-warning-50 p-3">Saving this destination revokes the current vendor tracking link. Email the updated instructions and a new link from the purchase order.</p>
+<% end %>
+<% if item.shipped_at? && !item.ship_to_mat_office? && item.changed.intersect?(EquipmentItem::TRACKING_FIELDS + EquipmentDestination::FIELDS) &&
+      item.tracking_number.present? && item.application&.status_approved? %>
   <p>
     <%= check_box_tag :notify_tracking, '1' %>
     <%= label_tag :notify_tracking, 'Email updated tracking' %>

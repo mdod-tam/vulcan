@@ -31,11 +31,12 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'a new report shows catalog selections noncatalog details and an explicit no-suitable checkbox' do
+    @evaluation.update!(recommended_product_ids: [])
     archived = create(:product, name: 'Archived trial device', archived_at: Time.current)
     get evaluators_evaluation_path(@evaluation)
 
     assert_response :success
-    assert_select '#complete-evaluation-form input[type="radio"]', count: 0
+    assert_select '#report-shipping-destination[hidden][disabled] input[type="radio"]', count: 2
     assert_select '#catalog-recommendations-group:not([hidden]):not([disabled])'
     assert_select '#complete_evaluation_no_suitable_product[type="checkbox"]:not([checked])'
     assert_select '#recommendation-notes-help', text: /If no product fits, explain why\./
@@ -90,6 +91,7 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
     assert_nil @evaluation.report_submitted_at
 
     submitted[:recommended_product_ids] = [@product.id.to_s]
+    submitted[:shipping_destination] = 'constituent'
     submitted[:recommendation_notes] = 'Also recommend an external communication accessory.'
     post submit_report_evaluators_evaluation_path(@evaluation), params: { evaluation: submitted }
 
@@ -114,7 +116,7 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
       assert_no_difference ['Event.count', 'EquipmentNeed.count'] do
         post submit_report_evaluators_evaluation_path(@evaluation), params: {
           evaluation: { appointment_completed_at: '', location: 'Retry library', notes: 'Retained retry observations',
-                        recommended_product_ids: [@product.id], products_tried_inputs: trials }
+                        recommended_product_ids: [@product.id], shipping_destination: 'constituent', products_tried_inputs: trials }
         }
       end
       assert_response :unprocessable_content
@@ -133,6 +135,7 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
       appointment_completed_at: 1.hour.ago.strftime('%Y-%m-%dT%H:%M'), location: 'Trial library',
       notes: 'Archived device trial observations', recommendation_notes: 'Keep the client-facing recommendation context.',
       recommended_product_ids: [@product.id.to_s],
+      shipping_destination: 'constituent',
       products_tried_inputs: { @product.id.to_s => { selected: '1', reaction: 'Neutral' } }
     }
 
@@ -314,6 +317,7 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
             location: 'Final location',
             appointment_completed_at: 1.hour.ago,
             recommended_product_ids: [@product.id],
+            shipping_destination: 'constituent',
             products_tried_inputs: { @product.id.to_s => { selected: '1', reaction: 'Satisfied' } },
             attendees_field: 'Test User'
           }
@@ -403,6 +407,9 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
     assert_includes @response.body, 'Cancel Evaluation'
     assert_includes @response.body, 'Reschedule Evaluation'
     assert_not_includes @response.body, 'Mark as No-Show'
+    assert_select '#complete-time-help', text: /All times are in Eastern time\./
+    assert_select '#reschedule-time-help', text: /All times are in Eastern time\./
+    assert_not_includes @response.body, 'US &amp; Canada'
     completion_form = form_html_for('complete-evaluation-form')
 
     assert_includes completion_form, 'Report internal notes'
@@ -456,6 +463,7 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
     assert_includes @response.body, 'Next Step'
     assert_includes @response.body, 'This evaluation has not been scheduled yet.'
     assert_includes @response.body, 'Schedule Evaluation'
+    assert_select '#schedule-time-help', text: /All times are in Eastern time\./
     assert_includes @response.body, 'Cancel Evaluation'
     assert_no_training_session_context
   end
@@ -620,7 +628,7 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
     submitted = {
       assessment_source: 'outside_specialist', appointment_completed_at: 1.day.from_now.strftime('%Y-%m-%dT%H:%M'),
       notes: 'Written recommendations from outside specialist consultation.', location: '', attendees_field: '',
-      recommended_product_ids: [@product.id.to_s], products_tried_inputs: {}
+      recommended_product_ids: [@product.id.to_s], shipping_destination: 'constituent', products_tried_inputs: {}
     }
 
     assert_no_difference('Event.where(action: "evaluation_completed").count') do
@@ -690,6 +698,7 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
           notes: 'Final evaluation notes',
           location: 'Final location',
           recommended_product_ids: [@product.id],
+          shipping_destination: 'constituent',
           products_tried_inputs: { @product.id.to_s => { selected: '1', reaction: 'Satisfied' } },
           attendees_field: 'Test User'
         }
@@ -712,6 +721,7 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
           appointment_completed_at: 1.hour.ago,
           location: 'Final location',
           recommended_product_ids: [@product.id],
+          shipping_destination: 'constituent',
           products_tried_inputs: { @product.id.to_s => { selected: '1', reaction: 'Satisfied' } },
           attendees_field: 'Test User'
         }
@@ -764,6 +774,7 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
     submitted[:attendees_field] = ''
     submitted[:location] = 'Corrected Location'
     submitted[:recommended_product_ids] = [@product.id.to_s]
+    submitted[:shipping_destination] = 'constituent'
     post submit_report_evaluators_evaluation_path(@evaluation), params: { evaluation: submitted }
 
     assert_redirected_to evaluators_evaluation_path(@evaluation)
@@ -1072,6 +1083,7 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
         location: 'Admin attempt',
         evaluation_date: Time.current,
         recommended_product_ids: [@product.id],
+        shipping_destination: 'constituent',
         products_tried: [{ product_id: @product.id, reaction: 'Positive' }],
         attendees: [{ name: 'Test User', relationship: 'Self' }]
       }

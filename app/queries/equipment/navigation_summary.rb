@@ -17,6 +17,10 @@ module Equipment
       end
     end
 
+    def needs_trainer_count
+      @needs_trainer_count ||= EquipmentItem.needs_handoff_trainer.count
+    end
+
     def bids
       @bids ||= begin
         dates = BidGroup.awaiting_award.pluck(:id, :created_at).to_h

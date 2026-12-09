@@ -30,6 +30,8 @@ en:
       sources:
         voucher_purchase: Purchased with voucher
         program_shipment: Shipped by the program
+        trainer_delivery_pending: Preparing for delivery by a trainer
+        trainer_delivery_complete: Delivered by a trainer
         order_in_progress: Order in progress
         stock_preparation: Preparing shipment from stock
     heading_for: "Guides for %{product}"

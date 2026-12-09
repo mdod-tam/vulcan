@@ -57,6 +57,7 @@ module EmailDelivery
       'ApplicationNotificationsMailer#training_requested' => [:training, :preference, 'application_notifications_training_requested'],
       'EvaluatorMailer#evaluation_submission_confirmation' => [:evaluation, :preference, 'evaluator_mailer_evaluation_submission_confirmation'],
       'EquipmentShipmentMailer#shipped' => [:application, :email_only, nil, 'Equipment::ShipmentNotice'],
+      'EquipmentShipmentMailer#pickup_ready' => [:application, :email_only, nil, 'Equipment::OfficeHandoff'],
       'EvaluatorMailer#new_evaluation_assigned' => [:evaluation, :email_only, 'evaluator_mailer_new_evaluation_assigned'],
       'CertifyingProfessionalMailer#approved' => [:certification, :email_only, 'certifying_professional_certification_approved'],
       'CertifyingProfessionalMailer#certification_approved' => [:certification, :email_only, 'certifying_professional_certification_approved'],
@@ -114,6 +115,7 @@ module EmailDelivery
     NOTIFICATION_ACTIONS = {
       'account_created' => ['ApplicationNotificationsMailer#account_created', :recipient, :preference],
       'equipment_shipment_notice' => ['EquipmentShipmentMailer#shipped', :notifiable_and_notification, :email_only, 'Equipment::ShipmentNotice'],
+      'equipment_pickup_ready' => ['EquipmentShipmentMailer#pickup_ready', :notifiable_and_notification, :email_only, 'Equipment::OfficeHandoff'],
       'id_proof_attached' => PROOF_ATTACHED,
       'income_proof_attached' => PROOF_ATTACHED,
       'residency_proof_attached' => PROOF_ATTACHED,

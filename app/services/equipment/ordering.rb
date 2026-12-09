@@ -72,7 +72,6 @@ module Equipment
 
     def self.verify_shipping_details!(order)
       raise Conflict, 'Confirm the shipping address and setup for the devices listed on this PO.' if order.devices_missing_shipping_details.any?
-
       return unless order.program_stock? && !order.shipping_ready?
 
       raise Conflict, 'Confirm the program receiving address before sending this PO.'
@@ -132,7 +131,7 @@ module Equipment
               'Confirm the shipping destination and device setup in Review equipment.'
       end
 
-      destination.shipping_snapshot.merge(disability_setup_group: setup)
+      destination.destination_snapshot.merge(disability_setup_group: setup)
     end
 
     def obtain_order!(group, existing, attributes)

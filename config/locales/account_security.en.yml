@@ -1,13 +1,18 @@
 en:
   reauthentication:
     title: Confirm your identity
-    explanation: Enter your current password and, if you use two-factor authentication, an enrolled
-      verification method. This confirmation lasts five minutes.
+    explanation: Enter your current password to continue.
+    expires: Your confirmation is valid for 5 minutes.
     password: Current password
-    factor: Verification method
+    methods: Verification methods
+    use_method: Use this
+    choose_method: Choose a verification method to continue.
     totp: Authenticator app
-    webauthn: Security key or passkey
+    webauthn: Device or security key
     sms: Text message
+    totp_help: Use the code from your authenticator app.
+    webauthn_help: Use your phone, tablet, computer, or security key. Follow the on-screen prompt.
+    sms_help: Get a code by text message.
     sms_number: Registered phone number
     send_sms: Send verification code
     code: Verification code

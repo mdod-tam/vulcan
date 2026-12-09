@@ -176,7 +176,7 @@ class ApplicationMailer < ActionMailer::Base
 
   # Secure requests pass the resolver-selected print_recipient. Other callers retain the dependent-to-guardian fallback.
   def queue_letter_delivery(recipient:, template_name:, variables:, locale:, letter_type: nil, application: nil, print_recipient: nil, # rubocop:disable Metrics/ParameterLists
-                            secure_request_form: nil, delivery_key: nil)
+                            secure_request_form: nil, delivery_key: nil, letter_body: nil)
     print_recipient ||= letter_recipient_for(recipient)
     letter_variables = common_template_variables.merge(variables.respond_to?(:to_h) ? variables.to_h.deep_symbolize_keys : variables.dup)
 
@@ -189,7 +189,8 @@ class ApplicationMailer < ActionMailer::Base
       letter_type: letter_type,
       delivery_context: @delivery_context,
       secure_request_form: secure_request_form,
-      request_key: delivery_key
+      request_key: delivery_key,
+      letter_body: letter_body
     ).queue_for_printing(finalize_request: params[:finalize_letter_request])
   end
 

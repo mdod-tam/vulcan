@@ -5,7 +5,7 @@
     <%= link_to 'Create a bid to buy stock', '#buy-stock', class: 'btn btn-primary' %>
     <%= link_to 'Record existing stock', new_admin_stock_path, class: 'btn btn-outline' %>
   </div>
-  <p>Stock purchase orders buy devices for inventory. Assign them to constituents later through Needs bid number.</p>
+  <p>Stock purchase orders buy devices for inventory. Assign them to constituents later through Equipment to fulfill.</p>
   <div class="grid gap-4 sm:grid-cols-3">
     <%= link_to "Open bids for stock: #{@open_bids}", admin_bid_groups_path(purpose: 'program_stock', state: 'open'), class: 'border rounded p-4 underline' %>
     <%= link_to "Stock purchase orders missing a sent date: #{@unsent_orders}",
@@ -36,7 +36,7 @@
             <tr>
               <th scope="col" class="px-4 py-3">Model</th>
               <th scope="col" class="px-4 py-3 text-right">Available</th>
-              <th scope="col" class="px-4 py-3 text-right">Reserved for dispatch</th>
+              <th scope="col" class="px-4 py-3 text-right">Reserved for constituents</th>
               <th scope="col" class="px-4 py-3 text-right">Incoming</th>
               <th scope="col" class="px-4 py-3">Buy for stock</th>
             </tr>

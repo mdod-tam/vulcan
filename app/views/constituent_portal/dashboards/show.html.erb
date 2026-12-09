@@ -427,21 +427,17 @@
                 <% end %>
 
                 <% if @active_application.service_window_active? %>
-                  <% unlimited_training = @active_application.unlimited_training_sessions? # rubocop:disable Lint/UselessAssignment -- Used by later ERB fragments. %>
                   <% if service_window_end.present? %>
                     <p class="text-xs text-gray-500 mb-3">
-                      <%= t(unlimited_training ? 'icanconnect.training_available_through' : 'trainer_workflow.capacity.available_through',
+                      <%= t(@max_training_sessions ? 'trainer_workflow.capacity.available_through' : 'icanconnect.training_available_through',
                             date: l(service_window_end.to_date, format: :long)) %>
                     </p>
                   <% end %>
-
-                  <p class="text-sm text-gray-700 mb-4">
-                    <% if unlimited_training %>
-                      <%= t('icanconnect.unlimited') %>
-                    <% else %>
+                  <% if @max_training_sessions %>
+                    <p class="text-sm text-gray-700 mb-4">
                       <%= t('trainer_workflow.capacity.remaining', count: @remaining_training_sessions, max: @max_training_sessions) %>
-                    <% end %>
-                  </p>
+                    </p>
+                  <% end %>
 
                   <% if @active_application.training_request_pending? %>
                     <div class="mb-4 rounded-md bg-info-50 p-4">

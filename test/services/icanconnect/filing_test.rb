@@ -275,6 +275,7 @@ module Icanconnect
       session.training_session_equipment_items.create!(equipment_item: unit)
       mat = create(:equipment_item, application: application, shipped_at: Date.current, delivered_on: Date.current, tracking_number: 'MAT-TRAINING-DEVICE')
       session.training_session_equipment_items.create!(equipment_item: mat)
+      delivery = session.training_session_equipment_items.delivered_during_visit.create!(equipment_item: mat)
       row = FilingPrep.row(session.reload)
       assert_equal BigDecimal('117.76'), row.amount
       assert row.ready?, row.missing.to_sentence
@@ -304,13 +305,14 @@ module Icanconnect
       assert_raises(ActiveRecord::RecordInvalid) { session.equipment_item_ids = [unit.id] }
       assert_equal [unit.id, mat.id].sort, session.reload.equipment_item_ids.sort
       assert_raises(ActiveRecord::RecordInvalid) { session.equipment_items.delete(mat) }
-      assert_raises(ActiveRecord::RecordNotDestroyed) { session.training_session_equipment_items.find_by!(equipment_item: mat).destroy! }
+      assert_raises(ActiveRecord::RecordNotDestroyed) { session.used_equipment_links.find_by!(equipment_item: mat).destroy! }
 
       version = session.reload.lock_version
       writer = FilingWriter.new(actor: @admin)
       writer.correct!(record: session, attributes: { equipment_item_ids: [unit.id] }, lock_version: version,
                       reason: 'Only this device was used', external_reference: 'TRAINING-DEVICES-1')
       assert_equal [unit.id], session.reload.equipment_item_ids
+      assert_equal delivery, session.training_session_equipment_items.delivered_during_visit.sole
       assert_equal version + 1, session.lock_version
       correction = Event.where(auditable: session, action: 'icc_filed_cost_corrected').sole
       assert_includes correction.metadata['changed_fields'], 'equipment_item_ids'
@@ -319,6 +321,7 @@ module Icanconnect
       writer.correct!(record: session, attributes: { equipment_item_ids: [unit.id, mat.id] }, lock_version: session.lock_version,
                       reason: 'Both devices were used', external_reference: 'TRAINING-DEVICES-2')
       assert_equal [unit.id, mat.id].sort, session.reload.equipment_item_ids.sort
+      assert_equal delivery, session.training_session_equipment_items.delivered_during_visit.sole
       assert_equal version + 2, session.lock_version
     end
 

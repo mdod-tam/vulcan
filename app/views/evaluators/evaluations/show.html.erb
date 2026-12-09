@@ -187,6 +187,17 @@
               <%= t("evaluations.recommendation_outcomes.#{@evaluation.recommendation_outcome}") %>
             </dd>
           </div>
+          <% if @evaluation.shipping_destination.present? %>
+            <div class="bg-white px-4 py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6" data-testid="evaluation-shipping-summary">
+              <dt class="text-sm font-medium text-gray-500"><%= t('evaluators.evaluations.shipping.summary') %></dt>
+              <dd class="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
+                <%= t("evaluators.evaluations.shipping.destinations.#{@evaluation.shipping_destination}") %>
+                <% if @evaluation.ship_to_mat_office? %>
+                  <p class="mt-1"><%= ProgramContact.office_address %></p>
+                <% end %>
+              </dd>
+            </div>
+          <% end %>
           <% if @evaluation.recommendation_notes.present? %>
             <div class="bg-white px-4 py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
               <dt class="text-sm font-medium text-gray-500"><%= t('evaluators.evaluations.recommendations.details') %></dt>

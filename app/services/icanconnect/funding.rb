@@ -10,6 +10,16 @@ module Icanconnect
       raise Ineligible, 'iCanConnect funding opens on the start date in System Policies. Work must also be dated on or after that date.'
     end
 
+    def self.eligible_application_ids(applications)
+      on = Date.current
+      return Set.new if applications.empty? || !Setting.active?(on:)
+
+      eligible_ids = applications.select { |application| application.icanconnect_eligible?(on:) }.map(&:id)
+      return Set.new if eligible_ids.empty?
+
+      (eligible_ids - IncomeReview.due_application_ids(eligible_ids, on:)).to_set
+    end
+
     def self.validate!(application, source:, on: Date.current)
       raise Ineligible, 'Choose MAT or iCanConnect funding.' unless Icanconnect::FUNDING_SOURCES.include?(source)
       return if source == 'mat'

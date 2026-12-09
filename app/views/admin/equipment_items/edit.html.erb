@@ -10,7 +10,7 @@
     <%= hidden_field_tag :expected_version, @expected_version %>
     <% @return_context.each do |key, value| %><%= hidden_field_tag "return_context[#{key}]", value %><% end %>
     <% if @reviewing %>
-      <%= render 'review', item: @item, draft: @draft_attributes, reason: params[:reason],
+      <%= render 'review', item: @item, draft: @submitted_attributes, reason: params[:reason],
                            previous_values: @previous_values, impact_token: @impact_token, products: @products, purchase_orders: @purchase_orders %>
     <% else %>
       <%= render 'fields', form: form, item: @item, products: @products, return_context: @return_context,

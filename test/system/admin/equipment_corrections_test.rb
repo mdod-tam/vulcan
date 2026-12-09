@@ -11,6 +11,12 @@ module Admin
       install_stimulus_error_reporting
       visit admin_application_path(item.application)
       within("#equipment-item-#{item.id}") { click_link 'Correct device or shipping details' }
+      choose 'MAT office'
+      assert_text ProgramContact.office_address
+      assert_no_field 'equipment_item[shipping_zip_code]'
+      assert_field 'Care of (optional)', with: ''
+      take_screenshot('equipment-correction-mat-address-filled', html: true, full: true)
+      visit edit_admin_equipment_item_path(item)
       fill_in 'Date shipped', with: '13/45/2026'
       fill_in 'Tracking number', with: 'OriginalPackage'
       fill_in 'Serial number', with: 'ShipmentSerial'

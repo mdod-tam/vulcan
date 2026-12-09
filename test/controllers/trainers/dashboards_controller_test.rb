@@ -38,6 +38,7 @@ module Trainers
       assert_select 'main main', count: 0
       assert_select 'div#main-content[tabindex="-1"][aria-labelledby="trainer-dashboard-title"]'
       assert_select 'h1#trainer-dashboard-title', count: 1
+      assert_select 'a[href=?]', trainers_equipment_deliveries_path, text: 'Equipment to deliver (0)'
       assert_select 'a.skip-link[href="#main-content"]', count: 1
       assert_select '#needs-scheduling-section[tabindex="-1"]'
       assert_select '.summary-card .summary-card-content', count: 3
@@ -123,6 +124,12 @@ module Trainers
       assert_select 'meta[name="turbo-cache-control"][content="no-cache"]'
       assert_select '#training-limit tbody tr', count: 2
       assert_select '#training-limit tbody tr', text: /Last session reserved/
+      assert_select '#training-limit thead th', text: 'Funding'
+
+      get trainers_dashboard_path(locale: 'es')
+      assert_response :success
+      assert_select '#training-limit thead th', text: 'Financiamiento'
+      assert_select '#training-limit tbody td', text: 'MAT', count: 2
 
       get trainers_dashboard_path(training_limit_trainer: @other_trainer.id)
 
@@ -238,7 +245,7 @@ module Trainers
       @other_trainer.update!(first_name: 'Replacement', last_name: 'Trainer')
       report = create(:training_session, :completed, trainer: @trainer, application: @application, created_at: 2.days.ago)
       assert_predicate Applications::TrainerAssignment.unassign(@application, actor: @admin), :success?
-      assert_predicate Applications::TrainerAssignment.assign(@application, @other_trainer, actor: @admin), :success?
+      assert_predicate Applications::TrainerAssignment.assign(@application, @other_trainer, actor: @admin, funding_source: 'mat'), :success?
       replacement = @application.latest_training_session
       sign_in_for_integration_test(@trainer, bypass_mfa_enrollment: true)
 
@@ -294,7 +301,7 @@ module Trainers
       end
       assert_select '#needs-scheduling-section tr', text: /#{Regexp.escape(covered_application.user.full_name)}/ do
         assert_select 'span', text: 'Awaiting Scheduling'
-        assert_select 'a[href=?][aria-label=?]', admin_application_path(covered_application),
+        assert_select 'a[href=?][aria-label=?]', admin_application_path(covered_application, anchor: 'admin-training-heading'),
                       "Review trainer coverage for #{covered_application.constituent_full_name}", text: 'Review trainer coverage'
       end
       assert_select '#needs-trainer-section tr', text: /#{Regexp.escape(uncovered.user.full_name)}/ do

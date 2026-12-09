@@ -3,3 +3,10 @@ en:
     training_completed:
       report_accessible: "Sign in to read the written session summary and find guidance for the product used during training:"
       report_managed: "Ask the managing guardian to sign in to read the training report. Contact the program if you need help accessing it."
+      letter_body: |-
+        Training for %{constituent} with %{trainer} was completed on %{date} at %{time}.
+
+        Session summary
+        %{summary}
+
+        For help with your equipment, call %{support_phone} or use videophone %{support_videophone}.

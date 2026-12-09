@@ -55,7 +55,7 @@ module TrainingSessions
       removal = lambda do
         application = Application.find(@application.id)
         removed = Applications::TrainerAssignment.unassign(application, actor: User.find(@admin.id))
-        assigned = Applications::TrainerAssignment.assign(application, User.find(@replacement.id), actor: User.find(@admin.id))
+        assigned = Applications::TrainerAssignment.assign(application, User.find(@replacement.id), actor: User.find(@admin.id), funding_source: 'mat')
         raise 'Coverage transfer failed' unless removed.success? && assigned.success?
 
         BaseService::Result.new(success: true)

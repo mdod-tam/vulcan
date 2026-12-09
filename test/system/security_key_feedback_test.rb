@@ -35,7 +35,7 @@ class SecurityKeyFeedbackTest < ApplicationSystemTestCase
       assert_selector "html[lang='#{locale}']", visible: :all
       assert_selector 'h1', text: I18n.t('security_key_verification.page.heading', locale: locale)
       assert_selector '#security-key-feedback[role="status"][aria-live="polite"][aria-atomic="true"]', visible: :all
-      assert_selector 'button[aria-describedby="security-key-feedback"]'
+      assert_selector 'button[aria-describedby~="security-key-feedback"][aria-describedby~="security-key-instructions"]'
       capture('security-key-ready')
 
       page.execute_script(<<~JS)

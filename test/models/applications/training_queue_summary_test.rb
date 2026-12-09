@@ -32,7 +32,7 @@ module Applications
       application = create(:application, :approved, application_date: 1.year.ago, training_requested_at: @now - 5.days)
       assert_equal before + 1, summary.count
 
-      result = TrainerAssignment.assign(application, create(:trainer), actor: create(:admin))
+      result = TrainerAssignment.assign(application, create(:trainer), actor: create(:admin), funding_source: 'mat')
 
       assert_predicate result, :success?
       assert_equal before, summary.count
@@ -61,11 +61,11 @@ module Applications
       second = create(:application, :approved, application_date: 2.years.ago.to_date, training_requested_at: @now - 7.days)
       create(:application, :approved, training_requested_at: @now - 10_000.days)
 
-      travel_to(@now - 6.days) { assert_predicate TrainerAssignment.assign(first, trainer, actor: admin), :success? }
-      travel_to(@now - 2.days) { assert_predicate TrainerAssignment.assign(second, trainer, actor: admin), :success? }
+      travel_to(@now - 6.days) { assert_predicate TrainerAssignment.assign(first, trainer, actor: admin, funding_source: 'mat'), :success? }
+      travel_to(@now - 2.days) { assert_predicate TrainerAssignment.assign(second, trainer, actor: admin, funding_source: 'mat'), :success? }
       travel_to(@now - 1.day) do
         assert_predicate TrainerAssignment.unassign(first, actor: admin), :success?
-        assert_predicate TrainerAssignment.assign(first, trainer, actor: admin), :success?
+        assert_predicate TrainerAssignment.assign(first, trainer, actor: admin, funding_source: 'mat'), :success?
       end
 
       result = summary
@@ -78,7 +78,7 @@ module Applications
       admin = create(:admin)
       trainer = create(:trainer)
       application = create(:application, :approved, application_date: 2.years.ago.to_date)
-      travel_to(@now - 4.days) { assert_predicate TrainerAssignment.assign(application, trainer, actor: admin), :success? }
+      travel_to(@now - 4.days) { assert_predicate TrainerAssignment.assign(application, trainer, actor: admin, funding_source: 'mat'), :success? }
       application.update!(training_requested_at: @now - 2.days)
 
       assert_equal 0, summary.assignment_sample_count

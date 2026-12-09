@@ -22,17 +22,50 @@ module Admin
       system_test_sign_in(@admin, bypass_mfa_enrollment: true)
     end
 
-    test 'applications page loads the status chart frame' do
+    test 'application charts follow their cards across views, groups and queue filters' do
+      create(:application, :approved, :voucher_fulfillment)
       visit admin_applications_path
 
       assert_selector 'h1', text: 'Applications'
-
       assert_selector "section[aria-labelledby='applications-heading']"
+      assert_selector '#application-queue-chart-heading', exact_text: 'Review queues'
+      review_counts = assert_queue_chart_matches_cards('#common-tasks a.summary-card-content', expected_bars: 3)
+      assert_no_selector 'turbo-frame#charts_section'
+      take_screenshot('applications-review-queue-chart', html: true, full: true)
 
+      find('#common-tasks a[href*="filter=certifications_needing_review"]').click
+      assert_current_path admin_applications_path(view: 'review', filter: 'certifications_needing_review')
+      assert_equal review_counts, assert_queue_chart_matches_cards('#common-tasks a.summary-card-content', expected_bars: 3)
+
+      within('nav[aria-label="Application views"]') { click_link 'Approved pipeline' }
+      within('nav[aria-label="Approved application groups"]') do
+        equipment = find_link('Equipment fulfillment')
+        equipment.click unless equipment['aria-current'] == 'page'
+        assert_selector 'a[aria-current="page"]', text: 'Equipment fulfillment'
+      end
+      assert_selector '#application-queue-chart-heading', exact_text: 'Equipment fulfillment by stage'
+      equipment_counts = assert_queue_chart_matches_cards('[data-pipeline-stage]', expected_bars: 8)
+      assert_no_selector '#application-queue-chart dt', exact_text: 'Assign trainer'
+      find('[data-pipeline-stage="needs_evaluator"]').click
+      assert_selector '[data-pipeline-stage="needs_evaluator"][aria-current="page"]'
+      assert_equal equipment_counts, assert_queue_chart_matches_cards('[data-pipeline-stage]', expected_bars: 8)
+      take_screenshot('applications-equipment-stage-chart', html: true, full: true)
+
+      within('nav[aria-label="Approved application groups"]') { click_link 'Vouchers' }
+      assert_selector '#application-queue-chart-heading', exact_text: 'Vouchers by stage'
+      assert_queue_chart_matches_cards('[data-pipeline-stage]', expected_bars: 5)
+      page.current_window.resize_to(390, 844)
+      assert_operator page.evaluate_script('document.documentElement.scrollWidth'), :<=, 390
+      take_screenshot('applications-voucher-stage-chart-narrow', html: true, full: true)
+
+      within('nav[aria-label="Application views"]') { click_link 'All applications' }
       scroll_to find('turbo-frame#charts_section')
-      assert_selector "turbo-frame#charts_section section[aria-labelledby='charts-heading']"
-
-      assert_selector 'h3#status-breakdown-heading', text: /Application Status Snapshot/
+      assert_selector 'turbo-frame#applications_list h2#application-status-snapshot', text: 'Application Status Snapshot'
+      assert_selector '#charts_section dt', count: 8
+      assert_no_selector '#charts_section table, #charts_section canvas, #application-queue-chart'
+      take_screenshot('applications-fiscal-year-chart-narrow', html: true, full: true)
+    ensure
+      page.current_window.resize_to(1200, 800)
     end
 
     test 'review cards and the training card appear on their own application views' do
@@ -529,6 +562,23 @@ module Admin
       assert_current_path admin_dashboard_path
     ensure
       page.current_window.resize_to(1200, 800)
+    end
+
+    private
+
+    def assert_queue_chart_matches_cards(card_selector, expected_bars:)
+      assert_selector card_selector, count: expected_bars
+      card_counts = all(card_selector).map { |card| [card.find('h3').text, card.find('.summary-card-count').text] }
+      assert_selector '#application-queue-chart dl > div', count: expected_bars
+      bars = all('#application-queue-chart dl > div').map do |bar|
+        within bar do
+          count = find('dd span').text
+          assert_selector "meter[aria-hidden='true'][value='#{count}']", count: 1
+          [find('dt').text, count]
+        end
+      end
+      assert_equal card_counts, bars
+      bars
     end
   end
 end

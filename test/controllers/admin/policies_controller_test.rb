@@ -24,7 +24,8 @@ module Admin
     end
 
     test 'other system policy inputs describe their purpose and units without changing their values' do
-      defaults = Baseline::Policies::DEFAULTS.reject { |key, _| key.start_with?('fpl_', 'proof_submission_rate_', 'voucher_') }
+      defaults = Baseline::Policies::DEFAULTS.except(*Policy::TRAINING_LIMIT_KEYS)
+                                             .reject { |key, _| key.start_with?('fpl_', 'proof_submission_rate_', 'voucher_') }
       AuthRateLimit::ALLOWED_SCOPES_FOR.each do |action, scopes|
         defaults["#{action}_rate_period"] ||= AuthRateLimit::DEFAULT_PERIOD_HOURS
         scopes.each { |scope| defaults["#{action}_rate_limit_#{scope}"] ||= AuthRateLimit.default_max(action, scope) }
@@ -147,7 +148,7 @@ module Admin
           value: '42'
         }
       }
-      assert_redirected_to admin_policies_path
+      assert_redirected_to admin_policies_path(anchor: 'training-limits')
       @policy.reload
       assert_equal '42', @policy.value.to_s
 

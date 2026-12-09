@@ -23,6 +23,8 @@ class PrintQueueItem < ApplicationRecord
 
   has_one_attached :pdf_letter
 
+  attr_readonly :large_print
+
   enum :letter_type, {
     account_created: 0,
     income_proof_rejected: 1,
@@ -175,7 +177,8 @@ class PrintQueueItem < ApplicationRecord
   end
 
   def pdf_filename
-    "#{letter_type}_#{id || 'new'}.pdf"
+    suffix = '_large_print' if large_print?
+    "#{letter_type}_#{id || 'new'}#{suffix}.pdf"
   end
 
   private

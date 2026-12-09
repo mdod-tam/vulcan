@@ -41,7 +41,7 @@ module Reports
     end
 
     def mat_deliveries
-      EquipmentItem.shipped.where(funding_source: 'mat').where.not(delivered_on: nil)
+      EquipmentItem.shipment_and_handoff_history.where(funding_source: 'mat').where.not(delivered_on: nil)
     end
 
     def first_year

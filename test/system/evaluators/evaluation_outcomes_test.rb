@@ -57,6 +57,7 @@ module Evaluators
         assert_equal false, page.evaluate_script('document.getElementById("complete-evaluation-form").checkValidity()')
         select 'Dissatisfied', from: "trial-#{@product.id}-reaction"
         replace_product_selection('recommended_product_ids', @product)
+        choose 'Ship to the constituent'
         fill_in 'Recommendation details', with: 'Also recommend a non-catalog visual alert device.'
         click_button 'Submit completed report'
       end
@@ -99,6 +100,7 @@ module Evaluators
       within '#complete-evaluation-form' do
         replace_product_selection('products_tried_inputs', @product, reaction: 'Neutral')
         replace_product_selection('recommended_product_ids', @product)
+        choose 'Ship to the constituent'
         fill_in 'Recommendation details', with: details
       end
       @product.archive!
@@ -125,6 +127,7 @@ module Evaluators
 
       within '#complete-evaluation-form' do
         replace_product_selection('recommended_product_ids', replacement)
+        choose 'Ship to the constituent'
         click_button 'Submit completed report'
       end
       assert_text 'Evaluation submitted successfully.'
@@ -145,6 +148,7 @@ module Evaluators
       within '#complete-evaluation-form' do
         replace_product_selection('products_tried_inputs', @product)
         replace_product_selection('recommended_product_ids', @product)
+        choose 'Ship to the constituent'
         fill_in 'Recommendation details', with: 'Client-facing next steps.'
         check 'No suitable product was found'
       end
@@ -197,6 +201,7 @@ module Evaluators
       take_screenshot('recommendations-rating-required-without-js', html: true, full: true)
       within '#complete-evaluation-form' do
         select 'Neutral', from: "trial-#{@product.id}-reaction"
+        choose 'Ship to the constituent'
         click_button 'Submit completed report'
       end
       assert_single_action_error('submit-report-errors')
@@ -241,10 +246,12 @@ module Evaluators
       assert_single_action_error('submit-report-errors')
       within '#complete-evaluation-form' do
         replace_product_selection('recommended_product_ids', @product)
+        choose 'Ship to the constituent'
         assert_selector '#complete_evaluation_recommendation_notes:not([required])[aria-required="false"]'
         replace_product_selection('recommended_product_ids')
         assert_selector '#complete_evaluation_recommendation_notes[required][aria-required="true"]'
         replace_product_selection('recommended_product_ids', @product)
+        choose 'Ship to the constituent'
         replace_product_selection('products_tried_inputs', @product, reaction: 'Satisfied')
         fill_in 'Recommendation details', with: ''
         fill_in 'Appointment date and time', with: 1.hour.ago.strftime('%Y-%m-%dT%H:%M')

@@ -329,6 +329,74 @@ module Admin
       assert_includes response.headers.fetch('Cache-Control'), 'no-store'
     end
 
+    test 'certification editor keeps editable email content and downloads the fixed postal instructions' do
+      name = Letters::PostalBody::CERTIFICATION_REMINDER
+      load_seeded_email_templates(name)
+      en = EmailTemplate.find_by!(name: name, format: :text, locale: 'en')
+      es = EmailTemplate.find_by!(name: name, format: :text, locale: 'es')
+      subject = 'Saved certification subject'
+      body = "EDITED EMAIL BODY\n\n#{en.body}"
+
+      patch admin_email_template_path(en), params: { locale: 'en', email_template: { subject: subject, body: body } }
+
+      assert_redirected_to edit_admin_email_template_path(en)
+      assert_equal body, en.reload.body
+      get edit_admin_email_template_path(en)
+      assert_select '#edit-form-title-en', text: /English/
+      assert_select 'section[aria-labelledby=postal-letter-en]', text: /The editable body below is for email/
+      assert_select 'a[download][href=?]', preview_postal_admin_email_template_path(en), text: 'Download sample postal PDF (EN)'
+      assert_select 'a[download][href=?]', preview_postal_admin_email_template_path(es), text: 'Download sample postal PDF (ES)'
+      assert_select '#template-preview-en h3', text: 'Draft Email Preview (EN)'
+      assert_select '#template-preview-en pre', text: /EDITED EMAIL BODY/
+
+      text = sample_postal_pdf_text(en)
+      assert_includes text, subject
+      assert_includes text, 'Sample Recipient'
+      assert_includes text, 'Mail a copy of the completed form'
+      assert_includes text, '12345'
+      assert_not_includes text, 'EDITED EMAIL BODY'
+    end
+
+    test 'training postal preview uses the localized sample summary and print layout' do
+      name = Letters::PostalBody::TRAINING_COMPLETION
+      load_seeded_email_templates(name)
+      template = EmailTemplate.find_by!(name: name, format: :text, locale: 'es')
+      template.update!(subject: 'Resumen de capacitación', body: "EDITED TRAINING EMAIL BODY\n\n#{template.body}")
+
+      get edit_admin_email_template_path(template)
+      assert_select 'section[aria-labelledby=postal-letter-es]', text: /the trainer’s shared summary/
+
+      text = sample_postal_pdf_text(template)
+      assert_includes text, 'Resumen de capacitación'
+      assert_includes text, 'Destinatario de ejemplo'
+      assert_includes text, 'Resumen de la sesión'
+      assert_includes text, 'Practicamos cómo ajustar la configuración del equipo'
+      assert_not_includes text, 'EDITED TRAINING EMAIL BODY'
+      assert_not_includes text, 'https://example.com'
+    end
+
+    test 'postal preview is private and rejects unrelated templates' do
+      name = Letters::PostalBody::CERTIFICATION_REMINDER
+      load_seeded_email_templates(name)
+      template = EmailTemplate.find_by!(name: name, format: :text, locale: 'en')
+      sign_out
+      reset!
+
+      get preview_postal_admin_email_template_path(template)
+      assert_redirected_to sign_in_path
+      assert_includes response.headers.fetch('Cache-Control'), 'no-store'
+
+      sign_in_for_integration_test(create(:constituent))
+      get preview_postal_admin_email_template_path(template)
+      assert_redirected_to root_path
+      assert_includes response.headers.fetch('Cache-Control'), 'no-store'
+
+      sign_in_for_integration_test(@admin, bypass_mfa_enrollment: true)
+      get preview_postal_admin_email_template_path(create(:email_template, :text))
+      assert_response :not_found
+      assert_private_preview_policy
+    end
+
     [true, false].each do |enabled|
       test "bulk #{enabled ? 'enable' : 'disable'} rolls back every pair and audit when a later pair fails" do
         template_pair('atomic_bulk_first')
@@ -1069,6 +1137,17 @@ module Admin
 
     def bulk_template_params(operation_id = SecureRandom.uuid)
       { operation_id: operation_id, expected_version: EmailDelivery::ControlWriter.bulk_version_for(EmailTemplate.deliverable.to_a) }
+    end
+
+    def sample_postal_pdf_text(template)
+      assert_no_difference ['PrintQueueItem.count', 'Notification.count', 'ActiveStorage::Blob.count', 'User.count'] do
+        assert_no_enqueued_jobs { get preview_postal_admin_email_template_path(template) }
+      end
+      assert_response :success
+      assert_equal 'application/pdf', response.media_type
+      assert_match(/attachment.*sample-postal-letter-#{template.locale}\.pdf/, response.headers.fetch('Content-Disposition'))
+      assert_private_preview_policy
+      PDF::Reader.new(StringIO.new(response.body)).pages.map(&:text).join("\n")
     end
 
     def assert_private_preview_policy(draft: false)

@@ -4,7 +4,7 @@ module Evaluations
   class SubmissionService < BaseService
     REPORT_PARAMETERS = [
       :assessment_source, :appointment_completed_at, :location, :notes, :attendees_field,
-      :no_suitable_product, :recommendation_notes, :shipping_confirmed,
+      :no_suitable_product, :recommendation_notes, :shipping_destination, :shipping_confirmed,
       :shipping_care_of, :shipping_address_1, :shipping_address_2, :shipping_city, :shipping_state, :shipping_zip_code,
       { program_disability_groups: [].freeze, recommended_product_ids: [].freeze, products_tried_inputs: [%i[selected reaction].freeze].freeze }.freeze
     ].freeze
@@ -26,8 +26,9 @@ module Evaluations
     end
 
     def call
+      attributes = self.class.report_params(@params)
       @evaluation.with_actor_and_application_lock(@actor) do
-        prepare_evaluation
+        prepare_evaluation(attributes)
         save_evaluation!
         EquipmentNeeds::Writer.initialize_from!(@evaluation, actor: @actor)
         create_event!
@@ -49,28 +50,66 @@ module Evaluations
 
     private
 
-    def prepare_evaluation
+    def prepare_evaluation(attributes)
       @evaluation.errors.clear
-      attributes = submission_params
+      assign_recommendation_outcome!(attributes)
       @evaluation.appointment_completed_at = attributes[:appointment_completed_at]
       validate_status!(attributes[:assessment_source])
-      save_equipment_profile!(attributes)
+      shipping_errors = save_equipment_profile!(attributes)
       @evaluation.assign_attributes(attributes)
       @evaluation.status = :completed
       @evaluation.report_submitted_at = Time.current
       Icanconnect::ServiceFunding.snapshot!(@evaluation, service_date: @evaluation.appointment_completed_at) if @evaluation.appointment_completed_at
+      return if shipping_errors.empty?
+
+      @evaluation.valid?
+      shipping_errors.each { |field, message| @evaluation.errors.add(field, message) }
+      raise ActiveRecord::RecordInvalid, @evaluation
     end
 
     def save_equipment_profile!(attributes)
       application = @evaluation.application
       profile = {}
       profile[:program_disability_groups] = Array(attributes.delete(:program_disability_groups)).compact_blank.uniq if attributes.key?(:program_disability_groups)
-      confirmed = ActiveModel::Type::Boolean.new.cast(attributes.delete(:shipping_confirmed))
-      shipping = attributes.extract!(*EquipmentShipping::FIELDS)
-      profile.merge!(shipping) if confirmed
-      return if profile.empty? && !confirmed
+      shipping = attributes.extract!(*EquipmentDestination::FIELDS, :shipping_confirmed, *EquipmentShipping::FIELDS).to_h
+      shipping_errors = {}
+      confirmed = false
 
-      application.update_equipment_profile!(profile, actor: @actor, shipping_confirmed: confirmed, evaluation_id: @evaluation.id)
+      if attributes[:recommendation_outcome] == 'catalog_products'
+        confirmed = prepare_shipping(shipping, shipping_errors)
+        profile.merge!(shipping) if shipping_errors.empty? && application.equipment_procurement_eligible? && application.equipment_needs_initialized_at.nil?
+      end
+
+      if profile.any?
+        application.update_equipment_profile!(
+          profile, actor: @actor, shipping_confirmed: confirmed && profile.key?('shipping_destination'), evaluation_id: @evaluation.id
+        )
+      end
+      shipping_errors
+    end
+
+    def prepare_shipping(shipping, errors)
+      destination = shipping['shipping_destination']
+      unless Evaluation.shipping_destinations.key?(destination)
+        errors[:shipping_destination] = :blank
+        return false
+      end
+      @evaluation.shipping_destination = destination
+      confirmed = destination != 'constituent' || ActiveModel::Type::Boolean.new.cast(shipping.delete('shipping_confirmed')) == true
+      address = shipping_address(shipping, confirmed: confirmed, errors: errors)
+      shipping.replace({ 'shipping_destination' => destination }.merge(address))
+      confirmed
+    end
+
+    def shipping_address(shipping, confirmed:, errors:)
+      return ProgramContact.office_shipping_snapshot if @evaluation.ship_to_mat_office?
+      return EquipmentShipping::FIELDS.index_with(nil) unless confirmed
+
+      address = shipping.slice(*EquipmentShipping::FIELDS)
+      EquipmentShipping::REQUIRED_FIELDS.each do |field|
+        errors[field] = I18n.t('errors.messages.blank') if address[field].blank?
+      end
+      address
     end
 
     def validate_status!(source)
@@ -105,13 +144,13 @@ module Evaluations
           recommended_product_ids: @evaluation.recommended_product_ids,
           recommended_product_names: @evaluation.recommended_products.map(&:name),
           recommendation_outcome: @evaluation.recommendation_outcome,
+          shipping_destination: @evaluation.shipping_destination,
           timestamp: Time.current.iso8601
         }
       )
     end
 
-    def submission_params
-      attributes = self.class.report_params(@params)
+    def assign_recommendation_outcome!(attributes)
       attributes[:assessment_source] = 'direct_assessment' unless attributes.key?(:assessment_source)
       unless Evaluation.assessment_sources.key?(attributes[:assessment_source])
         @evaluation.errors.add(:assessment_source, 'must be selected')
@@ -134,7 +173,6 @@ module Evaluations
                                             else
                                               'outside_catalog'
                                             end
-      attributes
     end
 
     def notify_constituent

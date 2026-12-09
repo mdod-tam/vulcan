@@ -4,6 +4,7 @@ en:
       skip: "Skip to training dashboard"
       title: "Training Dashboard"
       limit:
+        funding: "Funding"
         heading: "Training session limits"
         help: "Constituents with %{count} or fewer sessions left. Completed and reserved sessions count toward the limit."
         all_trainers: "All trainers"

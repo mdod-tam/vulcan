@@ -571,6 +571,7 @@ module Applications
         TrainingSession.create!(
           application: @approved_app,
           trainer: trainer,
+          funding_source: 'mat',
           scheduled_for: 1.day.from_now,
           status: :requested
         )

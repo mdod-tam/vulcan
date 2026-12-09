@@ -31,8 +31,8 @@ module Admin
       return 'Resolve downloaded copy' if letter.downloaded_copy_to_resolve?
 
       {
-        queued: 'Awaiting release', blocked: 'Blocked', configuration_error: 'Needs attention',
-        released: 'Awaiting print confirmation', printed: 'Printed', canceled: 'Canceled'
+        queued: 'Ready to print', blocked: 'Blocked', configuration_error: 'Needs attention',
+        released: 'Print confirmation needed', printed: 'Printed', canceled: 'Canceled'
       }.fetch(letter.display_delivery_state)
     end
 

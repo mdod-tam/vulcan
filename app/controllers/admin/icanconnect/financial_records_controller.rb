@@ -59,7 +59,7 @@ module Admin
         @error = e.message
         @record.reload
         load_financial_applications
-        @record.assign_attributes(params.expect(finance: FINANCE_FIELDS.fetch(@record.class.name)).to_h)
+        @record.assign_attributes(retry_fields)
         @correction_required = correction_required?
         load_mileage_rate
         if @record.respond_to?(:financial_document)
@@ -123,6 +123,12 @@ module Admin
 
       def correction_required?
         @record.icc_financial_evidence_locked? && !(@record.is_a?(EquipmentItem) && !@record.icc_claimed?)
+      end
+
+      def retry_fields
+        fields = FINANCE_FIELDS.fetch(@record.class.name)
+        fields -= [:delivered_on] if @record.is_a?(EquipmentItem) && @record.ship_to_mat_office?
+        params.expect(finance: fields).to_h
       end
 
       def finance_params

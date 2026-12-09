@@ -10,6 +10,9 @@
       <h1 id="trainer-dashboard-title" class="text-2xl font-bold"><%= t('trainer_workflow.dashboard.title') %></h1>
     </div>
   <% end %>
+  <div class="mb-6">
+    <%= link_to t('equipment_deliveries.view', count: @equipment_delivery_count), trainers_equipment_deliveries_path, class: 'btn btn-outline' %>
+  </div>
 
   <% if @overdue_sessions.any? %>
     <section class="mb-6 rounded-lg border border-warning-300 bg-warning-50 p-4" aria-labelledby="overdue-training-heading">
@@ -140,24 +143,11 @@
                   <td class="px-4 py-3 text-sm">
                     <% if !application.service_window_active? %>
                       <p class="text-sm text-gray-600"><%= t('trainer_workflow.dashboard.assignment_window_ended') %></p>
-                    <% elsif @assignable_trainers.empty? %>
-                      <p class="text-sm text-gray-600"><%= t('trainer_workflow.dashboard.no_assignable_trainers') %></p>
                     <% else %>
-                      <%= form_with url: assign_trainer_admin_application_path(application), method: :post, local: true,
-                                    class: 'flex min-w-56 flex-col gap-2 sm:flex-row sm:items-center' do %>
-                        <%= hidden_field_tag :return_context, 'training_dashboard' %>
-                        <%= label_tag "trainer_id_#{application.id}", t('trainer_workflow.dashboard.select_trainer_for', name: application.user.full_name),
-                                      class: 'sr-only' %>
-                        <%= select_tag :trainer_id,
-                                       options_from_collection_for_select(@assignable_trainers, :id, method(:practitioner_assignment_option_label)),
-                                       id: "trainer_id_#{application.id}", include_blank: t('trainer_workflow.dashboard.select_trainer'), required: true,
-                                       class: 'form-input w-full min-w-0 text-sm sm:w-72' %>
-                        <%= submit_tag(
-                              t('trainer_workflow.dashboard.assign_trainer'),
-                              class: 'btn btn-primary btn-sm',
-                              aria: { label: t('trainer_workflow.dashboard.assign_trainer_for', name: application.user.full_name) }
-                            ) %>
-                      <% end %>
+                      <%= render(
+                            'admin/applications/assign_trainer_form',
+                            application:, trainers: @assignable_trainers, balances: @assignment_capacity.balances_for(application), dashboard: true
+                          ) %>
                     <% end %>
                   </td>
                 </tr>
@@ -212,7 +202,7 @@
                                   class: 'btn btn-primary btn-sm',
                                   aria: { label: t('trainer_workflow.dashboard.review_request_for', name: application.constituent_full_name) } %>
                     <% elsif current_user.admin? %>
-                      <%= link_to t('trainer_workflow.dashboard.review_coverage'), admin_application_path(application),
+                      <%= link_to t('trainer_workflow.dashboard.review_coverage'), admin_application_path(application, anchor: 'admin-training-heading'),
                                   class: 'btn btn-primary btn-sm',
                                   aria: { label: t('trainer_workflow.dashboard.review_coverage_for', name: application.constituent_full_name) } %>
                     <% end %>

@@ -19,7 +19,8 @@ module Letters
 
     Export = Data.define(:bytes, :filename, :content_type)
 
-    def self.queue!(recipient:, application:, letter_type:, context:, actor: nil, secure_request_form: nil, request_key: nil, finalize_request: nil) # rubocop:disable Metrics/ParameterLists
+    def self.queue!(recipient:, application:, letter_type:, context:, actor: nil, secure_request_form: nil, request_key: nil,
+                    finalize_request: nil, supports_large_print: false) # rubocop:disable Metrics/ParameterLists
       action = context&.dig('mail_action')
       EmailDelivery.verify!(action, context: context, channel: 'letter')
       # A replacement gets a new request ID at admission. This key keeps the preview ID.
@@ -32,13 +33,14 @@ module Letters
       application&.reload
       verify_mailing_address!(recipient, action)
       identity = PrintQueueItem.identity_for(recipient: recipient, application: application, secure_request_form: secure_request_form)
-      pdf = yield
-      raise 'Letter renderer did not produce a PDF' unless pdf
-
-      blob = ActiveStorage::Blob.create_and_upload!(io: pdf, filename: 'letter.pdf', content_type: 'application/pdf')
       item = PrintQueueItem.new(constituent: recipient, application: application, letter_type: letter_type, admin: actor,
                                 delivery_key: key, delivery_context: context, delivery_identity: identity,
                                 secure_request_form: secure_request_form)
+      item.large_print = supports_large_print && recipient.large_print_letters?
+      pdf = supports_large_print ? yield(item.large_print?) : yield
+      raise 'Letter renderer did not produce a PDF' unless pdf
+
+      blob = ActiveStorage::Blob.create_and_upload!(io: pdf, filename: 'letter.pdf', content_type: 'application/pdf')
       admit!(item, blob, finalize_request: finalize_request)
     rescue ActiveRecord::RecordNotUnique
       retry_item!(PrintQueueItem.find_by!(delivery_key: key))

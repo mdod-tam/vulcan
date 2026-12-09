@@ -1,6 +1,10 @@
 # frozen_string_literal: true
 
 module DateInputHelper
+  def date_time_zone_label
+    t("date_time_input.zones.#{Time.zone.tzinfo.identifier}", default: Time.zone.name)
+  end
+
   def accessible_date_value(value)
     date = DateInputNormalizer.normalize(value)
     return value if date.blank? && value.present?

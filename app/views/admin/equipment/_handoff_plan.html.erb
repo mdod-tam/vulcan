@@ -1,0 +1,16 @@
+<%# locals: (item:, return_context:, retry_values:) -%>
+<% selected = retry_values&.fetch(:handoff_method, nil) || item.trainer_handoff_method # rubocop:disable Lint/UselessAssignment %>
+<%= form_with url: plan_admin_equipment_item_handoff_path(item, return_context:), method: :patch, class: 'space-y-3' do |form| %>
+  <%= form.hidden_field :expected_version, value: item.lock_version, id: nil %>
+  <%= render 'office_stock_setup', item: item if item.stock? && !item.setup_confirmed_at? %>
+  <fieldset class="space-y-1">
+    <legend class="font-semibold text-sm">How will the trainer get the device?</legend>
+    <% [['pickup', 'Ready for trainer pickup'], ['staff_delivery', 'MAT staff will deliver']].each do |method, label| %>
+      <label class="flex items-center gap-2">
+        <%= radio_button_tag :handoff_method, method, selected == method, id: nil, required: true %>
+        <%= label %>
+      </label>
+    <% end %>
+  </fieldset>
+  <%= form.submit 'Save handoff plan', class: 'btn btn-primary' %>
+<% end %>

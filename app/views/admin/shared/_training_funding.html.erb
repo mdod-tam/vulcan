@@ -1,0 +1,38 @@
+<%# locals: (balances:, field_id:, selected: nil, appointment: nil, select_source: true, field_label: 'Funding source') -%>
+<% labels = { 'mat' => 'MAT', 'icanconnect' => 'iCanConnect' } # rubocop:disable Lint/UselessAssignment -- Used below. %>
+<div class="min-w-0 space-y-3">
+  <dl id="<%= field_id %>-balances" class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+    <% balances.each do |source, balance| %>
+      <div>
+        <dt class="font-medium text-gray-900"><%= labels.fetch(source) %></dt>
+        <dd class="text-gray-700" data-training-funding="<%= source %>">
+          <% if balance.eligibility_error %>
+            Funding unavailable
+          <% elsif balance.limit %>
+            <%= balance.remaining %> of <%= pluralize(balance.limit, 'session') %> left
+          <% else %>
+            No session limit set
+          <% end %>
+        </dd>
+        <% if select_source == false && !balance.eligibility_error %>
+          <dd class="text-xs text-gray-600"><%= balance.completed %> completed · <%= balance.reserved %> reserved</dd>
+        <% end %>
+      </div>
+    <% end %>
+  </dl>
+  <% if appointment %>
+    <p class="text-sm">Training funding <strong><%= labels.fetch(appointment.funding_source) %></strong>
+      <span class="text-gray-600">· Uses the open appointment</span>
+    </p>
+  <% elsif select_source && balances.values.any?(&:available?) %>
+    <% available = balances.select { |_source, balance| balance.available? }.keys # rubocop:disable Lint/UselessAssignment -- Used below. %>
+    <% selected = selected.presence_in(available) || (available.first if available.one?) # rubocop:disable Lint/UselessAssignment -- Used below. %>
+    <div>
+      <%= label_tag field_id, field_label, class: 'form-label' %>
+      <%= select_tag :funding_source,
+                     options_for_select(labels.slice(*available).map { |source, label| [label, source] }, selected),
+                     id: field_id, include_blank: (available.size > 1 ? 'Choose funding…' : false), required: true,
+                     class: 'form-input w-full', aria: { describedby: "#{field_id}-balances" } %>
+    </div>
+  <% end %>
+</div>

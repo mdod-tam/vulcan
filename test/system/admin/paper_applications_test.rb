@@ -138,6 +138,7 @@ module Admin
 
         check 'use_guardian_email'
         check 'use_guardian_address'
+        check 'Large print for mailed letters'
       end
 
       page.execute_script(<<~JS)
@@ -199,6 +200,7 @@ module Admin
       assert_field 'constituent[date_of_birth]', with: '09/09/1999', wait: 5
       assert find_field('use_guardian_email').checked?
       assert find_field('use_guardian_address').checked?
+      assert_field 'Large print for mailed letters', checked: true
       assert find_field('applicant_attributes[hearing_disability]').checked?
       assert_field 'application[household_size]', with: '5'
       assert_field 'application[annual_income]', with: '29999'
@@ -236,7 +238,7 @@ module Admin
     end
 
     test 'recent rejection permits adult admission and selecting its ordinary record' do
-      constituent = create(:constituent, first_name: 'Rejected', last_name: 'Admission')
+      constituent = create(:constituent, first_name: 'Rejected', last_name: 'Admission', large_print_letters: true)
       create(:application, :rejected, user: constituent, application_date: 1.day.ago)
 
       safe_visit new_admin_paper_application_path
@@ -250,6 +252,19 @@ module Admin
       assert_selector '[data-adult-picker-target="selectedPane"]', text: constituent.full_name, wait: 10
       assert_field 'constituent[first_name]', with: constituent.first_name
       take_evidence_screenshot('checkpoint2-rejected-adult-selected', full: true, html: true)
+
+      within '#self-info-section' do
+        assert_field 'Large print for mailed letters', checked: true, disabled: false
+        uncheck 'Large print for mailed letters'
+        choose 'Use on-file contact info'
+        assert_field 'Large print for mailed letters', checked: true, disabled: true
+        find_field('Large print for mailed letters', disabled: true).scroll_to(:center)
+        take_screenshot('paper-intake-large-print-preference', html: true, full: true)
+
+        choose 'Update from paper form'
+        uncheck 'Large print for mailed letters'
+        assert_field 'Large print for mailed letters', checked: false, disabled: false
+      end
     end
 
     test 'form validation prevents submission without required proof selections' do

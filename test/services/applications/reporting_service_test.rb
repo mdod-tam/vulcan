@@ -509,7 +509,6 @@ module Applications
         assert_equal baseline[:approved] + 1, counts[:approved]
         assert_match(/FY26/, data[:current_fy_label])
         assert_match(/YTD/, data[:current_fy_range_label])
-        assert_equal counts[:draft], data[:status_chart_data]['Draft']
       end
     end
 

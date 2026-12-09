@@ -12,6 +12,9 @@
         <dd class="inline"><%= link_to @letter.constituent.full_name, admin_user_path(@letter.constituent), class: 'text-primary-700 underline' %></dd>
       </div>
       <div><dt class="inline font-semibold">Type:</dt> <dd class="inline"><%= print_letter_type_label(@letter) %></dd></div>
+      <% if @letter.large_print? %>
+        <div><dt class="inline font-semibold">Print format:</dt> <dd class="inline">Large print</dd></div>
+      <% end %>
       <div><dt class="inline font-semibold">Stage:</dt> <dd class="inline"><%= print_letter_stage(@letter) %></dd></div>
       <div>
         <dt class="font-semibold">Current mailing address</dt>
@@ -32,7 +35,7 @@
         </div>
       <% end %>
       <% if @letter.released_at %>
-        <div><dt class="inline font-semibold">Released:</dt> <dd class="inline"><%= l(@letter.released_at, format: :long) %></dd></div>
+        <div><dt class="inline font-semibold">PDF prepared</dt> <dd class="inline"><%= l(@letter.released_at, format: :long) %></dd></div>
       <% end %>
       <% if @letter.printed_at %>
         <div>
@@ -75,18 +78,28 @@
         <%= form_with url: release_admin_print_queue_path(@letter), method: :post,
                       data: { turbo: false, controller: 'print-release', print_release_batch_value: false,
                               action: 'submit->print-release#download' } do %>
-          <%= submit_tag(@letter.released_at ? 'Download PDF again' : 'Release and download PDF',
+          <%= submit_tag(@letter.released_at ? 'Download PDF again' : 'Generate PDF',
                          class: 'btn btn-primary', data: { print_release_target: 'submit' }) %>
           <p data-print-release-target="status" role="status" class="mt-2 text-sm text-gray-700"></p>
         <% end %>
       <% end %>
       <% if @letter.pending? && @letter.released_at %>
-        <p class="w-full text-sm text-gray-700">After printing, select Mark as Printed.</p>
-        <%= button_to 'Mark as Printed', mark_as_printed_admin_print_queue_path(@letter),
+        <p class="w-full text-sm text-gray-700">
+          <% if @letter.outgoing_letter? %>
+            Use Mark as printed when the printed letter is still waiting to go in the mail.
+          <% else %>
+            Select Mark as printed after you print the form.
+          <% end %>
+        </p>
+        <%= button_to 'Mark as printed', mark_as_printed_admin_print_queue_path(@letter),
                       method: :post, class: 'btn btn-secondary' %>
       <% end %>
       <% if @letter.released_at? && print_queue_selectable?(@letter) && print_queue_can_mail?(@letter, @mail_refusals) %>
-        <%= button_to 'Mark in outgoing mail', mark_in_outgoing_mail_admin_print_queue_index_path,
+        <p class="w-full text-sm text-gray-700">
+          Confirm placement after putting the letter in outgoing mail.
+          <%= 'This also records it as printed.' if @letter.pending? %>
+        </p>
+        <%= button_to 'Confirm placed in outgoing mail', mark_in_outgoing_mail_admin_print_queue_index_path,
                       params: { letter_ids: [@letter.id] }, class: 'btn btn-primary' %>
       <% end %>
       <% if @letter.awaiting_mail_handoff? %>

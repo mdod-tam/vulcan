@@ -353,7 +353,7 @@ module Applications
 
     def build_dependent_contact_updates(attrs)
       data = attrs.with_indifferent_access
-      updates = {}
+      updates = large_print_update(data)
 
       %i[email phone dependent_email dependent_phone].each do |field|
         updates[field] = data[field] if data.key?(field)
@@ -458,7 +458,14 @@ module Applications
 
     def build_adult_contact_updates(attrs)
       updates = build_contact_updates(attrs, fields: ADULT_CONTACT_FIELDS)
+      updates.merge!(large_print_update(attrs))
       paper_contact_flags(:constituent).apply_clear_flags_to(updates)
+    end
+
+    def large_print_update(attrs)
+      return {} unless attrs.key?(:large_print_letters)
+
+      { large_print_letters: ActiveModel::Type::Boolean.new.cast(attrs[:large_print_letters]) == true }
     end
 
     def build_contact_updates(attrs, fields:, aliases: {})

@@ -11,6 +11,28 @@ es:
       recommendations:
         catalog_heading: "Productos recomendados del catálogo"
         details_help: "La persona solicitante o su tutor leerán este texto tal como lo escriba. Indique qué recomienda y qué hacer después. Si ningún producto es adecuado, explique por qué."
+      shipping:
+        heading: "Destino de envío del equipo"
+        help: "Elija dónde se debe entregar el equipo recomendado."
+        follow_up_help: "Su elección se guarda en el informe. El personal de equipos puede actualizar por separado el plan de compra existente."
+        summary: "Destino de envío del equipo en el informe"
+        destinations:
+          constituent: "Enviar a la persona solicitante"
+          mat_office: "Enviar a través de la oficina de MAT"
+        address_heading: "Dirección de envío de la persona solicitante"
+        direct_help: "Revise la dirección e incluya el número de apartamento o unidad, si lo hay. La dirección sugerida puede ser la del tutor. Si la cambia después de confirmarla, vuelva a marcar la casilla. También puede enviar el informe y dejar que el personal confirme la dirección más adelante."
+        confirm: "Usar esta dirección confirmada para los envíos de equipos"
+        constituent_shown: "Se muestran los campos de la dirección de la persona solicitante."
+        office_shown: "Se muestra la dirección de la oficina de MAT."
+        confirmation_cleared: "Se quitó la confirmación de la dirección. Revise la dirección antes de confirmarla de nuevo."
+        office_help: "Por lo general, se recomienda esta opción si a la persona solicitante le cuesta saber cuándo alguien está en la puerta. Todos los envíos de equipos requieren firma. Si el transportista no puede completar la entrega, el paquete puede devolverse al remitente y retrasar la entrega."
+        fields:
+          shipping_care_of: "A la atención de"
+          shipping_address_1: "Dirección 1"
+          shipping_address_2: "Dirección 2"
+          shipping_city: "Ciudad"
+          shipping_state: "Estado"
+          shipping_zip_code: "Código postal"
       working_notes:
         title: "Notas de trabajo privadas"
         label: "Notas de trabajo privadas"

@@ -1,0 +1,14 @@
+<%# locals: (item:, trainers:, return_context:, retry_values:, submit_label:) -%>
+<% preferred = trainers.find { |trainer| trainer.id == item.application.assigned_trainer_id } # rubocop:disable Lint/UselessAssignment %>
+<% ordered_trainers = preferred ? [preferred, *trainers.excluding(preferred)] : trainers # rubocop:disable Lint/UselessAssignment %>
+<% selected = retry_values&.fetch(:trainer_id, nil).presence || item.handoff_trainer_id.presence_in(ordered_trainers.map(&:id)) || preferred&.id # rubocop:disable Lint/UselessAssignment %>
+<%= form_with url: assign_admin_equipment_item_handoff_path(item, return_context:), method: :patch,
+              class: 'flex flex-wrap items-end gap-3' do |form| %>
+  <%= form.hidden_field :expected_version, value: item.lock_version, id: nil %>
+  <div class="min-w-0">
+    <%= form.label :trainer_id, 'Trainer for this device', for: "handoff-trainer-#{item.id}", class: 'form-label' %>
+    <%= form.select :trainer_id, options_from_collection_for_select(ordered_trainers, :id, method(:practitioner_assignment_option_label), selected),
+                    { include_blank: 'Choose a trainer' }, id: "handoff-trainer-#{item.id}", required: true, class: 'form-input' %>
+  </div>
+  <%= form.submit submit_label, class: 'btn btn-primary' %>
+<% end %>

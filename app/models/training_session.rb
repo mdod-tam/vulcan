@@ -14,7 +14,10 @@ class TrainingSession < ApplicationRecord
   has_one :constituent, through: :application, source: :user
   belongs_to :product_trained_on, class_name: 'Product', optional: true
   has_many :training_session_equipment_items, inverse_of: :training_session, dependent: :restrict_with_error
-  has_many :equipment_items, through: :training_session_equipment_items, before_remove: :retain_claimed_equipment_link
+  # The unscoped association restricts deletion for links of either purpose.
+  has_many :used_equipment_links, -> { used_for_training }, class_name: 'TrainingSessionEquipmentItem', # rubocop:disable Rails/HasManyOrHasOneDependent
+                                                            inverse_of: :training_session
+  has_many :equipment_items, through: :used_equipment_links, before_remove: :retain_claimed_equipment_link
 
   enum :cancellation_initiator, {
     constituent: 0,
@@ -65,7 +68,8 @@ class TrainingSession < ApplicationRecord
   validate :linked_equipment_includes_training_product
   validate :confirmed_training_product
   validate :recorded_outcome_cannot_change
-  validate :training_session_capacity_available, if: :entering_open_status?
+  validates :funding_source, presence: true
+  validate :training_session_capacity_available, if: :reserving_funded_slot?
 
   validates :cancellation_reason, presence: true, if: :status_cancelled?
   validates :no_show_notes, presence: true, if: :status_no_show?
@@ -181,16 +185,17 @@ class TrainingSession < ApplicationRecord
     errors.add(:product_trained_on, 'must be a confirmed catalog model')
   end
 
+  def reserving_funded_slot?
+    return false unless open_status?
+
+    new_record? || will_save_change_to_funding_source? || (will_save_change_to_status? && OPEN_STATUSES.exclude?(status_was&.to_sym))
+  end
+
   def training_session_capacity_available
-    return if application.unlimited_training_sessions?
+    return unless application && Icanconnect::FUNDING_SOURCES.include?(funding_source)
 
-    reserved_count = application.training_sessions
-                                .where(status: OPEN_STATUSES + [:completed])
-                                .where.not(id: id)
-                                .count
-    return if reserved_count < application.max_training_sessions
-
-    errors.add(:base, :training_session_quota_exhausted)
+    balance = TrainingSessions::Capacity.new(application, excluding: self).balance_for(application, funding_source)
+    errors.add(:base, :training_session_quota_exhausted) if balance.remaining&.zero?
   end
 
   def reopening_historical_session?

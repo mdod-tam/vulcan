@@ -2,9 +2,7 @@
 <section id="common-tasks" aria-labelledby="common-tasks-heading" class="mb-6">
   <h2 id="common-tasks-heading" class="text-lg font-semibold text-gray-900 mb-4">Application review</h2>
   <nav class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Application review tasks">
-    <% [['Proofs awaiting review', 'proofs_needing_review', :proofs],
-        ['Certifications awaiting review', 'certifications_needing_review', :certifications],
-        ['Awaiting provider signature', 'certifications_awaiting_provider', :providers]].each do |label, filter, key| %>
+    <% application_review_queue_tasks.each do |label, filter, key| %>
       <% summary = summaries.fetch(key) # rubocop:disable Lint/UselessAssignment -- Used by later ERB fragments. %>
       <% count = summary.count # rubocop:disable Lint/UselessAssignment -- Used by later ERB fragments. %>
       <% selected = params[:filter] == filter || # rubocop:disable Lint/UselessAssignment -- Used by later ERB fragments.

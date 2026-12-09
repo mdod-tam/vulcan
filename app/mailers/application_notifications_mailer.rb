@@ -280,18 +280,22 @@ class ApplicationNotificationsMailer < ApplicationMailer # rubocop:disable Metri
   end
 
   def disability_certification_not_provided(application, _notification = nil)
+    @application = application
     with_mailer_error_handling("disability_certification_not_provided application=#{application&.id}") do
+      recipient = application.user
       template_name = 'application_notifications_disability_certification_not_provided'
-      locale        = resolve_template_locale(recipient: application.user)
+      locale        = resolve_template_locale(recipient: recipient)
       text_template = find_text_template(template_name, locale: locale)
       variables     = build_disability_certification_not_provided_variables(application, template: text_template, locale: locale)
 
-      return noop_letter_delivery if queue_letter_if_preferred(
-        application.user, template_name, variables,
-        locale: locale, application: application
-      )
+      if prefers_letter_delivery?(recipient)
+        letter_body = Letters::PostalBody.for(template_name, variables: variables, locale: locale)
+        queue_letter_delivery(recipient: recipient, template_name: template_name, variables: variables, locale: locale,
+                              application: application, letter_body: letter_body)
+        return noop_letter_delivery
+      end
 
-      send_email(recipient_email_for(application.user), text_template, variables)
+      send_email(recipient_email_for(recipient), text_template, variables)
     end
   end
 

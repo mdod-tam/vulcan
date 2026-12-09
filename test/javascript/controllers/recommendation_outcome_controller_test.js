@@ -1,5 +1,6 @@
 import { Application } from "@hotwired/stimulus"
 import RecommendationOutcomeController from "controllers/evaluators/recommendation_outcome_controller"
+import EquipmentAddressController from "controllers/forms/equipment_address_controller"
 
 describe("RecommendationOutcomeController", () => {
   let application
@@ -33,6 +34,7 @@ describe("RecommendationOutcomeController", () => {
     `
     application = Application.start()
     application.register("recommendation-outcome", RecommendationOutcomeController)
+    application.register("equipment-address", EquipmentAddressController)
     form = document.querySelector("form")
     await new Promise(resolve => setTimeout(resolve, 0))
   }
@@ -141,6 +143,80 @@ describe("RecommendationOutcomeController", () => {
     expect(form.querySelector("#braille-model").hidden).toBe(true)
     change(form.querySelector('[data-recommendation-outcome-target="group"][value="deafblind"]'), true)
     expect(form.querySelector("#braille-model").hidden).toBe(false)
+  })
+
+  async function addShippingDraft({ confirmed = false } = {}) {
+    form.insertAdjacentHTML("beforeend", `
+      <fieldset id="shipping" hidden disabled data-recommendation-outcome-target="shipping" data-controller="equipment-address"
+                data-equipment-address-confirmation-cleared-value="Review the revised address.">
+        <p role="status" data-equipment-address-target="status"></p>
+        <input type="radio" id="constituent" name="evaluation[shipping_destination]" value="constituent" required
+               data-equipment-address-target="destination" data-action="change->equipment-address#changeDestination" ${confirmed ? "checked" : ""}>
+        <input type="radio" id="mat-office" name="evaluation[shipping_destination]" value="mat_office" required
+               data-equipment-address-target="destination" data-action="change->equipment-address#changeDestination">
+        <fieldset hidden disabled data-equipment-address-target="constituent">
+          <div data-action="input->equipment-address#clearConfirmation">
+            <input id="address" name="evaluation[shipping_address_1]" value="Verified address" data-equipment-address-target="requiredField">
+            <input id="address-2" name="evaluation[shipping_address_2]">
+          </div>
+          <input id="confirmed" type="checkbox" value="1" name="evaluation[shipping_confirmed]" ${confirmed ? "checked" : ""}
+                 data-equipment-address-target="confirmation" data-action="change->equipment-address#updateRequirements">
+        </fieldset>
+        <p id="office" hidden data-equipment-address-target="office">MAT address</p>
+      </fieldset>
+    `)
+    await new Promise(resolve => setTimeout(resolve, 0))
+  }
+
+  test("only the selected catalog shipping route submits and returning from MAT requires fresh confirmation", async () => {
+    await restore()
+    await addShippingDraft()
+    const catalog = form.querySelector("#catalog")
+    change(catalog, true)
+    expect(form.querySelector("#shipping")).toBeVisible()
+    form.querySelector("#constituent").click()
+    expect(form.querySelector("#address").required).toBe(false)
+    change(form.querySelector("#confirmed"), true)
+    expect(form.querySelector("#address").required).toBe(true)
+    expect(form.querySelector("#address-2").required).toBe(false)
+    expect(new FormData(form).get("evaluation[shipping_address_1]")).toBe("Verified address")
+
+    form.querySelector("#mat-office").click()
+    expect(form.querySelector("#office")).toBeVisible()
+    expect(new FormData(form).has("evaluation[shipping_address_1]")).toBe(false)
+    expect(new FormData(form).has("evaluation[shipping_confirmed]")).toBe(false)
+
+    change(catalog, false)
+    expect(form.querySelector("#shipping")).not.toBeVisible()
+    expect(new FormData(form).has("evaluation[shipping_destination]")).toBe(false)
+    change(catalog, true)
+    expect(new FormData(form).get("evaluation[shipping_destination]")).toBe("mat_office")
+    form.querySelector("#constituent").click()
+    expect(new FormData(form).get("evaluation[shipping_address_1]")).toBe("Verified address")
+    expect(new FormData(form).has("evaluation[shipping_confirmed]")).toBe(false)
+    expect(form.querySelector("#address").required).toBe(false)
+  })
+
+  test("an address restored with confirmation keeps it until an address input changes", async () => {
+    await restore()
+    await addShippingDraft({ confirmed: true })
+    const catalog = form.querySelector("#catalog")
+    const address = form.querySelector("#address")
+    change(catalog, true)
+    expect(address.required).toBe(true)
+    expect(new FormData(form).get("evaluation[shipping_confirmed]")).toBe("1")
+    change(catalog, false)
+    expect(address.willValidate).toBe(false)
+    change(catalog, true)
+    expect(new FormData(form).get("evaluation[shipping_confirmed]")).toBe("1")
+    address.value = "Corrected address"
+    address.dispatchEvent(new Event("input", { bubbles: true }))
+
+    expect(address.required).toBe(false)
+    expect(form.querySelector("[role=status]").textContent).toBe("Review the revised address.")
+    expect(new FormData(form).get("evaluation[shipping_address_1]")).toBe("Corrected address")
+    expect(new FormData(form).has("evaluation[shipping_confirmed]")).toBe(false)
+    expect(form.checkValidity()).toBe(true)
   })
 
 })

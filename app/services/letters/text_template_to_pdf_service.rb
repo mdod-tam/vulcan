@@ -1,9 +1,10 @@
 # frozen_string_literal: true
 
 module Letters
-  # Converts database-stored email text templates to PDFs for printing.
-  # Keeping templates in the database preserves one versioned source of truth.
+  # Renders a printable letter with the template subject and the selected postal body.
   class TextTemplateToPdfService
+    LARGE_PRINT_FONT_SIZE = 18
+
     LETTER_TYPE_BY_TEMPLATE = {
       'application_notifications_account_created' => :account_created,
       'application_notifications_registration_confirmation' => :registration_confirmation,
@@ -36,7 +37,7 @@ module Letters
     attr_reader :template_name, :format, :template, :variables, :recipient, :letter_type_override
 
     def initialize(template_name:, recipient:, variables: {}, application: nil, locale: nil, letter_type: nil, delivery_context: nil,
-                   secure_request_form: nil, request_key: nil) # rubocop:disable Metrics/ParameterLists
+                   secure_request_form: nil, request_key: nil, letter_body: nil) # rubocop:disable Metrics/ParameterLists
       @application = application || variables[:application]
       @locale = locale
       @delivery_context = delivery_context
@@ -47,16 +48,17 @@ module Letters
       @recipient = recipient
       @variables = variables
       @letter_type_override = letter_type
+      @letter_body = letter_body
       @template = EmailTemplate.find_with_locale(name: template_name, format: format, locale: resolved_locale)
     end
 
-    def generate_pdf
+    def generate_pdf(large_print:)
       return nil unless @template
 
       rendered_subject, rendered_content = rendered_template
 
       pdf = PdfDocument.new do |doc|
-        doc.font_size 11
+        doc.font_size(large_print ? LARGE_PRINT_FONT_SIZE : 11)
         # The template's own header/footer variables render them in the body; skipping avoids printing both.
         add_header(doc, rendered_subject) unless template_requires_shared_partials?
         add_date(doc)
@@ -64,7 +66,7 @@ module Letters
         add_salutation(doc)
         add_body_content(doc, rendered_content)
         add_closing(doc)
-        add_footer(doc) unless template_requires_shared_partials?
+        add_footer(doc, large_print: large_print) unless template_requires_shared_partials?
         add_page_numbers(doc)
       end
 
@@ -82,29 +84,24 @@ module Letters
 
       Delivery.queue!(recipient: recipient, application: @application, letter_type: determine_letter_type,
                       context: context, secure_request_form: @secure_request_form, request_key: @request_key,
-                      finalize_request: finalize_request) { generate_pdf }
+                      finalize_request: finalize_request, supports_large_print: true) do |large_print|
+        generate_pdf(large_print: large_print)
+      end
     end
 
     private
 
-    def render_template_with_variables
-      _rendered_subject, rendered_body = rendered_template
-      rendered_body
-    end
-
     def rendered_template
-      @rendered_template ||= template.render(**variables)
+      @letter_body ? [template.render_subject(**variables), @letter_body.call] : template.render(**variables)
     end
 
-    def add_header(pdf, rendered_subject = nil)
+    def add_header(pdf, rendered_subject)
       logo_path = Rails.root.join('app/assets/images/mat_logo.png')
       pdf.image(logo_path.to_s, width: 150) if File.exist?(logo_path)
 
       pdf.move_down 20
-      pdf.font_size 18
-      pdf.text determine_letter_title(rendered_subject), style: :bold, align: :center
+      pdf.text determine_letter_title(rendered_subject), size: 18, style: :bold, align: :center
       pdf.move_down 20
-      pdf.font_size 11
     end
 
     def add_date(pdf)
@@ -162,9 +159,9 @@ module Letters
       pdf.text I18n.t('letters.pdf.signature.team', locale: resolved_locale)
     end
 
-    def add_footer(pdf)
+    def add_footer(pdf, large_print:)
       pdf.move_down 50
-      pdf.font_size 8
+      pdf.font_size(large_print ? LARGE_PRINT_FONT_SIZE : 8)
       pdf.stroke_horizontal_rule
       pdf.move_down 10
       pdf.text I18n.t('letters.pdf.footer.address',
@@ -198,8 +195,8 @@ module Letters
       tempfile
     end
 
-    def determine_letter_title(rendered_subject = nil)
-      subject_title = (rendered_subject || rendered_template.first).strip
+    def determine_letter_title(rendered_subject)
+      subject_title = rendered_subject.strip
       return subject_title if subject_title.present?
 
       default_title = DEFAULT_LETTER_TITLES.fetch(template_name, template_name.gsub('_', ' ').titleize)
@@ -219,7 +216,7 @@ module Letters
     end
 
     def template_requires_shared_partials?
-      return false unless template
+      return false if @letter_body || !template
 
       template.required_variables.include?('header_text') && template.required_variables.include?('footer_text')
     end

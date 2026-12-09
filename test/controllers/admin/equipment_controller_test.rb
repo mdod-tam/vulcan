@@ -18,7 +18,7 @@ module Admin
     test 'filters target the equipment queue while a separate native form carries the selected requests' do
       get admin_equipment_index_path
       assert_response :success
-      assert_select 'h1', text: 'Needs bid number'
+      assert_select 'h1', text: 'Equipment to fulfill'
       assert_select '[data-controller=equipment-selection]', count: 1
       assert_select 'form#equipment-filters[action=?][method=get]', admin_equipment_index_path
       assert_select 'form#equipment-selection-form[action=?][method=get]', new_admin_bid_group_path
@@ -144,9 +144,9 @@ module Admin
 
     test 'equipment index surfaces provide deterministic dashboard and applications return links' do
       pages = [
-        [admin_equipment_index_path(tab: 'needs_ordering'), 'Needs bid number', 'Needs bid number views', 'Needs bid number', 3],
-        [admin_equipment_index_path(tab: 'ordered'), 'Needs bid number', 'Needs bid number views', 'Enter shipping info', 3],
-        [admin_equipment_index_path(tab: 'shipped'), 'Needs bid number', 'Needs bid number views', 'View shipment history', 3],
+        [admin_equipment_index_path(tab: 'needs_ordering'), 'Equipment to fulfill', 'Equipment to fulfill views', 'Equipment to fulfill', 3],
+        [admin_equipment_index_path(tab: 'ordered'), 'Equipment to fulfill', 'Equipment to fulfill views', 'Enter shipping info', 3],
+        [admin_equipment_index_path(tab: 'shipped'), 'Equipment to fulfill', 'Equipment to fulfill views', 'View shipment history', 3],
         [admin_bid_groups_path, 'Enter PO details', 'Enter PO details views', 'Bids', 2],
         [admin_purchase_orders_path, 'Enter PO details', 'Enter PO details views', 'Purchase Orders', 2],
         [admin_stock_index_path, 'Stock', nil, nil, 0]
@@ -163,7 +163,7 @@ module Admin
             assert_select 'a[aria-current=page][href=?]', path, text: current_view
           end
         else
-          assert_select 'nav[aria-label="Needs bid number views"], nav[aria-label="Enter PO details views"]', count: 0
+          assert_select 'nav[aria-label="Equipment to fulfill views"], nav[aria-label="Enter PO details views"]', count: 0
         end
         assert_select 'nav[aria-label="Return navigation"]' do
           assert_select 'a.btn.btn-outline[href=?][data-turbo-frame="_top"]', admin_dashboard_path, text: 'Back to Dashboard'
@@ -207,8 +207,8 @@ module Admin
     test 'equipment navigation retains its active section and view with nested filters' do
       get admin_equipment_index_path, params: { return_context: { tab: 'ordered', product_id: @product.id } }
 
-      assert_equipment_sections('Needs bid number')
-      assert_select 'nav[aria-label="Needs bid number views"] a[aria-current=page][href=?]', admin_equipment_index_path(tab: 'ordered'),
+      assert_equipment_sections('Equipment to fulfill')
+      assert_select 'nav[aria-label="Equipment to fulfill views"] a[aria-current=page][href=?]', admin_equipment_index_path(tab: 'ordered'),
                     text: 'Enter shipping info'
     end
 
@@ -385,7 +385,7 @@ module Admin
 
       get admin_stock_index_path
 
-      ['Model', 'Available', 'Reserved for dispatch', 'Incoming', 'Buy for stock'].each do |heading|
+      ['Model', 'Available', 'Reserved for constituents', 'Incoming', 'Buy for stock'].each do |heading|
         assert_select 'th[scope=col]', text: heading
       end
       assert_select 'a[href="#buy-stock"]', text: 'Create a bid to buy stock'
@@ -485,7 +485,7 @@ module Admin
     def assert_equipment_sections(current_section)
       assert_select 'nav[aria-label="Equipment sections"]' do
         assert_select 'a.summary-card-content', count: 3
-        assert_select 'a.summary-card-content[href=?][data-turbo-frame="_top"]', admin_equipment_index_path(tab: 'needs_ordering'), text: 'Needs bid number'
+        assert_select 'a.summary-card-content[href=?][data-turbo-frame="_top"]', admin_equipment_index_path(tab: 'needs_ordering'), text: 'Equipment to fulfill'
         assert_select 'a.summary-card-content[href=?][data-turbo-frame="_top"]', admin_bid_groups_path, text: 'Enter PO details'
         assert_select 'a.summary-card-content[href=?][data-turbo-frame="_top"]', admin_stock_index_path, text: 'Stock'
         assert_select 'a.summary-card-content[aria-current=location]', count: 1

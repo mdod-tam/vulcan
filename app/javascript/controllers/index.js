@@ -24,6 +24,7 @@ import ChartToggleController from "./charts/toggle_controller"
 
 // Form Controllers
 import ApplicationFormController from "./forms/application_form_controller"
+import EquipmentAddressController from "./forms/equipment_address_controller"
 import AutosaveController from "./forms/autosave_controller"
 import DeliveryPreferenceController from "./forms/delivery_preference_controller"
 import OptionalPhoneTypeController from "./forms/optional_phone_type_controller"
@@ -37,6 +38,7 @@ import PaperApplicationController from "./forms/paper_application_controller"
 import RejectionFormController from "./forms/rejection_form_controller"
 import TrainingDurationConfirmationController from "./forms/training_duration_confirmation_controller"
 import TrainingOutcomeController from "./forms/training_outcome_controller"
+import TrainingEquipmentController from "./forms/training_equipment_controller"
 import VoucherRedemptionController from "./forms/voucher_redemption_controller"
 
 // Review Controllers
@@ -92,12 +94,14 @@ application.register("contact-feedback", ContactFeedbackController)
 application.register("currency-formatter", CurrencyFormatterController)
 application.register("date-range", DateRangeController)
 application.register("dependent-fields", DependentFieldsController)
+application.register("equipment-address", EquipmentAddressController)
 application.register("income-validation", IncomeValidationController)
 application.register("final-submit-gate", FinalSubmitGateController)
 application.register("paper-application", PaperApplicationController)
 application.register("rejection-form", RejectionFormController)
 application.register("training-duration-confirmation", TrainingDurationConfirmationController)
 application.register("training-outcome", TrainingOutcomeController)
+application.register("training-equipment", TrainingEquipmentController)
 application.register("voucher-redemption", VoucherRedemptionController)
 
 // Review Controllers

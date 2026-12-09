@@ -24,6 +24,23 @@
 <% required_vars = email_template.required_variables || [] %>
 <% optional_vars = email_template.optional_variables || [] %>
 
+<% if Letters::PostalBody.available_for?(email_template) %>
+  <section class="mb-4 space-y-2 rounded-md border border-gray-300 bg-gray-50 p-4" aria-labelledby="postal-letter-<%= locale_suffix %>">
+    <h3 id="postal-letter-<%= locale_suffix %>" class="font-semibold text-gray-900">Postal letter</h3>
+    <p class="text-sm text-gray-800">
+      <% if email_template.name == Letters::PostalBody::TRAINING_COMPLETION %>
+        When an authorized postal recipient cannot sign in, the letter uses system-managed text and the trainer’s shared summary.
+        Other versions use the template body below.
+      <% else %>
+        The mailed reminder uses system-managed instructions. The editable body below is for email.
+      <% end %>
+      The saved subject is used as the letter title.
+    </p>
+    <%= link_to "Download sample postal PDF (#{locale_code})", preview_postal_admin_email_template_path(email_template),
+                class: 'text-sm font-medium text-primary-700 underline', download: true %>
+  </section>
+<% end %>
+
 <%= form_with(model: [:admin, email_template], url: form_action_path, method: :patch, class: 'space-y-4',
               data: { controller: email_template.html? ? 'protected-variables email-preview' : 'protected-variables',
                       action: email_template.html? ? 'message@window->email-preview#receive submit->email-preview#start' : nil }) do |form| %>

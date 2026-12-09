@@ -1,13 +1,18 @@
 es:
   reauthentication:
     title: Confirme su identidad
-    explanation: Ingrese su contraseña actual y, si usa la autenticación de dos factores, un
-      método de verificación registrado. Esta confirmación dura cinco minutos.
+    explanation: Ingrese su contraseña actual para continuar.
+    expires: Su confirmación es válida durante 5 minutos.
     password: Contraseña actual
-    factor: Método de verificación
+    methods: Métodos de verificación
+    use_method: Usar este
+    choose_method: Elija un método de verificación para continuar.
     totp: Aplicación de autenticación
-    webauthn: Llave de seguridad o clave de acceso
+    webauthn: Dispositivo o llave de seguridad
     sms: Mensaje de texto
+    totp_help: Use el código de su aplicación de autenticación.
+    webauthn_help: Use su teléfono, tableta, computadora o llave de seguridad. Siga las instrucciones en pantalla.
+    sms_help: Reciba un código por mensaje de texto.
     sms_number: Número de teléfono registrado
     send_sms: Enviar código de verificación
     code: Código de verificación

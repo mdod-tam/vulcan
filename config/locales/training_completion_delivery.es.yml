@@ -3,3 +3,10 @@ es:
     training_completed:
       report_accessible: "Inicie sesión para leer el resumen escrito de la sesión y encontrar orientación sobre el producto utilizado durante la capacitación:"
       report_managed: "Pida al tutor responsable que inicie sesión para leer el informe de capacitación. Comuníquese con el programa si necesita ayuda para acceder a él."
+      letter_body: |-
+        La capacitación de %{constituent} con %{trainer} se completó el %{date} a las %{time}.
+
+        Resumen de la sesión
+        %{summary}
+
+        Si necesita ayuda con su equipo, llame al %{support_phone} o use el videoteléfono %{support_videophone}.

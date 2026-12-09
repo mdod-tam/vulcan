@@ -4,6 +4,7 @@ class Policy < ApplicationRecord
   validates :key, presence: true, uniqueness: true
   # Policy values are integers. Text settings such as support_email cannot be stored here.
   validates :value, presence: true, numericality: { only_integer: true }
+  validates :value, numericality: { greater_than_or_equal_to: 0 }, if: -> { TRAINING_LIMIT_KEYS.include?(key) }
   validates :value, numericality: {
     greater_than: 0,
     less_than_or_equal_to: 100
@@ -13,6 +14,8 @@ class Policy < ApplicationRecord
   attr_accessor :updated_by
 
   after_update :log_change
+
+  TRAINING_LIMIT_KEYS = %w[max_training_sessions max_icc_training_sessions].freeze
 
   RATE_LIMIT_ACTIONS = %i[proof_submission sign_in_attempt account_access account_recovery registration contact_change sms_verification].freeze
   PROOF_RATE_LIMIT_ACTIONS = %i[proof_submission].freeze
@@ -85,6 +88,10 @@ class Policy < ApplicationRecord
 
   def self.max_training_sessions
     get('max_training_sessions') || 3
+  end
+
+  def self.max_icc_training_sessions
+    get('max_icc_training_sessions')
   end
 
   def self.waiting_period_years

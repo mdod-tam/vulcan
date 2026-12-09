@@ -115,26 +115,33 @@ class AccountContactSecurityTest < ApplicationSystemTestCase
     digest = authority.session_token_digest
 
     assert_selector 'html[lang=es]'
-    assert_select_value 'factor_type', 'totp'
-    assert_selector '#code[required]'
-    assert_no_selector '[data-reauthentication-target="smsFields"]', visible: true
+    find('button[data-verification-method=totp]').click
+    assert_reauthentication_method('totp')
+    assert_selector '#reauthentication-totp-code[required]:focus'
+    assert_no_selector '#reauthentication-sms-fields'
     take_screenshot('contact-reauthentication-es-narrow', html: true, full: true)
     assert_no_horizontal_overflow
 
     fill_in 'password', with: 'incorrect-password'
-    fill_in 'code', with: next_totp_code(credential)
-    click_button translated('reauthentication.submit', locale)
+    within('#reauthentication-totp-fields') do
+      fill_in 'reauthentication-totp-code', with: next_totp_code(credential)
+      click_button translated('reauthentication.submit', locale)
+    end
     assert_text translated('reauthentication.invalid', locale)
-    assert_select_value 'factor_type', 'totp'
+    assert_reauthentication_method('totp')
     assert_field 'password', with: ''
-    assert_field 'code', with: ''
-    assert_selector '#code[required]'
-    assert_button translated('reauthentication.submit', locale), disabled: false
+    within('#reauthentication-totp-fields') do
+      assert_field 'reauthentication-totp-code', with: ''
+      assert_selector '#reauthentication-totp-code[required]'
+      assert_button translated('reauthentication.submit', locale), disabled: false
+    end
     take_screenshot('contact-reauthentication-es-retry', html: true, full: true)
 
     fill_in 'password', with: 'password1234'
-    fill_in 'code', with: next_totp_code(credential)
-    click_button translated('reauthentication.submit', locale)
+    within('#reauthentication-totp-fields') do
+      fill_in 'reauthentication-totp-code', with: next_totp_code(credential)
+      click_button translated('reauthentication.submit', locale)
+    end
     assert_current_path new_contact_change_path
     assert_not_equal digest, authority.reload.session_token_digest
     assert_selector '#contact_change_request_phone_type[aria-describedby="contact-staff-help"]'
@@ -195,20 +202,19 @@ class AccountContactSecurityTest < ApplicationSystemTestCase
     assert_current_path new_reauthentication_path(return_to: new_contact_change_path)
     assert_selector 'main', count: 1
 
-    select translated('reauthentication.sms'), from: 'factor_type'
-    select "•••• #{factors[:sms_first].phone_number.last(4)}", from: 'credential_id'
-    fill_in 'code', with: '654321'
-    select "•••• #{factors[:sms_second].phone_number.last(4)}", from: 'credential_id'
-    assert_field 'code', with: ''
-    assert_equal '', find('input[name=credential]', visible: :all).value
-    assert_selector '#code[required]'
+    find('button[data-verification-method=sms]').click
+    assert_reauthentication_method('sms')
+    within('#reauthentication-sms-fields') do
+      select "•••• #{factors[:sms_first].phone_number.last(4)}", from: 'credential_id'
+      fill_in 'reauthentication-sms-code', with: '654321'
+      select "•••• #{factors[:sms_second].phone_number.last(4)}", from: 'credential_id'
+      assert_field 'reauthentication-sms-code', with: ''
+      assert_selector '#reauthentication-sms-code[required]'
+    end
+    assert_field 'credential', with: '', type: 'hidden'
     take_screenshot('reauth-sms-number-switch-clears-proof', html: true, full: true)
 
-    fill_in 'code', with: '654321'
-    select translated('reauthentication.webauthn'), from: 'factor_type'
-    assert_no_selector '[data-reauthentication-target="codeFields"]', visible: true
-    assert_no_selector '#code[required]', visible: :all
-    assert_equal '', find_by_id('code', visible: :all).value
+    fill_in 'reauthentication-sms-code', with: '654321'
     fill_in 'password', with: 'password1234'
     page.execute_script(<<~JS)
       window.contactOriginalCredentialGet = navigator.credentials.get;
@@ -218,18 +224,22 @@ class AccountContactSecurityTest < ApplicationSystemTestCase
         return Promise.reject(new DOMException('User canceled the device prompt', 'NotAllowedError'));
       };
     JS
-    click_button translated('reauthentication.submit')
+    find('button[data-verification-method=webauthn]').click
     assert_selector '[data-reauthentication-target="feedback"]', text: translated('reauthentication.invalid')
     assert_selector '[data-reauthentication-target="feedback"]:focus'
-    assert_button translated('reauthentication.submit'), disabled: false
+    assert_selector 'button[data-verification-method=webauthn]:not([disabled])'
+    assert_selector '#reauthentication-sms-fields[hidden][disabled]', visible: :hidden
+    assert_selector '#reauthentication-totp-fields[hidden][disabled]', visible: :hidden
+    assert_equal '', find_by_id('reauthentication-sms-code', visible: :all).value
     assert_equal 1, page.evaluate_script('window.contactCredentialCalls')
     assert_equal 0, factors[:webauthn].reload.sign_count
     take_screenshot('reauth-webauthn-device-error-recoverable', html: true, full: true)
 
-    select translated('reauthentication.sms'), from: 'factor_type'
+    find('button[data-verification-method=sms]').click
+    assert_reauthentication_method('sms')
     assert_select_value 'credential_id', factors[:sms_second].id.to_s
-    assert_selector '#code[required]'
-    assert_equal '', find('input[name=credential]', visible: :all).value
+    assert_selector '#reauthentication-sms-code[required]'
+    assert_field 'credential', with: '', type: 'hidden'
     fill_in 'password', with: 'incorrect-password'
     click_button translated('reauthentication.send_sms')
     assert_selector '[data-reauthentication-target="feedback"]', text: translated('reauthentication.invalid')
@@ -241,19 +251,25 @@ class AccountContactSecurityTest < ApplicationSystemTestCase
     click_button translated('reauthentication.send_sms')
     assert_selector '[data-reauthentication-target="feedback"]', text: translated('reauthentication.sms_sent')
     assert_equal factors[:sms_second].phone_number, SmsVerificationAttempt.find_by!(purpose: 'reauthentication').phone_number
-    fill_in 'code', with: '000000'
-    click_button translated('reauthentication.submit')
+    within('#reauthentication-sms-fields') do
+      fill_in 'reauthentication-sms-code', with: '000000'
+      click_button translated('reauthentication.submit')
+    end
     assert_text translated('reauthentication.invalid')
-    assert_select_value 'factor_type', 'sms'
+    assert_reauthentication_method('sms')
     assert_select_value 'credential_id', factors[:sms_second].id.to_s
     assert_field 'password', with: ''
-    assert_field 'code', with: ''
-    assert_button translated('reauthentication.submit'), disabled: false
+    within('#reauthentication-sms-fields') do
+      assert_field 'reauthentication-sms-code', with: ''
+      assert_button translated('reauthentication.submit'), disabled: false
+    end
     take_screenshot('reauth-sms-invalid-code-retains-number', html: true, full: true)
 
     fill_in 'password', with: 'password1234'
-    fill_in 'code', with: '123456'
-    click_button translated('reauthentication.submit')
+    within('#reauthentication-sms-fields') do
+      fill_in 'reauthentication-sms-code', with: '123456'
+      click_button translated('reauthentication.submit')
+    end
     assert_current_path new_contact_change_path
     assert_equal authority.id, user.sessions.sole.id
     assert_not_equal original_digest, authority.reload.session_token_digest
@@ -355,6 +371,11 @@ class AccountContactSecurityTest < ApplicationSystemTestCase
   def next_totp_code(credential)
     credential.reload
     ROTP::TOTP.new(credential.secret).at([Time.current, credential.last_used_at + 30.seconds].max)
+  end
+
+  def assert_reauthentication_method(method)
+    assert_field 'factor_type', with: method, type: 'hidden'
+    assert_selector "#reauthentication-#{method}-fields:not([hidden]):not([disabled])"
   end
 
   def assert_select_value(id, value)

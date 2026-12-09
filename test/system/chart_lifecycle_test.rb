@@ -3,7 +3,7 @@
 require 'application_system_test_case'
 
 class ChartLifecycleTest < ApplicationSystemTestCase
-  test 'report charts and the lazy applications chart survive resizing and Turbo navigation' do
+  test 'report charts and the lazy all-applications snapshot survive resizing and Turbo navigation' do
     order = create(:purchase_order, sent_at: 5.days.ago.to_date, vendor_name: 'Harbor Supply')
     create(:equipment_item, purchase_order: order, shipped_at: 2.days.ago.to_date, tracking_number: 'REPORT-SHIPMENT')
     create(:equipment_item, purchase_order: order)
@@ -31,13 +31,14 @@ class ChartLifecycleTest < ApplicationSystemTestCase
       assert_charts_sized(2)
     end
 
-    turbo_visit(admin_applications_path)
+    turbo_visit(admin_applications_path(view: 'all'))
     page.execute_script('document.getElementById("charts_section").scrollIntoView()')
-    assert_selector '#charts_section canvas'
-    assert_charts_sized(1)
+    assert_selector '#charts_section dt', count: 8
+    assert_selector '#charts_section meter[aria-hidden="true"]', count: 8
     capture('applications-lazy-chart')
     page.current_window.resize_to(390, 844)
-    assert_charts_sized(1)
+    assert_selector '#charts_section dt', count: 8
+    assert_operator page.evaluate_script('document.documentElement.scrollWidth'), :<=, 390
     capture('applications-lazy-chart-narrow')
   end
 

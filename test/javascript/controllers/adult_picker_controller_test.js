@@ -49,6 +49,7 @@ describe("AdultPickerController", () => {
           state: "MD",
           zip_code: "21201",
           locale: "en",
+          large_print_letters: true,
           preferred_means_of_communication: "email",
           referral_source: "clinic"
         },
@@ -101,6 +102,10 @@ describe("AdultPickerController", () => {
         <input type="text" name="constituent[locale]" value="" />
         <input type="text" name="constituent[preferred_means_of_communication]" value="" />
         <input type="text" name="constituent[referral_source]" value="" />
+        <fieldset id="largePrintField">
+          <input type="hidden" name="constituent[large_print_letters]" value="0" />
+          <input type="checkbox" name="constituent[large_print_letters]" value="1" />
+        </fieldset>
         <input type="text" name="application[household_size]" value="" />
         <input type="text" name="application[annual_income]" value="" />
         <input type="text" name="application[certifying_professional_name]" value="" />
@@ -127,6 +132,7 @@ describe("AdultPickerController", () => {
     defineTarget("incomeCopyButton", "#incomeCopyButton")
     defineTarget("certifyingProfessionalCopyButton", "#certifyingProfessionalCopyButton")
     defineTarget("contactModeSection", "#contactModeSection")
+    defineTarget("largePrintField", "#largePrintField")
     defineTarget("verificationSection", "#verificationSection")
     defineTarget("verificationCheckbox", "#verificationCheckbox")
 
@@ -164,6 +170,25 @@ describe("AdultPickerController", () => {
     expect(setFieldValue).not.toHaveBeenCalled()
     expect(setVisible).toHaveBeenCalledWith(controller.incomeCopyButtonTarget, true)
     expect(setVisible).toHaveBeenCalledWith(controller.certifyingProfessionalCopyButtonTarget, true)
+  })
+
+  it("restores the selected applicant's print preference in on-file mode and clears it for a new applicant", async () => {
+    await loadSelectedAdultContext()
+    const largePrintField = fixture.querySelector("#largePrintField")
+    const checkbox = largePrintField.querySelector('input[type="checkbox"]')
+    expect(checkbox.checked).toBe(true)
+
+    checkbox.checked = false
+    controller.contactModeChanged({ target: { value: "on_file" } })
+    expect(checkbox.checked).toBe(true)
+    expect(largePrintField.disabled).toBe(true)
+
+    controller.contactModeChanged({ target: { value: "update" } })
+    expect(largePrintField.disabled).toBe(false)
+
+    controller.clearSelection()
+    expect(checkbox.checked).toBe(false)
+    expect(largePrintField.disabled).toBe(false)
   })
 
   // A restored retry has no search result to fill the card from, so the context response must name the applicant.

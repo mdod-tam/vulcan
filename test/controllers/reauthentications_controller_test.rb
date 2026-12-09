@@ -20,6 +20,8 @@ class ReauthenticationsControllerTest < ActionDispatch::IntegrationTest
       assert_response :success
       assert_equal 'no-store', response.headers['Cache-Control']
       assert_select 'input[type=password][autocomplete=current-password]'
+      assert_select 'input[type=hidden][name=factor_type][value=password]'
+      assert_select '[data-reauthentication-target=methodButton]', count: 0
 
       post reauthentication_path, params: { password: 'password1234', factor_type: 'password', return_to: edit_profile_path }
       assert_redirected_to edit_profile_path
@@ -67,6 +69,10 @@ class ReauthenticationsControllerTest < ActionDispatch::IntegrationTest
     credential = @user.sms_credentials.create!(phone_number: '410-555-0191', verified_at: Time.current)
     @record.update!(reauthenticated_at: 6.minutes.ago)
     digest = @record.session_token_digest
+    get new_reauthentication_path
+    assert_select 'select[name=factor_type]', count: 0
+    assert_select 'button[data-verification-method=sms]', 'Use this'
+    assert_select 'button[data-verification-method=totp], button[data-verification-method=webauthn]', count: 0
 
     post sms_code_reauthentication_path, params: { password: 'password1234', credential_id: credential.id }, as: :json
     assert_response :success

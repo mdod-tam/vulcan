@@ -80,22 +80,13 @@ class ReauthenticationsController < ApplicationController
   end
 
   def set_factor_choices
-    @totp_available = current_user.totp_credentials.exists?
-    @webauthn_available = current_user.webauthn_credentials.exists?
     @sms_credentials = current_user.sms_credentials.verified.to_a
     @factor_choices = []
-    @factor_choices << [t('reauthentication.totp'), 'totp'] if @totp_available
-    @factor_choices << [t('reauthentication.webauthn'), 'webauthn'] if @webauthn_available
-    @factor_choices << [t('reauthentication.sms'), 'sms'] if @sms_credentials.any?
-    @factor_type = params[:factor_type].presence || default_factor_type
-  end
-
-  def default_factor_type
-    return 'totp' if @totp_available
-    return 'webauthn' if @webauthn_available
-    return 'sms' if @sms_credentials.any?
-
-    'password'
+    @factor_choices << 'totp' if current_user.totp_credentials.exists?
+    @factor_choices << 'webauthn' if current_user.webauthn_credentials.exists?
+    @factor_choices << 'sms' if @sms_credentials.any?
+    @factor_type = @factor_choices.find { |factor| factor == params[:factor_type] }
+    @factor_type = 'password' if @factor_choices.empty?
   end
 
   def reauthentication_service

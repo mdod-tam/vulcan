@@ -33,8 +33,7 @@
               aria: action_form_field_aria(:reschedule, :evaluation_date, describedby: 'reschedule-time-help', form_errors: @evaluation_form_errors)
             ) %>
         <p id="reschedule-time-help" class="form-hint">
-          <%= t('evaluators.evaluations.forms.time_zone_help') %>
-          <%= t('date_time_input.hint', zone: Time.zone.name) %>
+          <%= t('date_time_input.hint', zone: date_time_zone_label) %>
         </p>
         <%= render 'shared/field_errors', action: :reschedule, attribute: :evaluation_date, form_errors: @evaluation_form_errors %>
       </div>

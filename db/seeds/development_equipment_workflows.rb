@@ -8,7 +8,7 @@ module Seeds
     include ActiveSupport::Testing::TimeHelpers
 
     STAGES = %i[evaluation_scheduling evaluation_scheduled needs_fulfillment awaiting_bid_award ready_to_send_po
-                awaiting_shipment shipment_recorded training_scheduling training_scheduled training_completed].freeze
+                awaiting_shipment awaiting_trainer_handoff shipment_recorded training_scheduling training_scheduled training_completed].freeze
     TRAINING_STAGES = %i[training_scheduling training_scheduled training_completed].freeze
     # Synthetic invoice amounts for development only, not catalog prices or supplier quotes.
     ICC_PURCHASES = [
@@ -42,7 +42,7 @@ module Seeds
       end
       return if stage == :evaluation_scheduled
 
-      at(16) { complete_evaluation!(appointment) }
+      at(16) { complete_evaluation!(appointment, stage:) }
       return if stage == :needs_fulfillment
 
       at(20) { reserve_bid! }
@@ -82,16 +82,21 @@ module Seeds
       raise "Development workflow failed: #{result.message}" unless result.success?
     end
 
-    def complete_evaluation!(appointment)
+    def complete_evaluation!(appointment, stage:)
       products_tried_inputs = @purchases.to_h do |purchase|
         [purchase.fetch(:product).id.to_s, { selected: '1', reaction: 'Satisfied' }]
       end
+      shipping = if stage == :awaiting_trainer_handoff
+                   { shipping_destination: 'mat_office' }
+                 else
+                   { shipping_destination: 'constituent', shipping_confirmed: '1', **@application.suggested_constituent_shipping_snapshot }
+                 end
       params = ActionController::Parameters.new(evaluation: {
                                                   appointment_completed_at: appointment, location: 'Constituent home',
                                                   notes: 'The constituent tried the recommended device and can use it for their communication needs.',
                                                   attendees_field: @application.user.full_name,
                                                   program_disability_groups: @application.program_disability_groups,
-                                                  shipping_confirmed: '1', **@application.suggested_shipping_snapshot,
+                                                  **shipping,
                                                   recommended_product_ids: @purchases.map { |purchase| purchase.fetch(:product).id },
                                                   products_tried_inputs: products_tried_inputs
                                                 })
@@ -159,7 +164,7 @@ module Seeds
     def seed_training!(stage)
       @trainer = User.find_by!(email: 'trainer@example.com')
       at(31) { successful!(Applications::TrainingRequestService.new(application: @application, current_user: @application.user).call) }
-      at(34) { successful!(Applications::TrainerAssignment.assign(@application, @trainer, actor: @admin)) }
+      at(34) { successful!(Applications::TrainerAssignment.assign(@application, @trainer, actor: @admin, funding_source: 'mat')) }
       session = @application.training_sessions.assigned_or_scheduled.sole
       return if stage == :training_scheduling
 

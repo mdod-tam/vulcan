@@ -1,0 +1,24 @@
+<%# locals: (item:, purpose:, available:, has_visit_time:, checked:) -%>
+<% field = purpose == :delivered ? 'delivered_equipment_item_ids' : 'equipment_item_ids' # rubocop:disable Lint/UselessAssignment -- Used below. %>
+<% id = "complete_#{field}_#{item.id}" # rubocop:disable Lint/UselessAssignment -- Used below. %>
+<div data-training-equipment-target="option" data-purpose="<%= purpose %>">
+  <label class="flex min-h-11 items-start gap-3 py-2" for="<%= id %>">
+    <%= check_box_tag(
+          "#{field}[]", item.id, available && checked,
+          id: id,
+          disabled: !available,
+          class: 'mt-1 h-4 w-4 shrink-0 rounded border-gray-500 focus-visible:outline focus-visible:outline-2 ' \
+                 'focus-visible:outline-offset-2 focus-visible:outline-primary-700',
+          aria: { labelledby: "#{id}-label", describedby: "#{id}-status" }
+        ) %>
+    <span>
+      <span id="<%= id %>-label" class="block"><%= t('equipment_deliveries.report_device', product: item.product.name, id: item.id) %></span>
+      <span id="<%= id %>-status" class="block text-sm text-gray-700">
+        <%= t(item.delivered_on ? 'equipment_deliveries.already_with_constituent' : 'equipment_deliveries.in_your_care') %>
+        <span data-after-visit <%= 'hidden' unless has_visit_time && !available %>>
+          · <%= t('equipment_deliveries.arrived_after_visit') %>
+        </span>
+      </span>
+    </span>
+  </label>
+</div>

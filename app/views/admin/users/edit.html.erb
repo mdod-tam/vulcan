@@ -165,6 +165,10 @@
           </div>
         </div>
 
+        <% if @user.constituent? %>
+          <%= render 'admin/shared/large_print_letters_field', form: f %>
+        <% end %>
+
         <div class="flex items-start">
           <%= f.check_box :newsletter_signup,
               id: "admin_user_newsletter_signup",

@@ -6,6 +6,32 @@ module Trainers
   class TrainingWorkflowTest < ApplicationSystemTestCase
     include TrainingSystemTestSetup
 
+    test 'trainer links equipment and explicitly records delivery with the completed training visit' do
+      address = ProgramContact::OFFICE_ADDRESS_FIELDS.transform_keys { |key| :"shipping_#{key}" }
+      item = create(:equipment_item, **address, application: @application, product: @product, shipping_destination: :mat_office,
+                                                shipped_at: Date.yesterday, tracking_number: 'TRAINING-VISIT',
+                                                mat_received_at: 1.day.ago, trainer_handoff_method: :pickup, handoff_trainer: @trainer,
+                                                trainer_handoff_planned_at: 1.day.ago, trainer_handed_off_at: 1.day.ago)
+      @session.update!(status: :scheduled, scheduled_for: 1.day.from_now.change(sec: 0))
+      visit trainers_training_session_path(@session)
+      select 'Complete training', from: 'training-outcome'
+      fill_in 'complete_completed_at', with: 5.minutes.ago.strftime('%Y-%m-%dT%H:%M')
+      select @product.name, from: 'complete_product_trained_on_id'
+      fill_in 'complete_duration_hours', with: '1'
+      fill_in 'complete_constituent_summary', with: 'We practised adjusting captions.'
+      select 'English', from: 'complete_summary_locale'
+      check "complete_delivered_equipment_item_ids_#{item.id}"
+      check "complete_equipment_item_ids_#{item.id}"
+      take_screenshot('trainer-completion-equipment-delivery-checked', html: true, full: true)
+
+      click_button 'Save completed report'
+
+      assert_text 'Training session completed successfully.'
+      assert_equal @session.reload.completed_at.to_date, item.reload.delivered_on
+      assert_equal [item.id], @session.equipment_item_ids
+      assert_equal item.id, @session.training_session_equipment_items.delivered_during_visit.sole.equipment_item_id
+    end
+
     test 'guardian coordinating contact and requested cancellation remain usable at a narrow viewport' do
       manager = create(:constituent, first_name: 'Sam', last_name: 'Guardian', locale: 'es',
                                      physical_address_1: 'Managing Guardian Avenue')
@@ -159,7 +185,8 @@ module Trainers
       switch_user(admin, bypass_mfa_enrollment: true)
       visit admin_application_path(@application)
       within 'section[aria-labelledby="admin-training-heading"]' do
-        assert_text '2 completed, 1 reserved, 0 remaining of 3'
+        assert_selector 'dd[data-training-funding="mat"]', text: '0 of 3 sessions left'
+        assert_text '2 completed · 1 reserved'
         assert_link 'View Details'
         assert_button 'Unassign Trainer'
       end
@@ -193,7 +220,8 @@ module Trainers
       switch_user(admin, bypass_mfa_enrollment: true)
       visit admin_application_path(managed)
       within 'section[aria-labelledby="admin-training-heading"]' do
-        assert_text '3 completed, 0 reserved, 0 remaining of 3'
+        assert_selector 'dd[data-training-funding="mat"]', text: '0 of 3 sessions left'
+        assert_text '3 completed · 0 reserved'
         assert_text @trainer.full_name
         assert_link 'View Details', href: trainers_training_session_path(requested)
         assert_button 'Unassign Trainer'

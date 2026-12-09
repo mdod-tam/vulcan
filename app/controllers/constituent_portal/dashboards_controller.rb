@@ -85,17 +85,19 @@ module ConstituentPortal
     def load_training_sessions_information
       return unless @active_application
 
-      @max_training_sessions = @active_application&.max_training_sessions
-
       all_sessions = @active_application.training_sessions
       @completed_training_sessions = all_sessions.completed_sessions
                                                  .where(application: Application.accessible_by(current_user))
                                                  .includes(:trainer, :product_trained_on)
                                                  .order(completed_at: :desc, id: :desc)
-      @completed_training_sessions_count = @completed_training_sessions.count
-      @active_training_session           = @active_application.active_training_session
+      @active_training_session = @active_application.active_training_session
 
-      @remaining_training_sessions = @active_application.remaining_training_sessions
+      balances = ::TrainingSessions::Capacity.new(@active_application).balances_for(@active_application)
+      eligible = balances.values.reject(&:eligibility_error)
+      return unless eligible.all?(&:limit)
+
+      @max_training_sessions = eligible.sum(&:limit)
+      @remaining_training_sessions = eligible.sum(&:remaining)
     end
 
     def load_recent_activities

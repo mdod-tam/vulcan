@@ -54,6 +54,28 @@ class ApplicationEquipmentFulfillmentTest < ActiveSupport::TestCase
     assert_equal({ source: 'stock' }, application.reload.equipment_fulfillment_stage.action_context)
   end
 
+  test 'the oldest MAT handoff wait is independent of which phase determines the next action' do
+    application = create(:application, :approved, :with_all_proofs)
+    address = ProgramContact.office_shipping_snapshot.symbolize_keys
+    newest = create(:equipment_item, **address, application:, shipping_destination: :mat_office,
+                                                shipped_at: Date.current, tracking_number: 'UNASSIGNED')
+    older = create(:equipment_item, **address, application:, shipping_destination: :mat_office,
+                                               purchase_order: create(:purchase_order, sent_at: Date.current - 10.days),
+                                               shipped_at: Date.current - 8.days, tracking_number: 'PLANNED', mat_received_at: 7.days.ago,
+                                               handoff_trainer: create(:trainer), trainer_handoff_method: :pickup, trainer_handoff_planned_at: 6.days.ago)
+
+    stage = application.reload.equipment_fulfillment_stage
+    assert_equal :awaiting_trainer_handoff, stage.stage
+    assert_equal 'Assign trainer', stage.action
+    assert_equal({ equipment_item_id: newest.id }, stage.action_context)
+    assert_equal older.reload.trainer_handoff_planned_at, stage.entered_at
+
+    create(:equipment_need, application:)
+    handoff = application.reload.equipment_fulfillment_stage.secondary.find { |obligation| obligation.stage == :awaiting_trainer_handoff }
+    assert_equal 2, handoff.quantity
+    assert_equal older.trainer_handoff_planned_at, handoff.entered_at
+  end
+
   test 'preloaded outside catalog responsibility keeps its original source without per badge queries' do
     application = create(:application, :approved, :with_all_proofs)
     report = build(:evaluation, :completed, application: application, recommendation_outcome: :outside_catalog,
@@ -149,8 +171,11 @@ class ApplicationEquipmentFulfillmentTest < ActiveSupport::TestCase
     group.bid_group_lines.create!(equipment_need: reserved, product: reserved.product, quantity: 1)
     create(:equipment_item, application: applications[4], purchase_order: create(:purchase_order, sent_at: nil))
     create(:equipment_item, application: applications[5])
-    create(:equipment_item, application: applications[6], shipped_at: Date.current, tracking_number: 'PRELOADED-SHIPMENT')
-    create(:equipment_item, application: applications[7], shipped_at: Date.current, delivered_on: Date.current, tracking_number: 'PRELOADED-DELIVERY')
+    create(:equipment_item, **ProgramContact.office_shipping_snapshot.symbolize_keys,
+                            application: applications[6], shipping_destination: :mat_office, handoff_trainer: create(:trainer),
+                            shipped_at: Date.current, tracking_number: 'PRELOADED-MAT-SHIPMENT')
+    create(:equipment_item, application: applications[7], shipped_at: Date.current, tracking_number: 'PRELOADED-SHIPMENT')
+    create(:equipment_item, application: applications[8], shipped_at: Date.current, delivered_on: Date.current, tracking_number: 'PRELOADED-DELIVERY')
     loaded = Application.where(id: applications).order(:id).to_a
 
     Application.preload_equipment_fulfillment(loaded, include_display_details: false)

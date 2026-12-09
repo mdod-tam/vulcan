@@ -8,8 +8,9 @@ module Admin
       ensure_system_audit_actor!
       admin = create(:admin)
       order = create(:purchase_order, vendor_name: 'Test vendor', sent_at: nil)
-      first = create(:equipment_item, purchase_order: order, product: create(:product, model_number: 'Test tablet'))
-      second = create(:equipment_item, purchase_order: order, application: first.application, product: create(:product, model_number: 'Test display'))
+      route = ProgramContact.office_shipping_snapshot.symbolize_keys.merge(shipping_destination: :mat_office)
+      first = create(:equipment_item, **route, purchase_order: order, product: create(:product, model_number: 'Test tablet'))
+      second = create(:equipment_item, **route, purchase_order: order, application: first.application, product: create(:product, model_number: 'Test display'))
 
       system_test_sign_in(admin, bypass_mfa_enrollment: true)
       visit admin_purchase_order_path(order)
@@ -53,7 +54,8 @@ module Admin
       install_stimulus_error_reporting
       visit path
       assert_text 'Pack the display in its original case.'
-      assert_text first.application.user.full_name
+      assert_selector 'h2', text: 'Ship to MAT office'
+      assert_no_text first.application.user.full_name
       check 'Test tablet', exact: false
       check 'Test display', exact: false
       select 'UPS', from: 'Carrier'
@@ -85,6 +87,8 @@ module Admin
       assert_text 'SECOND-PACKAGE'
       assert_no_button 'Save tracking'
       assert_equal Date.current, second.reload.shipped_at
+      assert EquipmentItem.needs_handoff_trainer.exists?(first.id)
+      assert EquipmentItem.needs_handoff_trainer.exists?(second.id)
     end
   end
 end
