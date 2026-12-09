@@ -24,7 +24,7 @@ en:
       beneficiary: "Devices for %{name}"
       model: "Model: %{number}"
       empty_heading: No recorded devices yet
-      empty: Completed voucher purchases and program shipments will appear here. Training on a demonstration device does not add it to this list.
+      empty: Completed program shipments will appear here.
       dashboard: Back to dashboard
       back: Back to Devices
       sources:
