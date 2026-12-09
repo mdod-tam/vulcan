@@ -242,6 +242,7 @@ Rails.application.routes.draw do
       resource :handoff, only: :update, controller: :equipment_handoffs do
         patch :assign
         patch :plan
+        patch :cancel_plan
         patch :complete
         patch :record_return
       end
@@ -407,6 +408,7 @@ Rails.application.routes.draw do
         get 'filter(/:scope)(/:status)', to: 'training_sessions#filter', as: :filtered
       end
       member do
+        get :equipment_choices
         post :no_show
         post :complete
         post :schedule

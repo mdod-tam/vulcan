@@ -7,17 +7,18 @@ class NotificationComposer
   include ActionView::Helpers::UrlHelper
   include ActionView::Helpers::OutputSafetyHelper
 
-  def self.generate(notification_action, notifiable, actor = nil, metadata = {}, viewer: nil, locale: nil)
-    new(notification_action, notifiable, actor, metadata, viewer: viewer, locale: locale).generate
+  def self.generate(notification_action, notifiable, actor = nil, metadata = {}, **context)
+    new(notification_action, notifiable, actor, metadata, **context).generate
   end
 
-  def initialize(action, notifiable, actor, metadata, viewer: nil, locale: nil)
+  def initialize(action, notifiable, actor, metadata, **context)
     @action = action.to_s
     @notifiable = notifiable
     @actor = actor
     @metadata = metadata || {}
-    @viewer = viewer
-    @locale = locale
+    @viewer = context[:viewer]
+    @locale = context[:locale]
+    @recipient_id = context[:recipient_id]
   end
 
   def generate
@@ -188,6 +189,17 @@ class NotificationComposer
     translate('security_key_recovery_requested_html', name: requester&.full_name.presence || requester&.email || translate('a_user'))
   end
 
+  def message_for_equipment_pickup_ready
+    return default_message unless @viewer&.can_train? && @viewer.id == @recipient_id
+
+    unless Equipment::OfficeHandoff.pickup_for_notice(@viewer, application_id: @notifiable&.id, metadata: @metadata)
+      return I18n.t('equipment_deliveries.pickup_no_longer_pending', locale: message_locale)
+    end
+
+    path = Rails.application.routes.url_helpers.trainers_equipment_deliveries_path(anchor: 'ready-for-pickup')
+    link_to(I18n.t('equipment_deliveries.pickup_heading', locale: message_locale), path, class: 'text-primary-700 underline')
+  end
+
   def default_message
     reference = @notifiable.is_a?(Application) ? application_reference : generic_notifiable_reference
     action = I18n.t("notifications.actions.#{@action}", locale: message_locale, default: @action.humanize)
@@ -281,8 +293,6 @@ class NotificationComposer
 
   def application_path_for_viewer(application)
     routes = Rails.application.routes.url_helpers
-
-    return routes.trainers_equipment_deliveries_path if @action == 'equipment_pickup_ready' && trainer_viewer?
 
     if application.current_trainer?(@viewer) && (trainer_viewer? || (@action == 'training_requested' && metadata_value('recipient_audience') == 'assigned_trainer'))
       routes.trainers_training_session_path(application.latest_training_session)

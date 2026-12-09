@@ -14,6 +14,11 @@ module Equipment
       Rails.application.message_verifier('equipment-impact').generate(impact_data(record, attributes, extra), expires_in: 30.minutes)
     end
 
+    def self.resend_vendor_instructions?(item, changes:)
+      item.direct_vendor? && item.purchase_order&.sent_at? && !item.shipped_at? &&
+        changes.fetch('shipped_at', [nil]).first.nil? && changes.keys.intersect?(EquipmentDestination::ADDRESS_FIELDS)
+    end
+
     def self.impact_data(record, attributes, extra)
       [record.class.name, record.id, record.lock_version, confirmation_values(attributes), confirmation_values(extra)]
     end
@@ -99,18 +104,25 @@ module Equipment
     private
 
     def review_item_change!(item, attributes, token, confirmed, operation:)
-      destination_changed = item.changed.intersect?(EquipmentDestination::ADDRESS_FIELDS)
-      if item.will_save_change_to_shipping_destination? && item.ship_to_constituent?
+      shipped = item.shipped_at_in_database.present?
+      validate_shipping_correction!(item, shipped:)
+
+      resend_vendor_instructions = self.class.resend_vendor_instructions?(item, changes: item.changes_to_save)
+      require_confirmation!(item, attributes, token, confirmed, operation: operation) if shipped || resend_vendor_instructions
+      resend_vendor_instructions
+    end
+
+    def validate_shipping_correction!(item, shipped:)
+      if item.will_save_change_to_shipping_destination?
+        raise Conflict, 'Resolve the recorded shipment before changing the destination.' if shipped
+        return unless item.ship_to_constituent?
+
         raise Conflict, 'Resolve the MAT handoff before changing the destination.' if item.trainer_handoff_planned_at? || item.mat_received_at?
 
         item.handoff_trainer = nil
+      elsif shipped && item.ship_to_mat_office? && item.changed.intersect?(EquipmentShipping::FIELDS)
+        raise Conflict, 'The recorded shipment uses the MAT office address.'
       end
-      shipped = item.shipped_at_in_database.present?
-      raise Conflict, 'Resolve the recorded shipment before changing the destination.' if destination_changed && shipped
-
-      resend_vendor_instructions = destination_changed && item.direct_vendor? && item.purchase_order&.sent_at?
-      require_confirmation!(item, attributes, token, confirmed, operation: operation) if shipped || resend_vendor_instructions
-      resend_vendor_instructions
     end
 
     def retire_vendor_shipping_link!(order)

@@ -1,27 +1,54 @@
-<%# locals: (form:, application:, values:) -%>
-<div class="flex flex-wrap items-end gap-3">
-  <div>
-    <%= form.label :shipping_destination, 'Ship to', class: 'form-label' %>
-    <%= form.select(
-          :shipping_destination,
-          [['Constituent', 'constituent'], ['MAT office', 'mat_office']],
-          { selected: values['shipping_destination'] },
-          class: 'form-input',
-          data: { equipment_address_target: 'destination', action: 'equipment-address#changeDestination' }
-        ) %>
-  </div>
-</div>
-<p class="sr-only" role="status" data-equipment-address-target="status"></p>
-<div data-equipment-address-target="address">
-  <div class="grid gap-3 sm:grid-cols-2">
-    <% direct_address = application.suggested_constituent_shipping_snapshot # rubocop:disable Lint/UselessAssignment -- Used below. %>
-    <% office_address = ProgramContact.office_shipping_snapshot # rubocop:disable Lint/UselessAssignment -- Used below. %>
-    <% EquipmentShipping::FIELDS.each do |field| %>
-      <div>
-        <%= form.label field, class: 'form-label' %>
-        <%= form.text_field field, value: values[field], class: 'form-input',
-                                   data: { office_value: office_address[field], constituent_value: direct_address[field] } %>
-      </div>
+<%# locals: (form:, application:, values:, confirm_address: nil, locked_destination: nil) -%>
+<% destination = locked_destination || values['shipping_destination'] # rubocop:disable Lint/UselessAssignment -- Used below. %>
+<% direct = destination == 'constituent' # rubocop:disable Lint/UselessAssignment -- Used below. %>
+<% office = destination == 'mat_office' # rubocop:disable Lint/UselessAssignment -- Used below. %>
+<% direct_values = direct ? values : application.suggested_constituent_shipping_snapshot # rubocop:disable Lint/UselessAssignment -- Used below. %>
+<div class="space-y-3" data-controller="equipment-address" data-equipment-address-locked-destination-value="<%= locked_destination %>">
+  <% if locked_destination %>
+    <p><strong>Ship to</strong> · <%= office ? 'MAT office' : 'Constituent' %></p>
+  <% else %>
+    <fieldset class="space-y-2">
+      <legend class="form-label">Ship to</legend>
+      <% [['Constituent', 'constituent'], ['MAT office', 'mat_office']].each do |label, value| %>
+        <label class="flex items-center gap-2">
+          <%= form.radio_button :shipping_destination, value, checked: destination == value, required: true,
+                                                              class: 'h-4 w-4 border-gray-500',
+                                                              data: { equipment_address_target: 'destination', action: 'equipment-address#changeDestination' } %>
+          <span><%= label %></span>
+        </label>
+      <% end %>
+    </fieldset>
+  <% end %>
+  <p class="sr-only" role="status" data-equipment-address-target="status"></p>
+  <%= tag.fieldset class: 'space-y-3', hidden: !direct, disabled: !direct, data: { equipment_address_target: 'constituent' } do %>
+    <legend class="form-label">Constituent address</legend>
+    <div class="grid gap-3 sm:grid-cols-2" data-action="input->equipment-address#clearConfirmation">
+      <% EquipmentShipping::FIELDS.each do |field| %>
+        <div>
+          <%= form.label field, class: 'form-label' %>
+          <%= form.text_field field, value: direct_values[field], class: 'form-input border-gray-500' %>
+        </div>
+      <% end %>
+    </div>
+    <% unless confirm_address.nil? %>
+      <label class="flex items-start gap-2">
+        <%= form.check_box :confirm_constituent_address, { checked: confirm_address, include_hidden: false, data: { equipment_address_target: 'confirmation' } } %>
+        <span>Confirm this address for direct shipment to the constituent</span>
+      </label>
     <% end %>
-  </div>
+  <% end %>
+  <%= tag.fieldset class: 'space-y-2', hidden: !office, disabled: !office, data: { equipment_address_target: 'office' } do %>
+    <legend class="form-label">MAT office address</legend>
+    <p class="text-gray-900"><%= ProgramContact.office_address %></p>
+    <% if locked_destination %>
+      <% if office && values['shipping_care_of'].present? %>
+        <p>Care of <%= values['shipping_care_of'] %></p>
+      <% end %>
+    <% else %>
+      <%= form.label :mat_shipping_care_of, 'Care of (optional)', class: 'form-label' %>
+      <%= form.text_field :mat_shipping_care_of, value: (values['shipping_care_of'] if office), class: 'form-input border-gray-500',
+                                                 maxlength: 255, aria: { describedby: 'mat-receiving-contact-hint' } %>
+      <p id="mat-receiving-contact-hint" class="form-hint">Enter a MAT staff member or team.</p>
+    <% end %>
+  <% end %>
 </div>

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_07_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -1099,9 +1099,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_120000) do
     t.bigint "equipment_item_id", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "purpose", default: "used_for_training", null: false
     t.index ["equipment_item_id"], name: "index_training_session_equipment_items_on_equipment_item_id"
-    t.index ["training_session_id", "equipment_item_id"], name: "unique_training_equipment_link", unique: true
+    t.index ["training_session_id", "equipment_item_id", "purpose"], name: "unique_training_equipment_purpose", unique: true
     t.index ["training_session_id"], name: "index_training_session_equipment_items_on_training_session_id"
+    t.check_constraint "purpose::text = ANY (ARRAY['used_for_training'::character varying, 'delivered_during_visit'::character varying]::text[])", name: "training_equipment_purpose_valid"
   end
 
   create_table "training_sessions", force: :cascade do |t|

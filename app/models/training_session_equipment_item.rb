@@ -3,7 +3,8 @@
 class TrainingSessionEquipmentItem < ApplicationRecord
   belongs_to :training_session, inverse_of: :training_session_equipment_items
   belongs_to :equipment_item
-  validates :equipment_item_id, uniqueness: { scope: :training_session_id }
+  enum :purpose, { used_for_training: 'used_for_training', delivered_during_visit: 'delivered_during_visit' }, validate: true
+  validates :equipment_item_id, uniqueness: { scope: %i[training_session_id purpose] }
   validate :same_beneficiary_and_service_date
   validate :equipment_is_active, on: :create
   before_destroy :retain_claimed_link

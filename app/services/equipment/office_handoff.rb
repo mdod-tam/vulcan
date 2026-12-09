@@ -12,6 +12,18 @@ module Equipment
       item.trainer_handoff_method? ? :complete : :plan
     end
 
+    def self.pickups_for(trainer)
+      return EquipmentItem.none unless trainer&.assignable_trainer?
+
+      waiting = EquipmentItem.awaiting_trainer_handoff.handoff_pickup.where(handoff_trainer: trainer, delivered_on: nil)
+                             .where.not(trainer_handoff_planned_at: nil)
+      waiting.stock.or(waiting.where.not(mat_received_at: nil))
+    end
+
+    def self.pickup_for_notice(trainer, application_id:, metadata:)
+      pickups_for(trainer).find_by(application_id:, id: metadata['equipment_item_id'], trainer_handoff_planned_at: metadata['handoff_planned_at'])
+    end
+
     def initialize(item:, actor:)
       @item = item
       @actor = actor
@@ -53,12 +65,23 @@ module Equipment
       end
     end
 
-    def complete!(expected_version:, funding_source: nil)
+    def cancel_plan!(expected_version:)
+      update_handoff!(expected_version) do
+        unless @item.available_at_mat? && @item.trainer_handoff_planned_at?
+          raise Conflict, 'Only a device with an active handoff plan that is still at MAT can have its plan canceled.'
+        end
+
+        @item.assign_attributes(trainer_handoff_method: nil, trainer_handoff_planned_at: nil)
+        persist!('equipment_handoff_plan_canceled')
+      end
+    end
+
+    def complete!(expected_version:, funding_source: nil, upcoming_visit_id: nil)
       application = @item.application
       raise Conflict, 'This device is no longer awaiting a MAT handoff.' unless application
 
       assignment = Applications::TrainerAssignment.new(application, actor: @actor)
-      result = assignment.prepare_equipment_visit(@item.handoff_trainer, funding_source:) do |trainer|
+      result = assignment.prepare_equipment_visit(@item.handoff_trainer, funding_source:, upcoming_visit_id:) do |trainer|
         @item.lock!
         Mutation.version!(@item, expected_version)
         unless @item.application_id == application.id && @item.office_transfer_ready? && @item.available_at_mat? &&

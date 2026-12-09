@@ -43,7 +43,7 @@ module Equipment
       session.status_completed? && session.report_submitted_at? && session.assigned_to?(actor) &&
         session.application_id == item.application_id && session.completed_at.to_date == date &&
         for_visit(actor, application_id: session.application_id, completed_at: session.completed_at).exists?(item.id) &&
-        session.equipment_items.exists?(item.id)
+        session.training_session_equipment_items.delivered_during_visit.exists?(equipment_item_id: item.id)
     end
     private_class_method :reported_delivery?
   end

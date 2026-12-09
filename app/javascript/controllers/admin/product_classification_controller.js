@@ -13,7 +13,7 @@ export default class extends Controller {
   updateModelRequirements() {
     const required = this.modelConfirmedTarget.checked
     this.modelRequiredMarkerTargets.forEach(marker => { marker.hidden = !required })
-    this.modelFieldTargets.forEach(field => field.setAttribute("aria-required", String(required)))
+    this.modelFieldTargets.forEach(field => { field.required = required })
   }
 
   update() {

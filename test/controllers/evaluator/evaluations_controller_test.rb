@@ -407,6 +407,9 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
     assert_includes @response.body, 'Cancel Evaluation'
     assert_includes @response.body, 'Reschedule Evaluation'
     assert_not_includes @response.body, 'Mark as No-Show'
+    assert_select '#complete-time-help', text: /All times are in Eastern time\./
+    assert_select '#reschedule-time-help', text: /All times are in Eastern time\./
+    assert_not_includes @response.body, 'US &amp; Canada'
     completion_form = form_html_for('complete-evaluation-form')
 
     assert_includes completion_form, 'Report internal notes'
@@ -460,6 +463,7 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
     assert_includes @response.body, 'Next Step'
     assert_includes @response.body, 'This evaluation has not been scheduled yet.'
     assert_includes @response.body, 'Schedule Evaluation'
+    assert_select '#schedule-time-help', text: /All times are in Eastern time\./
     assert_includes @response.body, 'Cancel Evaluation'
     assert_no_training_session_context
   end

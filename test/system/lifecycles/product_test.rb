@@ -33,8 +33,11 @@ module Admin
       select 'Devices', from: 'Category'
       check 'I have verified the manufacturer and exact model'
       assert_selector '[data-product-classification-target="modelRequiredMarker"]', exact_text: '*', count: 2
-      assert_selector 'input#product_manufacturer[aria-required="true"]'
-      assert_selector 'input#product_model_number[aria-required="true"]'
+      assert_selector 'input#product_manufacturer[required]:invalid'
+      assert_selector 'input#product_model_number[required]:invalid'
+      uncheck 'I have verified the manufacturer and exact model'
+      assert_no_selector 'input#product_manufacturer[required], input#product_model_number[required]'
+      check 'I have verified the manufacturer and exact model'
       check 'Deaf'
       fill_in 'Manufacturer', with: 'Journey Devices'
       fill_in 'Product name', with: 'Resource Journey Tablet'

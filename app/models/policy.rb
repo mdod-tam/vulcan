@@ -4,7 +4,7 @@ class Policy < ApplicationRecord
   validates :key, presence: true, uniqueness: true
   # Policy values are integers. Text settings such as support_email cannot be stored here.
   validates :value, presence: true, numericality: { only_integer: true }
-  validates :value, numericality: { greater_than_or_equal_to: 0 }, if: -> { key == 'max_icc_training_sessions' }
+  validates :value, numericality: { greater_than_or_equal_to: 0 }, if: -> { TRAINING_LIMIT_KEYS.include?(key) }
   validates :value, numericality: {
     greater_than: 0,
     less_than_or_equal_to: 100

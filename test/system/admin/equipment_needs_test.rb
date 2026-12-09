@@ -4,7 +4,7 @@ require 'application_system_test_case'
 
 module Admin
   class EquipmentNeedsTest < ApplicationSystemTestCase
-    test 'staff fill the MAT shipping address and save it through purchasing needs' do
+    test 'staff use the fixed MAT office address and keep an intentional contact on retry' do
       FeatureFlag.disable!(:vouchers_enabled)
       admin = create(:admin)
       application = create(:application, :approved, :with_all_proofs)
@@ -12,34 +12,79 @@ module Admin
       system_test_sign_in(admin, bypass_mfa_enrollment: true)
       visit edit_admin_application_equipment_needs_path(application)
 
-      fill_in 'equipment_needs[profile][shipping_care_of]', with: 'Equipment desk'
-      assert_no_button 'Use MAT address'
-      select 'MAT office', from: 'Ship to'
-      assert_field 'equipment_needs[profile][shipping_zip_code]', with: '21201'
-      fill_in 'equipment_needs[profile][shipping_zip_code]', with: '00000'
-      fill_in 'Reason for adjustment', with: 'Ship this device to the office.'
+      fill_in 'equipment_needs[profile][shipping_care_of]', with: 'Constituent guardian'
+      choose 'MAT office'
+      assert_text ProgramContact.office_address
+      assert_no_field 'equipment_needs[profile][shipping_zip_code]'
+      assert_field 'Care of (optional)', with: ''
+      fill_in 'Care of (optional)', with: 'Equipment desk'
+      choose 'Constituent'
+      assert_field 'equipment_needs[profile][shipping_care_of]', with: 'Constituent guardian'
+      choose 'MAT office'
+      assert_field 'Care of (optional)', with: 'Equipment desk'
+      fill_in 'Reason for adjustment', with: ' '
       click_button 'Save purchasing needs'
-      assert_selector '[role="alert"]', text: /Change Ship to, then choose MAT office again to refill it/
-      assert_selector :select, 'Ship to', selected: 'MAT office'
-      assert_field 'equipment_needs[profile][shipping_zip_code]', with: '00000'
-      assert_field 'equipment_needs[profile][shipping_care_of]', with: 'Equipment desk'
-      assert_selector :select, 'Ship to', options: ['Constituent', 'MAT office']
-      select 'Constituent', from: 'Ship to'
-      fill_in 'equipment_needs[profile][shipping_care_of]', with: 'Equipment desk'
-      select 'MAT office', from: 'Ship to'
-      assert_field 'equipment_needs[profile][shipping_address_1]', with: '301 W. Preston Street'
-      assert_field 'equipment_needs[profile][shipping_address_2]', with: 'Suite 1008A'
-      assert_field 'equipment_needs[profile][shipping_city]', with: 'Baltimore'
-      assert_field 'equipment_needs[profile][shipping_state]', with: 'MD'
-      assert_field 'equipment_needs[profile][shipping_zip_code]', with: '21201'
-      assert_field 'equipment_needs[profile][shipping_care_of]', with: 'Equipment desk'
+      assert_selector '[role="alert"]', text: /Describe the reason/
+      assert_checked_field 'MAT office'
+      assert_text ProgramContact.office_address
+      assert_no_field 'equipment_needs[profile][shipping_zip_code]'
+      assert_field 'Care of (optional)', with: 'Equipment desk'
       assert_equal original_shipping, application.reload.shipping_snapshot
-      take_screenshot('equipment-needs-mat-address-filled', html: true, full: true)
 
+      fill_in 'Reason for adjustment', with: 'Ship this device to the office.'
+      take_screenshot('equipment-needs-mat-address-filled', html: true, full: true)
+      begin
+        page.current_window.resize_to(390, 844)
+        find_field('Care of (optional)').scroll_to(:center)
+        assert_no_horizontal_overflow
+        take_screenshot('equipment-needs-mat-address-narrow', html: true, full: true)
+      ensure
+        page.current_window.resize_to(1200, 900)
+      end
       click_button 'Save purchasing needs'
       assert_text 'Purchasing needs updated.'
-      assert_equal ['Equipment desk', '301 W. Preston Street', 'Suite 1008A', 'Baltimore', 'MD', '21201'],
-                   application.reload.shipping_snapshot.values_at(*EquipmentShipping::FIELDS)
+      assert_equal ProgramContact.office_shipping_snapshot.merge('shipping_care_of' => 'Equipment desk'), application.reload.shipping_snapshot
+    end
+
+    test 'staff confirm only the direct address they review and can retry the same checked draft' do
+      FeatureFlag.disable!(:vouchers_enabled)
+      admin = create(:admin)
+      application = create(:application, :approved, :with_all_proofs)
+      report = create(:evaluation, :completed, :with_single_product, application: application, shipping_destination: :constituent)
+      EquipmentNeeds::Writer.initialize_from!(report, actor: admin)
+      application.update!(EquipmentShipping::FIELDS.index_with(nil))
+      system_test_sign_in(admin, bypass_mfa_enrollment: true)
+      visit edit_admin_application_equipment_needs_path(application)
+
+      confirmation = 'Confirm this address for direct shipment to the constituent'
+      fill_in 'equipment_needs[profile][shipping_address_1]', with: '64 Reviewed Street'
+      fill_in 'equipment_needs[profile][shipping_city]', with: 'Baltimore'
+      fill_in 'equipment_needs[profile][shipping_state]', with: 'MD'
+      fill_in 'equipment_needs[profile][shipping_zip_code]', with: '21201'
+      check confirmation
+      choose 'MAT office'
+      assert_field confirmation, visible: :all, disabled: true, checked: false
+      choose 'Constituent'
+      assert_unchecked_field confirmation
+      assert_field 'equipment_needs[profile][shipping_address_1]', with: '64 Reviewed Street'
+      check confirmation
+      fill_in 'equipment_needs[profile][shipping_address_1]', with: '65 Reviewed Street'
+      assert_unchecked_field confirmation
+      check confirmation
+      fill_in 'Reason for adjustment', with: ' '
+      click_button 'Save purchasing needs'
+
+      assert_selector '[role="alert"]', text: /Describe the reason/
+      assert_checked_field 'Constituent'
+      assert_checked_field confirmation
+      assert_field 'equipment_needs[profile][shipping_address_1]', with: '65 Reviewed Street'
+      assert_not application.reload.shipping_ready?
+      take_screenshot('equipment-needs-confirmed-address-retry', html: true, full: true)
+      fill_in 'Reason for adjustment', with: 'Save the verified address.'
+      click_button 'Save purchasing needs'
+
+      assert_text 'Purchasing needs updated.'
+      assert_equal '65 Reviewed Street', application.reload.shipping_address_1
     end
 
     test 'staff replace a model through validation retry and keep an intentional empty list' do
@@ -103,6 +148,7 @@ module Admin
       fill_in 'equipment_needs[profile][shipping_city]', with: 'Baltimore'
       fill_in 'equipment_needs[profile][shipping_state]', with: 'MD'
       fill_in 'equipment_needs[profile][shipping_zip_code]', with: '21201'
+      check 'Confirm this address for direct shipment to the constituent'
       assert_selector :select, 'Catalog model', selected: replacement_label
       assert_field 'equipment-need-quantity-1', with: '2'
       take_screenshot('equipment-needs-corrected-retry', html: true, full: true)

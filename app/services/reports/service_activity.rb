@@ -121,17 +121,20 @@ module Reports
     end
 
     def trained_equipment
-      TrainingSessionEquipmentItem.joins(:equipment_item, :training_session).merge(trainings)
+      TrainingSessionEquipmentItem.used_for_training.joins(:equipment_item, :training_session).merge(trainings)
     end
 
     def repeat_training_counts
-      trained_equipment.joins(training_session: :application).where(<<~SQL.squish, completed: TrainingSession.statuses.fetch('completed'))
+      completed = TrainingSession.statuses.fetch('completed')
+      usage = TrainingSessionEquipmentItem.purposes.fetch('used_for_training')
+      trained_equipment.joins(training_session: :application).where(<<~SQL.squish, completed:, usage:)
         EXISTS (
           SELECT 1
           FROM training_session_equipment_items earlier_links
           JOIN training_sessions earlier_sessions ON earlier_sessions.id = earlier_links.training_session_id
           JOIN applications earlier_applications ON earlier_applications.id = earlier_sessions.application_id
           WHERE earlier_links.equipment_item_id = training_session_equipment_items.equipment_item_id
+            AND earlier_links.purpose = :usage
             AND earlier_applications.user_id = applications.user_id
             AND earlier_sessions.status = :completed AND earlier_sessions.completed_at < training_sessions.completed_at
         )

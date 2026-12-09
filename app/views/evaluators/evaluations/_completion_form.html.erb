@@ -67,7 +67,7 @@
             ) %>
         <p id="complete-time-help" class="form-hint">
           <%= t('evaluators.evaluations.forms.appointment_time_help') %>
-          <%= t('date_time_input.hint', zone: Time.zone.name) %>
+          <%= t('date_time_input.hint', zone: date_time_zone_label) %>
         </p>
         <%= render 'shared/field_errors', action: :submit_report, attribute: :appointment_completed_at, form_errors: @evaluation_form_errors %>
       </div>

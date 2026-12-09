@@ -36,7 +36,7 @@ module Applications
     end
 
     # Records equipment custody in the same transaction as the existing or newly requested appointment.
-    def prepare_equipment_visit(trainer, funding_source:)
+    def prepare_equipment_visit(trainer, funding_source:, upcoming_visit_id: nil)
       in_transaction do
         trainer, locked_actor = lock_participants(trainer)
         application.with_lock do
@@ -47,12 +47,7 @@ module Applications
 
           session = application.active_training_session
           if session
-            unless session.assigned_to?(trainer)
-              reject!('Use the trainer already assigned to the appointment, or reassign training from the application before recording the handoff.')
-            end
-            if funding_source.present? && funding_source != session.funding_source
-              reject!('The equipment handoff uses the funding on the open appointment. Review it and try again.')
-            end
+            validate_equipment_visit!(session, trainer, funding_source:, upcoming_visit_id:)
           else
             request_appointment!(trainer, locked_actor, funding_source: funding_source || 'mat')
           end
@@ -115,6 +110,20 @@ module Applications
     end
 
     private
+
+    def validate_equipment_visit!(session, trainer, funding_source:, upcoming_visit_id:)
+      unless session.assigned_to?(trainer)
+        reject!('Use the trainer already assigned to the appointment, or reassign training from the application before recording the handoff.')
+      end
+      if funding_source.present? && funding_source != session.funding_source
+        reject!('The equipment handoff uses the funding on the open appointment. Review it and try again.')
+      end
+      reject!('Record the outcome of the past training appointment before handing off this device.') if Equipment::DeliveryPlan.overdue_appointment?(session)
+      return if upcoming_visit_id.to_s == session.id.to_s
+      return unless Equipment::DeliveryPlan.new([application]).last_visit?(application, appointment: session)
+
+      reject!('Confirm that the last allowed training visit is still ahead before recording the handoff.')
+    end
 
     def in_transaction
       result = super

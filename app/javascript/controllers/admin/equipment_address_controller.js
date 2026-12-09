@@ -1,29 +1,28 @@
 import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
-  static targets = ["status", "destination", "address", "confirmation"]
+  static targets = ["status", "destination", "constituent", "office", "confirmation"]
+  static values = { lockedDestination: String }
 
   connect() {
-    this.previousDestination = this.destinationTarget.value
     this.updateVisibility()
   }
 
   changeDestination() {
-    const fields = [...this.addressTarget.querySelectorAll("input")]
-    if (this.destinationTarget.value === "mat_office") {
-      fields.filter(field => "officeValue" in field.dataset).forEach(field => { field.value = field.dataset.officeValue })
-      this.statusTarget.textContent = "MAT shipping address filled in."
-    } else if (this.destinationTarget.value === "constituent" && this.previousDestination !== "constituent") {
-      fields.forEach(field => { field.value = field.dataset.constituentValue || "" })
-      this.statusTarget.textContent = "Review the constituent shipping address."
-    }
-    this.previousDestination = this.destinationTarget.value
+    this.clearConfirmation()
     this.updateVisibility()
+    this.statusTarget.textContent = this.officeTarget.hidden ? "Constituent address fields shown." : "MAT office address shown."
+  }
+
+  clearConfirmation() {
+    if (this.hasConfirmationTarget) this.confirmationTarget.checked = false
   }
 
   updateVisibility() {
-    if (this.hasConfirmationTarget) {
-      this.confirmationTarget.hidden = this.destinationTarget.value !== "constituent"
-    }
+    const destination = this.lockedDestinationValue || this.destinationTargets.find(field => field.checked)?.value
+    this.constituentTarget.hidden = destination !== "constituent"
+    this.constituentTarget.disabled = this.constituentTarget.hidden
+    this.officeTarget.hidden = destination !== "mat_office"
+    this.officeTarget.disabled = this.officeTarget.hidden
   }
 }

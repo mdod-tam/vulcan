@@ -2,6 +2,10 @@
 
 module Equipment
   class DeliveryPlan
+    def self.overdue_appointment?(appointment)
+      appointment.scheduled_for.present? && appointment.scheduled_for <= Time.current
+    end
+
     def initialize(applications)
       @applications = applications
     end
@@ -30,6 +34,10 @@ module Equipment
       return if eligible.values.any? { |balance| balance.limit.nil? }
 
       eligible.values.sum(&:remaining) + (appointment ? 1 : 0)
+    end
+
+    def last_visit?(application, appointment:)
+      remaining_visits(application, appointment:) == 1
     end
 
     private

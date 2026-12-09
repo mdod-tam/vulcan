@@ -5,6 +5,8 @@ module Trainers
     before_action :no_store
 
     def index
+      pickups = Equipment::OfficeHandoff.pickups_for(current_user).includes(:product).order(:id)
+      @pickup_pagy, @pickup_items = paginate_or_first_page(pickups, page_param: :pickup_page)
       scope = Equipment::ConstituentDelivery.for_trainer(current_user)
                                             .includes(:product, application: %i[user managing_guardian]).order(:application_id, :id)
       @pagy, items = paginate_or_first_page(scope)

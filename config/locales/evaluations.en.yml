@@ -13,8 +13,7 @@ en:
         not_recorded: "Not recorded"
       forms:
         appointment_date_time: "Appointment date and time"
-        appointment_time_help: "Enter when the appointment happened, in Eastern Time. Use a time in the past or present."
-        time_zone_help: "Enter the agreed appointment date and time in Eastern Time."
+        appointment_time_help: "Enter when the appointment happened."
         schedule_contact_help: "Confirm the date, time, and location directly with the contact person before saving."
         reschedule_contact_help: "Confirm the new date, time, and location directly with the contact person before saving."
         completed_report_help: "The submitted evaluation report above is locked. Use the form below to add supplemental notes."

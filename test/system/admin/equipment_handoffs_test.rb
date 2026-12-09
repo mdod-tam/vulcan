@@ -20,21 +20,30 @@ module Admin
       incoming = create(:equipment_item, **address, application:, product: create(:product, name: 'Jitterbug Smart4'),
                                                     shipping_destination: :mat_office, shipped_at: Date.yesterday, tracking_number: 'INBOUND',
                                                     handoff_trainer: trainer)
+      appointment = create(:training_session, :scheduled, application:, trainer:)
       system_test_sign_in(admin, bypass_mfa_enrollment: true)
       visit admin_equipment_index_path(tab: 'shipped', delivery: 'trainer_handoff', application_id: application.id, anchor: "equipment-item-#{ready.id}")
 
       within "#equipment-item-#{ready.id}" do
-        assert_text 'Last available training session'
+        assert_text 'Last allowed training visit'
         assert_text "Jitterbug Smart4 ##{incoming.id}"
         assert_link 'View all equipment for this constituent', href: admin_application_path(application, anchor: 'equipment')
         assert_text 'Device handoff to trainer'
         assert_text 'Assign this device to a trainer to bring to the constituent and to train them on how to use it. Bring all devices in one visit.'
+        assert_unchecked_field 'I confirmed the last allowed training visit has not happened yet.'
         assert_button 'Device was given to trainer'
       end
       take_screenshot('admin-final-training-visit-warning', html: true, full: true)
       page.current_window.resize_to(375, 812)
       assert_no_horizontal_overflow
       take_screenshot('admin-final-training-visit-warning-narrow', html: true, full: true)
+      within "#equipment-item-#{ready.id}" do
+        check 'I confirmed the last allowed training visit has not happened yet.'
+        click_button 'Device was given to trainer'
+      end
+      assert_text 'Handoff to trainer recorded.'
+      assert_predicate ready.reload, :in_trainer_custody?
+      assert_equal appointment, application.training_sessions.sole
     ensure
       page.current_window.resize_to(1200, 900)
     end
@@ -201,6 +210,13 @@ module Admin
         click_button 'Save handoff plan'
         assert_button 'Device was given to trainer'
         assert_equal 1, Notification.where(notifiable: application, action: 'equipment_pickup_ready').count
+
+        accept_confirm('Cancel this handoff plan? The device will stay at MAT.') { click_button 'Cancel handoff plan' }
+        assert_no_button 'Device was given to trainer'
+        assert_nil item.reload.trainer_handoff_planned_at
+        take_screenshot('mat-stock-handoff-canceled', html: true, full: true)
+        choose 'Ready for trainer pickup'
+        click_button 'Save handoff plan'
         click_button 'Device was given to trainer'
       end
 

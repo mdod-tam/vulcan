@@ -20,7 +20,8 @@ module Trainers
       fill_in 'complete_duration_hours', with: '1'
       fill_in 'complete_constituent_summary', with: 'We practised adjusting captions.'
       select 'English', from: 'complete_summary_locale'
-      check "Delivered #{@product.name} (##{item.id})"
+      check "complete_delivered_equipment_item_ids_#{item.id}"
+      check "complete_equipment_item_ids_#{item.id}"
       take_screenshot('trainer-completion-equipment-delivery-checked', html: true, full: true)
 
       click_button 'Save completed report'
@@ -28,6 +29,7 @@ module Trainers
       assert_text 'Training session completed successfully.'
       assert_equal @session.reload.completed_at.to_date, item.reload.delivered_on
       assert_equal [item.id], @session.equipment_item_ids
+      assert_equal item.id, @session.training_session_equipment_items.delivered_during_visit.sole.equipment_item_id
     end
 
     test 'guardian coordinating contact and requested cancellation remain usable at a narrow viewport' do

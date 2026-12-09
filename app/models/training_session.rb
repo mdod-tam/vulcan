@@ -14,7 +14,10 @@ class TrainingSession < ApplicationRecord
   has_one :constituent, through: :application, source: :user
   belongs_to :product_trained_on, class_name: 'Product', optional: true
   has_many :training_session_equipment_items, inverse_of: :training_session, dependent: :restrict_with_error
-  has_many :equipment_items, through: :training_session_equipment_items, before_remove: :retain_claimed_equipment_link
+  # The unscoped association restricts deletion for links of either purpose.
+  has_many :used_equipment_links, -> { used_for_training }, class_name: 'TrainingSessionEquipmentItem', # rubocop:disable Rails/HasManyOrHasOneDependent
+                                                            inverse_of: :training_session
+  has_many :equipment_items, through: :used_equipment_links, before_remove: :retain_claimed_equipment_link
 
   enum :cancellation_initiator, {
     constituent: 0,

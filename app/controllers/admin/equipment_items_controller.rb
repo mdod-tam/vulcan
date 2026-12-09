@@ -25,7 +25,8 @@ module Admin
 
     def update
       @disposition_submission = !params.key?(:equipment_item) && params.key?(:operation) && params.expect(:operation).in?(%w[detach withdraw])
-      @draft_attributes = item_params.to_h.stringify_keys
+      @submitted_attributes = item_params.to_h.stringify_keys
+      @draft_attributes = EquipmentDestination.shipping_form_attributes(@submitted_attributes)
       return render_correction_step if correction_review_requested?
 
       Equipment::Correction.new(actor: current_user).update_item!(
@@ -34,7 +35,7 @@ module Admin
         impact_token: params[:impact_token], notify_tracking: params[:notify_tracking] == '1'
       )
       notice = 'Equipment item updated.'
-      if @item.direct_vendor? && @item.purchase_order&.sent_at? && @item.saved_changes.keys.intersect?(EquipmentDestination::ADDRESS_FIELDS)
+      if Equipment::Correction.resend_vendor_instructions?(@item, changes: @item.saved_changes)
         notice += ' Send the updated PO instructions and a new tracking link to the vendor.'
       end
       redirect_to success_path, notice: notice, status: :see_other
@@ -104,7 +105,7 @@ module Admin
     def item_params
       return {} if @disposition_submission
 
-      params.expect(equipment_item: Equipment::Correction::EDITABLE_ITEM_FIELDS.map(&:to_sym))
+      params.expect(equipment_item: (Equipment::Correction::EDITABLE_ITEM_FIELDS | EquipmentDestination::FORM_FIELDS).map(&:to_sym))
     end
 
     def success_path

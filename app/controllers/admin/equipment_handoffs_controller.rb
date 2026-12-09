@@ -20,8 +20,13 @@ module Admin
       back_to_equipment(notice: 'Trainer handoff plan saved.')
     end
 
+    def cancel_plan
+      handoff.cancel_plan!(expected_version:)
+      back_to_equipment(notice: 'Handoff plan canceled. The device is still at MAT.')
+    end
+
     def complete
-      outcomes = handoff.complete!(expected_version:, funding_source: params[:funding_source])
+      outcomes = handoff.complete!(expected_version:, funding_source: params[:funding_source], upcoming_visit_id: params[:upcoming_visit_id])
       flash[:alert] = 'Handoff saved. The training assignment notice could not be queued.' if outcomes.any?(&:warning?)
       back_to_equipment(notice: 'Handoff to trainer recorded. The training appointment is ready.', completed: true)
     end

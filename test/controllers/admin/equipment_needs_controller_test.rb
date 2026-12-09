@@ -18,6 +18,8 @@ module Admin
 
       assert_response :success
       assert_select 'h2', text: 'Original assessment recommendation'
+      assert_select 'fieldset legend', text: 'Ship to'
+      assert_select 'input[name="equipment_needs[profile][shipping_destination]"][type=radio][value=constituent][checked]'
       assert_select 'main', count: 1
       assert_select 'main main', count: 0
       assert_select 'input[name="equipment_needs[rows][][remaining_quantity]"][value="1"]', count: @application.equipment_needs.count + 1
@@ -144,17 +146,47 @@ module Admin
       address = { shipping_destination: 'constituent', shipping_address_1: '40 Confirmed Avenue',
                   shipping_city: 'Baltimore', shipping_state: 'MD', shipping_zip_code: '21201' }
       parameters = submission
-      parameters[:equipment_needs][:profile] = address
+      parameters[:equipment_needs][:profile] = @application.suggested_constituent_shipping_snapshot.merge(shipping_destination: 'constituent')
       patch admin_application_equipment_needs_path(@application), params: parameters
       assert_response :see_other
       assert_not @application.reload.shipping_ready?
 
       parameters = submission
+      parameters[:equipment_needs][:profile] = address
+      patch admin_application_equipment_needs_path(@application), params: parameters
+      assert_response :unprocessable_content
+      assert_select '[role=alert]', text: /Confirm the shipping address/
+      assert_select 'input[name="equipment_needs[profile][shipping_address_1]"][value="40 Confirmed Avenue"]'
+      assert_not @application.reload.shipping_ready?
+
       parameters[:equipment_needs][:profile] = address.merge(confirm_constituent_address: '1')
+      parameters[:equipment_needs][:reason] = ' '
+      patch admin_application_equipment_needs_path(@application), params: parameters
+      assert_response :unprocessable_content
+      assert_select '[role=alert]', text: /Describe the reason/
+      assert_select 'input[name="equipment_needs[profile][confirm_constituent_address]"][checked]'
+      assert_select 'input[name="equipment_needs[profile][shipping_address_1]"][value="40 Confirmed Avenue"]'
+      assert_not @application.reload.shipping_ready?
+
+      parameters[:equipment_needs][:reason] = 'Save the reviewed address'
       patch admin_application_equipment_needs_path(@application), params: parameters
       assert_response :see_other
       assert_equal '40 Confirmed Avenue', @application.reload.shipping_address_1
       assert @application.shipping_ready?
+    end
+
+    test 'MAT uses the official address and only the independently submitted MAT contact' do
+      @application.update!(shipping_care_of: 'Constituent guardian')
+      parameters = submission
+      parameters[:equipment_needs][:profile] = {
+        shipping_destination: 'mat_office', shipping_care_of: 'Constituent guardian', shipping_zip_code: '00000'
+      }
+
+      patch admin_application_equipment_needs_path(@application), params: parameters
+
+      assert_response :see_other
+      assert_predicate @application.reload, :ship_to_mat_office?
+      assert_equal ProgramContact.office_shipping_snapshot, @application.shipping_snapshot
     end
 
     test 'a model archived before save stays selected on its failed form so staff can choose a replacement' do

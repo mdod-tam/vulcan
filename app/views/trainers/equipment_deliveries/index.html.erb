@@ -8,6 +8,21 @@
     <%= link_to t('trainer_workflow.list.back'), trainers_dashboard_path, class: 'btn btn-outline' %>
   </div>
 
+  <section id="ready-for-pickup" class="mb-6 card space-y-3 p-5" aria-labelledby="ready-for-pickup-heading" tabindex="-1">
+    <h2 id="ready-for-pickup-heading" class="text-lg font-semibold"><%= t('equipment_deliveries.pickup_heading') %></h2>
+    <% if @pickup_items.any? %>
+      <p><%= t('equipment_deliveries.pickup_location', address: ProgramContact.office_address) %></p>
+      <ul role="list" class="space-y-2">
+        <% @pickup_items.each do |item| %>
+          <li id="<%= dom_id(item, :pickup) %>"><%= item.product.name %> #<%= item.id %></li>
+        <% end %>
+      </ul>
+      <%= render 'shared/pagination', pagy: @pickup_pagy, label: t('equipment_deliveries.pickup_heading') %>
+    <% else %>
+      <p class="text-gray-700"><%= t('equipment_deliveries.pickup_empty') %></p>
+    <% end %>
+  </section>
+
   <% if @devices_by_application.empty? %>
     <p class="rounded bg-gray-50 p-4 text-gray-700"><%= t('equipment_deliveries.empty') %></p>
   <% else %>

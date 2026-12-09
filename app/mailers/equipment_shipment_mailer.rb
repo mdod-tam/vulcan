@@ -23,13 +23,12 @@ class EquipmentShipmentMailer < ApplicationMailer
   end
 
   def pickup_ready(application, notice)
-    item = application.equipment_items.active.find_by(id: notice.metadata['equipment_item_id'])
-    unless item&.ship_to_mat_office? && item.handoff_pickup? && !item.trainer_handed_off_at? &&
-           item.trainer_handoff_planned_at.iso8601(6) == notice.metadata['handoff_planned_at']
+    trainer = notice.recipient
+    item = Equipment::OfficeHandoff.pickup_for_notice(trainer, application_id: application.id, metadata: notice.metadata)
+    unless item && trainer.real_email? && notice.metadata['contact_key'] == Equipment::ShipmentNotice.trainer_contact_key(trainer)
       raise DeliverySkipped.new(reason: :delivery_identity_changed)
     end
 
-    trainer = authorized_trainer(application, notice, item.handoff_trainer)
     @locale = resolve_template_locale(recipient: trainer)
     body = [copy(:greeting, name: trainer.first_name),
             copy(:pickup_intro, name: application.user.full_name, address: ProgramContact.office_address),
@@ -42,15 +41,6 @@ class EquipmentShipmentMailer < ApplicationMailer
   def shipment_item!(application, notice)
     item = application.equipment_items.active.find_by(id: notice.metadata['equipment_item_id'])
     return item if application.status_approved? && item&.shipped_at? && notice.metadata['package_key'] == Equipment::ShipmentNotice.package_key(item)
-
-    raise DeliverySkipped.new(reason: :delivery_identity_changed)
-  end
-
-  def authorized_trainer(application, notice, trainer)
-    if application.status_approved? && trainer&.assignable_trainer? && trainer.id == notice.recipient_id &&
-       trainer.real_email? && notice.metadata['contact_key'] == Equipment::ShipmentNotice.trainer_contact_key(trainer)
-      return trainer
-    end
 
     raise DeliverySkipped.new(reason: :delivery_identity_changed)
   end

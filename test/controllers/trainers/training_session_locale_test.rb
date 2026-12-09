@@ -15,6 +15,9 @@ module Trainers
       assert_response :success
       assert_select 'h1', text: "Detalles de la sesión de capacitación n.º #{session.appointment_number}"
       assert_select 'h2', text: 'Preparación y contacto para la coordinación'
+      assert_select '#session-heading ~ dl dt', text: 'Cita programada'
+      assert_select '#session-heading ~ dl time', text: /hora del este/
+      assert_select 'label[for=complete_completed_at]', text: 'Fecha y hora en que terminó la capacitación (hora del este) (obligatorio)'
       assert_select 'h2#session-actions-heading', text: '¿Qué ocurrió?'
       assert_select '[data-training-outcome-target=status][role=status][aria-live=polite]', text: ''
       assert_select '[data-controller=training-outcome][data-training-outcome-message-value=?]',

@@ -40,12 +40,6 @@ module Applications
       self
     end
 
-    def suggested_shipping_snapshot
-      return shipping_snapshot unless shipping_snapshot.values.all?(&:blank?)
-
-      suggested_constituent_shipping_snapshot
-    end
-
     def suggested_constituent_shipping_snapshot
       return shipping_snapshot if ship_to_constituent? && shipping_snapshot.values.any?(&:present?)
 

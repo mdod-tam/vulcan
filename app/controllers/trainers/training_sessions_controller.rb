@@ -15,8 +15,8 @@ module Trainers
 
     FORM_ERROR_FIELD_ALIASES = { product_trained_on: :product_trained_on_id }.freeze
 
-    before_action :set_training_session, only: %i[show complete schedule schedule_additional reschedule cancel no_show]
-    before_action :authorize_training_session_mutation!, only: %i[complete schedule schedule_additional reschedule cancel no_show]
+    before_action :set_training_session, only: %i[show equipment_choices complete schedule schedule_additional reschedule cancel no_show]
+    before_action :authorize_training_session_mutation!, only: %i[equipment_choices complete schedule schedule_additional reschedule cancel no_show]
 
     def index
       render_filtered_sessions(params[:status])
@@ -44,6 +44,16 @@ module Trainers
 
     def show
       prepare_show_context
+    end
+
+    def equipment_choices
+      no_store
+      return head :unprocessable_content unless @training_session.can_complete?
+
+      completed_at = completion_time(params.expect(:completed_at))
+      return head :unprocessable_content unless completed_at
+
+      render json: visit_equipment_choices(@training_session.application, completed_at)
     end
 
     def complete
@@ -127,11 +137,33 @@ module Trainers
       @equipment_for_delivery = Equipment::ConstituentDelivery.for_trainer(current_user)
                                                               .where(application_id: @application.id).includes(:product).order(:id).to_a
       @delivery_plan = Equipment::DeliveryPlan.new([@application]) if @can_manage_training_session && @training_session.open_status? && @application.status_approved?
-      @completion_equipment_items = @application.equipment_items.received_by_constituent.includes(:product).order(:id) if @training_session.can_complete?
+      prepare_completion_equipment if @training_session.can_complete?
       @activity_logs = ::TrainingSessions::AuditLogBuilder.new(@training_session).build
       @training_notifications = Notification.where(notifiable: @training_session).order(created_at: :desc, id: :desc)
       EmailDelivery::Visibility.preload(@training_notifications)
       @unlinked_training_attempts = @training_session.email_delivery_attempts.where(notification_id: nil).includes(:delivery_owner).order(:id)
+    end
+
+    def prepare_completion_equipment
+      received = @application.equipment_items.received_by_constituent.includes(:product).to_a
+      @completion_equipment_items = (received + @equipment_for_delivery).sort_by(&:id)
+      @completion_time_value = @training_form_values.fetch(:complete, {}).fetch(
+        :completed_at, helpers.training_completion_time_default(@training_session)
+      )
+      @completion_time = completion_time(@completion_time_value)
+      @visit_equipment_choices = visit_equipment_choices(@application, @completion_time)
+    end
+
+    def completion_time(value)
+      TrainingSession.type_for_attribute('completed_at').cast(value)
+    end
+
+    def visit_equipment_choices(application, completed_at)
+      return { delivered: [], used: [] } unless completed_at
+
+      delivered = Equipment::ConstituentDelivery.for_visit(current_user, application_id: application.id, completed_at:).ids
+      received = application.equipment_items.received_by_constituent(by: completed_at.to_date).ids
+      { delivered:, used: (received | delivered) }
     end
 
     def render_filtered_sessions(status)

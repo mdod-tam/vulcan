@@ -9,6 +9,7 @@ module Trainers
       constituent = create(:constituent, first_name: 'Jordan', last_name: 'Reed', email: 'jordan.reed@example.test')
       application = create(:application, :approved, :with_all_proofs, application_date: Date.current, user: constituent)
       product = create(:product, name: 'HumanWare Brailliant BI 40X')
+      demonstration_model = create(:product, name: 'Braille display demonstration model')
       item = create(:equipment_item, **ProgramContact.office_shipping_snapshot.symbolize_keys,
                                     application:, product:, shipping_destination: :mat_office, fulfillment_source: :existing_stock, purchase_order: nil,
                                     intake_provenance: 'Verified MAT stock', stock_received_on: Date.yesterday, stock_allocated_at: 1.day.ago,
@@ -37,7 +38,7 @@ module Trainers
       assert_text constituent.full_name
       assert_text 'Your next steps'
       assert_text 'Review the device list before scheduling or confirming the visit.'
-      assert_text 'For a combined delivery, wait until you have all the devices before the training visit.'
+      assert_text 'For a combined visit, wait until you have all the devices.'
       assert_no_text 'Tracking'
       assert_no_button 'Mark delivered'
       assert_no_horizontal_overflow
@@ -47,6 +48,8 @@ module Trainers
 
       click_link 'Schedule training'
       assert_current_path trainers_training_session_path(visit_session)
+      assert_selector 'section[aria-labelledby="training-delivery-plan-heading"] + #session-actions'
+      assert_text 'For a combined visit, wait until you have all the devices.'
       within 'section[aria-labelledby="training-delivery-plan-heading"]' do
         assert_text "HumanWare Brailliant BI 40X ##{item.id} · Equipment with you"
         assert_text "Jitterbug Smart4 ##{incoming.id} · In transit to MAT"
@@ -66,28 +69,49 @@ module Trainers
       select 'Complete training', from: 'training-outcome'
       assert_selector 'label[for=complete_product_trained_on_id]', text: 'Device trained on'
       assert_selector 'select#complete_product_trained_on_id:not([multiple])'
-      assert_selector 'legend', text: 'Equipment delivered at this visit'
+      assert_no_text 'For a combined visit, wait until you have all the devices.'
+      assert_selector 'legend', text: 'Devices delivered at this visit'
       assert_no_text 'Select which device(s) your training covered.'
       assert_no_text 'Confirm only devices you had by the end of this visit.'
       assert_selector 'legend', text: 'Devices used in training'
-      assert_text 'Choose the devices used in this session.'
+      assert_text 'If you delivered and used a device, select it in both lists.'
       assert_field 'complete_product_trained_on_id', with: product.id.to_s
-      assert_selector "input[name='equipment_item_ids[]'][value='#{received.id}']"
+      assert_selector "input[name='equipment_item_ids[]'][value='#{received.id}'][disabled]"
+      assert_text 'Already with the constituent'
+      assert_text 'Enter the visit date and time to see which devices you can select.'
       assert_no_selector "input[name='equipment_item_ids[]'][value='#{incoming.id}']", visible: :all
       assert_no_selector "input[name='delivered_equipment_item_ids[]'][value='#{incoming.id}']", visible: :all
+      delivery_id = "complete_delivered_equipment_item_ids_#{item.id}"
+      use_id = "complete_equipment_item_ids_#{received.id}"
+      fill_in 'complete_completed_at', with: 2.days.ago.strftime('%Y-%m-%dT%H:%M')
+      assert_selector "##{use_id}-status", text: /Arrived after this visit/
+      assert_selector "##{delivery_id}[disabled]"
+
       fill_in 'complete_completed_at', with: 5.minutes.ago.strftime('%Y-%m-%dT%H:%M')
+      assert_selector "##{delivery_id}:not(:disabled)"
+      assert_selector "##{use_id}:not(:disabled)"
+      assert_no_text 'Arrived after this visit'
+      find_by_id('complete_product_trained_on_id').send_keys(:tab)
+      assert_selector "##{delivery_id}:focus-visible"
+
+      select demonstration_model.name, from: 'complete_product_trained_on_id'
       fill_in 'complete_duration_hours', with: '1'
-      fill_in 'complete_constituent_summary', with: 'We practised the braille display controls together.'
+      fill_in 'complete_constituent_summary', with: 'We practised with the demonstration model.'
       select 'English', from: 'complete_summary_locale'
       click_button 'Save completed report'
 
-      assert_selector '[data-testid="flash-alert"]', text: 'Invalid action! Deliver the device before completing the training session!'
-      assert_field 'complete_constituent_summary', with: 'We practised the braille display controls together.'
+      assert_selector '[data-testid="flash-alert"]', text: 'Confirm delivery for every device you had for this visit.'
+      assert_field 'complete_constituent_summary', with: 'We practised with the demonstration model.'
+      assert_field 'complete_product_trained_on_id', with: demonstration_model.id.to_s
       assert_predicate visit_session.reload, :status_scheduled?
       assert_nil item.reload.delivered_on
       take_screenshot('trainer-delivery-required-before-completion', html: true, full: true)
-      check "Delivered #{product.name} (##{item.id})"
+      check delivery_id
       take_screenshot('trainer-delivery-training-report', html: true, full: true)
+      page.current_window.resize_to(390, 844)
+      assert_no_horizontal_overflow
+      take_screenshot('trainer-delivery-training-report-narrow', html: true, full: true)
+      page.current_window.resize_to(1200, 900)
       click_button 'Save completed report'
 
       assert_text 'Training session completed successfully.'
@@ -96,7 +120,9 @@ module Trainers
       assert_nil item.tracking_number
       assert_not EquipmentItem.reserved_stock.exists?(item.id)
       assert_equal [1, units_before + 1], Reports::MfrReport.new(fiscal_year).counts(fiscal_year).last(2)
-      assert_equal [item], visit_session.reload.equipment_items.to_a
+      assert_equal demonstration_model, visit_session.reload.product_trained_on
+      assert_empty visit_session.equipment_items
+      assert_equal item.id, visit_session.training_session_equipment_items.delivered_during_visit.sole.equipment_item_id
       assert_nil incoming.reload.delivered_on
       visit trainers_equipment_deliveries_path
       assert_text 'You have no equipment awaiting delivery to a constituent.'

@@ -16,13 +16,17 @@
     <h2 id="session-heading" class="text-lg font-semibold"><%= t('trainer_workflow.show.training_for', name: @constituent.full_name) %></h2>
     <p class="mt-2"><%= training_session_status_badge(@training_session, label: t("trainer_workflow.statuses.#{@training_session.status}")) %></p>
     <dl class="mt-4 space-y-3">
-      <div><dt class="font-medium"><%= t('trainer_workflow.show.agreed_appointment', zone: Time.zone.name) %></dt>
-        <dd><%= if @training_session.scheduled_for
-                  l(@training_session.scheduled_for,
-                    format: :long)
-                else
-                  t('trainer_workflow.show.not_scheduled')
-                end %></dd>
+      <div>
+        <dt class="font-medium"><%= t('trainer_workflow.show.scheduled_appointment') %></dt>
+        <dd>
+          <% if @training_session.scheduled_for %>
+            <%= time_tag @training_session.scheduled_for do %>
+              <%= l(@training_session.scheduled_for, format: :scheduled_appointment) %> <%= date_time_zone_label %>
+            <% end %>
+          <% else %>
+            <%= t('trainer_workflow.show.not_scheduled') %>
+          <% end %>
+        </dd>
       </div>
       <div><dt class="font-medium"><%= t('trainer_workflow.show.trainer') %></dt>
         <dd><%= @training_session.trainer.full_name %></dd>
@@ -79,6 +83,9 @@
         <% end %>
       <% end %>
     </section>
+    <% if @delivery_plan %>
+      <%= render 'delivery_plan', application: @application, plan: @delivery_plan, trainer: current_user %>
+    <% end %>
     <section id="session-actions" class="mb-6" aria-labelledby="session-actions-heading" tabindex="-1">
       <h2 id="session-actions-heading" class="mb-4 text-xl font-semibold">
         <%= if @training_session.status_scheduled? || @training_session.status_confirmed?
@@ -87,10 +94,6 @@
               t('trainer_workflow.show.actions_heading')
             end %>
       </h2>
-      <% if @delivery_plan %>
-        <%= render 'delivery_plan', application: @application, plan: @delivery_plan, trainer: current_user,
-                                    last_visit: @training_balance.remaining&.zero? %>
-      <% end %>
       <% if @application.training_request_pending? %>
         <p class="mb-4 rounded-lg bg-info-50 p-4 font-medium"><%= t('trainer_workflow.show.request_pending') %></p>
       <% end %>
@@ -111,11 +114,11 @@
                          data: { training_outcome_target: 'selection', action: 'training-outcome#change' } %>
           <p class="mt-2 text-sm text-gray-600" role="status" aria-live="polite" aria-atomic="true" data-training-outcome-target="status"></p>
           <% training_available_actions(@training_session, can_manage: @can_manage_training_session).each do |action| %>
-            <div data-training-outcome-target="panel" data-outcome="<%= action %>">
+            <fieldset class="min-w-0" data-training-outcome-target="panel" data-outcome="<%= action %>">
               <% if action == :complete %><%= render 'completion_form', training_session: @training_session %>
               <% elsif action == :reschedule %><%= render 'appointment_form', action: action, training_session: @training_session %>
               <% else %><%= render 'outcome_reason_form', action: action, training_session: @training_session %><% end %>
-            </div>
+            </fieldset>
           <% end %>
         </section>
       <% else %>

@@ -2,21 +2,23 @@
 <% delivery_product = @equipment_for_delivery.map(&:product).uniq.one? ? @equipment_for_delivery.first.product : nil # rubocop:disable Lint/UselessAssignment %>
 <div class="mt-4">
   <h3 class="text-lg font-semibold"><%= t('trainer_workflow.forms.completion_heading') %></h3>
-  <p class="mt-2 text-sm text-gray-600"><%= t('trainer_workflow.forms.completion_help') %></p>
   <%= form_with url: complete_trainers_training_session_path(training_session), namespace: :complete, class: 'mt-4 space-y-4',
-                data: { controller: 'training-duration-confirmation', action: 'submit->training-duration-confirmation#confirm',
+                data: { controller: 'training-equipment training-duration-confirmation',
+                        action: 'submit->training-equipment#preventWhileChecking submit->training-duration-confirmation#confirm',
+                        training_equipment_url_value: equipment_choices_trainers_training_session_path(training_session),
+                        training_equipment_enter_time_value: t('equipment_deliveries.enter_visit_time'),
+                        training_equipment_checking_value: t('equipment_deliveries.checking_choices'),
+                        training_equipment_updated_value: t('equipment_deliveries.choices_updated'),
+                        training_equipment_unavailable_value: t('equipment_deliveries.choices_unavailable'),
                         training_duration_confirmation_message_value: t('trainer_workflow.confirmation.message', hours: '__HOURS__') } do |f| %>
     <%= render 'shared/action_errors', action: :complete, form: f, form_errors: @training_form_errors,
                                        heading: t('trainer_workflow.error_heading') %>
     <div>
-      <p id="complete-time-help" class="form-hint"><%= t('trainer_workflow.forms.completed_at_help') %>
-        <%= t('date_time_input.hint', zone: Time.zone.name) %></p>
-      <%= f.label :completed_at, training_required_label(t('trainer_workflow.fields.completed_at', zone: Time.zone.name)), class: 'form-label' %>
+      <%= f.label :completed_at, training_required_label(t('trainer_workflow.fields.completed_at', zone: date_time_zone_label)), class: 'form-label' %>
+      <p id="complete-time-help" class="form-hint"><%= t('trainer_workflow.forms.completed_at_help') %></p>
       <%= f.datetime_local_field :completed_at,
-                                 value: training_form_value(:complete,
-                                                            :completed_at,
-                                                            training_completion_time_default(training_session),
-                                                            form_values: @training_form_values),
+                                 value: @completion_time_value,
+                                 data: { training_equipment_target: 'time', action: 'input->training-equipment#change change->training-equipment#change' },
                                  required: true,
 
                                  class: 'form-input mt-1',
@@ -44,28 +46,31 @@
                                                          form_errors: @training_form_errors) } %>
       <%= render 'shared/field_errors', action: :complete, attribute: :product_trained_on_id, form_errors: @training_form_errors %>
     </div>
-    <% if @equipment_for_delivery.any? %>
-      <% selected = Array(training_form_value(:complete, :delivered_equipment_item_ids, [], form_values: @training_form_values)).map(&:to_s) # rubocop:disable Lint/UselessAssignment %>
-      <fieldset class="space-y-2 rounded border border-gray-300 p-4">
-        <legend class="font-semibold"><%= t('equipment_deliveries.report_heading') %></legend>
-        <% @equipment_for_delivery.each do |item| %>
-          <label class="flex items-center gap-2">
-            <%= check_box_tag 'delivered_equipment_item_ids[]', item.id, selected.include?(item.id.to_s), id: "complete_delivered_equipment_#{item.id}" %>
-            <span><%= t('equipment_deliveries.mark_during_visit', product: item.product.name, id: item.id) %>
-              <span class="block text-sm text-gray-600"><%= t('equipment_deliveries.received_from_mat', date: l(item.trainer_handed_off_at, format: :short)) %></span></span>
-          </label>
-        <% end %>
-      </fieldset>
-    <% end %>
     <% if @completion_equipment_items.any? %>
-      <fieldset class="space-y-2 border p-4"><legend><%= t('icanconnect.training_equipment') %></legend>
-        <p><%= t('icanconnect.training_equipment_help') %></p>
-        <%= f.collection_check_boxes :equipment_item_ids, @completion_equipment_items, :id, :id do |choice| %>
-          <div>
-            <%= choice.check_box checked: Array(training_form_value(:complete, :equipment_item_ids, [],
-                                                                    form_values: @training_form_values)).map(&:to_s).include?(choice.value.to_s) %>
-            <%= choice.label { "##{choice.object.id} — #{choice.object.product.name}" } %>
-          </div>
+      <p class="text-sm text-gray-700 <%= 'sr-only' if @completion_time %>" role="status" data-training-equipment-target="status">
+        <%= t('equipment_deliveries.enter_visit_time') unless @completion_time %>
+      </p>
+      <button type="button" class="btn btn-outline [&[hidden]]:hidden" hidden
+              data-training-equipment-target="retry" data-action="training-equipment#retry"><%= t('equipment_deliveries.retry_choices') %></button>
+      <% if @equipment_for_delivery.any? %>
+        <% selected = Array(training_form_value(:complete, :delivered_equipment_item_ids, [], form_values: @training_form_values)).map(&:to_s) # rubocop:disable Lint/UselessAssignment %>
+        <fieldset class="min-w-0 rounded border border-gray-300 px-4 pb-1" data-training-equipment-target="group">
+          <legend class="font-semibold"><%= t('equipment_deliveries.report_heading') %></legend>
+          <% @equipment_for_delivery.each do |item| %>
+            <%= render 'equipment_option', item: item, purpose: :delivered, has_visit_time: @completion_time.present?,
+                                           available: @visit_equipment_choices.fetch(:delivered).include?(item.id), checked: selected.include?(item.id.to_s) %>
+          <% end %>
+        </fieldset>
+      <% end %>
+      <% selected = Array(training_form_value(:complete, :equipment_item_ids, [], form_values: @training_form_values)).map(&:to_s) # rubocop:disable Lint/UselessAssignment %>
+      <fieldset class="min-w-0 rounded border border-gray-300 px-4 pb-1" aria-describedby="training-used-equipment-help" data-training-equipment-target="group">
+        <legend class="font-semibold"><%= t('icanconnect.training_equipment') %></legend>
+        <p id="training-used-equipment-help" class="mt-2 text-sm text-gray-700">
+          <%= t(@equipment_for_delivery.any? ? 'icanconnect.training_equipment_delivery_help' : 'icanconnect.training_equipment_help') %>
+        </p>
+        <% @completion_equipment_items.each do |item| %>
+          <%= render 'equipment_option', item: item, purpose: :used, has_visit_time: @completion_time.present?,
+                                         available: @visit_equipment_choices.fetch(:used).include?(item.id), checked: selected.include?(item.id.to_s) %>
         <% end %>
       </fieldset>
     <% end %>
@@ -163,6 +168,7 @@
       </dialog>
     <%= f.submit t('trainer_workflow.forms.save_report'),
                  id: 'complete_submit', class: 'btn btn-success',
-                 data: { turbo_submits_with: t('trainer_workflow.forms.saving_report'), training_duration_confirmation_target: 'submitButton' } %>
+                 data: { turbo_submits_with: t('trainer_workflow.forms.saving_report'),
+                         training_duration_confirmation_target: 'submitButton', training_equipment_target: 'submit' } %>
   <% end %>
 </div>

@@ -9,7 +9,7 @@
       <h4 id="delivery-capacity-<%= item.id %>" class="font-semibold">No training sessions remain</h4>
       <p>Review the delivery plan before arranging a trainer handoff.</p>
     <% else %>
-      <h4 id="delivery-capacity-<%= item.id %>" class="font-semibold">Last available training session</h4>
+      <h4 id="delivery-capacity-<%= item.id %>" class="font-semibold">Last allowed training visit</h4>
       <p>Other devices are still pending. Coordinate with the trainer to bring all devices on one visit.</p>
       <ul class="list-disc pl-5">
         <% siblings.each do |device| %>

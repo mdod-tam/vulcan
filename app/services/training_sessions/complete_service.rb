@@ -25,10 +25,12 @@ module TrainingSessions
         }
         attributes[:internal_notes] = @params[:internal_notes] if @params.key?(:internal_notes)
         @training_session.assign_attributes(attributes)
-        validate_deliveries_for_visit! if @training_session.completed_at
+        if @training_session.completed_at
+          validate_deliveries_for_visit!
+          link_equipment_used!
+        end
         snapshot_funding!
         @training_session.save!
-        link_equipment!
         record_equipment_deliveries!
         AuditEventService.log(
           actor: @actor, action: 'training_completed', auditable: @training_session,
@@ -86,23 +88,21 @@ module TrainingSessions
       raise OperationError, e.message
     end
 
-    def link_equipment!
-      ids = Array(@params[:equipment_item_ids]).compact_blank.map(&:to_i) | @delivery_items.map(&:id)
+    def link_equipment_used!
+      ids = Array(@params[:equipment_item_ids]).compact_blank.map(&:to_i).uniq
       return if ids.empty?
 
       equipment = @training_session.application.equipment_items.active
       received = equipment.received_by_constituent(by: @training_session.completed_at.to_date)
       items = received.or(equipment.where(id: @delivery_items.map(&:id))).where(id: ids).order(:id).lock.to_a
       raise OperationError, I18n.t('equipment_deliveries.devices_used_unavailable') unless items.size == ids.size
-      raise OperationError, 'Include the product trained on among the linked equipment' unless items.any? do |item|
-        item.product_id == @training_session.product_trained_on_id
-      end
 
-      items.each { |item| @training_session.training_session_equipment_items.create!(equipment_item: item) }
+      @training_session.equipment_items = items
     end
 
     def record_equipment_deliveries!
       @delivery_items.each do |item|
+        @training_session.training_session_equipment_items.delivered_during_visit.create!(equipment_item: item)
         Equipment::ConstituentDelivery.record_visit!(item:, actor: @actor, session: @training_session)
       end
     end

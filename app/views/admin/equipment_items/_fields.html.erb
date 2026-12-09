@@ -10,13 +10,18 @@
   Assign purchase orders through a bid award.
 </p>
 <% if item.application %>
+  <% recorded_destination = item.shipping_destination_in_database if item.shipped_at_in_database # rubocop:disable Lint/UselessAssignment -- Used below. %>
+  <% address_values = item.destination_snapshot # rubocop:disable Lint/UselessAssignment -- Used below. %>
+  <% if recorded_destination && item.will_save_change_to_shipping_destination? %>
+    <% address_values.merge!(item.attributes_in_database.slice(*EquipmentDestination::ADDRESS_FIELDS)) %>
+  <% end %>
   <div>
     <%= form.label :disability_setup_group, 'Setup for this recipient', class: 'form-label' %>
     <%= form.select :disability_setup_group, Product::PROGRAM_GROUPS.map { |key, label| [label, key] }, { include_blank: 'Setup needed' }, class: 'form-input mt-1' %>
   </div>
-  <fieldset class="space-y-3" data-controller="equipment-address">
+  <fieldset class="space-y-3">
     <legend class="font-medium">Shipping address for this device</legend>
-    <%= render 'admin/equipment/shipping_route', form: form, application: item.application, values: item.destination_snapshot %>
+    <%= render 'admin/equipment/shipping_route', form: form, application: item.application, values: address_values, locked_destination: recorded_destination %>
   </fieldset>
 <% end %>
 <% if item.stock? && item.portal_visible? && !item.shipped_at? %>

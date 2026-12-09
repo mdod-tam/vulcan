@@ -80,9 +80,13 @@ module Reports
         first = create(:training_session, :completed, application: equipment.application, trainer:, product_trained_on: equipment.product,
                                                       completed_at: Time.zone.local(2026, 5, 10))
         first.equipment_items << equipment
+        first.training_session_equipment_items.delivered_during_visit.create!(equipment_item: other_unit)
         repeat_session = create(:training_session, :completed, application: equipment.application, trainer:, product_trained_on: equipment.product,
                                                                completed_at: Time.zone.local(2026, 7, 10), duration_hours: 1.5)
         repeat_session.equipment_items << equipment
+        repeat_session.training_session_equipment_items.delivered_during_visit.create!(
+          equipment_item: create(:equipment_item, application: equipment.application)
+        )
         new_session = create(:training_session, :completed, application: equipment.application, trainer:, product_trained_on: equipment.product,
                                                             completed_at: Time.zone.local(2026, 7, 11), duration_hours: 2)
         new_session.equipment_items << other_unit

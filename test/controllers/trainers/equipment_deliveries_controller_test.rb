@@ -43,6 +43,44 @@ module Trainers
       assert_not_includes response.body, @application.user.email
     end
 
+    test 'the pickup notice links to devices ready for this trainer without exposing constituent contacts' do
+      other_trainer = create(:trainer)
+      @application.update!(assigned_trainer: other_trainer)
+      pickup = office_item(@trainer)
+      other_pickup = office_item(other_trainer)
+      staff_delivery = office_item(@trainer, trainer_handoff_method: :staff_delivery)
+      inbound = office_item(@trainer, mat_received_at: nil, trainer_handoff_method: nil, trainer_handoff_planned_at: nil)
+      notice = Notification.create!(notifiable: @application, recipient: @trainer, action: 'equipment_pickup_ready',
+                                    metadata: { equipment_item_id: pickup.id, handoff_planned_at: pickup.trainer_handoff_planned_at.iso8601(6) })
+      message = Nokogiri::HTML.fragment(notice.message(@trainer))
+      assert_equal trainers_equipment_deliveries_path(anchor: 'ready-for-pickup'), message.at_css('a')['href']
+
+      get trainers_equipment_deliveries_path
+
+      assert_response :success
+      assert_select '#ready-for-pickup h2', text: 'Ready for pickup at MAT'
+      assert_select '#ready-for-pickup p', text: /#{Regexp.escape(ProgramContact.office_address)}/
+      assert_select "#pickup_equipment_item_#{pickup.id}", text: /#{Regexp.escape(pickup.product.name)}/
+      [other_pickup, staff_delivery, inbound].each { |item| assert_select "#pickup_equipment_item_#{item.id}", count: 0 }
+      assert_not_includes response.body, @application.user.email
+      assert_not_includes response.body, @application.user.full_name
+
+      pickup.update!(trainer_handed_off_at: Time.current)
+      assert_equal 'Equipment pickup is no longer pending.', notice.message(@trainer)
+    end
+
+    test 'an administrator follows their own pickup notice and reviews other pickups in the application history' do
+      recipient = create(:admin)
+      pickup = office_item(recipient)
+      notice = Notification.create!(notifiable: @application, recipient:, action: 'equipment_pickup_ready',
+                                    metadata: { equipment_item_id: pickup.id, handoff_planned_at: pickup.trainer_handoff_planned_at.iso8601(6) })
+
+      own_message = Nokogiri::HTML.fragment(notice.message(recipient))
+      other_message = Nokogiri::HTML.fragment(notice.message(create(:admin)))
+      assert_equal trainers_equipment_deliveries_path(anchor: 'ready-for-pickup'), own_message.at_css('a')['href']
+      assert_equal admin_application_path(@application), other_message.at_css('a')['href']
+    end
+
     test 'a scheduled visit or an admin financial evidence edit cannot stand in for a completed report' do
       visit = create(:training_session, :scheduled, application: @application, trainer: @trainer)
       item = office_item(@trainer, handed_off_at: 1.day.ago)
@@ -63,12 +101,13 @@ module Trainers
 
     private
 
-    def office_item(trainer, handed_off_at: nil, delivered_on: nil)
+    def office_item(trainer, handed_off_at: nil, delivered_on: nil, **overrides)
       address = ProgramContact::OFFICE_ADDRESS_FIELDS.transform_keys { |key| :"shipping_#{key}" }
-      create(:equipment_item, **address, application: @application, shipping_destination: :mat_office,
-                                         shipped_at: Date.yesterday, tracking_number: 'OFFICE-DEVICE', handoff_trainer: trainer,
-                                         mat_received_at: 1.day.ago, trainer_handoff_planned_at: 1.day.ago,
-                                         trainer_handed_off_at: handed_off_at, trainer_handoff_method: :pickup, delivered_on: delivered_on)
+      attributes = address.merge(application: @application, shipping_destination: :mat_office,
+                                 shipped_at: Date.yesterday, tracking_number: 'OFFICE-DEVICE', handoff_trainer: trainer,
+                                 mat_received_at: 1.day.ago, trainer_handoff_planned_at: 1.day.ago,
+                                 trainer_handed_off_at: handed_off_at, trainer_handoff_method: :pickup, delivered_on:)
+      create(:equipment_item, **attributes, **overrides)
     end
   end
 end
