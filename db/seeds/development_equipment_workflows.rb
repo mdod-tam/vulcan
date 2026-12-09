@@ -164,7 +164,7 @@ module Seeds
     def seed_training!(stage)
       @trainer = User.find_by!(email: 'trainer@example.com')
       at(31) { successful!(Applications::TrainingRequestService.new(application: @application, current_user: @application.user).call) }
-      at(34) { successful!(Applications::TrainerAssignment.assign(@application, @trainer, actor: @admin)) }
+      at(34) { successful!(Applications::TrainerAssignment.assign(@application, @trainer, actor: @admin, funding_source: 'mat')) }
       session = @application.training_sessions.assigned_or_scheduled.sole
       return if stage == :training_scheduling
 

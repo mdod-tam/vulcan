@@ -8,8 +8,9 @@ module Admin
 
     def assign_trainer
       trainer = selected_practitioner(:can_train, :trainer_id)
-      result = Applications::TrainerAssignment.assign(@application, trainer, actor: current_user, funding_source: params.fetch(:funding_source, 'mat'))
-      flash[:training_funding_retry] = { application_id: @application.id, trainer_id: trainer&.id, funding_source: params[:funding_source] } if result.failure?
+      funding_source = params[:funding_source]
+      result = Applications::TrainerAssignment.assign(@application, trainer, actor: current_user, funding_source:)
+      flash[:training_funding_retry] = { application_id: @application.id, trainer_id: trainer&.id, funding_source: } if result.failure?
 
       finish(result, pass: t('admin.applications.assign_trainer.trainer_assign_pass'),
                      fail: t('admin.applications.assign_trainer.trainer_assign_fail'),

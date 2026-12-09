@@ -171,15 +171,15 @@ module Admin
       params[:expected_version] = @item.lock_version
       mail = capture_emails { patch plan_admin_equipment_item_handoff_path(@item), params: params }.sole
       assert_equal [trainer.email], mail.to
-      assert_includes mail.body.decoded, @item.application.user.full_name
+      assert_not_includes mail.body.decoded, @item.application.user.full_name
       assert_includes mail.body.decoded, ProgramContact.office_address
-      assert_includes mail.body.decoded, 'Pick it up and bring it to the constituent for their initial training session.'
+      assert_includes mail.body.decoded, trainers_equipment_deliveries_path(locale: 'en', anchor: 'ready-for-pickup')
       params[:expected_version] = @item.reload.lock_version
       assert_no_difference -> { Notification.where(action: 'equipment_pickup_ready', notifiable: @item.application).count } do
         assert_no_enqueued_emails { patch plan_admin_equipment_item_handoff_path(@item), params: params }
       end
 
-      patch complete_admin_equipment_item_handoff_path(@item), params: { expected_version: @item.lock_version, return_context: context }
+      patch complete_admin_equipment_item_handoff_path(@item), params: { expected_version: @item.lock_version, funding_source: 'mat', return_context: context }
       assert_redirected_to admin_equipment_index_path(context)
       assert_predicate @item.reload, :trainer_handed_off_at?
       assert_nil @item.delivered_on

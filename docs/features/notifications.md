@@ -52,7 +52,9 @@ Automatic proof-rejection delivery does not select SMS. Staff can select it from
 
 ## Message content and delivery tracking
 
-[NotificationComposer](../../app/services/notification_composer.rb) supplies short in-app text. Mailers supply full email and letter bodies using [EmailTemplate](../../app/models/email_template.rb). Mailers, previews, shared fragments, and letters use `EmailTemplate.find_with_locale` to select the requested locale with a default-locale fallback; each caller retains its own missing-template behavior. `ProgramContact` owns support email and phone strings. Each template's `syntax` selects `legacy_percent` placeholders or `liquid` with declared variable paths and restricted syntax. Preserve recipient and locale behavior when changing a template.
+[NotificationComposer](../../app/services/notification_composer.rb) supplies short in-app text. [EmailTemplate](../../app/models/email_template.rb) supplies email content and the title of each template-based letter. Mailers, previews, shared fragments, and letters use `EmailTemplate.find_with_locale` to select the requested locale with a default-locale fallback. `ProgramContact` owns support email and phone strings. Each template's `syntax` selects `legacy_percent` placeholders or `liquid` with declared variable paths and restricted syntax.
+
+The certification reminder letter uses system-managed mailing instructions. A training completion letter uses system-managed wording and the trainer's shared summary when the postal recipient has access to the application and cannot sign in. Other training completion versions use the editable template body. **Download sample postal PDF** in each language's editor uses the saved subject, sample details, and the same renderer that prepares the letter. The sample stays outside the print queue. To update the system-managed wording, change the relevant locale entry used by [Letters::PostalBody](../../app/services/letters/postal_body.rb).
 
 Proof-rejection and maximum-rejection notices describe remaining attempts or the current application's closure without generating a reapplication date. Rejection or archival alone starts no waiting period; admission uses the approved-only rule owned by `Applications::AdmissionEligibility`. The maximum-rejection seed templates and preview data have no `reapply_date_formatted` variable.
 
@@ -67,6 +69,8 @@ Shared communication policy refusals use one locked notification writer. All dom
 ### Printed letters
 
 Addressed correspondence requires a complete address for the selected postal recipient before it enters the print queue. A missing address is recorded as a preparation error. Correct the postal recipient's address and issue the notice again. Generated letters and certification forms embed Noto Sans and use Noto Sans CJK for characters that need it. Before printing, the renderer removes soft hyphens, zero-width spaces, and left-to-right marks from pasted text. When text cannot be rendered faithfully, the failure records an unsupported character as a code point, such as `U+0E2A`. Use the approved manual process.
+
+Template-based letters use the postal recipient's **Large-print letters** preference at the time the letter enters the print queue. The generated PDF and filename retain that format for review and printing.
 
 Check the addresses, select **Generate PDF**, and review the downloaded PDFs before printing. The batch page keeps those letters selected. After printing and placing them in outgoing mail, choose **Confirm placed in outgoing mail** to record both steps. For letters still waiting to go in the mail and for print-only forms, choose **Mark as printed**. Staff can record mail placement later from **Printed, waiting for mail**. Leave out any copies that jammed or did not print. Expand **Recent activity** to see printing, outgoing mail, discarded copies, and cancellations.
 

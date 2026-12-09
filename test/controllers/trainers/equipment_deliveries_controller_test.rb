@@ -69,7 +69,7 @@ module Trainers
       assert_equal 'Equipment pickup is no longer pending.', notice.message(@trainer)
     end
 
-    test 'an administrator follows their own pickup notice and reviews other pickups in the application history' do
+    test 'an administrator follows their own pickup notice and sees generic copy for other pickups' do
       recipient = create(:admin)
       pickup = office_item(recipient)
       notice = Notification.create!(notifiable: @application, recipient:, action: 'equipment_pickup_ready',
@@ -78,7 +78,30 @@ module Trainers
       own_message = Nokogiri::HTML.fragment(notice.message(recipient))
       other_message = Nokogiri::HTML.fragment(notice.message(create(:admin)))
       assert_equal trainers_equipment_deliveries_path(anchor: 'ready-for-pickup'), own_message.at_css('a')['href']
-      assert_equal admin_application_path(@application), other_message.at_css('a')['href']
+      assert_equal 'MAT equipment pickup', other_message.text
+      assert_nil other_message.at_css('a')
+    end
+
+    test 'Spanish pickup copy stays generic before and after the recipient loses training access' do
+      admin = create(:admin)
+      recipient = create(:evaluator, locale: 'es')
+      create(:role_capability, user: recipient, capability: 'can_train')
+      item = office_item(recipient, trainer_handoff_method: nil, trainer_handoff_planned_at: nil)
+      Equipment::OfficeHandoff.new(item:, actor: admin).plan!(method: 'pickup', expected_version: item.lock_version)
+      notice = Notification.find_by!(notifiable: @application, recipient:, action: 'equipment_pickup_ready')
+      body = EquipmentShipmentMailer.pickup_ready(@application, notice).message.body.decoded
+
+      assert_includes body, 'Hay equipo listo para recoger'
+      assert_includes body, trainers_equipment_deliveries_path(locale: 'es', anchor: 'ready-for-pickup')
+      assert_not_includes body, @application.user.full_name
+      assert_not_includes body, @application.user.email
+      assert_includes notice.message(recipient), 'Equipos listos para recoger en MAT'
+
+      intent = Users::CapabilityWriter::Intent.revoke('can_train')
+      result = Users::CapabilityWriter.call(actor: admin, user: recipient, intent:, operation_id: SecureRandom.uuid)
+      assert result.changed?, result.message
+      assert_equal 'La recogida del equipo ya no está pendiente.', notice.message(recipient.reload)
+      assert_raises(ApplicationMailer::DeliverySkipped) { EquipmentShipmentMailer.pickup_ready(@application, notice.reload).message }
     end
 
     test 'a scheduled visit or an admin financial evidence edit cannot stand in for a completed report' do

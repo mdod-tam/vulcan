@@ -3,7 +3,7 @@
   <h3 id="<%= action %>-heading" class="text-lg font-semibold"><%= t("trainer_workflow.actions.#{action}") %></h3>
   <% if action == :reschedule %><p class="mt-2"><%= t('trainer_workflow.forms.reschedule_help') %></p><% end %>
   <% if @delivery_plan&.awaiting_trainer?(training_session.application, current_user) %>
-    <% if @training_balance.remaining&.zero? %>
+    <% if @delivery_plan.last_visit?(training_session.application, appointment: training_session) %>
       <p class="mt-2 font-medium"><%= t('equipment_deliveries.last_visit_help') %></p>
     <% end %>
     <p class="mt-2"><%= t('equipment_deliveries.combined_visit_help') %></p>

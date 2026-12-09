@@ -70,7 +70,7 @@ module Applications
     end
 
     def equipment_items
-      scope = @mode == :portal_visible ? EquipmentItem.portal_visible : EquipmentItem.shipped.or(EquipmentItem.active.where.not(trainer_handed_off_at: nil))
+      scope = @mode == :portal_visible ? EquipmentItem.portal_visible : EquipmentItem.shipment_and_handoff_history
       scope.where(application_id: @applications.select(:id))
            .includes({ product: { product_resources: { document_attachment: :blob } } }, :purchase_order, application: :user).order(:id)
     end

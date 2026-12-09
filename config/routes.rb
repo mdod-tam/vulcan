@@ -263,6 +263,7 @@ Rails.application.routes.draw do
       member do
         get :new_test_email
         get :preview_document
+        get :preview_postal
         post :send_test
         patch :toggle_disabled
         patch :mark_synced

@@ -16,7 +16,7 @@ module Trainers
                                     setup_confirmed_at: 1.day.ago,
                                     trainer_handoff_method: :pickup, handoff_trainer: trainer, trainer_handoff_planned_at: 1.day.ago)
       travel_to(1.hour.ago) do
-        Equipment::OfficeHandoff.new(item:, actor: create(:admin)).complete!(expected_version: item.lock_version)
+        Equipment::OfficeHandoff.new(item:, actor: create(:admin)).complete!(expected_version: item.lock_version, funding_source: 'mat')
       end
       incoming = create(:equipment_item, **ProgramContact.office_shipping_snapshot.symbolize_keys,
                                         application:, product: create(:product, name: 'Jitterbug Smart4'), shipping_destination: :mat_office,

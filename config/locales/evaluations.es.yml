@@ -20,8 +20,11 @@ es:
           constituent: "Enviar a la persona solicitante"
           mat_office: "Enviar a través de la oficina de MAT"
         address_heading: "Dirección de envío de la persona solicitante"
-        direct_help: "Revise la dirección, incluido el número de apartamento o unidad. La dirección sugerida puede ser la del tutor. Si aún no se ha confirmado, envíe el informe y el personal podrá confirmarla más adelante."
+        direct_help: "Revise la dirección e incluya el número de apartamento o unidad, si lo hay. La dirección sugerida puede ser la del tutor. Si la cambia después de confirmarla, vuelva a marcar la casilla. También puede enviar el informe y dejar que el personal confirme la dirección más adelante."
         confirm: "Usar esta dirección confirmada para los envíos de equipos"
+        constituent_shown: "Se muestran los campos de la dirección de la persona solicitante."
+        office_shown: "Se muestra la dirección de la oficina de MAT."
+        confirmation_cleared: "Se quitó la confirmación de la dirección. Revise la dirección antes de confirmarla de nuevo."
         office_help: "Por lo general, se recomienda esta opción si a la persona solicitante le cuesta saber cuándo alguien está en la puerta. Todos los envíos de equipos requieren firma. Si el transportista no puede completar la entrega, el paquete puede devolverse al remitente y retrasar la entrega."
         fields:
           shipping_care_of: "A la atención de"

@@ -163,7 +163,7 @@ module Admin
 
     def assign_training(application, at:)
       travel_to(at) do
-        result = Applications::TrainerAssignment.assign(application, @trainer, actor: @admin)
+        result = Applications::TrainerAssignment.assign(application, @trainer, actor: @admin, funding_source: 'mat')
         assert result.success?, result.message
       end
       application.training_sessions.sole

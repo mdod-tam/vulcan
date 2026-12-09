@@ -170,21 +170,10 @@ class TrainingSessionNotificationsMailer < ApplicationMailer
   end
 
   def completion_letter_body(training_session, recipient, variables, locale:)
-    lambda do
+    letter_variables = variables.merge(constituent_summary: training_session.constituent_summary)
+    Letters::PostalBody.for(Letters::PostalBody::TRAINING_COMPLETION, variables: letter_variables, locale: locale) do
       # Letter admission reloads the application before rendering and checks the same authority again when saving.
       raise DeliverySkipped.new(reason: 'letter_recipient_ineligible') unless @application.accessible_by?(recipient)
-
-      I18n.t(
-        'training_session_notifications.training_completed.letter_body',
-        locale: locale,
-        constituent: variables.fetch(:constituent_full_name),
-        trainer: variables.fetch(:trainer_full_name),
-        date: variables.fetch(:completed_date_formatted),
-        time: variables.fetch(:completed_time_formatted),
-        summary: training_session.constituent_summary,
-        support_phone: ProgramContact.support_phone,
-        support_videophone: ProgramContact.support_videophone
-      )
     end
   end
 

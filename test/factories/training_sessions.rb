@@ -7,6 +7,7 @@ FactoryBot.define do
     application { association(:application, :approved, :with_all_proofs, application_date: Date.current, assigned_trainer: trainer) }
 
     status { :requested } # Matches schema default 0
+    funding_source { 'mat' }
     assignment_operation_id { SecureRandom.uuid }
     created_at { 2.days.ago }
 

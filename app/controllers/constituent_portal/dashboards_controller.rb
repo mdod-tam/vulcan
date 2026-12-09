@@ -90,8 +90,7 @@ module ConstituentPortal
                                                  .where(application: Application.accessible_by(current_user))
                                                  .includes(:trainer, :product_trained_on)
                                                  .order(completed_at: :desc, id: :desc)
-      @completed_training_sessions_count = @completed_training_sessions.count
-      @active_training_session           = @active_application.active_training_session
+      @active_training_session = @active_application.active_training_session
 
       balances = ::TrainingSessions::Capacity.new(@active_application).balances_for(@active_application)
       eligible = balances.values.reject(&:eligibility_error)

@@ -89,7 +89,7 @@ module EquipmentHelper
   }.freeze
   EQUIPMENT_AUDIT_FIELDS = (Equipment::Correction::EDITABLE_ITEM_FIELDS + Equipment::Correction::PO_FIELDS +
     %w[equipment_needs bid_lines bid_group_ids remaining_quantity withdrawn_at purchase_order_id vendor_name unit_cost purpose funding_source
-       shipping_cost tax_cost other_cost other_cost_category invoice_total vendor_invoice_number invoice_on delivered_on installed_on
+       shipping_cost tax_cost other_cost other_cost_category invoice_total vendor_invoice_number invoice_on delivered_on installed_on setup_confirmed_at
        replaced_by_equipment_item_id amount service_date category hourly_rate billable_hours mileage mileage_rate mat_received_at
        funding_service_on equipment_item_id po_assigned_at trainer_handoff_method handoff_trainer_id trainer_handoff_planned_at trainer_handed_off_at]).freeze
 

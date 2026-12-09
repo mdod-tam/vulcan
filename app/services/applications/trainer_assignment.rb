@@ -4,7 +4,7 @@ module Applications
   # Assigns, transfers and removes an application's trainer coverage with its audit events and notices.
   # The result's data[:notification_outcomes] lists the notices queued for delivery after commit.
   class TrainerAssignment < PractitionerAssignment
-    def self.assign(application, trainer, actor:, funding_source: 'mat')
+    def self.assign(application, trainer, actor:, funding_source:)
       new(application, actor: actor).assign(trainer, funding_source:)
     end
 
@@ -49,7 +49,7 @@ module Applications
           if session
             validate_equipment_visit!(session, trainer, funding_source:, upcoming_visit_id:)
           else
-            request_appointment!(trainer, locked_actor, funding_source: funding_source || 'mat')
+            request_appointment!(trainer, locked_actor, funding_source:)
           end
 
           yield trainer

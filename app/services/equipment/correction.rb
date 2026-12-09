@@ -7,7 +7,8 @@ module Equipment
     EDITABLE_ITEM_FIELDS = (%w[product_id shipped_at stock_received_on tracking_number carrier serial_number imei disability_setup_group] +
                             EquipmentShipping::FIELDS + EquipmentDestination::FIELDS).freeze
     ITEM_FIELDS = (EDITABLE_ITEM_FIELDS + %w[purchase_order_id withdrawn_at unfulfilled_since manufacturer_model_identity normalized_manufacturer normalized_imei
-                                             normalized_serial_number handoff_trainer_id]).freeze
+                                             normalized_serial_number handoff_trainer_id setup_confirmed_at trainer_handoff_method
+                                             trainer_handoff_planned_at]).freeze
     PO_FIELDS = (%w[number sent_at] + EquipmentShipping::FIELDS).freeze
 
     def self.impact_token(record:, attributes:, extra: {})
@@ -58,6 +59,7 @@ module Equipment
         apply_item_operation!(item, operation, attributes)
         resend_vendor_instructions = review_item_change!(item, attributes, impact_token, confirmed_impact, operation: operation)
         validate_product_correction!(item)
+        invalidate_stock_setup!(item)
         item.save!
         retire_vendor_shipping_link!(item.purchase_order) if resend_vendor_instructions
         if previous['purchase_order_id'] && previous['purchase_order_id'] != item.purchase_order_id
@@ -225,6 +227,14 @@ module Equipment
       raise Conflict, 'Release the stock allocation before correcting its exact model.' if item.stock? && item.application_id?
 
       require_available_product!(item)
+    end
+
+    def invalidate_stock_setup!(item)
+      return unless item.will_save_change_to_disability_setup_group? && item.stock? && item.stock_received_on?
+      return if item.shipped_at_in_database.present? || item.trainer_handed_off_at?
+
+      item.setup_confirmed_at = nil
+      item.clear_mat_handoff_plan
     end
 
     def require_available_product!(item)

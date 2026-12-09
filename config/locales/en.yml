@@ -1239,6 +1239,8 @@ en:
         signin_pass_2fa: "Signed in successfully"
   letters:
     pdf:
+      preview:
+        training_summary: "We practiced adjusting the device settings and reviewed the steps to use it at home."
       date_label: "Date"
       salutation: "Dear %{first_name},"
       closing: "Sincerely,"

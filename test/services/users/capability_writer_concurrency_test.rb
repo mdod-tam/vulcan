@@ -27,7 +27,7 @@ module Users
 
     test 'assignment commits first: removal then sees the new work and asks for a fresh confirmation' do
       race_commands!(
-        -> { Applications::TrainerAssignment.assign(Application.find(@application.id), User.find(@practitioner.id), actor: User.find(@admin.id)) },
+        -> { Applications::TrainerAssignment.assign(Application.find(@application.id), User.find(@practitioner.id), actor: User.find(@admin.id), funding_source: 'mat') },
         -> { revoke_training }
       )
 
@@ -41,7 +41,7 @@ module Users
     test 'removal commits first: assignment then waits, re-reads eligibility, and refuses' do
       race_commands!(
         -> { revoke_training },
-        -> { Applications::TrainerAssignment.assign(Application.find(@application.id), User.find(@practitioner.id), actor: User.find(@admin.id)) }
+        -> { Applications::TrainerAssignment.assign(Application.find(@application.id), User.find(@practitioner.id), actor: User.find(@admin.id), funding_source: 'mat') }
       )
 
       assert @holder_result.changed?, @holder_result.message

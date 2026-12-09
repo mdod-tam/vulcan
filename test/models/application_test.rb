@@ -271,7 +271,7 @@ class ApplicationTest < ActiveSupport::TestCase
 
     result = nil
     assert_no_difference -> { TrainingSession.count } do
-      result = Applications::TrainerAssignment.assign(application, trainer, actor: @admin)
+      result = Applications::TrainerAssignment.assign(application, trainer, actor: @admin, funding_source: 'mat')
     end
 
     assert_predicate result, :failure?
@@ -287,7 +287,7 @@ class ApplicationTest < ActiveSupport::TestCase
 
     result = nil
     assert_no_difference -> { TrainingSession.count } do
-      result = Applications::TrainerAssignment.assign(application, trainer, actor: @admin)
+      result = Applications::TrainerAssignment.assign(application, trainer, actor: @admin, funding_source: 'mat')
     end
 
     assert_predicate result, :failure?
@@ -305,12 +305,12 @@ class ApplicationTest < ActiveSupport::TestCase
 
     assert_no_difference ['TrainingSession.count', 'Notification.count', 'Event.count'] do
       assert_no_enqueued_jobs do
-        result = Applications::TrainerAssignment.assign(application, nil, actor: @admin)
+        result = Applications::TrainerAssignment.assign(application, nil, actor: @admin, funding_source: 'mat')
         assert_predicate result, :failure?
         assert_equal 'Select an active trainer.', result.message
 
         2.times do
-          result = Applications::TrainerAssignment.assign(application, trainer, actor: @admin)
+          result = Applications::TrainerAssignment.assign(application, trainer, actor: @admin, funding_source: 'mat')
           assert_predicate result, :failure?
           assert_equal I18n.t('activerecord.errors.models.application.attributes.base.training_session_active'), result.message
         end
@@ -328,12 +328,12 @@ class ApplicationTest < ActiveSupport::TestCase
     trainer = create(:trainer)
     application_attributes = application.reload.attributes
 
-    refusal = Applications::TrainerAssignment.assign(application, nil, actor: @admin)
+    refusal = Applications::TrainerAssignment.assign(application, nil, actor: @admin, funding_source: 'mat')
     assert_predicate refusal, :failure?
     assert_equal 'Select an active trainer.', refusal.message
 
     assert_difference ['TrainingSession.count', "Event.where(action: 'trainer_assigned').count"], 1 do
-      assert_predicate Applications::TrainerAssignment.assign(application, trainer, actor: @admin), :success?
+      assert_predicate Applications::TrainerAssignment.assign(application, trainer, actor: @admin, funding_source: 'mat'), :success?
     end
 
     assert_equal application_attributes.except('assigned_trainer_id', 'updated_at'), application.reload.attributes.except('assigned_trainer_id', 'updated_at')
@@ -361,7 +361,7 @@ class ApplicationTest < ActiveSupport::TestCase
     result = nil
     assert_no_difference ['TrainingSession.count', 'Notification.count', 'Event.count'] do
       assert_no_enqueued_jobs do
-        result = Applications::TrainerAssignment.assign(application, trainer, actor: @admin)
+        result = Applications::TrainerAssignment.assign(application, trainer, actor: @admin, funding_source: 'mat')
       end
     end
 

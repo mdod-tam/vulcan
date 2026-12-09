@@ -3,7 +3,7 @@
   <div class="mt-6 mb-6 p-4 border border-gray-200 rounded-md bg-white">
     <div class="flex items-start justify-between gap-3 mb-3">
       <h3 class="text-lg font-medium text-gray-700">
-        Draft Preview (<%= template.locale.to_s.upcase %>)
+        <%= Letters::PostalBody.available_for?(template) ? 'Draft Email Preview' : 'Draft Preview' %> (<%= template.locale.to_s.upcase %>)
       </h3>
       <span class="<%= template_syntax_badge_classes(template) %>">
         <%= template_syntax_label(template) %>
@@ -44,7 +44,7 @@
                          frame_id: "#{frame_id}-document", title: "Draft email body preview (#{template.locale.upcase})",
                          error_message: error_message, announce_result: true %>
             <% else %>
-              <pre class="whitespace-pre-wrap text-sm"><%= rendered_body %></pre>
+              <pre class="whitespace-pre-wrap text-sm [overflow-wrap:anywhere]"><%= rendered_body %></pre>
             <% end %>
           </div>
         </div>

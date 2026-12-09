@@ -245,7 +245,7 @@ module Trainers
       @other_trainer.update!(first_name: 'Replacement', last_name: 'Trainer')
       report = create(:training_session, :completed, trainer: @trainer, application: @application, created_at: 2.days.ago)
       assert_predicate Applications::TrainerAssignment.unassign(@application, actor: @admin), :success?
-      assert_predicate Applications::TrainerAssignment.assign(@application, @other_trainer, actor: @admin), :success?
+      assert_predicate Applications::TrainerAssignment.assign(@application, @other_trainer, actor: @admin, funding_source: 'mat'), :success?
       replacement = @application.latest_training_session
       sign_in_for_integration_test(@trainer, bypass_mfa_enrollment: true)
 

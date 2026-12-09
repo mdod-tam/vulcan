@@ -35,7 +35,8 @@ module Equipment
 
       update_handoff!(expected_version, trainer_id:) do |_application, trainer|
         if @item.handoff_trainer_id != trainer.id
-          @item.assign_attributes(handoff_trainer: trainer, trainer_handoff_method: nil, trainer_handoff_planned_at: nil)
+          @item.handoff_trainer = trainer
+          @item.clear_mat_handoff_plan
           persist!('equipment_handoff_trainer_assigned')
         end
       end
@@ -71,7 +72,7 @@ module Equipment
           raise Conflict, 'Only a device with an active handoff plan that is still at MAT can have its plan canceled.'
         end
 
-        @item.assign_attributes(trainer_handoff_method: nil, trainer_handoff_planned_at: nil)
+        @item.clear_mat_handoff_plan
         persist!('equipment_handoff_plan_canceled')
       end
     end
@@ -84,10 +85,12 @@ module Equipment
       result = assignment.prepare_equipment_visit(@item.handoff_trainer, funding_source:, upcoming_visit_id:) do |trainer|
         @item.lock!
         Mutation.version!(@item, expected_version)
-        unless @item.application_id == application.id && @item.office_transfer_ready? && @item.available_at_mat? &&
-               @item.trainer_handoff_method? && @item.handoff_trainer_id == trainer.id
-          raise Conflict, 'Choose an active trainer and save the handoff plan first.'
+        unless @item.application_id == application.id && @item.office_transfer_ready? && @item.available_at_mat? && @item.handoff_trainer_id == trainer.id
+          raise Conflict, 'This device is no longer awaiting handoff to this trainer.'
         end
+
+        confirm_stock_setup!(false)
+        raise Conflict, 'Save the handoff plan first.' unless @item.trainer_handoff_method?
 
         @item.trainer_handed_off_at = Time.current
         persist!('equipment_trainer_handed_off')
@@ -106,7 +109,9 @@ module Equipment
           raise Conflict, 'Only a device still with a trainer can be returned to MAT.'
         end
 
-        @item.assign_attributes(handoff_trainer: nil, trainer_handoff_method: nil, trainer_handoff_planned_at: nil, trainer_handed_off_at: nil)
+        @item.assign_attributes(handoff_trainer: nil, trainer_handed_off_at: nil)
+        @item.clear_mat_handoff_plan
+        @item.setup_confirmed_at = nil if @item.stock?
         persist!('equipment_trainer_returned_to_mat')
       end
     end

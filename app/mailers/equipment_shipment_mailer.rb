@@ -30,9 +30,11 @@ class EquipmentShipmentMailer < ApplicationMailer
     end
 
     @locale = resolve_template_locale(recipient: trainer)
+    pickup_url = trainers_equipment_deliveries_url(locale: @locale, anchor: 'ready-for-pickup')
     body = [copy(:greeting, name: trainer.first_name),
-            copy(:pickup_intro, name: application.user.full_name, address: ProgramContact.office_address),
-            copy(:help, email: ProgramContact.support_email), copy(:signature)].join("\n\n")
+            copy(:pickup_intro, address: ProgramContact.office_address),
+            [copy(:pickup_link), pickup_url].join("\n"),
+            copy(:pickup_help, email: ProgramContact.support_email), copy(:signature)].join("\n\n")
     mail_with_text_body({ to: recipient_email_for(trainer, own_email: true), subject: copy(:pickup_subject), message_stream: 'notifications' }, body)
   end
 

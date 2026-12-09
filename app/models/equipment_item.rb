@@ -145,6 +145,11 @@ class EquipmentItem < ApplicationRecord
     mat_stock_transfer? || mat_received_at?
   end
 
+  def clear_mat_handoff_plan
+    self.trainer_handoff_method = nil
+    self.trainer_handoff_planned_at = nil
+  end
+
   def office_transfer_started_at
     shipped_at || stock_allocated_at
   end
@@ -271,7 +276,7 @@ class EquipmentItem < ApplicationRecord
     errors.add(:shipped_at, 'cannot be in the future') if shipped_at > Date.current
     direct_vendor? ? direct_shipment_is_consistent : stock_dispatch_is_consistent
     errors.add(:tracking_number, 'is required when recording shipment') if tracking_number.blank?
-    errors.add(:base, 'Confirm destination and setup before shipment') unless shipping_ready? && disability_setup_group.present?
+    errors.add(:base, 'Confirm destination and setup before shipment') unless destination_and_setup_ready?
     errors.add(:withdrawn_at, 'cannot withdraw shipped equipment') if withdrawn_at?
   end
 

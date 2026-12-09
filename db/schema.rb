@@ -1127,7 +1127,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_120000) do
     t.string "summary_locale"
     t.datetime "report_submitted_at"
     t.string "assignment_operation_id"
-    t.string "funding_source", default: "mat", null: false
+    t.string "funding_source", null: false
     t.date "funding_service_on"
     t.decimal "hourly_rate", precision: 12, scale: 2
     t.decimal "billable_hours", precision: 8, scale: 2

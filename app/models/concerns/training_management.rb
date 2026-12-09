@@ -7,18 +7,6 @@ module TrainingManagement
     belongs_to :assigned_trainer, class_name: 'User', optional: true
   end
 
-  def completed_training_sessions_count
-    training_sessions.completed_sessions.count
-  end
-
-  def open_training_sessions_count
-    training_sessions.assigned_or_scheduled.count
-  end
-
-  def reserved_training_sessions_count
-    completed_training_sessions_count + open_training_sessions_count
-  end
-
   def training_capacity_available?
     status_approved? && TrainingSessions::Capacity.new(self).available_for?(self)
   end

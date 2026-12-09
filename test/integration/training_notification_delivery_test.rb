@@ -376,14 +376,14 @@ class TrainingNotificationDeliveryTest < ActiveSupport::TestCase
   test 'a queued assignment is suppressed before resolving contacts after removal and reassignment' do
     load_seeded_email_templates('training_session_notifications_trainer_assigned')
     @application.update!(assigned_trainer: nil)
-    assert_predicate Applications::TrainerAssignment.assign(@application, @trainer, actor: @admin), :success?
+    assert_predicate Applications::TrainerAssignment.assign(@application, @trainer, actor: @admin, funding_source: 'mat'), :success?
     session = @application.latest_training_session
     notice = notification(session, 'trainer_assigned')
     old_assignment_job = mail_jobs.sole
     assert_predicate Applications::TrainerAssignment.unassign(@application, actor: @admin, reason: 'Coverage changed'), :success?
     @replacement_trainer = create(:trainer)
     @constituent.update!(email: "new-contact-#{SecureRandom.hex(6)}@example.com", physical_address_1: 'Newly private contact address')
-    assert_predicate Applications::TrainerAssignment.assign(@application, @replacement_trainer, actor: @admin), :success?
+    assert_predicate Applications::TrainerAssignment.assign(@application, @replacement_trainer, actor: @admin, funding_source: 'mat'), :success?
 
     Applications::ContactContext.expects(:new).never
     assert_no_difference -> { ActionMailer::Base.deliveries.count } do
@@ -407,7 +407,7 @@ class TrainingNotificationDeliveryTest < ActiveSupport::TestCase
     assert_predicate Applications::TrainerAssignment.unassign(@application, actor: @admin, reason: 'Coverage changed'), :success?
     @replacement_trainer = create(:trainer)
     @constituent.update!(first_name: 'New private applicant identity')
-    assert_predicate Applications::TrainerAssignment.assign(@application, @replacement_trainer, actor: @admin), :success?
+    assert_predicate Applications::TrainerAssignment.assign(@application, @replacement_trainer, actor: @admin, funding_source: 'mat'), :success?
 
     assert_no_difference -> { ActionMailer::Base.deliveries.count } do
       ActiveJob::Base.execute(old_request_job)
@@ -426,7 +426,7 @@ class TrainingNotificationDeliveryTest < ActiveSupport::TestCase
     notice = Notification.find_by!(notifiable: @application, action: 'training_requested', recipient: @admin)
     assert_equal 'assignment_queue_admin', notice.metadata['recipient_audience']
     queue_job = mail_jobs.find { |job| job.dig('email_delivery_context', 'notification_id') == notice.id }
-    assert_predicate Applications::TrainerAssignment.assign(@application, @trainer, actor: @admin), :success?
+    assert_predicate Applications::TrainerAssignment.assign(@application, @trainer, actor: @admin, funding_source: 'mat'), :success?
 
     assert_difference -> { ActionMailer::Base.deliveries.count }, 1 do
       ActiveJob::Base.execute(queue_job)
@@ -440,7 +440,7 @@ class TrainingNotificationDeliveryTest < ActiveSupport::TestCase
     load_seeded_email_templates('training_session_notifications_trainer_assigned')
     @trainer.update!(communication_preference: :letter, physical_address_1: 'Training Office', city: 'Baltimore', state: 'MD', zip_code: '21201')
     @application.update!(assigned_trainer: nil)
-    assert_predicate Applications::TrainerAssignment.assign(@application, @trainer, actor: @admin), :success?
+    assert_predicate Applications::TrainerAssignment.assign(@application, @trainer, actor: @admin, funding_source: 'mat'), :success?
     session = @application.latest_training_session
     notice = notification(session, 'trainer_assigned')
     assert_equal 'email', notice.metadata['actual_delivery_channel']

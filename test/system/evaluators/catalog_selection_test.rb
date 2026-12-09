@@ -40,6 +40,7 @@ module Evaluators
         assert_checked_field 'Ship to the constituent'
         assert_field 'Address 1', with: '456 Confirmed Avenue'
         assert_checked_field 'Use this confirmed address for equipment shipments'
+        assert_selector '#complete_evaluation_shipping_address_1[required]'
       end
       take_screenshot('catalog-groups-trial-shipping-restored', html: true, full: true)
       page.current_window.resize_to(390, 844)
@@ -51,18 +52,48 @@ module Evaluators
         assert_selector "#trial-#{product.id}-reaction[disabled]", visible: :all
         find("#trial-#{product.id}").check
         assert_selector :select, 'Satisfaction with Braille Report Device', selected: 'Neutral'
+        choose 'Route through MAT office'
+        assert_text ProgramContact.office_address
+        assert_no_field 'Use this confirmed address for equipment shipments'
+        choose 'Ship to the constituent'
+        assert_field 'Address 1', with: '456 Confirmed Avenue'
+        assert_unchecked_field 'Use this confirmed address for equipment shipments'
+        assert_no_selector '#complete_evaluation_shipping_address_1[required]'
+        check 'Use this confirmed address for equipment shipments'
+        fill_in 'Address 1', with: '458 Confirmed Avenue'
+        assert_unchecked_field 'Use this confirmed address for equipment shipments'
+        assert_no_selector '#complete_evaluation_shipping_address_1[required]'
+        take_screenshot('evaluation-edited-address-needs-confirmation', html: true, full: true)
+        check 'Use this confirmed address for equipment shipments'
         fill_in 'Appointment date and time', with: 1.hour.ago.strftime('%Y-%m-%dT%H:%M')
         click_button 'Submit completed report'
       end
       assert_text 'Evaluation submitted successfully.'
       assert_equal %w[deaf deafblind], evaluation.application.reload.program_disability_groups
-      assert_equal '456 Confirmed Avenue', evaluation.application.shipping_address_1
+      assert_equal '458 Confirmed Avenue', evaluation.application.shipping_address_1
       assert_equal [product.id], evaluation.reload.recommended_product_ids
       assert_equal 'completed', evaluation.status
       assert_selector '[data-testid="evaluation-shipping-summary"]', text: 'Ship to the constituent'
       take_screenshot('catalog-confirmed-report-completed', html: true, full: true)
     ensure
       page.current_window.resize_to(1200, 800)
+    end
+
+    test 'an edited direct address does not need confirmation to submit an evaluation' do
+      evaluation, product = visit_shipping_report
+      within '#complete-evaluation-form' do
+        replace_product_selection('recommended_product_ids', product)
+        choose 'Ship to the constituent'
+        check 'Use this confirmed address for equipment shipments'
+        fill_in 'Address 1', with: ''
+        assert_unchecked_field 'Use this confirmed address for equipment shipments'
+        click_button 'Submit completed report'
+      end
+
+      assert_text 'Evaluation submitted successfully.'
+      assert_predicate evaluation.reload, :ship_to_constituent?
+      assert_not evaluation.application.reload.shipping_ready?
+      assert_nil evaluation.application.shipping_address_1
     end
 
     test 'office guidance is visible before a selection and the route survives validation' do

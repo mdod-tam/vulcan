@@ -190,7 +190,7 @@ class NotificationComposer
   end
 
   def message_for_equipment_pickup_ready
-    return default_message unless @viewer&.can_train? && @viewer.id == @recipient_id
+    return I18n.t('notifications.actions.equipment_pickup_ready', locale: message_locale) unless @viewer && @viewer.id == @recipient_id
 
     unless Equipment::OfficeHandoff.pickup_for_notice(@viewer, application_id: @notifiable&.id, metadata: @metadata)
       return I18n.t('equipment_deliveries.pickup_no_longer_pending', locale: message_locale)

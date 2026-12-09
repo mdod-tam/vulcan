@@ -8,7 +8,6 @@ import EmailPreviewController from "./admin/email_preview_controller"
 import NoteVisibilityController from "./admin/note_visibility_controller"
 import AutosubmitController from "./admin/autosubmit_controller"
 import ProductClassificationController from "./admin/product_classification_controller"
-import EquipmentAddressController from "./admin/equipment_address_controller"
 import EquipmentSelectionController from "./admin/equipment_selection_controller"
 import StockPurchaseController from "./admin/stock_purchase_controller"
 
@@ -25,6 +24,7 @@ import ChartToggleController from "./charts/toggle_controller"
 
 // Form Controllers
 import ApplicationFormController from "./forms/application_form_controller"
+import EquipmentAddressController from "./forms/equipment_address_controller"
 import AutosaveController from "./forms/autosave_controller"
 import DeliveryPreferenceController from "./forms/delivery_preference_controller"
 import OptionalPhoneTypeController from "./forms/optional_phone_type_controller"
@@ -70,7 +70,6 @@ application.register("protected-variables", ProtectedVariablesController)
 application.register("email-preview", EmailPreviewController)
 application.register("note-visibility", NoteVisibilityController)
 application.register("autosubmit", AutosubmitController)
-application.register("equipment-address", EquipmentAddressController)
 application.register("equipment-selection", EquipmentSelectionController)
 application.register("stock-purchase", StockPurchaseController)
 application.register("product-classification", ProductClassificationController)
@@ -95,6 +94,7 @@ application.register("contact-feedback", ContactFeedbackController)
 application.register("currency-formatter", CurrencyFormatterController)
 application.register("date-range", DateRangeController)
 application.register("dependent-fields", DependentFieldsController)
+application.register("equipment-address", EquipmentAddressController)
 application.register("income-validation", IncomeValidationController)
 application.register("final-submit-gate", FinalSubmitGateController)
 application.register("paper-application", PaperApplicationController)

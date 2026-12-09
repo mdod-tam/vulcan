@@ -48,8 +48,11 @@ en:
           constituent: "Ship to the constituent"
           mat_office: "Route through MAT office"
         address_heading: "Constituent shipping address"
-        direct_help: "Check the address, including the apartment or unit number. The suggested address may be the guardian’s. If it is still unconfirmed, submit the report and staff can confirm the address later."
+        direct_help: "Review the address and include any apartment or unit number. The suggested address may be the guardian’s. If you edit it after confirming, check the box again. You can also submit the report and let staff confirm the address later."
         confirm: "Use this confirmed address for equipment shipments"
+        constituent_shown: "Constituent address fields shown."
+        office_shown: "MAT office address shown."
+        confirmation_cleared: "Address confirmation cleared. Review the address before confirming it again."
         office_help: "Usually recommended if the constituent may have difficulty knowing someone is at the door. All equipment shipments require a signature. If the carrier can’t complete delivery, the package may be returned to sender, delaying receipt."
         fields:
           shipping_care_of: "Care of"

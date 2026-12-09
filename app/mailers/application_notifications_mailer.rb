@@ -289,11 +289,7 @@ class ApplicationNotificationsMailer < ApplicationMailer # rubocop:disable Metri
       variables     = build_disability_certification_not_provided_variables(application, template: text_template, locale: locale)
 
       if prefers_letter_delivery?(recipient)
-        letter_body = lambda do
-          I18n.t('application_notifications.disability_certification_not_provided.letter_body',
-                 locale: locale, application_id: application.id, office_address: ProgramContact.office_address,
-                 support_phone: ProgramContact.support_phone, support_videophone: ProgramContact.support_videophone)
-        end
+        letter_body = Letters::PostalBody.for(template_name, variables: variables, locale: locale)
         queue_letter_delivery(recipient: recipient, template_name: template_name, variables: variables, locale: locale,
                               application: application, letter_body: letter_body)
         return noop_letter_delivery

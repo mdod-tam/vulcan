@@ -42,7 +42,7 @@ class ApplicationAssigneeValidationTest < ActiveSupport::TestCase
     granted_evaluator = create(:trainer)
     create(:role_capability, user: granted_evaluator, capability: 'can_evaluate')
 
-    assert_predicate Applications::TrainerAssignment.assign(@application, granted_trainer, actor: admin), :success?
+    assert_predicate Applications::TrainerAssignment.assign(@application, granted_trainer, actor: admin, funding_source: 'mat'), :success?
     assert_predicate Applications::EvaluatorAssignment.assign(@application, granted_evaluator, actor: admin), :success?
     assert_equal granted_trainer, @application.reload.assigned_trainer
     assert_equal granted_evaluator, @application.latest_evaluation.evaluator
@@ -57,7 +57,7 @@ class ApplicationAssigneeValidationTest < ActiveSupport::TestCase
       result = Applications::EvaluatorAssignment.assign(@application, evaluator, actor: actor)
       assert_predicate result, :failure?
       assert_equal 'Only an administrator can assign an evaluator.', result.message
-      result = Applications::TrainerAssignment.assign(@application, trainer, actor: actor)
+      result = Applications::TrainerAssignment.assign(@application, trainer, actor: actor, funding_source: 'mat')
       assert_predicate result, :failure?
       assert_equal 'Only an administrator can assign a trainer.', result.message
     end
@@ -93,7 +93,7 @@ class ApplicationAssigneeValidationTest < ActiveSupport::TestCase
       result = nil
       assert_no_difference ['TrainingSession.count', 'Notification.count', 'Event.count'] do
         assert_no_enqueued_jobs do
-          result = Applications::TrainerAssignment.assign(@application, candidate, actor: @admin)
+          result = Applications::TrainerAssignment.assign(@application, candidate, actor: @admin, funding_source: 'mat')
         end
       end
 

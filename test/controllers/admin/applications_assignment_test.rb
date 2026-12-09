@@ -129,7 +129,7 @@ module Admin
       assert_select '[data-testid="trainer-assignment-section"] a[href=?]', trainers_training_session_path(report), text: 'View Details'
       assert_coverage_removal_form
       assert_select 'form[data-testid="trainer-assignment-form"]', count: 0
-      assert_equal 0, @application.open_training_sessions_count
+      assert_empty @application.training_sessions.assigned_or_scheduled
     end
 
     test 'admin removal clears coverage and cancels its one open appointment without changing completed history or another application' do
@@ -162,7 +162,7 @@ module Admin
       @application.update!(training_requested_at: Time.current)
 
       assert_difference ['TrainingSession.count', "Event.where(action: 'trainer_assigned').count"], 1 do
-        post assign_trainer_admin_application_path(@application), params: { trainer_id: trainer.id, return_context: 'training_dashboard' }
+        post assign_trainer_admin_application_path(@application), params: { funding_source: 'mat', trainer_id: trainer.id, return_context: 'training_dashboard' }
       end
 
       assert_redirected_to trainers_dashboard_path(anchor: 'needs-trainer-section')
@@ -179,16 +179,28 @@ module Admin
       @application.update!(application_date: (Policy.waiting_period_years + 1).years.ago.to_date)
 
       assert_no_difference ['TrainingSession.count', 'Notification.count', "Event.where(action: 'trainer_assigned').count"] do
-        post assign_trainer_admin_application_path(@application), params: { trainer_id: trainer.id, return_context: 'training_dashboard' }
+        post assign_trainer_admin_application_path(@application), params: { funding_source: 'mat', trainer_id: trainer.id, return_context: 'training_dashboard' }
       end
 
       assert_redirected_to trainers_dashboard_path(anchor: 'needs-trainer-section')
       assert_match(/service window/i, flash[:alert])
       assert_nil @application.reload.assigned_trainer_id
 
-      post assign_trainer_admin_application_path(@application), params: { trainer_id: '', return_context: 'https://example.org/elsewhere' }
+      post assign_trainer_admin_application_path(@application), params: { funding_source: 'mat', trainer_id: '', return_context: 'https://example.org/elsewhere' }
       assert_redirected_to admin_application_path(@application)
       assert_equal 'Select an active trainer.', flash[:alert]
+    end
+
+    test 'a new training assignment requires a funding source' do
+      trainer = create(:trainer)
+
+      assert_no_difference ['TrainingSession.count', 'Notification.count', 'Event.count'] do
+        post assign_trainer_admin_application_path(@application), params: { trainer_id: trainer.id }
+      end
+
+      assert_redirected_to admin_application_path(@application)
+      assert_equal 'Choose MAT or iCanConnect funding.', flash[:alert]
+      assert_nil @application.reload.assigned_trainer_id
     end
 
     test 'dashboard evaluator assignment uses the canonical writer and returns to its queue' do
@@ -247,7 +259,7 @@ module Admin
       create_list(:training_session, 3, :completed, application: @application, trainer: trainer)
 
       assert_no_difference -> { TrainingSession.count } do
-        post assign_trainer_admin_application_path(@application), params: { trainer_id: trainer.id }
+        post assign_trainer_admin_application_path(@application), params: { funding_source: 'mat', trainer_id: trainer.id }
       end
 
       assert_redirected_to admin_application_path(@application)
@@ -282,7 +294,7 @@ module Admin
 
       assert_no_difference ['TrainingSession.count', 'Notification.count', "Event.where(action: 'trainer_assigned').count"] do
         assert_no_enqueued_emails do
-          post assign_trainer_admin_application_path(@application), params: { trainer_id: trainer.id }
+          post assign_trainer_admin_application_path(@application), params: { funding_source: 'mat', trainer_id: trainer.id }
         end
       end
 
@@ -299,7 +311,7 @@ module Admin
       [nil, '', missing_id, wrong_role.id, "#{eligible.id}invalid", [eligible.id]].each do |selected_id|
         assert_no_difference ['TrainingSession.count', 'Notification.count', "Event.where(action: 'trainer_assigned').count"] do
           assert_no_enqueued_emails do
-            post assign_trainer_admin_application_path(@application), params: { trainer_id: selected_id }
+            post assign_trainer_admin_application_path(@application), params: { funding_source: 'mat', trainer_id: selected_id }
           end
         end
 
@@ -318,7 +330,7 @@ module Admin
       assert_equal assignee.id, @application.evaluations.last.evaluator_id
       assert_nil flash[:alert]
 
-      post assign_trainer_admin_application_path(@application), params: { trainer_id: assignee.id }
+      post assign_trainer_admin_application_path(@application), params: { funding_source: 'mat', trainer_id: assignee.id }
       assert_redirected_to admin_application_path(@application)
       assert_equal assignee.id, @application.training_sessions.last.trainer_id
       assert_nil flash[:alert]
@@ -366,7 +378,7 @@ module Admin
       assert_redirected_to admin_application_path(@application)
       assert_nil @application.reload.assigned_trainer_id
       assert scheduled.reload.status_cancelled?
-      assert_equal 2, @application.completed_training_sessions_count
+      assert_equal 2, @application.training_sessions.completed_sessions.count
     end
 
     test 'admin removal between appointments clears coverage even at completed quota and preserves reports' do
@@ -384,7 +396,7 @@ module Admin
 
       assert_redirected_to admin_application_path(@application)
       assert_nil @application.reload.assigned_trainer_id
-      assert_equal 3, @application.completed_training_sessions_count
+      assert_equal 3, @application.training_sessions.completed_sessions.count
       original_reports.each { |report, attributes| assert_equal attributes, report.reload.attributes }
     end
 

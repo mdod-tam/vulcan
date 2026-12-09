@@ -145,7 +145,7 @@ module Equipment
     def office_handoff_work
       return if office_handoffs.empty?
 
-      Outstanding.new(stage: :awaiting_trainer_handoff, quantity: office_handoffs.size, entered_at: next_office_handoff.last)
+      Outstanding.new(stage: :awaiting_trainer_handoff, quantity: office_handoffs.size, entered_at: oldest(office_handoffs.map(&:last)))
     end
 
     def next_office_handoff

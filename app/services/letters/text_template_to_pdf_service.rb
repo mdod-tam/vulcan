@@ -1,8 +1,7 @@
 # frozen_string_literal: true
 
 module Letters
-  # Converts database-stored email text templates to PDFs for printing.
-  # Keeping templates in the database preserves one versioned source of truth.
+  # Renders a printable letter with the template subject and the selected postal body.
   class TextTemplateToPdfService
     LARGE_PRINT_FONT_SIZE = 18
 
@@ -53,7 +52,7 @@ module Letters
       @template = EmailTemplate.find_with_locale(name: template_name, format: format, locale: resolved_locale)
     end
 
-    def generate_pdf(large_print: recipient.large_print_letters?)
+    def generate_pdf(large_print:)
       return nil unless @template
 
       rendered_subject, rendered_content = rendered_template
@@ -92,20 +91,11 @@ module Letters
 
     private
 
-    def render_template_with_variables
-      _rendered_subject, rendered_body = rendered_template
-      rendered_body
-    end
-
     def rendered_template
-      @rendered_template ||= if @letter_body
-                               [template.render_subject(**variables), @letter_body.call]
-                             else
-                               template.render(**variables)
-                             end
+      @letter_body ? [template.render_subject(**variables), @letter_body.call] : template.render(**variables)
     end
 
-    def add_header(pdf, rendered_subject = nil)
+    def add_header(pdf, rendered_subject)
       logo_path = Rails.root.join('app/assets/images/mat_logo.png')
       pdf.image(logo_path.to_s, width: 150) if File.exist?(logo_path)
 
@@ -169,7 +159,7 @@ module Letters
       pdf.text I18n.t('letters.pdf.signature.team', locale: resolved_locale)
     end
 
-    def add_footer(pdf, large_print: false)
+    def add_footer(pdf, large_print:)
       pdf.move_down 50
       pdf.font_size(large_print ? LARGE_PRINT_FONT_SIZE : 8)
       pdf.stroke_horizontal_rule
@@ -205,8 +195,8 @@ module Letters
       tempfile
     end
 
-    def determine_letter_title(rendered_subject = nil)
-      subject_title = (rendered_subject || rendered_template.first).strip
+    def determine_letter_title(rendered_subject)
+      subject_title = rendered_subject.strip
       return subject_title if subject_title.present?
 
       default_title = DEFAULT_LETTER_TITLES.fetch(template_name, template_name.gsub('_', ' ').titleize)

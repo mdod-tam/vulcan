@@ -4,6 +4,7 @@ one:
   application: one
   trainer: trainer_jane
   status: scheduled
+  funding_source: mat
   scheduled_for: <%= 1.week.from_now %>
   internal_notes: "Initial training session"
 
@@ -11,6 +12,7 @@ two:
   application: two
   trainer: trainer_jane
   status: completed
+  funding_source: mat
   scheduled_for: <%= 2.days.ago %>
   completed_at: <%= 1.day.ago %>
   created_at: <%= 3.days.ago %>
@@ -24,6 +26,7 @@ three:
   application: approved_application
   trainer: trainer_john
   status: cancelled
+  funding_source: mat
   scheduled_for: <%= 3.days.ago %>
   internal_notes: "Cancelled due to illness"
 
@@ -31,5 +34,6 @@ four:
   application: submitted_application
   trainer: trainer_john
   status: no_show
+  funding_source: mat
   scheduled_for: <%= 4.days.ago %>
   internal_notes: "Constituent did not show up"

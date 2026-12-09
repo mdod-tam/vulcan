@@ -4,6 +4,8 @@ require 'test_helper'
 
 module Trainers
   class TrainingSessionsControllerTest < ActionDispatch::IntegrationTest
+    include IcanconnectTestSupport
+
     setup do
       Policy.stubs(:max_training_sessions).returns(5)
       @trainer = create(:trainer)
@@ -15,6 +17,25 @@ module Trainers
       @other_trainer = create(:trainer)
       @other_session = create(:training_session, :scheduled, trainer: @other_trainer)
       sign_in_for_controller_test(@trainer, bypass_mfa_enrollment: true)
+    end
+
+    test 'the final visit warning accounts for both available funding sources' do
+      start_icanconnect!
+      Policy.stubs(:max_training_sessions).returns(1)
+      Policy.stubs(:max_icc_training_sessions).returns(1)
+      application = approved_deafblind_application(application_date: Date.current, assigned_trainer: @trainer)
+      visit = create(:training_session, application:, trainer: @trainer)
+      create(:equipment_item, **ProgramContact.office_shipping_snapshot.symbolize_keys, application:, shipping_destination: :mat_office)
+
+      get trainers_training_session_path(visit)
+      assert_response :success
+      assert_select '#schedule-heading'
+      assert_select 'p', text: I18n.t('equipment_deliveries.last_visit_help'), count: 0
+
+      Policy.stubs(:max_icc_training_sessions).returns(0)
+      get trainers_training_session_path(visit)
+      assert_response :success
+      assert_select 'p', text: I18n.t('equipment_deliveries.last_visit_help')
     end
 
     test 'current trainer sees coordinating contact preparation and named outcome controls' do
@@ -282,7 +303,7 @@ module Trainers
       application = report.application
       contact_email = application.user.email
       assert_predicate Applications::TrainerAssignment.unassign(application, actor: @admin), :success?
-      assert_predicate Applications::TrainerAssignment.assign(application, @other_trainer, actor: @admin), :success?
+      assert_predicate Applications::TrainerAssignment.assign(application, @other_trainer, actor: @admin, funding_source: 'mat'), :success?
       newer = create(:training_session, :completed, application: application, trainer: @other_trainer,
                                                     internal_notes: 'NEW TRAINER REPORT SENTINEL', constituent_summary: 'New shared summary')
       cancelled = create(:training_session, :cancelled, application: application, trainer: @other_trainer,

@@ -1065,6 +1065,8 @@ es:
       long: "%d de %B de %Y %H:%M"
   letters:
     pdf:
+      preview:
+        training_summary: "Practicamos cómo ajustar la configuración del equipo y repasamos los pasos para usarlo en casa."
       date_label: "Fecha"
       salutation: "Estimado/a %{first_name},"
       closing: "Atentamente,"

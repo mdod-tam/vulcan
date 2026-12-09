@@ -4,8 +4,7 @@ import { setVisible } from "../../utils/visibility"
 export default class extends Controller {
   static targets = [
     "catalog", "noSuitable", "notes", "trialRow", "triedRequired", "notesRequired", "source", "location",
-    "locationRequired", "group", "search", "showAll", "productRow", "shipping", "shippingDestination",
-    "shippingAddress", "shippingConfirmed", "shippingOffice"
+    "locationRequired", "group", "search", "showAll", "productRow", "shipping"
   ]
   static values = { conflict: String }
 
@@ -37,7 +36,10 @@ export default class extends Controller {
     this.notesTarget.setAttribute("aria-required", String(needsDetails))
     setVisible(this.triedRequiredTarget, catalog && !outsideSpecialist)
     setVisible(this.notesRequiredTarget, needsDetails)
-    if (this.hasShippingTarget) this.updateShipping(catalog)
+    if (this.hasShippingTarget) {
+      this.shippingTarget.hidden = !catalog
+      this.shippingTarget.disabled = !catalog
+    }
 
     this.trialRowTargets.forEach(row => {
       const selected = row.querySelector("[data-trial-choice]").checked
@@ -53,19 +55,5 @@ export default class extends Controller {
       this.locationTarget.setAttribute("aria-required", String(!outsideSpecialist))
       setVisible(this.locationRequiredTarget, !outsideSpecialist)
     }
-  }
-
-  updateShipping(catalog) {
-    const destination = this.shippingDestinationTargets.find(input => input.checked)?.value
-    const showAddress = catalog && destination === "constituent"
-
-    this.shippingTarget.hidden = !catalog
-    this.shippingTarget.disabled = !catalog
-    this.shippingAddressTarget.hidden = !showAddress
-    this.shippingAddressTarget.disabled = !showAddress
-    this.shippingOfficeTarget.hidden = !catalog || destination !== "mat_office"
-    this.shippingAddressTarget.querySelectorAll('[data-shipping-address-required="true"]').forEach(field => {
-      field.required = showAddress && this.shippingConfirmedTarget.checked
-    })
   }
 }
