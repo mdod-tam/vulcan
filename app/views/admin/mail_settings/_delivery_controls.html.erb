@@ -44,8 +44,7 @@
           <div class="min-w-0 flex-1">
             <p class="mb-1 text-sm font-semibold text-gray-900"><%= control.label %></p>
             <%= email_control_state_badge(saved_enabled: control.saved_enabled,
-                                          suppressed_by: control.suppressed_by,
-                                          show_saved_note: true) %>
+                                          suppressed_by: control.suppressed_by) %>
             <% if control.name == EmailDelivery::CHANNEL_CONTROLS.fetch('sms') %>
               <p class="mt-2 text-xs text-gray-600"><%= email_delivery_t('sms_help') %></p>
             <% end %>

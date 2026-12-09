@@ -70,8 +70,7 @@
             <% if category_control %>
               <div class="flex flex-wrap items-center gap-2" data-email-control="<%= category_control.name %>">
                 <%= email_control_state_badge(saved_enabled: category_control.saved_enabled,
-                                              suppressed_by: category_control.suppressed_by,
-                                              show_saved_note: true) %>
+                                              suppressed_by: category_control.suppressed_by) %>
                 <%= email_control_button(label: category_control.label, url: admin_email_delivery_control_path,
                                          enabled: category_control.saved_enabled,
                                          version: EmailDelivery::ControlWriter.version_for(category_control.row),
@@ -135,19 +134,20 @@
       <% end %>
     </div>
 
-    <% if @control_panel.fragments.any? %>
-      <details class="card mb-6 p-4 sm:px-6">
+    <% if @control_panel.fragment_groups.any? %>
+      <details id="shared-email-fragments" class="card mb-6 p-4 sm:px-6">
         <summary class="cursor-pointer font-semibold text-gray-900">
           Shared headers &amp; footers
         </summary>
         <p class="mt-2 text-sm text-gray-600 max-w-prose">Headers and footers included inside other templates. They are never sent on their own; edit them here and preview them inside a template.</p>
         <ul role="list" class="mt-3 divide-y divide-gray-200 border-t border-gray-200">
-          <% @control_panel.fragments.each do |fragment| %>
+          <% @control_panel.fragment_groups.each_value do |fragment_rows| %>
+            <% fragment = fragment_rows.find { |row| row.locale == 'en' } || fragment_rows.first %>
             <% fragment_title = email_template_display_title(fragment.name) %>
             <li class="py-3 flex flex-wrap items-center justify-between gap-2">
               <span class="text-sm text-gray-800">
                 <span class="font-medium"><%= fragment_title %></span>
-                <span class="text-gray-500">· <%= email_template_locales_label([fragment.locale]) %></span>
+                <span class="text-gray-500">· <%= email_template_locales_label(fragment_rows.map(&:locale)) %></span>
               </span>
               <span class="flex gap-3">
                 <%= link_to "View", admin_email_template_path(fragment),
