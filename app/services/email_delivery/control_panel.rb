@@ -100,7 +100,7 @@ module EmailDelivery
     # Why an email is not going out, in words an admin can act on.
     def self.reason_text(reason, category: nil, unsupported_codepoint: nil)
       case reason.to_s
-      when 'all_disabled' then 'outgoing correspondence is turned off'
+      when 'all_disabled' then 'sending is turned off'
       when 'letters_disabled' then 'printed letters are turned off'
       when 'sms_disabled' then 'SMS text messages are turned off'
       when 'delivery_identity_changed', 'artifact_changed' then 'The recipient or letter changed. Issue a new letter.'

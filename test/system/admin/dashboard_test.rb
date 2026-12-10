@@ -522,7 +522,7 @@ module Admin
       within(configuration) { click_link 'Feature Flags' }
       assert_current_path admin_feature_flags_path
       assert_link 'System Policies', href: admin_policies_path
-      assert_link 'communication controls', href: admin_email_templates_path(anchor: 'email-delivery')
+      assert_link 'Mail Settings', href: admin_mail_settings_path
       assert_link 'Back to Dashboard', href: admin_dashboard_path
       within("[data-feature-flag='vouchers_enabled']") do
         assert_text 'Disabled'

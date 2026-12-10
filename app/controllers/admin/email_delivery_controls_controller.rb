@@ -36,7 +36,15 @@ module Admin
     end
 
     def redirect_back_to_controls(**flash)
-      redirect_to admin_email_templates_path(anchor: 'email-delivery'), **flash
+      control = params[:control].to_s
+      destination = if control.start_with?(EmailDelivery::CATEGORY_PREFIX) &&
+                       EmailDelivery::CONTROL_NAMES.include?(control)
+                      category = control.delete_prefix(EmailDelivery::CATEGORY_PREFIX)
+                      admin_email_templates_path(anchor: "templates-#{category}-heading")
+                    else
+                      admin_mail_settings_path(anchor: 'email-delivery')
+                    end
+      redirect_to destination, **flash
     end
   end
 end

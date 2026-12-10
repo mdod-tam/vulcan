@@ -1,0 +1,11 @@
+<a href="#main-content" class="skip-link">
+  Skip to main content
+</a>
+<div class="container mx-auto px-4 py-8" id="main-content" tabindex="-1">
+  <div class="max-w-7xl mx-auto">
+    <%= render 'admin/shared/communications_section_nav', current: :mail_settings %>
+
+    <h1 class="text-3xl font-bold text-gray-900 mb-6" id="page-title">Mail Settings</h1>
+    <%= render 'delivery_controls', master: @control_panel.global, channels: @control_panel.channels %>
+  </div>
+</div>
