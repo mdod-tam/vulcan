@@ -16,17 +16,17 @@
 
     <main id="main-content">
       <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-        <section class="card mb-6 p-6" aria-labelledby="my-equipment-heading">
-          <h2 id="my-equipment-heading" class="text-xl font-semibold"><%= t('product_resources.devices.dashboard_heading') %></h2>
-          <% if @equipment_history.groups.any? %>
-            <%= render 'constituent_portal/products/history', groups: @equipment_history.groups, heading_tag: 'h3' %>
-          <% else %>
-            <p class="mt-3 text-gray-700">
-              <%= t(@equipment_history.fulfillment_in_progress? ? 'product_resources.devices.in_progress_details' : 'product_resources.devices.empty') %>
-            </p>
-          <% end %>
-          <%= link_to t('product_resources.devices.heading'), constituent_portal_products_path, class: 'mt-4 inline-block text-primary-700 underline' %>
-        </section>
+        <% if @equipment_history.groups.any? || @equipment_history.fulfillment_in_progress? %>
+          <section class="card mb-6 p-6" aria-labelledby="my-equipment-heading">
+            <h2 id="my-equipment-heading" class="text-xl font-semibold"><%= t('product_resources.devices.dashboard_heading') %></h2>
+            <% if @equipment_history.groups.any? %>
+              <%= render 'constituent_portal/products/history', groups: @equipment_history.groups, heading_tag: 'h3' %>
+            <% else %>
+              <p class="mt-3 text-gray-700"><%= t('product_resources.devices.in_progress_details') %></p>
+            <% end %>
+            <%= link_to t('product_resources.devices.heading'), constituent_portal_products_path, class: 'mt-4 inline-block text-primary-700 underline' %>
+          </section>
+        <% end %>
           <div class="card overflow-hidden rounded-none sm:rounded-lg p-6 mb-6">
             <div class="px-4 py-5 sm:px-6 space-y-6">
               <section aria-labelledby="my-application-status-title">
