@@ -34,7 +34,7 @@
   end
 %>
 
-<header data-controller="mobile-menu" class="relative z-30">
+<header data-controller="mobile-menu" data-action="keydown.esc->mobile-menu#close" class="relative z-30">
   <nav class="bg-white shadow-elevation-2" role="navigation" <%= tag.attributes(aria: { label: t("shared.header.main_navigation") }) %>>
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="flex items-center justify-between h-16">
@@ -57,8 +57,7 @@
                 data-action="mobile-menu#toggle"
                 class="inline-flex items-center justify-center p-3 rounded-md text-gray-500 md:hidden hover:text-gray-700 hover:bg-gray-100"
                 aria-controls="mobile-menu"
-                aria-expanded="false"
-                aria-haspopup="true">
+                aria-expanded="false">
           <span class="sr-only"><%= t("shared.header.toggle_navigation") %></span>
           <!-- Menu Open Icon -->
           <svg class="h-6 w-6"
@@ -77,13 +76,10 @@
         <!-- Desktop Navigation -->
         <div class="hidden md:flex md:items-center md:justify-between md:flex-1 md:ml-10">
           <nav <%= tag.attributes(aria: { label: t("shared.header.primary_navigation") }) %>>
-            <ul class="flex space-x-4" role="menubar">
+            <ul class="flex space-x-4">
               <% navigation_links.each do |text, path| %>
-                <li role="none">
-                  <%= link_to text,
-                      path,
-                      class: "text-gray-700 hover:text-gray-900 px-4 py-3 rounded-md text-sm font-medium",
-                      role: "menuitem" %>
+                <li>
+                  <%= link_to text, path, class: 'text-gray-700 hover:text-gray-900 px-4 py-3 rounded-md text-sm font-medium' %>
                 </li>
               <% end %>
             </ul>
@@ -147,16 +143,11 @@
     <!-- Mobile Menu -->
     <div class="md:hidden hidden"
          id="mobile-menu"
-         data-mobile-menu-target="menu"
-         role="menu"
-         aria-orientation="vertical"
-         aria-labelledby="mobile-menu-button">
+         data-mobile-menu-target="menu">
       <div class="px-2 pt-2 pb-3 space-y-1">
         <% navigation_links.each do |text, path| %>
-          <%= link_to text,
-              path,
-              class: "block w-full text-center px-4 py-3 text-base font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-50 rounded-md",
-              role: "menuitem" %>
+          <%= link_to text, path,
+                      class: 'block w-full text-center px-4 py-3 text-base font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-50 rounded-md' %>
         <% end %>
       </div>
 
@@ -169,9 +160,9 @@
 
             <% unless has_second_factor %>
               <%= link_to setup_two_factor_authentication_path,
-                  class: "mt-2 flex items-center justify-center w-full px-4 py-2 rounded-md text-sm font-medium text-warning-800 bg-warning-100 hover:bg-warning-200",
-                  role: "menuitem",
-                    aria: { label: "Set up two-factor authentication for your account" } do %>
+                          class: 'mt-2 flex items-center justify-center w-full px-4 py-2 rounded-md text-sm font-medium ' \
+                                 'text-warning-800 bg-warning-100 hover:bg-warning-200',
+                          aria: { label: 'Set up two-factor authentication for your account' } do %>
                 <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
                 </svg>
@@ -179,11 +170,9 @@
               <% end %>
             <% end %>
 
-            <%= link_to "Dashboard",
-                dashboard_path,
-                class: "btn btn-primary mt-2 w-full",
-                role: "menuitem",
-                aria: { label: "Go to your dashboard" } %>
+            <%= link_to 'Dashboard', dashboard_path,
+                        class: 'btn btn-primary mt-2 w-full',
+                        aria: { label: 'Go to your dashboard' } %>
             <%= button_to "Sign Out",
                 sign_out_path,
                 method: :delete,
@@ -193,16 +182,12 @@
           </div>
         <% elsif !@hide_public_auth_links %>
           <div class="px-4 space-y-1">
-            <%= link_to t("shared.header.sign_in"),
-                sign_in_path(locale: public_request_locale_param),
-                class: "block w-full px-4 py-3 text-base text-center font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-50 rounded-md",
-                role: "menuitem",
-                aria: { label: t("shared.header.sign_in_aria") } %>
-            <%= link_to t("shared.header.sign_up"),
-                sign_up_path(locale: public_request_locale_param),
-                class: "block w-full px-4 py-3 text-base text-center font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-50 rounded-md",
-                role: "menuitem",
-                aria: { label: t("shared.header.sign_up_aria") } %>
+            <%= link_to t('shared.header.sign_in'), sign_in_path(locale: public_request_locale_param),
+                        class: 'block w-full px-4 py-3 text-base text-center font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-50 rounded-md',
+                        aria: { label: t('shared.header.sign_in_aria') } %>
+            <%= link_to t('shared.header.sign_up'), sign_up_path(locale: public_request_locale_param),
+                        class: 'block w-full px-4 py-3 text-base text-center font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-50 rounded-md',
+                        aria: { label: t('shared.header.sign_up_aria') } %>
           </div>
         <% end %>
       </div>

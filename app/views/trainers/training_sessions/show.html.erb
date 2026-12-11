@@ -1,6 +1,11 @@
-<div class="container mx-auto max-w-5xl px-4 py-8">
+<% page_title = t('trainer_workflow.show.title', number: @session_number)
+   content_for :title, page_title %>
+<% content_for :skip_link do %>
+  <%= link_to t('trainer_workflow.list.skip'), '#main-content', class: 'skip-link' %>
+<% end %>
+<div id="main-content" tabindex="-1" class="container mx-auto max-w-5xl px-4 py-8">
   <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
-    <h1 class="text-2xl font-bold"><%= t('trainer_workflow.show.title', number: @session_number) %></h1>
+    <h1 class="text-2xl font-bold"><%= page_title %></h1>
     <div class="flex flex-wrap gap-4">
       <% if @current_training_access %><%= link_to t('trainer_workflow.show.jump_actions'), '#session-actions', class: 'text-primary-700 underline' %><% end %>
       <%= link_to t('trainer_workflow.show.back'), trainers_training_sessions_path, class: 'text-primary-700 underline' %>

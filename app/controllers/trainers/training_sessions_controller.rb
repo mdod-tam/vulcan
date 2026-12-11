@@ -91,29 +91,34 @@ module Trainers
         redirect_to trainers_training_session_path(result.data[:training_session] || @training_session),
                     notice: result.message, status: :see_other
       else
-        render_training_failure(action, attempted, result.message, result.data&.[](:training_session),
-                                show_alert: result.data&.[](:reason) == :delivery_required)
+        render_training_failure(action, attempted, result.message, result.data&.[](:training_session))
       end
     end
 
-    def render_training_failure(action, attempted, message, result_record = nil, show_alert: false)
-      errors = (result_record || @training_session).errors.each_with_object({}) do |error, mapped|
-        attribute = FORM_ERROR_FIELD_ALIASES.fetch(error.attribute, error.attribute)
-        key = FORM_FIELDS.fetch(action).include?(attribute) ? attribute : :base
-        (mapped[key] ||= []) << error.full_message
-      end
-      errors[:base] = [message] if errors.empty? && !show_alert
+    def render_training_failure(action, attempted, message, result_record = nil)
+      errors = training_action_errors(action, result_record || @training_session)
+      errors[:base] = [message] if errors.empty?
       @training_session.reload
       unless current_user.admin? || current_assignment? || @training_session.status_completed?
         redirect_to trainers_training_sessions_path, alert: t('training_feedback.coverage_changed'), status: :see_other
         return
       end
-      flash.now[:alert] = message if show_alert
       @training_form_values = { action => attempted.to_h.with_indifferent_access }
       @training_form_errors = { action => errors }
       @failed_training_action = action
       prepare_show_context
       render 'trainers/training_sessions/show', status: :unprocessable_content
+    end
+
+    def training_action_errors(action, session)
+      fields = FORM_FIELDS.fetch(action)
+      groups = fields.grep(Hash).flat_map(&:keys)
+      session.errors.each_with_object({}) do |error, mapped|
+        attribute = FORM_ERROR_FIELD_ALIASES.fetch(error.attribute, error.attribute)
+        group_error = groups.include?(attribute)
+        key = fields.include?(attribute) || group_error ? attribute : :base
+        (mapped[key] ||= []) << (group_error ? error.message : error.full_message)
+      end
     end
 
     def prepare_show_context

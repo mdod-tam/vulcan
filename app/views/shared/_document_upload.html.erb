@@ -1,7 +1,5 @@
-<%# locals: (form:, field:, model:, blob: nil, described_by: nil, input_id: field.to_s, input_data: {}, input_aria: {}, input_class: nil, retained_reference: nil, accept: proof_upload_accept_attribute, purpose: nil, slot: field, secure_form_type: nil, required: false, active_selector: nil, active_value: nil) %>
+<%# locals: (form:, field:, model:, blob: nil, described_by: nil, input_id: field.to_s, input_data: {}, input_aria: {}, input_class: nil, retained_reference: nil, accept: proof_upload_accept_attribute, purpose: nil, slot: field, secure_form_type: nil, required: false) %>
 <%= tag.div data: document_upload_data(model, field, purpose: purpose, slot: slot, secure_form_type: secure_form_type).merge(
-      document_upload_active_selector_value: active_selector,
-      document_upload_active_value_value: active_value,
       document_upload_choose_again_text_value: t('documents.upload.choose_again'),
       document_upload_retry_text_value: t('documents.upload.retry'),
       document_upload_retained_name_value: form.field_name("#{field}_signed_id"),

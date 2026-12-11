@@ -1,9 +1,9 @@
-<main class="container mx-auto px-4 py-8" role="main" id="main-content">
+<% content_for :title, t('notifications.index.title') %>
+<% content_for :skip_link do %>
+  <%= link_to t('shared.skip_to_main_content'), '#main-content', class: 'skip-link' %>
+<% end %>
+<div class="container mx-auto px-4 py-8" id="main-content" tabindex="-1">
   <div class="max-w-7xl mx-auto">
-    <a href="#main-content" class="skip-link">
-      <%= t('constituent_portal.workflow.skip') %>
-    </a>
-    
     <div class="md:flex md:items-center md:justify-between mb-8">
       <div class="flex-1 min-w-0">
         <h1 class="text-3xl font-bold" id="page-title"><%= t('notifications.index.title') %></h1>
@@ -11,12 +11,8 @@
       </div>
       
       <div class="mt-4 flex md:mt-0 md:ml-4 space-x-4">
-        <a href="<%= current_user.admin? ? admin_applications_path : constituent_portal_dashboard_path %>"
-           class="btn btn-outline"
-           data-turbo-frame="_top"
-           aria-label="<%= t('notifications.index.back_label') %>">
-          <%= t('constituent_portal.workflow.back') %>
-        </a>
+        <%= link_to t('constituent_portal.workflow.back'), current_user.admin? ? admin_applications_path : dashboard_path_for_current_user,
+                    class: 'btn btn-outline', data: { turbo_frame: '_top' } %>
         
         <% if current_user.admin? %>
           <div class="flex space-x-2">
@@ -62,4 +58,4 @@
       <% end %>
     </section>
   </div>
-</main>
+</div>

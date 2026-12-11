@@ -1,22 +1,19 @@
-<a href="#main-content" class="skip-link">
-  <%= t('trainer_workflow.list.skip') %>
-</a>
+<% title_key = case @current_status
+               when 'requested', 'scheduled', 'completed' then @current_status
+               when 'needs_followup', 'no_show', 'cancelled' then 'follow_up'
+               else 'all'
+               end
+   page_title = t("trainer_workflow.list.titles.#{title_key}")
+   content_for :title, page_title %>
+<% content_for :skip_link do %>
+  <%= link_to t('trainer_workflow.list.skip'), '#main-content', class: 'skip-link' %>
+<% end %>
 <div id="main-content" tabindex="-1" class="container mx-auto px-4 py-8">
   <% trainer_filter_params = @trainer_filter.present? ? { trainer_id: @trainer_filter.id } : {} # rubocop:disable Lint/UselessAssignment %>
 
   <div class="flex flex-wrap justify-between items-center gap-4 mb-6">
     <h1 id="sessions-list-heading" class="text-2xl font-bold">
-      <% if @current_status == 'requested' %>
-        <%= t('trainer_workflow.list.titles.requested') %>
-      <% elsif @current_status == 'scheduled' %>
-        <%= t('trainer_workflow.list.titles.scheduled') %>
-      <% elsif @current_status == 'completed' %>
-        <%= t('trainer_workflow.list.titles.completed') %>
-      <% elsif %w[needs_followup no_show cancelled].include?(@current_status) %>
-        <%= t('trainer_workflow.list.titles.follow_up') %>
-      <% else %>
-        <%= t('trainer_workflow.list.titles.all') %>
-      <% end %>
+      <%= page_title %>
 
       <% if current_user.admin? && @current_scope.present? %>
         <span class="text-lg font-normal ml-2 text-gray-600">
@@ -151,7 +148,7 @@
               </td>
               <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                 <% if session.status == 'requested' %>
-                  <%= link_to t('trainer_workflow.list.actions.view_schedule'), trainers_training_session_path(session),
+                  <%= link_to t('trainer_workflow.list.actions.view_schedule'), trainers_training_session_path(session, anchor: 'session-actions'),
                               class: 'btn btn-primary btn-sm',
                               aria: { label: t('trainer_workflow.list.action_name', action: t('trainer_workflow.list.actions.view_schedule'),
                                                                                     name: session.application.constituent_full_name,
@@ -176,9 +173,7 @@
       </table>
     </div>
 
-    <div class="py-4">
-      <%== @pagy&.series_nav %>
-    </div>
+    <%= render 'shared/pagination', pagy: @pagy, label: page_title %>
   <% else %>
     <div class="bg-white shadow-elevation-2 sm:rounded-lg p-6 text-center">
       <p class="text-gray-500"><%= t('trainer_workflow.list.empty') %></p>

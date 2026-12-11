@@ -1,7 +1,9 @@
 en:
   equipment_deliveries:
-    title: "Equipment to deliver"
+    title: "Equipment pickup and delivery"
+    delivery_heading: "Equipment to deliver"
     pickup_heading: "Ready for pickup at MAT"
+    view_pickups: "Ready for pickup at MAT (%{count})"
     pickup_location: "Pick up these devices at the MAT office, %{address}."
     pickup_empty: "You have no equipment ready for pickup at MAT."
     pickup_no_longer_pending: "Equipment pickup is no longer pending."

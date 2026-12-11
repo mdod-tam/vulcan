@@ -40,7 +40,7 @@ class DocumentScanningTest < ApplicationSystemTestCase
     assert scan.pending?
     assert_not scan.blob.attachments.exists?
     assert_no_difference -> { product.product_resources.count } do
-      click_button 'Save public resource'
+      click_button 'Save resource'
       assert_selector '[data-scan-state="pending"]'
     end
     take_screenshot('document-scan-pending-private', html: true, full: true)
@@ -48,12 +48,14 @@ class DocumentScanningTest < ApplicationSystemTestCase
     # The browser returns to the same form context after navigation or reauthentication.
     visit page.current_url
     assert_selector '[data-scan-state="pending"]', text: scan.blob.filename.to_s
+    assert_field 'Resource source', with: 'pdf'
     assert_equal 1, DocumentScan.where(user: @admin).count
+    take_screenshot('document-scan-pending-restored', html: true, full: true)
     fill_in 'Descriptive title (in the resource language)', with: 'Accessible setup guide'
     select 'English', from: 'Content language'
     select 'External link', from: 'Resource source'
     fill_in 'External URL', with: 'https://example.org/accessible-setup'
-    assert_selector '#product_resource_document:disabled'
+    assert_selector '#product_resource_document:disabled', visible: :hidden
     assert_no_selector 'input[type="hidden"][name="product_resource[document]"]:enabled', visible: :all
     assert page.evaluate_script('document.querySelector("form[action*=product_resources]").checkValidity()')
     select 'PDF document', from: 'Resource source'
@@ -86,9 +88,15 @@ class DocumentScanningTest < ApplicationSystemTestCase
     assert_selector 'input[name="product_resource[document]"][type="hidden"]', visible: :all
     take_screenshot('document-scan-ready-to-submit', html: true, full: true)
 
+    visit page.current_url
+    assert_selector '[data-scan-state="clean"]', text: scan.blob.filename.to_s
+    assert_field 'Resource source', with: 'pdf'
+    fill_in 'Descriptive title (in the resource language)', with: 'Accessible setup guide'
+    select 'English', from: 'Content language'
+
     network = page.driver.browser.network
     network.clear(:traffic)
-    find_button('Save public resource').double_click
+    find_button('Save resource').double_click
     assert_current_path admin_product_path(product)
     assert_text 'Resource saved.'
     resource = product.product_resources.sole

@@ -25,17 +25,32 @@ module Trainers
       visit trainers_dashboard_path
       within '#needs-scheduling-section' do
         assert_text @constituent.full_name
-        assert_link 'View/Schedule', href: trainers_training_session_path(@session)
+        assert_link 'Schedule appointment', href: trainers_training_session_path(@session, anchor: 'session-actions')
       end
-      within('#needs-scheduling-section') { click_link 'View all assigned sessions' }
-      assert_link 'View/Schedule', href: trainers_training_session_path(@session)
-      click_link 'View/Schedule'
+      within('#needs-scheduling-section') { click_link 'View all appointments to schedule' }
+      assert_selector 'h1', text: 'Assigned, Needs Scheduling'
+      assert_no_selector 'main nav[aria-label="Assigned, Needs Scheduling"]'
+      assert_no_text '<1>'
+      take_screenshot('trainer-appointments-list', html: true, full: true)
+      assert_skip_to_main
+      page.current_window.resize_to(375, 812)
+      assert_no_horizontal_overflow
+      take_screenshot('trainer-appointments-list-narrow', html: true, full: true)
+      page.current_window.resize_to(1200, 900)
+      find_link('Schedule appointment', href: trainers_training_session_path(@session, anchor: 'session-actions')).send_keys(:enter)
       assert_selector 'h1', text: 'Training Session #1 Details'
+      assert_selector '#session-actions:focus'
+      visit trainers_training_session_path(@session)
+      assert_skip_to_main
+      find_link('Go to session actions').send_keys(:enter)
+      assert_selector '#session-actions:focus'
       assert_field 'schedule_scheduled_for', with: ''
       assert_selector '#schedule_scheduled_for[required]'
       assert_selector '#schedule_internal_notes'
       assert_no_selector '#training-outcome'
+      take_screenshot('trainer-schedule-appointment', html: true, full: true)
 
+      keyboard = page.driver.browser.keyboard
       past_time = 1.hour.ago.strftime('%Y-%m-%dT%H:%M')
       fill_in 'schedule_scheduled_for', with: past_time
       fill_in 'schedule_location', with: ''
@@ -48,7 +63,9 @@ module Trainers
       assert_field 'schedule_internal_notes', with: 'Call before arrival; preparation notes stay private.'
       assert_selector '#schedule_scheduled_for[aria-invalid=true]'
       assert_selector '#schedule-errors:focus'
-      find('#schedule-errors a').click
+      keyboard.type(:tab)
+      assert_selector '#schedule-errors a:focus-visible'
+      keyboard.type(:enter)
       assert_selector '#schedule_scheduled_for:focus'
       take_screenshot('trainer-schedule-restored-error', html: true, full: true)
 
@@ -155,6 +172,16 @@ module Trainers
       assert_no_text @product.name
     ensure
       page.current_window.resize_to(1200, 900)
+    end
+
+    private
+
+    def assert_skip_to_main
+      keyboard = page.driver.browser.keyboard
+      keyboard.type(:tab)
+      assert_selector '.skip-link[href="#main-content"]:focus-visible'
+      keyboard.type(:enter)
+      assert_selector '#main-content:focus'
     end
   end
 end

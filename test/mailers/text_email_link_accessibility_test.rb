@@ -33,6 +33,7 @@ class TextEmailLinkAccessibilityTest < ActiveSupport::TestCase
     evaluator_mailer_new_evaluation_assigned
     certifying_professional_certification_rejected
     certifying_professional_request_certification
+    training_session_notifications_trainer_assigned
     user_mailer_email_verification
     user_mailer_password_reset
     vendor_notifications_w9_rejected

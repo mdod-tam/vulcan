@@ -111,7 +111,7 @@ module EmailTemplates
         'request_explanation' => I18n.t('applications.proof_resubmission.request_explanation.pending',
                                         proof: I18n.t('secure_proof_forms.proof_types.income', locale: locale), locale: locale),
         'additional_notes' => is_es ? 'Estas son algunas notas adicionales.' : 'These are some additional notes.'
-      }.merge(training_completion_sample_data)
+      }.merge(training_sample_data)
     end
 
     private
@@ -190,10 +190,11 @@ module EmailTemplates
       cursor[final_segment] = value
     end
 
-    def training_completion_sample_data
+    def training_sample_data
       locale = @locale
       is_es = locale.to_s == 'es'
       {
+        'training_assignment_url' => 'https://example.com/trainers/training_sessions/1',
         'recipient_full_name' => is_es ? 'María García' : 'Jamie Doe',
         'completed_date_formatted' => I18n.l(1.day.ago.to_date, format: :long, locale: locale),
         'completed_time_formatted' => 1.day.ago.strftime('%H:%M %Z'),

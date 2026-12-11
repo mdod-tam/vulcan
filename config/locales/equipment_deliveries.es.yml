@@ -1,7 +1,9 @@
 es:
   equipment_deliveries:
-    title: "Equipos por entregar"
+    title: "Recogida y entrega de equipos"
+    delivery_heading: "Equipos por entregar"
     pickup_heading: "Equipos listos para recoger en MAT"
+    view_pickups: "Equipos listos para recoger en MAT (%{count})"
     pickup_location: "Recoja estos equipos en la oficina de MAT, %{address}."
     pickup_empty: "No tiene equipos listos para recoger en MAT."
     pickup_no_longer_pending: "La recogida del equipo ya no está pendiente."
