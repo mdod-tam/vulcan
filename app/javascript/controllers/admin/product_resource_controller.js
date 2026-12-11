@@ -7,6 +7,18 @@ export default class extends Controller {
     this.update()
   }
 
+  chooseSource() {
+    this.sourceChosen = true
+    this.update()
+  }
+
+  restorePdf() {
+    if (this.sourceChosen) return
+
+    this.sourceTarget.value = "pdf"
+    this.update()
+  }
+
   update() {
     const pdfSelected = this.sourceTarget.value === "pdf"
     const inactiveFields = pdfSelected ? this.linkFieldsTarget : this.pdfFieldsTarget

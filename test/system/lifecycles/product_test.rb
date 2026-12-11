@@ -159,14 +159,14 @@ module Admin
       assert_equal 'https://example.org/updated-tablet-docs', product.documentation_url
       filter_catalog_to('Tablet')
       within('tr', text: product.name) { click_link 'Resources' }
-      assert_selector 'h2', text: 'Public product resources'
+      assert_selector 'h2', text: 'Device-specific resources'
       click_link 'Add resource'
-      assert_resource_skip_link('Add public resource')
+      assert_resource_skip_link('Add device-specific resource')
       assert_no_selector '#product_resource_document'
       fill_in 'Descriptive title (in the resource language)', with: 'Guía de inicio'
       select 'Spanish', from: 'Content language'
       fill_in 'External URL', with: 'ftp://example.org/guide'
-      click_button 'Save public resource'
+      click_button 'Save resource'
       assert_selector '#save-resource-errors:focus'
       assert_field 'Descriptive title (in the resource language)', with: 'Guía de inicio'
       assert_field 'Content language', with: 'es'
@@ -177,24 +177,40 @@ module Admin
       assert_field 'Content language', with: 'en'
       select 'Spanish', from: 'Content language'
       assert_field 'Content language', with: 'es'
-      click_button 'Save public resource'
+      click_button 'Save resource'
       assert_selector '#save-resource-errors:focus'
       fill_in 'External URL', with: 'https://example.org/spanish-guide'
-      click_button 'Save public resource'
+      click_button 'Save resource'
       assert_current_path admin_product_path(product)
       assert_text 'Resource saved.'
       assert_link 'Guía de inicio', href: 'https://example.org/spanish-guide'
 
       click_link 'Edit resource'
-      assert_resource_skip_link('Edit public resource')
+      assert_resource_skip_link('Edit device-specific resource')
       select 'PDF document', from: 'Resource source'
       assert_no_selector '#product_resource_url'
       find_by_id('product_resource_source').send_keys(:tab)
       assert_selector '#product_resource_document:focus-visible'
-      fill_in 'Descriptive title (in the resource language)', with: '  '
       attach_file 'PDF document', public_guide_pdf.path
+      assert_selector '[data-scan-state="pending"]'
+      visit edit_admin_product_product_resource_path(product, product.product_resources.sole)
+      assert_selector '[data-scan-state="pending"]', text: File.basename(public_guide_pdf.path)
+      assert_field 'Resource source', with: 'pdf'
+      take_screenshot('product-resources-admin-pdf-reloaded', html: true, full: true)
+
+      select 'External link', from: 'Resource source'
+      fill_in 'External URL', with: 'ftp://example.org/invalid'
+      click_button 'Save resource'
+      assert_selector '#save-resource-errors:focus'
+      assert_selector '[data-scan-state="pending"]', visible: :hidden
+      assert_field 'Resource source', with: 'url'
+      assert_field 'External URL', with: 'ftp://example.org/invalid'
+      assert_no_selector '#product_resource_document'
+      fill_in 'External URL', with: 'https://example.org/spanish-guide'
+      select 'PDF document', from: 'Resource source'
       clear_resource_upload!(admin)
-      click_button 'Save public resource'
+      fill_in 'Descriptive title (in the resource language)', with: '  '
+      click_button 'Save resource'
       assert_selector '#save-resource-errors:focus'
       assert_text File.basename(public_guide_pdf.path)
       assert_field 'Resource source', with: 'pdf'
@@ -214,13 +230,13 @@ module Admin
       page.driver.browser.keyboard.type(:tab)
       assert_selector '#product_resource_url:focus-visible'
       page.driver.browser.keyboard.type(:tab)
-      assert_selector 'input[value="Save public resource"]:focus-visible'
+      assert_selector 'input[value="Save resource"]:focus-visible'
       take_screenshot('product-resources-admin-link-source', html: true, full: true)
 
       select 'PDF document', from: 'Resource source'
       assert_text File.basename(public_guide_pdf.path)
       fill_in 'Descriptive title (in the resource language)', with: '  '
-      click_button 'Save public resource'
+      click_button 'Save resource'
       assert_selector '#save-resource-errors:focus'
       assert_equal accepted_pdf_blob_id, ActiveStorage::Blob.find_signed!(find('input[type="hidden"][name="product_resource[document]"]', visible: :all).value).id
       find_button(I18n.t('documents.upload.remove')).send_keys(:enter)
@@ -229,7 +245,7 @@ module Admin
       attach_file 'PDF document', public_guide_pdf.path
       clear_resource_upload!(admin)
       fill_in 'Descriptive title (in the resource language)', with: 'Guía PDF accesible'
-      click_button 'Save public resource'
+      click_button 'Save resource'
       assert_current_path admin_product_path(product)
       assert_text 'Guía PDF accesible'
       assert product.product_resources.sole.document.attached?
@@ -257,7 +273,7 @@ module Admin
       click_link 'Edit resource'
       select 'External link', from: 'Resource source'
       fill_in 'External URL', with: ''
-      click_button 'Save public resource'
+      click_button 'Save resource'
       assert_selector '#save-resource-errors:focus'
       assert_field 'Resource source', with: 'url'
       assert_field 'External URL', with: ''
@@ -265,7 +281,7 @@ module Admin
       assert resource.document.attached?
       assert_equal previous_pdf_blob_id, resource.document.blob_id
       fill_in 'External URL', with: 'https://example.org/replacement-guide'
-      click_button 'Save public resource'
+      click_button 'Save resource'
       assert_current_path admin_product_path(product)
       assert_link 'Guía PDF accesible', href: 'https://example.org/replacement-guide'
       assert_equal 'https://example.org/replacement-guide', resource.reload.url

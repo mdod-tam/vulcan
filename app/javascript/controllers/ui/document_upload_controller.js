@@ -123,6 +123,7 @@ export default class extends Controller {
       Object.entries(this.scanScope()).forEach(([key, value]) => url.searchParams.set(key, value))
       const data = await this.fetchJSON(url.toString())
       if (generation !== this.generation || !data?.id) return
+      this.dispatch("restoring")
       this.inputTarget.removeAttribute("name")
       this.applyStatus(data)
     } catch (error) {

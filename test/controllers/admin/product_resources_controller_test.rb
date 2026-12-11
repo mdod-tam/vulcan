@@ -10,10 +10,12 @@ module Admin
       sign_in_for_integration_test(@admin, bypass_mfa_enrollment: true)
     end
 
-    test 'admin manages resources on archived products and the product shows public authoring guidance' do
+    test 'admin manages device-specific resources on archived products' do
       get new_admin_product_product_resource_path(@product)
       assert_response :success
-      assert_select 'p', text: 'Saving publishes this resource. Leave out personal or session information.'
+      assert_select 'h1', text: 'Add device-specific resource'
+      assert_select 'p', text: 'Saving makes this resource available to all constituents who have this device.'
+      assert_select 'p', text: 'Use descriptive titles. Check all documents for accessibility. Videos should have captions and a transcript.'
       assert_select 'input[type=file][accept=".pdf,application/pdf"]'
       assert_select '[data-document-upload-scans-url-value=?]', document_scans_path
       assert_select '#product_resource_document' do |inputs|
@@ -25,6 +27,7 @@ module Admin
       resource = @product.product_resources.sole
       assert_redirected_to admin_product_path(@product)
       get admin_product_path(@product)
+      assert_select 'h2', text: 'Device-specific resources'
       assert_select 'a', text: 'Add resource'
       assert_select 'p', text: /Guide · English · URL/
       assert_select 'a[href=?]', edit_admin_product_product_resource_path(@product, resource) do |links|
@@ -35,6 +38,8 @@ module Admin
         assert_includes buttons.sole['aria-label'], 'Delete resource: Guide'
         assert_includes buttons.sole['aria-label'], @product.name
       end
+      get edit_admin_product_product_resource_path(@product, resource)
+      assert_select 'h1', text: 'Edit device-specific resource'
       patch admin_product_product_resource_path(@product, resource), params: { product_resource: link_attributes.merge(title: 'Updated guide') }
       assert_redirected_to admin_product_path(@product)
       assert_equal 'Updated guide', resource.reload.title
@@ -113,7 +118,7 @@ module Admin
       assert ProductResource.exists?(resource.id)
     end
 
-    test 'constituents cannot create update or delete public resources' do
+    test 'constituents cannot create update or delete device-specific resources' do
       resource = create(:product_resource, product: @product)
       sign_in_for_integration_test(create(:constituent))
       assert_no_difference 'ProductResource.count' do
