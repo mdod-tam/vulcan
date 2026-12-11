@@ -19,6 +19,25 @@ module Trainers
       sign_in_for_controller_test(@trainer, bypass_mfa_enrollment: true)
     end
 
+    test 'a signed-out trainer returns to the linked assignment after sign-in and verification' do
+      secret = ROTP::Base32.random_base32
+      @trainer.totp_credentials.create!(secret: secret, nickname: 'Authenticator app', last_used_at: 1.minute.ago)
+      assignment_path = trainers_training_session_path(@session)
+      reset!
+
+      get assignment_path
+      assert_redirected_to sign_in_path
+
+      post sign_in_path, params: { contact: @trainer.email, password: 'password1234' }
+      assert_redirected_to verify_method_two_factor_authentication_path(type: 'totp')
+
+      post process_verification_two_factor_authentication_path(type: 'totp'), params: { code: ROTP::TOTP.new(secret).now }
+      assert_redirected_to assignment_path
+      follow_redirect!
+      assert_response :success
+      assert_select '#session-heading', text: /#{Regexp.escape(@application.user.full_name)}/
+    end
+
     test 'the final visit warning accounts for both available funding sources' do
       start_icanconnect!
       Policy.stubs(:max_training_sessions).returns(1)

@@ -6,6 +6,9 @@ EmailTemplate.create_or_find_by!(name: 'training_session_notifications_trainer_a
   template.body = <<~TEXT
     %<header_text>s
 
+    Open training assignment:
+    %<training_assignment_url>s
+
     Hello %<trainer_full_name>s,
 
     You've been assigned as the trainer for %<constituent_full_name>s. Please contact them to schedule your first session. More information is below.
@@ -30,7 +33,7 @@ EmailTemplate.create_or_find_by!(name: 'training_session_notifications_trainer_a
     'required' => %w[header_text trainer_full_name constituent_full_name constituent_email
                      constituent_phone_formatted constituent_address_formatted constituent_disabilities_text_list
                      constituent_language constituent_contact_method constituent_communication_modality
-                     application_id footer_text],
+                     application_id footer_text training_assignment_url],
     'optional' => %w[training_session_schedule_text]
   }
   template.version = 1

@@ -239,6 +239,7 @@ class TrainingSessionNotificationsMailer < ApplicationMailer
       constituent_communication_modality: format_constituent_communication_modality(contact, locale),
       status_box_text: status_box_text(status: :info, title: 'Training Assignment', message: message),
       application_id: @application.id,
+      training_assignment_url: trainers_training_session_url(training_session),
       training_session_schedule_text: training_session_schedule_text(training_session),
       header_text: header_text(title: title, logo_url: header_logo_url, locale: locale),
       footer_text: footer_text(contact_email: support_email, website_url: ProgramContact.website_url,

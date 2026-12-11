@@ -111,6 +111,8 @@ class TrainingSessionNotificationsMailerTest < ActionMailer::TestCase
     assert_equal 'Nueva asignación de capacitación', email.subject
     assert_includes email.body.decoded, @trainer.full_name
     assert_includes email.body.decoded, 'Preferencias de comunicación'
+    url = Rails.application.routes.url_helpers.trainers_training_session_url(@assigned_session, host: 'example.com')
+    assert_includes email.body.decoded, "Abrir la asignación de capacitación:\n#{url}"
     %w[Audición Visión Habla Movilidad Cognición].each { |label| assert_includes email.body.decoded, "- #{label}" }
     assert_not_includes email.body.decoded, '- Hearing'
   end
@@ -135,6 +137,8 @@ class TrainingSessionNotificationsMailerTest < ActionMailer::TestCase
 
     assert_equal [@trainer.email], email.to
     assert_includes body, applicant.full_name
+    url = Rails.application.routes.url_helpers.trainers_training_session_url(training_session, host: 'example.com')
+    assert_includes body, "Open training assignment:\n#{url}"
     assert_includes body, "- Email: #{manager.email}"
     assert_includes body, "- Phone: #{manager.phone}"
     assert_includes body, "- Address: #{manager.physical_address_1}"

@@ -6,6 +6,9 @@ EmailTemplate.find_or_create_by!(name: 'training_session_notifications_trainer_a
   template.body = <<~TEXT
     %<header_text>s
 
+    Abrir la asignación de capacitación:
+    %<training_assignment_url>s
+
     Hola %<trainer_full_name>s,
 
     Se le ha asignado como capacitador de %<constituent_full_name>s. Comuníquese con la persona para programar la primera sesión. Hay más información a continuación.
@@ -29,7 +32,7 @@ EmailTemplate.find_or_create_by!(name: 'training_session_notifications_trainer_a
   template.variables = {
     'required' => %w[header_text trainer_full_name constituent_full_name constituent_email constituent_phone_formatted
                      constituent_address_formatted constituent_disabilities_text_list constituent_language constituent_contact_method
-                     constituent_communication_modality application_id footer_text],
+                     constituent_communication_modality application_id footer_text training_assignment_url],
     'optional' => []
   }
   template.version = 1
