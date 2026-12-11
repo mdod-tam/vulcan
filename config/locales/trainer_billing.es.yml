@@ -1,0 +1,33 @@
+es:
+  activerecord:
+    attributes:
+      training_session:
+        actual_started_at: "Inicio de la capacitación"
+    errors:
+      models:
+        training_session:
+          attributes:
+            actual_started_at:
+              before_visit_end: "debe ser anterior a la hora en que terminó la visita"
+  trainer_workflow:
+    billing:
+      planned_minutes: "Duración prevista en minutos"
+      planned_minutes_help: "Opcional. La hora prevista y la duración pueden completar ambas horas al confirmar la visita."
+      started_at: "Inicio de la capacitación (%{zone})"
+      ended_at: "Fin de la capacitación (%{zone})"
+      time_help: "Verifique las horas reales de inicio y fin. Incluya solo el tiempo de capacitación."
+      total_hours: "Horas de capacitación"
+      confirm: "Confirmar visita"
+      travel: "Viaje reembolsable"
+      trip: "Viaje"
+      no_travel: "Sin viaje reembolsable"
+      new_trip: "Registrar un viaje nuevo"
+      existing_trip: "Vincular viaje n.º %{id} · %{origin} → %{destination}"
+      trip_details: "Detalles del viaje nuevo"
+      trip_origin: "Origen"
+      trip_destination: "Destino"
+      trip_mileage: "Millas de trabajo"
+      trip_hours: "Horas de viaje"
+      travel_unavailable: "Las condiciones de facturación de esta visita no permiten un cargo de viaje separado."
+      trip_unavailable: "Este viaje ya no se puede vincular. Seleccione otro o registre uno nuevo."
+      trip_invalid: "Revise los detalles del viaje. %{errors}"

@@ -71,7 +71,8 @@ Rails.application.config.filter_parameters += %i[shipping_care_of shipping_addre
                                                  shipping_state shipping_zip_code shipping_instructions]
 
 Rails.application.config.filter_parameters += %i[financial_document vendor_invoice_number
-                                                 annual_income household_size hourly_rate mileage mileage_rate billable_hours
+                                                 annual_income household_size hourly_rate mileage mileage_rate billable_hours labor_rate fixed_visit_fee
+                                                 trip_origin trip_destination finance.origin finance.destination
                                                  unit_cost shipping_cost tax_cost other_cost invoice_total amount
                                                  correction_reason correction_reference external_reference]
 

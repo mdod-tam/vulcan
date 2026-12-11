@@ -14,7 +14,7 @@ module TrainingSessions
         raise OperationError, I18n.t('training_rules.requested_schedule_only') unless @training_session.status_requested?
         raise OperationError, I18n.t('training_rules.schedule_service_window') unless @training_session.application.service_window_active?
 
-        attributes = { status: :scheduled, scheduled_for: @params[:scheduled_for], location: @params[:location] }
+        attributes = { status: :scheduled, scheduled_for: @params[:scheduled_for], planned_minutes: @params[:planned_minutes], location: @params[:location] }
         attributes[:internal_notes] = @params[:internal_notes] if @params.key?(:internal_notes)
         @training_session.update!(attributes)
         AuditEventService.log(

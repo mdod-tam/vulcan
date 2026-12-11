@@ -15,7 +15,12 @@ module Trainers
     end
 
     def training_completion_time_default(session)
-      completed_at = session.completed_at || (session.scheduled_for if session.scheduled_for&.past?)
+      scheduled_end = if session.funding_source == 'icanconnect'
+                        session.scheduled_for + session.planned_minutes.minutes if session.scheduled_for && session.planned_minutes
+                      elsif session.scheduled_for&.past?
+                        session.scheduled_for
+                      end
+      completed_at = session.completed_at || scheduled_end
       completed_at&.strftime('%Y-%m-%dT%H:%M')
     end
 

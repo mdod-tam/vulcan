@@ -14,6 +14,7 @@ module TrainingSessions
         validate_transition!
         old_scheduled_for = @training_session.scheduled_for
         @training_session.assign_attributes(scheduled_for: @params[:scheduled_for], reschedule_reason: @params[:reschedule_reason],
+                                            planned_minutes: @params.fetch(:planned_minutes, @training_session.planned_minutes),
                                             location: @params[:location], status: :scheduled)
         if @training_session.scheduled_for == old_scheduled_for
           @training_session.errors.add(:scheduled_for, I18n.t('training_rules.changed_date_required'))

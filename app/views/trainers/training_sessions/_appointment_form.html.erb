@@ -28,6 +28,17 @@
                                                           form_errors: @training_form_errors) %>
       <%= render 'shared/field_errors', action: action, attribute: :scheduled_for, form_errors: @training_form_errors %>
     </div>
+    <% if training_session.funding_source == 'icanconnect' %>
+      <div>
+        <%= f.label :planned_minutes, t('trainer_workflow.billing.planned_minutes'), class: 'form-label' %>
+        <p id="<%= action %>-planned-minutes-help" class="form-hint"><%= t('trainer_workflow.billing.planned_minutes_help') %></p>
+        <%= f.number_field :planned_minutes,
+                           min: 1, max: 1440, step: 1, class: 'form-input',
+                           value: training_form_value(action, :planned_minutes, training_session.planned_minutes, form_values: @training_form_values),
+                           aria: training_form_aria(action, :planned_minutes, describedby: "#{action}-planned-minutes-help", form_errors: @training_form_errors) %>
+        <%= render 'shared/field_errors', action: action, attribute: :planned_minutes, form_errors: @training_form_errors %>
+      </div>
+    <% end %>
     <div>
       <%= f.label :location, t('trainer_workflow.fields.location'), class: 'form-label' %>
       <p id="<%= action %>-location-help" class="form-hint"><%= t('trainer_workflow.forms.location_help') %></p>

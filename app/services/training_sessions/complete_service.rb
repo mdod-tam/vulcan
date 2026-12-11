@@ -22,6 +22,7 @@ module TrainingSessions
         }
         attributes[:internal_notes] = @params[:internal_notes] if @params.key?(:internal_notes)
         @training_session.assign_attributes(attributes)
+        Billing.new(@training_session, @training_session.completed_at&.to_date).record!(@params)
         if @training_session.completed_at
           validate_deliveries_for_visit!
           link_equipment_used!
@@ -35,6 +36,7 @@ module TrainingSessions
                       completed_at: @training_session.completed_at.iso8601, report_submitted_at: @training_session.report_submitted_at.iso8601,
                       duration_hours: @training_session.duration_hours.to_s('F'), product_trained_on_id: @training_session.product_trained_on_id,
                       product_trained_on_name: @training_session.product_trained_on.name,
+                      actual_started_at: @training_session.actual_started_at&.iso8601, training_trip_id: @training_session.training_trip_id,
                       summary_locale: @training_session.summary_locale, delivered_equipment_item_ids: @delivery_items.map(&:id) }
         )
         @notification_outcome = TrainingSessionNotifier.new(

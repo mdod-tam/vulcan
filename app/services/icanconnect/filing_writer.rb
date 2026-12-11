@@ -43,6 +43,7 @@ module Icanconnect
         actor = delivery_action ? User.lock_for_merge_integrity!(@actor).fetch(@actor.id) : @actor
         FinancialContext.lock!([record])
         record.lock!
+        require_separate_admin!(record, attributes)
         check_version!(record, lock_version)
         if delivery_action
           validate_delivery!(record, attributes, actor, delivery_session)
@@ -72,6 +73,7 @@ module Icanconnect
       ApplicationRecord.transaction do
         FinancialContext.lock!([record])
         record.lock!
+        require_separate_admin!(record, attributes)
         check_version!(record, lock_version)
         raise ArgumentError, 'This correction path is for filed costs and their shared invoice evidence' unless record.icc_financial_evidence_locked?
 
@@ -99,6 +101,13 @@ module Icanconnect
       raise ArgumentError, 'Administrator required' unless @actor.admin?
     end
 
+    def require_separate_admin!(record, attributes)
+      return unless record.is_a?(TrainingTrip) || record.is_a?(TrainingSession)
+      return unless [record.funding_source, attributes[:funding_source]].include?('icanconnect') && record.trainer_id == @actor.id
+
+      raise ArgumentError, 'Another administrator must edit costs for your own training visits and trips'
+    end
+
     def validate_delivery!(record, attributes, actor, session)
       unless record.is_a?(EquipmentItem) && attributes.keys == [:delivered_on] && attributes[:delivered_on].is_a?(Date)
         raise ArgumentError, 'Delivery evidence can only record an equipment delivery date'
@@ -124,6 +133,12 @@ module Icanconnect
       when TrainingSession
         units = record.equipment_items.pluck(:id, :purchase_order_id)
         context.merge!(equipment_item_ids: units.map(&:first), purchase_order_ids: units.map(&:last).compact.uniq)
+      when TrainingTrip
+        sessions = record.training_sessions
+        units = TrainingSessionEquipmentItem.used_for_training.where(training_session_id: sessions.select(:id)).joins(:equipment_item)
+                                            .distinct.pluck(:equipment_item_id, 'equipment_items.purchase_order_id')
+        context.merge!(application_ids: sessions.distinct.pluck(:application_id), equipment_item_ids: units.map(&:first),
+                       purchase_order_ids: units.filter_map(&:last).uniq)
       when ApplicationServiceExpense
         ids = [previous_equipment_item_id, record.equipment_item_id].compact.uniq
         context.merge!(equipment_item_ids: ids, purchase_order_ids: EquipmentItem.where(id: ids).distinct.pluck(:purchase_order_id).compact)

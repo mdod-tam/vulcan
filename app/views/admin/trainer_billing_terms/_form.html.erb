@@ -1,0 +1,32 @@
+<%# locals: (term:, trainer:) -%>
+<% url = term.persisted? ? admin_user_trainer_billing_term_path(trainer, term) : admin_user_trainer_billing_terms_path(trainer) # rubocop:disable Lint/UselessAssignment %>
+<%= form_with model: term, url: url, namespace: "trainer_billing_term_#{term.id || 'new'}", class: 'space-y-4' do |form| %>
+  <%= form.hidden_field :lock_version if term.persisted? %>
+  <div class="grid gap-4 sm:grid-cols-2">
+    <div>
+      <%= form.label :effective_on, 'Effective from', class: 'form-label' %>
+      <%= form.date_field :effective_on, required: true, class: 'form-input' %>
+    </div>
+    <div>
+      <%= form.label :billing_method, 'Billing method', class: 'form-label' %>
+      <%= form.select :billing_method, [['All-inclusive hourly', 'inclusive_hourly'], ['Fixed fee per visit', 'fixed_visit'],
+                                        ['Hourly plus mileage', 'hourly_with_mileage'], ['Staff', 'staff']],
+                      { include_blank: 'Choose billing method' }, required: true, class: 'form-input' %>
+    </div>
+    <div>
+      <%= form.label :labor_rate, 'Hourly rate or fixed visit fee ($)', class: 'form-label' %>
+      <%= form.number_field :labor_rate, min: '0.01', step: '0.01', required: true, class: 'form-input' %>
+      <p class="form-hint">For staff, enter the documented hourly payroll cost.</p>
+    </div>
+    <div>
+      <%= form.label :travel_hourly_rate, 'Travel time rate ($ per hour)', class: 'form-label' %>
+      <%= form.number_field :travel_hourly_rate, min: '0.01', step: '0.01', class: 'form-input' %>
+      <p class="form-hint">For hourly plus mileage or staff, fill this in only if travel time is payable separately.</p>
+    </div>
+  </div>
+  <div class="flex gap-2">
+    <%= form.check_box :staff_mileage %>
+    <%= form.label :staff_mileage, 'Reimburse staff mileage' %>
+  </div>
+  <%= form.submit term.persisted? ? 'Save billing terms' : 'Add billing terms', class: 'btn btn-primary' %>
+<% end %>
