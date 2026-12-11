@@ -14,7 +14,7 @@
     </div>
 
     <p class="text-sm text-gray-600 mb-4">
-      Edit both locales below. Save EN and ES independently; if one changes, sync badges indicate which locale still needs review.
+      Edit English and Spanish text below. "Needs sync" means the text may be different from the other language version.
     </p>
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
@@ -44,7 +44,7 @@
               template_definition: @template_definition,
               draft_preview_locals: @draft_preview_locals_by_locale.fetch('en'),
               locale: 'en',
-              submit_label: 'Save EN',
+              submit_label: 'Save English',
               form_action_path: admin_email_template_path(@email_template) %>
         <% elsif @es_template.present? %>
           <div class="border border-gray-200 rounded-md p-4 bg-gray-50">
@@ -85,7 +85,7 @@
               template_definition: @template_definition,
               draft_preview_locals: @draft_preview_locals_by_locale.fetch('es'),
               locale: 'es',
-              submit_label: 'Save ES',
+              submit_label: 'Save Spanish',
               form_action_path: admin_email_template_path(@email_template) %>
         <% elsif @en_template.present? %>
           <div class="border border-gray-200 rounded-md p-4 bg-gray-50">
