@@ -243,6 +243,7 @@ module Icanconnect
         assert_nothing_raised { Funding.validate!(application, source: 'mat', on: rejected_on + 5.days) }
         result = ::TrainingSessions::CompleteService.new(session, trainer, {
                                                            completed_at: (rejected_on + 5.days).in_time_zone.noon,
+                                                           actual_started_at: (rejected_on + 5.days).in_time_zone.noon - 1.hour,
                                                            product_trained_on_id: application.equipment_items.sole.product_id,
                                                            duration_hours: 1, constituent_summary: 'We practiced using the device.', summary_locale: 'en'
                                                          }).call

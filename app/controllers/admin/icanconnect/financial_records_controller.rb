@@ -10,7 +10,8 @@ module Admin
         'EquipmentItem' => %i[unit_cost delivered_on installed_on],
         'PurchaseOrder' => %i[vendor_name shipping_cost tax_cost other_cost other_cost_category invoice_total invoice_on vendor_invoice_number],
         'Evaluation' => %i[funding_source hourly_rate billable_hours mileage mileage_rate vendor_invoice_number],
-        'TrainingSession' => %i[funding_source hourly_rate billable_hours mileage mileage_rate vendor_invoice_number],
+        'TrainingSession' => %i[funding_source hourly_rate billable_hours fixed_visit_fee mileage mileage_rate vendor_invoice_number],
+        'TrainingTrip' => %i[origin destination mileage mileage_rate travel_hours travel_hourly_rate vendor_invoice_number],
         'ApplicationServiceExpense' => %i[category equipment_item_id service_date vendor_name amount vendor_invoice_number]
       }.freeze
 
@@ -98,6 +99,8 @@ module Admin
       def load_financial_applications
         @financial_applications = if @record.is_a?(PurchaseOrder)
                                     Application.where(id: @record.equipment_items.select(:application_id)).order(:id).to_a
+                                  elsif @record.is_a?(TrainingTrip)
+                                    Application.where(id: @record.training_sessions.select(:application_id)).order(:id).to_a
                                   else
                                     [@record.application].compact
                                   end
@@ -115,7 +118,7 @@ module Admin
 
       def load_mileage_rate
         @suggested_mileage_rate = nil
-        return unless @record.is_a?(Evaluation) || @record.is_a?(TrainingSession)
+        return unless @record.respond_to?(:mileage_rate)
         return if @record.mileage_rate.present?
 
         @suggested_mileage_rate = MileageRate.for_service_date(@record.service_source_on)
@@ -125,14 +128,21 @@ module Admin
         @record.icc_financial_evidence_locked? && !(@record.is_a?(EquipmentItem) && !@record.icc_claimed?)
       end
 
-      def retry_fields
+      def financial_fields
         fields = FINANCE_FIELDS.fetch(@record.class.name)
+        @record.is_a?(TrainingSession) && @record.training_trip_id? ? fields - %i[mileage mileage_rate] : fields
+      end
+
+      helper_method :financial_fields
+
+      def retry_fields
+        fields = financial_fields
         fields -= [:delivered_on] if @record.is_a?(EquipmentItem) && @record.ship_to_mat_office?
         params.expect(finance: fields).to_h
       end
 
       def finance_params
-        fields = FINANCE_FIELDS.fetch(@record.class.name)
+        fields = financial_fields
         fields = [*fields, { equipment_item_ids: [] }] if @record.is_a?(TrainingSession)
         values = params.expect(finance: fields).to_h
         document = params.dig(:finance, :financial_document).presence || params.dig(:finance, :financial_document_signed_id).presence

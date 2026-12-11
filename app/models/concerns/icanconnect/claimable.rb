@@ -22,7 +22,8 @@ module Icanconnect
     def icc_financial_attributes
       (MARK_FIELDS + %w[funding_source application_id purchase_order_id product_id equipment_item_id category
                         unit_cost shipping_cost tax_cost other_cost other_cost_category invoice_total invoice_on vendor_name vendor_invoice_number
-                        hourly_rate billable_hours mileage mileage_rate funding_service_on service_date amount delivered_on installed_on
+                        hourly_rate billable_hours mileage mileage_rate fixed_visit_fee travel_hours travel_hourly_rate origin destination
+                        actual_started_at training_trip_id funding_service_on service_date amount delivered_on installed_on
                         completed_at duration_hours evaluation_date withdrawn_at fulfillment_source replaced_by_equipment_item_id
                         shipped_at]).select { |field| has_attribute?(field) }
     end

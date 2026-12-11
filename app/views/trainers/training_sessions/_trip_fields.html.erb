@@ -1,0 +1,32 @@
+<%# locals: (form:, options:) -%>
+<% reading = ->(field) { training_form_value(:complete, field, form_values: @training_form_values) } # rubocop:disable Lint/UselessAssignment %>
+<% allow_trip = options[:mileage] || options[:travel_time] # rubocop:disable Lint/UselessAssignment %>
+<% new_trip = allow_trip && reading.call(:trip_choice) == 'new' # rubocop:disable Lint/UselessAssignment %>
+<fieldset class="space-y-3 rounded border border-gray-300 p-4 [&[hidden]]:hidden"
+          data-training-visit-target="travel" <%= 'hidden disabled' unless allow_trip %>>
+  <legend class="font-semibold"><%= t('trainer_workflow.billing.travel') %></legend>
+  <%= form.label :trip_choice, t('trainer_workflow.billing.trip'), class: 'form-label' %>
+  <%= form.select :trip_choice,
+                  [[t('trainer_workflow.billing.no_travel'), ''], [t('trainer_workflow.billing.new_trip'), 'new'],
+                   *options[:trips].map { |trip| [trip.fetch(:label), trip.fetch(:id)] }],
+                  { selected: reading.call(:trip_choice) },
+                  class: 'form-input',
+                  data: { training_visit_target: 'trip', action: 'change->training-visit#toggleTrip' } %>
+  <fieldset class="space-y-3 [&[hidden]]:hidden" data-training-visit-target="details" <%= 'hidden disabled' unless new_trip %>>
+    <legend class="sr-only"><%= t('trainer_workflow.billing.trip_details') %></legend>
+    <% %i[trip_origin trip_destination].each do |field| %>
+      <div>
+        <%= form.label field, t("trainer_workflow.billing.#{field}"), class: 'form-label' %>
+        <%= form.text_field field, value: reading.call(field), maxlength: 200, class: 'form-input' %>
+      </div>
+    <% end %>
+    <% { trip_mileage: :mileage, trip_hours: :travel_time }.each do |field, setting| %>
+      <fieldset class="[&[hidden]]:hidden" data-training-visit-target="<%= setting == :mileage ? 'mileage' : 'travelTime' %>"
+                <%= 'hidden disabled' unless options[setting] %>>
+        <legend class="sr-only"><%= t("trainer_workflow.billing.#{field}") %></legend>
+        <%= form.label field, t("trainer_workflow.billing.#{field}"), class: 'form-label' %>
+        <%= form.number_field field, value: reading.call(field), min: '0.01', step: '0.01', class: 'form-input' %>
+      </fieldset>
+    <% end %>
+  </fieldset>
+</fieldset>

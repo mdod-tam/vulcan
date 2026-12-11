@@ -679,6 +679,84 @@ module Trainers
       assert_not_includes assigns(:training_sessions), superseded
     end
 
+    test 'ICC visit captures actual times and snapshots the terms and mileage policy for that date' do
+      travel_to Time.zone.local(2026, 12, 11, 15) do
+        reset!
+        sign_in_for_controller_test(@trainer, bypass_mfa_enrollment: true)
+        start_icanconnect!
+        application = approved_deafblind_application(assigned_trainer: @trainer)
+        session = create(:training_session, :scheduled, application:, trainer: @trainer, funding_source: 'icanconnect',
+                                                        created_at: 4.hours.ago, scheduled_for: 30.minutes.from_now, planned_minutes: 90)
+        term = TrainerBillingTerm.create!(trainer: @trainer, effective_on: Date.yesterday, billing_method: 'hourly_with_mileage',
+                                          labor_rate: '91.40', travel_hourly_rate: '28')
+        TrainerBillingTerm.create!(trainer: @trainer, effective_on: Date.tomorrow, billing_method: 'fixed_visit', labor_rate: '500')
+        MileageRate.create!(effective_on: Date.yesterday, dollars_per_mile: '0.725')
+        MileageRate.create!(effective_on: Date.tomorrow, dollars_per_mile: '0.950')
+        path = complete_trainers_training_session_path(session)
+
+        get trainers_training_session_path(session)
+        assert_input_value '#complete_actual_started_at', '2026-12-11T15:30'
+        assert_input_value '#complete_completed_at', '2026-12-11T17:00'
+        assert_select '#complete_duration_hours', count: 0
+        assert_select 'fieldset[aria-describedby=training-used-equipment-help]', count: 0
+        assert_no_match(/91\.40|0\.725/, response.body)
+        attempted = completion_params.merge(actual_started_at: '2026-12-11T13:00', completed_at: '2026-12-11T14:30',
+                                            trip_choice: 'new', trip_origin: 'Office', trip_destination: 'Library',
+                                            trip_mileage: '21.5', trip_hours: '0.75', hourly_rate: '999')
+        assert_no_difference 'TrainingTrip.count' do
+          post path, params: attempted.merge(constituent_summary: '')
+        end
+        assert_response :unprocessable_content
+        assert_input_value '#complete_actual_started_at', attempted[:actual_started_at]
+        assert_input_value '#complete_trip_mileage', '21.5'
+
+        assert_difference 'TrainingTrip.count' do
+          post path, params: attempted
+        end
+        assert_redirected_to trainers_training_session_path(session)
+        assert_equal BigDecimal('137.10'), session.reload.actual_service_cost
+        trip = session.training_trip
+        assert_equal BigDecimal('15.59'), trip.mileage_cost
+        assert_equal 21, trip.travel_time_cost
+        term.update!(labor_rate: '105')
+        assert_equal BigDecimal('137.10'), session.reload.actual_service_cost
+
+        other = approved_deafblind_application(assigned_trainer: @trainer)
+        next_session = create(:training_session, :scheduled, application: other, trainer: @trainer, funding_source: 'icanconnect', created_at: 4.hours.ago)
+        assert_no_difference 'TrainingTrip.count' do
+          post complete_trainers_training_session_path(next_session), params: attempted.merge(trip_choice: trip.id)
+        end
+        assert_redirected_to trainers_training_session_path(next_session)
+        assert_equal [session.id, next_session.id].sort, trip.training_sessions.ids.sort
+      end
+    end
+
+    test 'a fixed-fee ICC visit hides travel and rejects a submitted trip' do
+      travel_to Time.zone.local(2026, 12, 11, 15) do
+        reset!
+        sign_in_for_controller_test(@trainer, bypass_mfa_enrollment: true)
+        start_icanconnect!
+        application = approved_deafblind_application(assigned_trainer: @trainer)
+        session = create(:training_session, :scheduled, application:, trainer: @trainer, funding_source: 'icanconnect', created_at: 4.hours.ago)
+        TrainerBillingTerm.create!(trainer: @trainer, effective_on: Date.yesterday, billing_method: 'fixed_visit', labor_rate: '125.50')
+        get equipment_choices_trainers_training_session_path(session), params: { completed_at: '2026-12-11T14:30' }
+        assert_equal({ 'mileage' => false, 'travel_time' => false, 'trips' => [] }, response.parsed_body.fetch('travel'))
+
+        report = completion_params.merge(actual_started_at: '2026-12-11T13:00', completed_at: '2026-12-11T14:30')
+        assert_no_difference 'TrainingTrip.count' do
+          post complete_trainers_training_session_path(session), params: report.merge(trip_choice: 'new', trip_mileage: '8')
+        end
+        assert_response :unprocessable_content
+        assert_select 'fieldset[data-training-visit-target="travel"][hidden][disabled]'
+
+        post complete_trainers_training_session_path(session), params: report
+        assert_redirected_to trainers_training_session_path(session)
+        assert_equal BigDecimal('125.50'), session.reload.actual_service_cost
+        assert_equal BigDecimal('1.5'), session.duration_hours
+        assert_nil session.mileage
+      end
+    end
+
     private
 
     def new_session(status, **attributes)

@@ -11,6 +11,7 @@ class TrainingSession < ApplicationRecord
 
   belongs_to :application
   belongs_to :trainer, class_name: 'User'
+  belongs_to :training_trip, optional: true
   has_one :constituent, through: :application, source: :user
   belongs_to :product_trained_on, class_name: 'Product', optional: true
   has_many :training_session_equipment_items, inverse_of: :training_session, dependent: :restrict_with_error
@@ -76,6 +77,12 @@ class TrainingSession < ApplicationRecord
   validates :constituent_summary, :summary_locale, :completed_at, :report_submitted_at, :product_trained_on, presence: true, if: :status_completed?
   validates :summary_locale, inclusion: { in: ->(_session) { I18n.available_locales.map(&:to_s) } }, if: :status_completed?
   validate :actual_completion_within_request_lifetime, if: :status_completed?
+  validate :visit_start_precedes_end, if: :actual_started_at?
+  validates :planned_minutes, numericality: { only_integer: true, greater_than: 0, less_than_or_equal_to: 1440 }, allow_nil: true
+  validates :fixed_visit_fee, numericality: { greater_than: 0, less_than: 10_000_000_000 }, allow_nil: true
+  validates :hourly_rate, :billable_hours, :mileage, :mileage_rate, absence: true, if: :fixed_visit_fee?
+  validates :mileage, :mileage_rate, absence: true, if: :training_trip_id?
+  validates :funding_source, inclusion: { in: ['icanconnect'] }, if: :training_trip_id?
   validate :one_open_appointment, if: :entering_open_status?
   validates :duration_hours, presence: true, numericality: { greater_than: 0 }, if: :status_completed?
 
@@ -99,6 +106,10 @@ class TrainingSession < ApplicationRecord
     return false unless status_changed?
 
     status_was != 'scheduled' && status == 'scheduled'
+  end
+
+  def actual_service_cost
+    fixed_visit_fee || super
   end
 
   def previous_completed_sessions
@@ -230,6 +241,12 @@ class TrainingSession < ApplicationRecord
     return unless scheduled_for.present? && scheduled_for <= Time.current
 
     errors.add(:scheduled_for, 'must be in the future')
+  end
+
+  def visit_start_precedes_end
+    return if completed_at && actual_started_at < completed_at
+
+    errors.add(:actual_started_at, :before_visit_end)
   end
 
   def actual_completion_within_request_lifetime

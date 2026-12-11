@@ -13,6 +13,7 @@ module Admin
       when EquipmentItem then "Device ##{record.id}"
       when PurchaseOrder then "PO #{record.number}"
       when ApplicationServiceExpense then "Service bill ##{record.id}"
+      when TrainingTrip then "Training trip ##{record.id}"
       else "#{record.class.model_name.human} ##{record.id}"
       end
     end
@@ -22,13 +23,15 @@ module Admin
         unit_cost: 'Price paid for this device', delivered_on: 'Date received by the recipient', installed_on: 'Installation date',
         funding_source: 'Funding', vendor_name: 'Supplier or provider name', invoice_on: 'Invoice date',
         vendor_invoice_number: 'Invoice or timesheet reference', equipment_item_id: 'Device', other_cost: 'Other charges',
-        other_cost_category: 'What the other charges cover', mileage: 'Mileage (miles)', mileage_rate: 'Cost per mile ($)'
+        other_cost_category: 'What the other charges cover', mileage: 'Mileage (miles)', mileage_rate: 'Cost per mile ($)',
+        fixed_visit_fee: 'Fixed visit fee ($)', travel_hours: 'Travel hours', travel_hourly_rate: 'Travel time rate ($ per hour)'
       }.fetch(field, field.to_s.humanize)
     end
 
     def icc_training_details(session)
       details = ["Trainer: #{session.trainer.full_name}", "Product: #{session.product_trained_on&.name}", "Duration: #{session.duration_hours} hours"]
       details << "Billed: #{session.billable_hours} hours at #{number_to_currency(session.hourly_rate)}/hour" if session.hourly_rate && session.billable_hours
+      details << "Fixed visit fee: #{number_to_currency(session.fixed_visit_fee)}" if session.fixed_visit_fee
       if session.mileage
         rate = session.mileage_rate ? " at #{number_to_currency(session.mileage_rate, precision: 3)}/mile" : ''
         details << "Mileage: #{session.mileage} miles#{rate}"

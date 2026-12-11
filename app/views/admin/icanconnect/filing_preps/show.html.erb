@@ -111,6 +111,9 @@
                   <% end %>
                 <% elsif row.record.is_a?(Evaluation) %>
                   <span class="block text-gray-600">Evaluator: <%= row.record.evaluator.full_name %></span>
+                <% elsif row.record.is_a?(TrainingTrip) %>
+                  <span class="block text-gray-600"><%= row.record.trainer.full_name %></span>
+                  <span class="block text-gray-600"><%= row.record.origin %> → <%= row.record.destination %></span>
                 <% elsif row.record.is_a?(ApplicationServiceExpense) %>
                   <span class="block text-gray-600">Provider: <%= row.record.vendor_name.presence || 'Not entered' %></span>
                   <span class="block text-gray-600">Device #<%= row.record.equipment_item.id %>: <%= row.record.equipment_item.product.name %></span>
@@ -126,7 +129,12 @@
                 <%= link_to 'Review cost and documents', edit_admin_icanconnect_financial_record_path(row.key), class: 'underline' %>
               </td>
               <td class="p-3"><% if row.application %>
-      <%= link_to row.application.constituent_full_name, admin_application_path(row.application), class: 'underline' %><% else %>Shared PO charges<% end %></td>
+      <%= link_to row.application.constituent_full_name, admin_application_path(row.application), class: 'underline' %>
+                  <% elsif row.record.is_a?(TrainingTrip) %>
+                    <% row.record.training_sessions.map(&:application).uniq.each do |application| %>
+                      <%= link_to application.constituent_full_name, admin_application_path(application), class: 'block underline' %>
+                    <% end %>
+                  <% else %>Shared PO charges<% end %></td>
               <td class="p-3"><%= row.source_on %></td>
               <td class="p-3"><%= row.amount.nil? ? 'Missing' : number_to_currency(row.amount) %></td>
               <td class="p-3"><%= row.ready? ? 'Ready for review' : row.missing.join('; ') %>

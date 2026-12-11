@@ -15,13 +15,24 @@
   <p>Funding: <strong><%= equipment_funding_source_label(@record.funding_source, fallback: 'Not recorded yet') %></strong></p>
   <nav class="flex flex-wrap items-center gap-3" aria-label="Related records">
     <%= link_to 'Back to Filing Preparation', admin_icanconnect_filing_prep_path, class: 'btn btn-outline', data: { turbo_frame: '_top' } %>
-    <% unless @record.is_a?(ApplicationServiceExpense) %>
+    <% if icc_source_path(@record) && !@record.is_a?(ApplicationServiceExpense) %>
       <%= link_to icc_source_label(@record), icc_source_path(@record), class: 'underline' %>
     <% end %>
     <% if @record.respond_to?(:application) && @record.application %>
       <%= link_to 'View application', admin_application_path(@record.application), class: 'underline' %>
     <% end %>
   </nav>
+  <% if @record.is_a?(TrainingTrip) %>
+    <p>Trip date <%= accessible_date_value(@record.service_date) %></p>
+    <ul class="list-disc pl-5">
+      <% @record.training_sessions.each do |session| %>
+        <li><%= link_to "Training visit ##{session.id}", trainers_training_session_path(session), class: 'underline' %></li>
+      <% end %>
+    </ul>
+  <% elsif @record.is_a?(TrainingSession) && @record.training_trip_id? %>
+    <p><%= link_to "Review linked trip ##{@record.training_trip_id}", edit_admin_icanconnect_financial_record_path("TrainingTrip:#{@record.training_trip_id}"),
+                   class: 'underline' %></p>
+  <% end %>
   <% if @error %>
     <p class="text-danger-700" role="alert"><%= @error %></p>
   <% end %>
@@ -44,7 +55,7 @@
   <% end %>
   <%= form_with url: admin_icanconnect_financial_record_path(@key), method: :patch, multipart: true, class: 'space-y-4' do |form| %>
     <%= form.hidden_field :lock_version, value: @expected_version %>
-    <% Admin::Icanconnect::FinancialRecordsController::FINANCE_FIELDS.fetch(@record.class.name).each do |field| %>
+    <% financial_fields.each do |field| %>
       <% if field == :delivered_on && @record.ship_to_mat_office? %>
         <div>
           <p class="font-medium"><%= icc_financial_field_label(field) %></p>
@@ -66,7 +77,7 @@
           <p id="mileage-rate-help" class="text-sm text-gray-600">
             Starts with the rate for the service date, <strong><%= accessible_date_value(@record.service_source_on) %></strong>.
             This record keeps its saved rate when mileage rates change.
-            Mileage cost is miles × this rate, added to the hourly service charge.
+            Mileage cost is miles × this rate.
             <%= link_to 'Manage mileage rates', admin_policies_path(anchor: 'mileage-rates'), class: 'text-primary-700 underline' %>
           </p>
         <% elsif field == :category %>
@@ -79,7 +90,7 @@
                          required: true, class: 'form-input' %>
         <% elsif field == :service_date || field.to_s.end_with?('_on') %>
           <%= text_field_tag "finance[#{field}]", typed_date_input_value(@record, field), typed_date_field_options(autocomplete: 'off', class: 'form-input') %>
-        <% elsif %i[vendor_name other_cost_category vendor_invoice_number].include?(field) %>
+        <% elsif %i[vendor_name other_cost_category vendor_invoice_number origin destination].include?(field) %>
           <%= text_field_tag "finance[#{field}]", @record.public_send(field), autocomplete: 'off', class: 'form-input' %>
         <% else %>
           <%= number_field_tag "finance[#{field}]", @record.public_send(field), min: 0, step: '0.01', autocomplete: 'off', class: 'form-input' %>

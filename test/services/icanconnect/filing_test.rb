@@ -262,6 +262,39 @@ module Icanconnect
       end
     end
 
+    test 'travel for two training visits is filed once with both consumers and distinct travel costs' do
+      trainer = create(:trainer)
+      trip = TrainingTrip.create!(trainer:, service_date: Date.current, origin: 'Office', destination: 'Library',
+                                  mileage: '22', mileage_rate: '0.725', travel_hours: '0.5', travel_hourly_rate: '30', vendor_invoice_number: 'TRIP-1')
+      trip.financial_document.attach(icc_blob)
+      sessions = Array.new(2) do
+        _order, unit = icc_order_with_unit
+        unit.application.update!(assigned_trainer: trainer)
+        session = create(:training_session, :completed, application: unit.application, trainer:, product_trained_on: unit.product,
+                                                        funding_source: 'icanconnect', funding_service_on: Date.current,
+                                                        completed_at: Time.current, training_trip: trip)
+        session.used_equipment_links.create!(equipment_item: unit)
+        session
+      end
+
+      prep = FilingPrep.new(from: Date.current, through: Date.current, category: 'travel')
+      row = prep.rows.sole
+      assert_equal "TrainingTrip:#{trip.id}", row.key
+      assert row.ready?, row.missing.to_sentence
+      assert_equal BigDecimal('30.95'), row.amount
+      csv = CSV.parse(prep.csv, headers: true).sole
+      assert_equal sessions.map(&:id).sort, csv['RelatedTrainingSessions'].split(';').map(&:to_i)
+      assert_equal sessions.map(&:application_id).sort, csv['BeneficiaryApplication'].split(';').map(&:to_i)
+      assert_equal BigDecimal('15.95'), csv['MileageCost'].to_d
+      assert_equal 15, csv['TravelTimeCost'].to_d
+
+      FilingWriter.new(actor: @admin).mark!(selections: [filing_selection(trip)], period: 'December', external_reference: 'TRAVEL-1')
+      assert trip.reload.icc_claimed?
+      assert_empty FilingPrep.new(from: Date.current, through: Date.current, category: 'travel').rows
+      assert_raises(ActiveRecord::RecordInvalid) { trip.update!(mileage: 30) }
+      assert_not AttachmentAccess.new(trip.financial_document.blob).allowed?(trainer)
+    end
+
     test 'training reports mileage separately from its hourly charge even when device funding is mixed' do
       po, unit = icc_order_with_unit
       application = unit.application

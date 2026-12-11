@@ -5,7 +5,8 @@ require 'csv'
 module Icanconnect
   class FilingPrep
     TYPES = { 'EquipmentItem' => EquipmentItem, 'PurchaseOrder' => PurchaseOrder, 'Evaluation' => Evaluation,
-              'TrainingSession' => TrainingSession, 'ApplicationServiceExpense' => ApplicationServiceExpense }.freeze
+              'TrainingSession' => TrainingSession, 'ApplicationServiceExpense' => ApplicationServiceExpense,
+              'TrainingTrip' => TrainingTrip }.freeze
     Row = Data.define(:record, :category, :application, :source_on, :amount, :documents, :missing) do
       def key = "#{record.class.name}:#{record.id}"
       def ready? = missing.empty?
@@ -15,6 +16,9 @@ module Icanconnect
         context = [record.lock_version, amount&.to_s, documents.map { |attachment| [attachment.id, attachment.blob_id] }]
         context << record.purchase_order.lock_version if record.is_a?(EquipmentItem) && record.purchase_order
         context << record.equipment_items.map { |item| [item.id, item.lock_version] }.sort if record.is_a?(PurchaseOrder) || record.is_a?(TrainingSession)
+        if record.is_a?(TrainingTrip)
+          context << record.training_sessions.map { |session| [session.id, session.equipment_items.map { |item| [item.id, item.lock_version] }.sort] }.sort
+        end
         Digest::SHA256.hexdigest(context.to_json)
       end
     end
@@ -77,6 +81,8 @@ module Icanconnect
                                ShippingCost TaxCost OtherCost OtherCostCategory Manufacturer Model SerialNumber IMEI PONumber VendorName
                                ApplicationDate DateOrdered POSentDate DateShipped
                                DocumentReferences Readiness ClaimPeriod ExternalFilingReference
+                               FixedVisitFee VisitStartedAt VisitEndedAt TravelHours TravelHourlyRate TravelTimeCost
+                               TripOrigin TripDestination RelatedTrainingSessions
                              ])
       rows.each { |row| writer << csv_values(row) }
       output
@@ -95,6 +101,7 @@ module Icanconnect
       when PurchaseOrder then purchase_order_row(record)
       when Evaluation, TrainingSession then service_row(record)
       when ApplicationServiceExpense then expense_row(record)
+      when TrainingTrip then trip_row(record)
       else raise ArgumentError, 'Unsupported financial record'
       end
     end
@@ -142,6 +149,21 @@ module Icanconnect
         !item.delivered_on || (service.funding_service_on && item.delivered_on > service.funding_service_on)
       end
       missing << 'Confirm the devices were received before this training session' if unsuitable
+    end
+
+    def self.trip_row(trip)
+      missing = []
+      sessions = trip.training_sessions
+      missing << 'Link at least one completed training visit' if sessions.empty?
+      sessions.each do |session|
+        training_equipment_missing(session, missing)
+      end
+      documents = financial_documents(trip)
+      missing << 'Invoice or timesheet missing' if documents.empty?
+      missing << 'Invoice reference missing' if trip.vendor_invoice_number.blank?
+      missing << 'Mileage rate missing' if trip.mileage && !trip.mileage_rate
+      missing << 'Travel time rate missing' if trip.travel_hours && !trip.travel_hourly_rate
+      Row.new(trip, 'travel', nil, trip.service_date, trip.actual_service_cost, documents, missing_cost(trip.actual_service_cost, missing.uniq))
     end
 
     def self.expense_row(expense)
@@ -223,6 +245,11 @@ module Icanconnect
         result.concat(period_scope(scope, ApplicationServiceExpense.arel_table[:service_date])
                       .includes({ application: :user }, { equipment_item: %i[product purchase_order] }, FINANCIAL_PRELOADS).to_a)
       end
+      if @categories.include?('travel')
+        scope = TrainingTrip.where(service_date: @from..@through)
+        scope = scope.where(icc_claimed_at: nil) if @view == 'unclaimed'
+        result.concat(scope.includes(:trainer, { training_sessions: [{ application: :user }, :equipment_items] }, FINANCIAL_PRELOADS).to_a)
+      end
       result
     end
 
@@ -250,11 +277,26 @@ module Icanconnect
     def csv_values(row)
       record = row.record
       documents = row.documents.map { |attachment| self.class.document_reference(attachment) }.join(';')
-      [row.key, row.category, row.application&.id, row.application&.constituent_full_name,
+      [row.key, row.category, *csv_beneficiary_values(row),
        *csv_source_values(record, row.source_on), csv_product(record), csv_service_provider(record), record.try(:duration_hours),
        record.try(:billable_hours), record.try(:hourly_rate), record.try(:mileage), record.try(:mileage_rate), record.try(:mileage_cost), row.amount,
        *csv_order_charges(record), *csv_context_values(row), documents,
-       row.ready? ? 'Ready for external review' : row.missing.join('; '), record.icc_claim_period, record.icc_external_filing_reference]
+       row.ready? ? 'Ready for external review' : row.missing.join('; '), record.icc_claim_period, record.icc_external_filing_reference,
+       *csv_visit_cost_values(record)]
+    end
+
+    def csv_beneficiary_values(row)
+      return [row.application&.id, row.application&.constituent_full_name] unless row.record.is_a?(TrainingTrip)
+
+      applications = row.record.training_sessions.map(&:application).uniq.sort_by(&:id)
+      [applications.map(&:id).join(';'), applications.map(&:constituent_full_name).join(';')]
+    end
+
+    def csv_visit_cost_values(record)
+      [record.try(:fixed_visit_fee), record.try(:actual_started_at)&.iso8601,
+       (record.completed_at&.iso8601 if record.is_a?(TrainingSession)),
+       record.try(:travel_hours), record.try(:travel_hourly_rate), record.try(:travel_time_cost), record.try(:origin), record.try(:destination),
+       (record.training_sessions.map(&:id).sort.join(';') if record.is_a?(TrainingTrip))]
     end
 
     def csv_source_values(record, source_on)
@@ -265,10 +307,17 @@ module Icanconnect
                      when Evaluation, TrainingSession
                        record.created_at.to_date
                      end
-      units = record.is_a?(TrainingSession) ? record.equipment_item_ids.join(';') : (record.id if record.is_a?(EquipmentItem))
-      performed_on = record.is_a?(ApplicationServiceExpense) ? record.service_date : record.try(:funding_service_on)
+      performed_on = record.try(:service_date) || record.try(:funding_service_on)
       [requested_on, source_on, performed_on, record.try(:delivered_on), record.try(:installed_on), order&.invoice_on,
-       record.try(:vendor_invoice_number) || order&.vendor_invoice_number, units]
+       record.try(:vendor_invoice_number) || order&.vendor_invoice_number, csv_equipment_ids(record)]
+    end
+
+    def csv_equipment_ids(record)
+      case record
+      when EquipmentItem then record.id
+      when TrainingSession then record.equipment_item_ids.join(';')
+      when TrainingTrip then record.training_sessions.flat_map(&:equipment_items).map(&:id).uniq.sort.join(';')
+      end
     end
 
     def csv_order_charges(record)
@@ -281,7 +330,7 @@ module Icanconnect
 
     def csv_service_provider(record)
       case record
-      when TrainingSession then record.trainer.full_name
+      when TrainingSession, TrainingTrip then record.trainer.full_name
       when Evaluation then record.evaluator.full_name
       end
     end

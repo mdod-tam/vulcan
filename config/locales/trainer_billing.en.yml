@@ -1,0 +1,33 @@
+en:
+  activerecord:
+    attributes:
+      training_session:
+        actual_started_at: "Training start"
+    errors:
+      models:
+        training_session:
+          attributes:
+            actual_started_at:
+              before_visit_end: "must be earlier than the visit end"
+  trainer_workflow:
+    billing:
+      planned_minutes: "Planned duration in minutes"
+      planned_minutes_help: "Optional. The planned start and duration can fill in both times when you confirm the visit."
+      started_at: "Training started (%{zone})"
+      ended_at: "Training ended (%{zone})"
+      time_help: "Check the actual start and end. Include training time only."
+      total_hours: "Training hours"
+      confirm: "Confirm visit"
+      travel: "Reimbursable travel"
+      trip: "Trip"
+      no_travel: "No reimbursable travel"
+      new_trip: "Log a new trip"
+      existing_trip: "Link trip #%{id} · %{origin} → %{destination}"
+      trip_details: "New trip details"
+      trip_origin: "From"
+      trip_destination: "To"
+      trip_mileage: "Business miles"
+      trip_hours: "Travel hours"
+      travel_unavailable: "This visit’s billing terms do not allow a separate travel charge."
+      trip_unavailable: "This trip is no longer available to link. Choose another trip or log a new one."
+      trip_invalid: "Check the trip details. %{errors}"

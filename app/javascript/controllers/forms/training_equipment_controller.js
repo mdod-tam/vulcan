@@ -36,6 +36,7 @@ export default class extends Controller {
 
     if (!visitTime) {
       this.applyChoices({ delivered: [], used: [] })
+      this.dispatch("travel", { detail: { mileage: false, travel_time: false, trips: [] } })
       this.setBlocked(false)
       this.announce(this.enterTimeValue)
       return
@@ -56,6 +57,7 @@ export default class extends Controller {
       if (request.signal.aborted) return
 
       this.applyChoices(choices)
+      if (choices.travel) this.dispatch("travel", { detail: choices.travel })
       this.setBlocked(false)
       this.announce(this.updatedValue, true)
     } catch {

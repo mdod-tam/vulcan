@@ -1,0 +1,27 @@
+<div class="mx-auto max-w-4xl space-y-6">
+  <%= render 'admin/shared/index_header', title: "Billing terms · #{@trainer.full_name}", applications_link: false %>
+  <nav class="flex flex-wrap gap-4" aria-label="Related settings">
+    <%= link_to 'Trainer profile', admin_user_path(@trainer), class: 'underline' %>
+    <%= link_to 'Mileage rates', admin_policies_path(anchor: 'mileage-rates'), class: 'underline' %>
+  </nav>
+  <p>Add new terms with the date they take effect. Confirmed visits keep the rates recorded when the trainer completed the report.</p>
+  <% if @error %><p class="text-danger-700" role="alert"><%= @error %></p><% end %>
+  <% if @trainer != current_user %>
+  <section class="card p-5" aria-labelledby="add-billing-terms">
+    <h2 id="add-billing-terms" class="mb-4 text-lg font-semibold">Add billing terms</h2>
+    <%= render 'form', term: @term.new_record? ? @term : TrainerBillingTerm.new, trainer: @trainer %>
+  </section>
+  <% else %>
+    <p>Another administrator manages your billing terms.</p>
+  <% end %>
+  <% @terms.each do |term| %>
+    <details class="card p-5" <%= 'open' if @error && term == @term %>>
+      <summary class="cursor-pointer font-semibold">Effective <%= term.effective_on_in_database.to_fs(:long) %></summary>
+      <% if @trainer == current_user %>
+        <p class="mt-4"><%= term.billing_method.humanize %> · <%= number_to_currency(term.labor_rate) %></p>
+      <% else %>
+        <div class="mt-4"><%= render 'form', term: term, trainer: @trainer %></div>
+      <% end %>
+    </details>
+  <% end %>
+</div>

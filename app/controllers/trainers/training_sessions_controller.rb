@@ -3,11 +3,12 @@
 module Trainers
   class TrainingSessionsController < Trainers::BaseController
     FORM_FIELDS = {
-      schedule: %i[scheduled_for location internal_notes],
-      schedule_additional: %i[scheduled_for location internal_notes],
-      follow_up: %i[scheduled_for location internal_notes reschedule_reason],
-      reschedule: %i[scheduled_for location reschedule_reason],
-      complete: [:completed_at, :product_trained_on_id, :duration_hours, :internal_notes, :constituent_summary, :summary_locale,
+      schedule: %i[scheduled_for planned_minutes location internal_notes],
+      schedule_additional: %i[scheduled_for planned_minutes location internal_notes],
+      follow_up: %i[scheduled_for planned_minutes location internal_notes reschedule_reason],
+      reschedule: %i[scheduled_for planned_minutes location reschedule_reason],
+      complete: [:completed_at, :actual_started_at, :product_trained_on_id, :duration_hours, :trip_choice, :trip_origin,
+                 :trip_destination, :trip_mileage, :trip_hours, :internal_notes, :constituent_summary, :summary_locale,
                  { equipment_item_ids: [], delivered_equipment_item_ids: [] }],
       cancel: %i[cancellation_reason cancellation_initiator],
       no_show: %i[no_show_notes]
@@ -53,7 +54,9 @@ module Trainers
       completed_at = completion_time(params.expect(:completed_at))
       return head :unprocessable_content unless completed_at
 
-      render json: visit_equipment_choices(@training_session.application, completed_at)
+      choices = visit_equipment_choices(@training_session.application, completed_at)
+      choices[:travel] = ::TrainingSessions::Billing.new(@training_session, completed_at.to_date).options if @training_session.funding_source == 'icanconnect'
+      render json: choices
     end
 
     def complete
@@ -157,6 +160,9 @@ module Trainers
       )
       @completion_time = completion_time(@completion_time_value)
       @visit_equipment_choices = visit_equipment_choices(@application, @completion_time)
+      return unless @training_session.funding_source == 'icanconnect'
+
+      @travel_options = ::TrainingSessions::Billing.new(@training_session, @completion_time&.to_date).options
     end
 
     def completion_time(value)
