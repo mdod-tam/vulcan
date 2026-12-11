@@ -16,7 +16,7 @@ export default class extends Controller {
     scanningText: String, blockedText: String, unavailableText: String, waitText: String,
     linkUnavailableText: String, sessionExpiredText: String, chooseAgainText: String, retryText: String,
     scansUrl: String, purpose: String, slot: String, context: String, secureFormType: String,
-    token: String, activeSelector: String, activeValue: String, persistContext: Boolean, pollInterval: { type: Number, default: 2000 }
+    token: String, persistContext: Boolean, pollInterval: { type: Number, default: 2000 }
   }
 
   connect() {
@@ -30,8 +30,6 @@ export default class extends Controller {
     this.pollAttempts = 0
     this.generation = (this.generation || 0) + 1
     this.discardedGenerations ||= new Set()
-    this._syncActive = this.syncActive.bind(this)
-    this.form?.addEventListener("change", this._syncActive)
     this._guardSubmit = this.guardSubmit.bind(this)
     this.form?.addEventListener("submit", this._guardSubmit, true)
     if (this.persistContextValue) {
@@ -39,7 +37,6 @@ export default class extends Controller {
       url.searchParams.set("document_scan_context", this.contextValue)
       window.history.replaceState(window.history.state, "", url)
     }
-    this.syncActive()
     if (this.hasRetainedTarget && this.originalRequired) {
       this.inputTarget.required = false
       this.inputTarget.setAttribute("aria-required", "false")
@@ -52,7 +49,6 @@ export default class extends Controller {
     this.request?.abort()
     clearTimeout(this.pollTimer)
     this.form?.removeEventListener("submit", this._guardSubmit, true)
-    this.form?.removeEventListener("change", this._syncActive)
   }
 
   async select() {
@@ -202,13 +198,6 @@ export default class extends Controller {
     if (this.statusTarget.textContent !== message) this.statusTarget.textContent = message
   }
 
-  syncActive() {
-    if (!this.activeSelectorValue) return
-    const active = this.form?.querySelector(this.activeSelectorValue)?.value === this.activeValueValue
-    this.inputTarget.disabled = !active
-    this.retainedTargets.forEach(input => { input.disabled = !active })
-  }
-
   guardSubmit(event) {
     if (!documentUploadBlocker(this.element)) return
     event.preventDefault()
@@ -257,7 +246,6 @@ export default class extends Controller {
     Object.assign(input, { type: "hidden", name: this.originalName, value: signedId })
     input.dataset.documentUploadTarget = "retained"
     this.element.append(input)
-    this.syncActive()
   }
 
   async dismiss(url) {

@@ -1,6 +1,6 @@
 en:
   date_time_input:
-    hint: "Use the date and time format displayed by your browser. All times are in %{zone}."
+    hint: "Enter each part of the date and time. All times are in %{zone}."
     zones:
       America/New_York: "Eastern time"
   time:

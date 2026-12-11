@@ -400,20 +400,11 @@ describe("document upload quarantine and scan control", () => {
     expect(input.required).toBe(true)
   })
 
-  test("an unselected document source cannot block saving an external link", async () => {
+  test("a hidden upload cannot block the active form fields", async () => {
     await render({ initial: pending })
-    const source = document.createElement("select")
-    source.id = "source"
-    source.innerHTML = '<option value="url">Link</option><option value="pdf">PDF</option>'
-    document.querySelector("form").prepend(source)
-    upload.activeSelectorValue = "#source"
-    upload.activeValueValue = "pdf"
-    upload.syncActive()
-    expect(input.disabled).toBe(true)
+    widget.hidden = true
     expect(document.querySelector("form").dispatchEvent(new Event("submit", { cancelable: true }))).toBe(true)
-    source.value = "pdf"
-    source.dispatchEvent(new Event("change", { bubbles: true }))
-    expect(input.disabled).toBe(false)
+    widget.hidden = false
     expect(document.querySelector("form").dispatchEvent(new Event("submit", { cancelable: true }))).toBe(false)
   })
 

@@ -2,9 +2,6 @@
 
 module TrainingSessions
   class CompleteService < BaseService
-    class DeliveryRequired < OperationError; end
-    private_constant :DeliveryRequired
-
     def initialize(training_session, current_user, params)
       super()
       @training_session = training_session
@@ -47,8 +44,6 @@ module TrainingSessions
       success(I18n.t('training_sessions.complete.success'), { training_session: @training_session, notification_outcome: @notification_outcome })
     rescue ActiveRecord::RecordInvalid => e
       failure(e.record.errors.full_messages.to_sentence, { training_session: @training_session })
-    rescue DeliveryRequired => e
-      failure(e.message, { training_session: @training_session, reason: :delivery_required })
     rescue OperationError, Equipment::Conflict => e
       failure(e.message, { training_session: @training_session })
     rescue ActiveRecord::StaleObjectError
@@ -62,7 +57,10 @@ module TrainingSessions
         @actor, application_id: @training_session.application_id, completed_at: @training_session.completed_at
       ).ids.map(&:to_s)
       raise OperationError, I18n.t('equipment_deliveries.handed_off_after_visit') if (@delivery_ids - eligible_ids).any?
-      raise DeliveryRequired, I18n.t('equipment_deliveries.delivery_required') if (eligible_ids - @delivery_ids).any?
+      return if (eligible_ids - @delivery_ids).empty?
+
+      @training_session.errors.add(:delivered_equipment_item_ids, I18n.t('equipment_deliveries.delivery_required'))
+      raise ActiveRecord::RecordInvalid, @training_session
     end
 
     def with_completion_lock(&)

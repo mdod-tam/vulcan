@@ -1,7 +1,10 @@
 <%# locals: (form_errors: { save_resource: @resource.errors.to_hash(true) }) %>
+<% content_for :skip_link do %>
+  <%= link_to t('shared.skip_to_main_content'), '#main-content', class: 'skip-link' %>
+<% end %>
 <p class="mt-4 text-gray-700">Saving publishes this resource. Leave out personal or session information.</p>
 <p class="mt-2 text-sm text-gray-600">Use descriptive titles. PDFs should be searchable and tagged for accessibility. Hosted videos should have captions and a transcript. Prefer HTTPS links.</p>
-<%= form_with model: [:admin, @product, @resource], class: 'mt-6 space-y-5' do |form| %>
+<%= form_with model: [:admin, @product, @resource], class: 'mt-6 space-y-5', data: { controller: 'product-resource' } do |form| %>
   <%= render 'shared/action_errors', action: :save_resource, form: form, form_errors: form_errors,
                                      field_targets: { base: 'product_resource_source', document: 'product_resource_document' } %>
   <div>
@@ -21,26 +24,26 @@
     <%= label_tag 'product_resource_source', 'Resource source', class: 'form-label' %>
     <%= select_tag 'product_resource[source]', options_for_select([['External link', 'url'], ['PDF document', 'pdf']], @source),
                    id: 'product_resource_source', class: 'form-input mt-1',
+                   data: { product_resource_target: 'source', action: 'product-resource#update' },
                    aria: action_form_field_aria(:save_resource, :base, form_errors: form_errors, describedby: 'source-help') %>
     <p id="source-help" class="form-hint">Saving replaces the current PDF or link with the source you select.</p>
     <%= render 'shared/field_errors', action: :save_resource, attribute: :base, form_errors: form_errors %>
   </div>
-  <div>
+  <div data-product-resource-target="linkFields">
     <%= form.label :url, 'External URL', class: 'form-label' %>
     <%= form.text_field :url, value: @attempted_url, inputmode: 'url', class: 'form-input mt-1',
                               aria: action_form_field_aria(:save_resource, :url, form_errors: form_errors, describedby: 'url-help') %>
     <p id="url-help" class="form-hint">An absolute HTTP or HTTPS URL without credentials. Hosted videos open as external links.</p>
     <%= render 'shared/field_errors', action: :save_resource, attribute: :url, form_errors: form_errors %>
   </div>
-  <div>
+  <fieldset class="min-w-0" data-product-resource-target="pdfFields">
     <%= form.label :document, 'PDF document', class: 'form-label' %>
     <p id="pdf-help" class="form-hint mb-2">PDF only, up to and including 10 MB. Select a replacement or remove the selected upload before choosing another.</p>
     <%= render 'shared/document_upload', form: form, model: @resource, field: :document, input_id: 'product_resource_document',
                                          input_aria: action_form_field_aria(:save_resource, :document, form_errors: form_errors, describedby: 'pdf-help'),
-                                         blob: @retained_document, accept: '.pdf,application/pdf',
-                                         active_selector: '#product_resource_source', active_value: 'pdf' %>
+                                         blob: @retained_document, accept: '.pdf,application/pdf' %>
     <%= render 'shared/field_errors', action: :save_resource, attribute: :document, form_errors: form_errors %>
-  </div>
+  </fieldset>
   <div class="flex flex-wrap items-center gap-4">
     <%= form.submit 'Save public resource', class: 'btn btn-primary', data: { turbo_submits_with: 'Saving…' } %>
     <%= link_to 'Cancel', admin_product_path(@product), class: 'text-primary-700 underline' %>

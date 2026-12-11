@@ -8,6 +8,7 @@ import EmailPreviewController from "./admin/email_preview_controller"
 import NoteVisibilityController from "./admin/note_visibility_controller"
 import AutosubmitController from "./admin/autosubmit_controller"
 import ProductClassificationController from "./admin/product_classification_controller"
+import ProductResourceController from "./admin/product_resource_controller"
 import EquipmentSelectionController from "./admin/equipment_selection_controller"
 import StockPurchaseController from "./admin/stock_purchase_controller"
 
@@ -73,6 +74,7 @@ application.register("autosubmit", AutosubmitController)
 application.register("equipment-selection", EquipmentSelectionController)
 application.register("stock-purchase", StockPurchaseController)
 application.register("product-classification", ProductClassificationController)
+application.register("product-resource", ProductResourceController)
 
 // Auth Controllers
 application.register("add-credential", AddCredentialController)

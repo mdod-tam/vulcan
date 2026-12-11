@@ -34,6 +34,7 @@ module Trainers
 
       click_link 'Equipment to deliver (1)'
       assert_current_path trainers_equipment_deliveries_path
+      assert_selector '#equipment-to-deliver:focus'
       assert_text 'Handed to you by MAT'
       assert_text constituent.full_name
       assert_text 'Your next steps'
@@ -100,13 +101,22 @@ module Trainers
       select 'English', from: 'complete_summary_locale'
       click_button 'Save completed report'
 
-      assert_selector '[data-testid="flash-alert"]', text: 'Confirm delivery for every device you had for this visit.'
+      assert_selector '#complete-errors[role=alert]:focus', text: 'Confirm delivery for every device you had for this visit.'
+      assert_selector '#complete-delivered-devices[aria-invalid=true][aria-describedby="complete-delivered-equipment-item-ids-error"]'
       assert_field 'complete_constituent_summary', with: 'We practised with the demonstration model.'
       assert_field 'complete_product_trained_on_id', with: demonstration_model.id.to_s
       assert_predicate visit_session.reload, :status_scheduled?
       assert_nil item.reload.delivered_on
       take_screenshot('trainer-delivery-required-before-completion', html: true, full: true)
-      check delivery_id
+      keyboard = page.driver.browser.keyboard
+      keyboard.type(:tab)
+      assert_selector '#complete-errors a[href="#complete-delivered-devices"]:focus-visible'
+      keyboard.type(:enter)
+      assert_selector '#complete-delivered-devices:focus'
+      keyboard.type(:tab)
+      assert_selector "##{delivery_id}:focus-visible"
+      keyboard.type(:space)
+      assert_field delivery_id, checked: true
       take_screenshot('trainer-delivery-training-report', html: true, full: true)
       page.current_window.resize_to(390, 844)
       assert_no_horizontal_overflow

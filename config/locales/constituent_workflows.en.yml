@@ -157,7 +157,6 @@ en:
     index:
       title: "Notifications"
       description: "View and manage your notification history"
-      back_label: "Return to applications dashboard"
       mine: "My Notifications"
       all: "All Notifications"
       empty: "No notifications"

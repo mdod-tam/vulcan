@@ -118,7 +118,8 @@ module Trainers
       post session_path, params: attempted.merge(equipment_item_ids: [linked_only.id.to_s])
 
       assert_response :unprocessable_content
-      assert_select '[data-testid="flash-alert"][role="alert"]', text: 'Confirm delivery for every device you had for this visit.'
+      assert_select '#complete-errors[role=alert] a[href="#complete-delivered-devices"]', text: 'Confirm delivery for every device you had for this visit.'
+      assert_select '#complete-delivered-devices[aria-describedby="complete-delivered-equipment-item-ids-error"]'
       assert_select "input[name='delivered_equipment_item_ids[]'][value='#{unit.id}'][checked]"
       assert_select "input[name='delivered_equipment_item_ids[]'][value='#{pending.id}']:not([checked])"
       assert_select "input[name='delivered_equipment_item_ids[]'][value='#{linked_only.id}']", count: 0

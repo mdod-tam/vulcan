@@ -27,6 +27,11 @@ module Trainers
       visit trainers_dashboard_path
 
       assert_selector 'h1', text: 'Panel de capacitación'
+      within 'section[aria-labelledby="trainer-summary-heading"]' do
+        assert_text 'Sus tareas de capacitación'
+        assert_selector 'h3#card-scheduled + p', text: /0\s+próximas citas/
+        assert_selector 'h3#card-overdue + p', text: /11\s+citas por actualizar/
+      end
       assert_selector 'h3#card-needs-scheduling + p', text: /11\s+elementos pendientes de programación/
       requests.each { |application| assert_text application.user.full_name }
       within 'section[aria-labelledby="overdue-training-heading"]' do
@@ -74,6 +79,18 @@ module Trainers
       assert_no_text 'No activity has been recorded yet.'
       assert_no_horizontal_overflow
       take_screenshot('trainer-dashboard-spanish-empty-activity-narrow', html: true, full: true)
+
+      keyboard = page.driver.browser.keyboard
+      keyboard.type(:tab, :tab, :tab)
+      assert_selector 'button[aria-controls="mobile-menu"][aria-expanded=false]:focus-visible'
+      keyboard.type(:enter, :tab)
+      assert_selector '#mobile-menu a:focus-visible'
+      assert_no_selector '#mobile-menu[role], #mobile-menu [role=menuitem]'
+      take_screenshot('trainer-dashboard-mobile-navigation-open', html: true)
+      keyboard.type(:escape)
+      assert_no_selector '#mobile-menu'
+      assert_selector 'button[aria-controls="mobile-menu"][aria-expanded=false]:focus-visible'
+      take_screenshot('trainer-dashboard-mobile-navigation-dismissed', html: true, full: true)
     ensure
       page.current_window.resize_to(1200, 900)
     end

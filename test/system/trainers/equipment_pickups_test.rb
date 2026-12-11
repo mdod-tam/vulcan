@@ -14,11 +14,23 @@ module Trainers
       handoff.plan!(method: 'pickup', expected_version: item.lock_version)
       notice = Notification.find_by!(notifiable: application, recipient: trainer, action: 'equipment_pickup_ready')
       system_test_sign_in(trainer, bypass_mfa_enrollment: true)
+      visit trainers_dashboard_path
+      within '#trainer-summary-heading + ul + div' do
+        assert_link 'Equipment to deliver (0)'
+        find_link('Ready for pickup at MAT (1)').send_keys(:enter)
+      end
+      assert_selector '#ready-for-pickup:focus'
+      assert_text "#{item.product.name} ##{item.id}"
+
       visit notifications_path(scope: 'all')
+      assert_link 'Back to Dashboard', href: trainers_dashboard_path, exact: true
+      assert_selector 'main', count: 1
+      take_screenshot('trainer-pickup-notice', html: true, full: true)
 
       within "#notification_#{notice.id}" do
-        click_link 'Ready for pickup at MAT'
+        find_link('Ready for pickup at MAT').send_keys(:enter)
       end
+      assert_selector '#ready-for-pickup:focus'
       within '#ready-for-pickup' do
         assert_text ProgramContact.office_address
         assert_text "#{item.product.name} ##{item.id}"
@@ -38,6 +50,8 @@ module Trainers
         assert_no_link 'Ready for pickup at MAT'
       end
       take_screenshot('trainer-pickup-canceled-notice', html: true, full: true)
+      visit trainers_dashboard_path
+      assert_no_link 'Ready for pickup at MAT (1)'
     ensure
       page.current_window.resize_to(1200, 800)
     end

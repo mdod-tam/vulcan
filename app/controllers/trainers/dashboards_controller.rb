@@ -15,6 +15,7 @@ module Trainers
 
     def show
       @equipment_delivery_count = Equipment::ConstituentDelivery.for_trainer(current_user).count
+      @equipment_pickup_count = Equipment::OfficeHandoff.pickups_for(current_user).count
       load_training_sessions
       load_display_data
       load_recent_activity
@@ -78,6 +79,7 @@ module Trainers
 
       @upcoming_sessions = @scheduled_sessions.where('scheduled_for > ?', now).order(:scheduled_for, :id)
                                               .includes(application: :user)
+      @upcoming_sessions_count = @upcoming_sessions.count unless current_user.admin?
       @my_upcoming_sessions = @my_scheduled_sessions.where('scheduled_for > ?', now)
     end
 
@@ -93,7 +95,7 @@ module Trainers
     def load_display_data
       @overdue_sessions_display = @overdue_sessions.limit(10)
       @requested_sessions_display = @requested_sessions.includes(:trainer).limit(10)
-      @upcoming_sessions_display = @upcoming_sessions.includes(:trainer).limit(10)
+      @upcoming_sessions_display = @upcoming_sessions.includes(:trainer).limit(10).load
       @my_scheduled_sessions_display = @my_upcoming_sessions.includes(:trainer).limit(10)
       @recent_completed_sessions = @completed_sessions
                                    .includes(:trainer, application: :user)

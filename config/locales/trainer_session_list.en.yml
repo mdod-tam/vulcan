@@ -31,7 +31,7 @@ en:
       duration: "Duration: %{duration}"
       session: "Session #%{number}"
       actions:
-        view_schedule: "View/Schedule"
+        view_schedule: "Schedule appointment"
         complete_report: "Complete Report"
         view_details: "View Details"
       action_name: "%{action} for %{name}, session %{number}"

@@ -157,7 +157,6 @@ es:
     index:
       title: "Notificaciones"
       description: "Consulte y administre su historial de notificaciones"
-      back_label: "Volver al panel de solicitudes"
       mine: "Mis notificaciones"
       all: "Todas las notificaciones"
       empty: "No hay notificaciones"

@@ -161,6 +161,8 @@ module Admin
       within('tr', text: product.name) { click_link 'Resources' }
       assert_selector 'h2', text: 'Public product resources'
       click_link 'Add resource'
+      assert_resource_skip_link('Add public resource')
+      assert_no_selector '#product_resource_document'
       fill_in 'Descriptive title (in the resource language)', with: 'Guía de inicio'
       select 'Spanish', from: 'Content language'
       fill_in 'External URL', with: 'ftp://example.org/guide'
@@ -184,7 +186,11 @@ module Admin
       assert_link 'Guía de inicio', href: 'https://example.org/spanish-guide'
 
       click_link 'Edit resource'
+      assert_resource_skip_link('Edit public resource')
       select 'PDF document', from: 'Resource source'
+      assert_no_selector '#product_resource_url'
+      find_by_id('product_resource_source').send_keys(:tab)
+      assert_selector '#product_resource_document:focus-visible'
       fill_in 'Descriptive title (in the resource language)', with: '  '
       attach_file 'PDF document', public_guide_pdf.path
       clear_resource_upload!(admin)
@@ -192,15 +198,33 @@ module Admin
       assert_selector '#save-resource-errors:focus'
       assert_text File.basename(public_guide_pdf.path)
       assert_field 'Resource source', with: 'pdf'
-      assert_field 'External URL', with: 'https://example.org/spanish-guide'
       assert_selector 'input[type="hidden"][name="product_resource[document]"]', visible: :all
       take_screenshot('product-resources-admin-pdf-retry', html: true, full: true)
       accepted_pdf_blob_id = ActiveStorage::Blob.find_signed!(find('input[type="hidden"][name="product_resource[document]"]', visible: :all).value).id
+
+      find('button[data-document-upload-target="remove"]').execute_script('this.focus()')
+      find_by_id('product_resource_source').execute_script(<<~JS)
+        this.value = 'url';
+        this.dispatchEvent(new Event('change', { bubbles: true }));
+      JS
+      assert_selector '#product_resource_source:focus'
+      assert_no_selector 'button[data-document-upload-target="remove"]'
+      assert_no_selector '#product_resource_document'
+      assert_field 'External URL', with: 'https://example.org/spanish-guide'
+      page.driver.browser.keyboard.type(:tab)
+      assert_selector '#product_resource_url:focus-visible'
+      page.driver.browser.keyboard.type(:tab)
+      assert_selector 'input[value="Save public resource"]:focus-visible'
+      take_screenshot('product-resources-admin-link-source', html: true, full: true)
+
+      select 'PDF document', from: 'Resource source'
+      assert_text File.basename(public_guide_pdf.path)
       fill_in 'Descriptive title (in the resource language)', with: '  '
       click_button 'Save public resource'
       assert_selector '#save-resource-errors:focus'
       assert_equal accepted_pdf_blob_id, ActiveStorage::Blob.find_signed!(find('input[type="hidden"][name="product_resource[document]"]', visible: :all).value).id
-      click_button I18n.t('documents.upload.remove')
+      find_button(I18n.t('documents.upload.remove')).send_keys(:enter)
+      assert_selector '#product_resource_document:focus'
       assert_no_selector 'input[type="hidden"][name="product_resource[document]"]', visible: :all
       attach_file 'PDF document', public_guide_pdf.path
       clear_resource_upload!(admin)
@@ -389,6 +413,15 @@ module Admin
     end
 
     private
+
+    def assert_resource_skip_link(heading)
+      assert_selector 'h1', text: heading
+      keyboard = page.driver.browser.keyboard
+      keyboard.type(:tab)
+      assert_selector '.skip-link[href="#main-content"]:focus-visible', text: 'Skip to main content'
+      keyboard.type(:enter)
+      assert_selector '#main-content:focus'
+    end
 
     def filter_catalog_to(device_type)
       check device_type

@@ -1,5 +1,6 @@
 <%# locals: (training_session:) -%>
 <% delivery_product = @equipment_for_delivery.map(&:product).uniq.one? ? @equipment_for_delivery.first.product : nil # rubocop:disable Lint/UselessAssignment %>
+<% delivery_group_id = 'complete-delivered-devices' # rubocop:disable Lint/UselessAssignment %>
 <div class="mt-4">
   <h3 class="text-lg font-semibold"><%= t('trainer_workflow.forms.completion_heading') %></h3>
   <%= form_with url: complete_trainers_training_session_path(training_session), namespace: :complete, class: 'mt-4 space-y-4',
@@ -12,6 +13,7 @@
                         training_equipment_unavailable_value: t('equipment_deliveries.choices_unavailable'),
                         training_duration_confirmation_message_value: t('trainer_workflow.confirmation.message', hours: '__HOURS__') } do |f| %>
     <%= render 'shared/action_errors', action: :complete, form: f, form_errors: @training_form_errors,
+                                       field_targets: { delivered_equipment_item_ids: (delivery_group_id if @equipment_for_delivery.any?) },
                                        heading: t('trainer_workflow.error_heading') %>
     <div>
       <%= f.label :completed_at, training_required_label(t('trainer_workflow.fields.completed_at', zone: date_time_zone_label)), class: 'form-label' %>
@@ -54,8 +56,11 @@
               data-training-equipment-target="retry" data-action="training-equipment#retry"><%= t('equipment_deliveries.retry_choices') %></button>
       <% if @equipment_for_delivery.any? %>
         <% selected = Array(training_form_value(:complete, :delivered_equipment_item_ids, [], form_values: @training_form_values)).map(&:to_s) # rubocop:disable Lint/UselessAssignment %>
-        <fieldset class="min-w-0 rounded border border-gray-300 px-4 pb-1" data-training-equipment-target="group">
+        <fieldset id="<%= delivery_group_id %>" tabindex="-1" class="min-w-0 rounded border border-gray-300 px-4 pb-1"
+                  data-training-equipment-target="group"
+                  <%= tag.attributes(aria: training_form_aria(:complete, :delivered_equipment_item_ids, form_errors: @training_form_errors)) %>>
           <legend class="font-semibold"><%= t('equipment_deliveries.report_heading') %></legend>
+          <%= render 'shared/field_errors', action: :complete, attribute: :delivered_equipment_item_ids, form_errors: @training_form_errors %>
           <% @equipment_for_delivery.each do |item| %>
             <%= render 'equipment_option', item: item, purpose: :delivered, has_visit_time: @completion_time.present?,
                                            available: @visit_equipment_choices.fetch(:delivered).include?(item.id), checked: selected.include?(item.id.to_s) %>

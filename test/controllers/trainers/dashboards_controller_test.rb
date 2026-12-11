@@ -38,12 +38,12 @@ module Trainers
       assert_select 'main main', count: 0
       assert_select 'div#main-content[tabindex="-1"][aria-labelledby="trainer-dashboard-title"]'
       assert_select 'h1#trainer-dashboard-title', count: 1
-      assert_select 'a[href=?]', trainers_equipment_deliveries_path, text: 'Equipment to deliver (0)'
+      assert_select 'a[href=?]', trainers_equipment_deliveries_path(anchor: 'equipment-to-deliver'), text: 'Equipment to deliver (0)'
       assert_select 'a.skip-link[href="#main-content"]', count: 1
       assert_select '#needs-scheduling-section[tabindex="-1"]'
-      assert_select '.summary-card .summary-card-content', count: 3
-      assert_select '.summary-card h3.summary-card-title', count: 3
-      assert_select '.summary-card .summary-card-count', count: 3
+      assert_select '.summary-card .summary-card-content', count: 4
+      assert_select '.summary-card h3.summary-card-title', count: 4
+      assert_select '.summary-card .summary-card-count', count: 4
       assert_select '.summary-card .summary-card-actions', count: 3
       assert_select '.summary-card-actions a.btn-outline', count: 3
       assert_select '.summary-card a.btn-primary', count: 0
@@ -372,8 +372,8 @@ module Trainers
       applications.each do |application|
         assert_select '#needs-scheduling-section tr', text: /#{Regexp.escape(application.user.full_name)}/
       end
-      assert_select '#needs-scheduling-section a[href=?]', trainers_training_session_path(assigned_session)
-      assert_select '#needs-scheduling-section a[href=?]', trainers_training_sessions_path(status: 'requested'), text: 'View all assigned sessions'
+      assert_select '#needs-scheduling-section a[href=?]', trainers_training_session_path(assigned_session, anchor: 'session-actions')
+      assert_select '#needs-scheduling-section a[href=?]', trainers_training_sessions_path(status: 'requested'), text: 'View all appointments to schedule'
     end
 
     test 'scheduled count and links include all past appointments while previews show honest limits' do
@@ -396,8 +396,11 @@ module Trainers
           assert_select 'p', text: 'Showing 10 of 13 appointments.'
           assert_select 'a[href=?]', trainers_training_sessions_path(status: 'scheduled'), text: 'View your appointment list'
         end
-        assert_select 'h3#card-scheduled + p', text: /14 scheduled sessions/
-        assert_select 'a[href=?]', trainers_training_sessions_path(status: 'scheduled'), text: 'Enter training report'
+        assert_select 'h3#card-scheduled + p', text: '1 upcoming appointment'
+        assert_select 'h3#card-overdue + p', text: '13 visits needing an outcome'
+        assert_select 'a[href="#upcoming-sessions-section"]', text: 'View upcoming appointments'
+        assert_select 'a[href="#overdue-training-section"]', text: 'View visits needing an outcome'
+        assert_select 'a[href=?]', trainers_training_session_path(future), text: "Next appointment with #{future.application.constituent_full_name}"
 
         get trainers_training_sessions_path(status: 'scheduled')
 
@@ -435,8 +438,8 @@ module Trainers
       assert_response :success
       assert_select '#needs-scheduling-section a[href=?][aria-label=?]', trainers_training_session_path(report),
                     "Revisar la solicitud y acordar la próxima cita de #{application.constituent_full_name}", text: 'Revisar la solicitud y acordar la próxima cita'
-      assert_select '#needs-scheduling-section a[href=?][aria-label=?]', trainers_training_session_path(requested),
-                    "Ver/Programar para #{requested.application.constituent_full_name}", text: 'Ver/Programar'
+      assert_select '#needs-scheduling-section a[href=?][aria-label=?]', trainers_training_session_path(requested, anchor: 'session-actions'),
+                    "Programar cita para #{requested.application.constituent_full_name}", text: 'Programar cita'
       assert_select '.summary-card-details', text: /Promedio desde la asignación hasta la programación/
       assert_select '.summary-card-details', text: /Promedio desde la programación hasta la visita completada/
       assert_not_includes response.body, 'translation missing'
@@ -453,7 +456,7 @@ module Trainers
       assert_response :success
       assert_select 'h1', text: 'Panel de capacitación'
       assert_select 'a.skip-link[href="#main-content"]', text: I18n.t('trainer_workflow.dashboard.skip', locale: :es)
-      assert_select 'h3#card-scheduled', text: 'Registrar informe de capacitación'
+      assert_select 'h3#card-scheduled', text: 'Próximas citas'
       assert_select 'h2#upcoming-sessions-table-heading', text: 'Próximas sesiones de capacitación'
       assert_select '#upcoming-sessions-section span', text: 'Estado: Programada', count: 2
       assert_select '#upcoming-sessions-section th', text: 'Capacitador'
