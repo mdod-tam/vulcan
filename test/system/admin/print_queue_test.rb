@@ -23,7 +23,7 @@ module Admin
       assert_selector 'h2', text: 'Printed, waiting for mail (0)'
       within('nav[aria-label="Print queue navigation"]') do
         assert_selector 'a.btn.btn-outline', count: 2
-        assert_link 'Communication settings', href: admin_email_templates_path(anchor: 'email-delivery')
+        assert_link 'Mail Settings', href: admin_mail_settings_path
         assert_link 'Back to Dashboard', href: admin_dashboard_path
       end
 

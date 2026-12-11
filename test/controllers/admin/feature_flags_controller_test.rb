@@ -19,7 +19,7 @@ module Admin
       assert_select 'h1', count: 1, text: 'Feature Flags'
       assert_select 'a[href=?]', admin_policies_path, text: 'System Policies'
       assert_select 'a[href=?]', admin_dashboard_path, text: 'Back to Dashboard'
-      assert_select 'a[href=?]', admin_email_templates_path(anchor: 'email-delivery'), text: 'communication controls'
+      assert_select 'a[href=?]', admin_mail_settings_path, text: 'Mail Settings'
       assert_select 'input[type="submit"][aria-label="Disable Test Feature"]'
       assert_select 'input[type="submit"][aria-label="Enable Another Feature"]'
       ids = css_select('[id]').pluck('id')

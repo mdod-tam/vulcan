@@ -6,7 +6,7 @@
   <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
     <h1 class="text-2xl font-bold">Print and mail queue</h1>
     <nav aria-label="Print queue navigation" class="flex flex-wrap gap-3">
-      <%= link_to 'Communication settings', admin_email_templates_path(anchor: 'email-delivery'), class: 'btn btn-outline', data: { turbo_frame: '_top' } %>
+      <%= link_to 'Mail Settings', admin_mail_settings_path, class: 'btn btn-outline', data: { turbo_frame: '_top' } %>
       <%= link_to 'Back to Dashboard', admin_dashboard_path, class: 'btn btn-outline', data: { turbo_frame: '_top' } %>
     </nav>
   </div>

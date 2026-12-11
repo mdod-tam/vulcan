@@ -219,14 +219,13 @@ module Admin
     test 'bulk off counts template pairs and skips shared components' do
       template_pair('bulk_pair_one')
       template_pair('bulk_pair_two')
+      load_seeded_email_templates('email_header_text')
+      fragment = EmailTemplate.find_by!(name: 'email_header_text', format: :text, locale: 'en')
 
-      get admin_email_templates_path
-      form = css_select("#bulk-template-actions form[action='#{bulk_disable_admin_email_templates_path}']").sole
-      version = form.at_css('input[name="expected_version"]')['value']
-      patch bulk_disable_admin_email_templates_path, headers: default_headers, params: { operation_id: 'bulk-1', expected_version: version }
+      patch bulk_disable_admin_email_templates_path, headers: default_headers, params: bulk_template_params('bulk-1')
 
       assert EmailTemplate.deliverable.none?(&:enabled)
-      assert(EmailTemplate.fragments.all?(&:enabled))
+      assert fragment.reload.enabled?
       assert_match "Turned off #{EmailTemplate.deliverable.pluck(:name, :format).uniq.size} template groups", flash[:notice]
     end
 
@@ -1071,7 +1070,7 @@ module Admin
       assert_equal enabled_updated_at.to_i, enabled_template.updated_at.to_i
     end
 
-    test 'the index shows email controls, templates by category, and shared components' do
+    test 'the index shows category controls, templates by category, and shared components' do
       en, es = template_pair('application_notifications_proof_approved')
       es.update_column(:version, en.version + 1)
       load_seeded_email_templates('email_header_text', 'email_footer_text')
@@ -1080,14 +1079,12 @@ module Admin
       get admin_email_templates_path, headers: default_headers
 
       assert_response :success
-      assert_select '#email-delivery h3', text: 'Outgoing correspondence is on'
-      assert_select '#email-delivery p', text: /Turning off permanently cancels messages and letters still waiting to go out\./
+      assert_select '#email-delivery', count: 0
+      assert_select '[data-email-control=?]', EmailDelivery::ALL_CONTROL, count: 0
       assert_not_includes response.body, 'historical fax callbacks'
-      assert_select '#email-delivery [data-email-control=?]', EmailDelivery::GLOBAL_CONTROL
-      assert_select '#email-delivery [data-email-control]', EmailDelivery::CONTROL_NAMES.size
-      assert_select '#template-settings #bulk-template-actions summary', text: /Bulk template actions/
-      assert_select '#email-delivery #bulk-template-actions', count: 0
       assert_select '#templates-proof-heading', text: 'Proof'
+      assert_select "section[aria-labelledby='templates-proof-heading'] [data-email-control=?]",
+                    EmailDelivery.category_control('proof')
       assert_select "##{'template-application_notifications_proof_approved-text'.parameterize}" do
         assert_select 'p', text: 'application_notifications_proof_approved; EN, ES'
         assert_select 'p', text: "EN v#{en.version} · ES v#{es.version}"

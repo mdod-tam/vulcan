@@ -259,6 +259,8 @@ Rails.application.routes.draw do
 
     resource :email_delivery_control, only: :update
 
+    get 'mail_settings', to: 'mail_settings#show', as: :mail_settings
+
     resources :email_templates, only: %i[index show edit update] do
       member do
         get :new_test_email
