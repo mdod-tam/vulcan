@@ -30,5 +30,24 @@ module Admin
       assert_redirected_to root_path
       assert_equal BigDecimal('134.12'), term.reload.labor_rate
     end
+
+    test 'billing term errors and staff mileage guidance are described by their controls' do
+      sign_in_as(create(:admin), bypass_mfa_enrollment: true)
+      trainer = create(:trainer)
+
+      post admin_user_trainer_billing_terms_path(trainer), params: {
+        trainer_billing_term: { effective_on: Date.current, billing_method: 'fixed_visit', labor_rate: '125',
+                                travel_hourly_rate: '25', staff_mileage: '1' }
+      }
+
+      assert_response :unprocessable_content
+      %w[travel_hourly_rate staff_mileage].each do |field|
+        input = assert_select("input[name='trainer_billing_term[#{field}]'][aria-invalid='true']", count: 1).first
+        descriptions = input['aria-describedby'].split
+        assert_equal 2, descriptions.size
+        descriptions.each { |id| assert_select "p[id='#{id}']", count: 1 }
+      end
+      assert_select 'p', text: 'Use this option with the Staff billing method.'
+    end
   end
 end

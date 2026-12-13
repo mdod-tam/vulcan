@@ -55,7 +55,10 @@ module Trainers
       return head :unprocessable_content unless completed_at
 
       choices = visit_equipment_choices(@training_session.application, completed_at)
-      choices[:travel] = ::TrainingSessions::Billing.new(@training_session, completed_at.to_date).options if @training_session.funding_source == 'icanconnect'
+      if @training_session.funding_source == 'icanconnect'
+        choices[:travel] = ::TrainingSessions::Billing.new(@training_session, completed_at.to_date).options
+        choices[:duration] = visit_duration_text(completion_time(params[:actual_started_at]), completed_at)
+      end
       render json: choices
     end
 
@@ -163,6 +166,19 @@ module Trainers
       return unless @training_session.funding_source == 'icanconnect'
 
       @travel_options = ::TrainingSessions::Billing.new(@training_session, @completion_time&.to_date).options
+      @visit_start_value = @training_form_values.fetch(:complete, {}).fetch(
+        :actual_started_at, @training_session.scheduled_for&.strftime('%Y-%m-%dT%H:%M')
+      )
+      @visit_duration_text = visit_duration_text(completion_time(@visit_start_value), @completion_time)
+    end
+
+    def visit_duration_text(started_at, completed_at)
+      return t('trainer_workflow.billing.duration_missing') unless started_at && completed_at
+
+      hours = ::TrainingSessions::Billing.duration_hours(started_at, completed_at)
+      return t('trainer_workflow.billing.duration_invalid') unless hours&.positive?
+
+      t('trainer_workflow.billing.duration', count: hours.to_f, hours: helpers.number_with_precision(hours, precision: 2, strip_insignificant_zeros: true))
     end
 
     def completion_time(value)

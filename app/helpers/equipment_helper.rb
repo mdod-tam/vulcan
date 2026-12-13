@@ -88,10 +88,10 @@ module EquipmentHelper
     'dhl' => ['https://www.dhl.com/us-en/home/tracking.html', 'tracking-id', { 'submit' => '1' }]
   }.freeze
   EQUIPMENT_AUDIT_FIELDS = (Equipment::Correction::EDITABLE_ITEM_FIELDS + Equipment::Correction::PO_FIELDS +
-    %w[equipment_needs bid_lines bid_group_ids remaining_quantity withdrawn_at purchase_order_id vendor_name unit_cost purpose funding_source
-       shipping_cost tax_cost other_cost other_cost_category invoice_total vendor_invoice_number invoice_on delivered_on installed_on setup_confirmed_at
-       replaced_by_equipment_item_id amount service_date category hourly_rate billable_hours mileage mileage_rate mat_received_at
-       funding_service_on equipment_item_id po_assigned_at trainer_handoff_method handoff_trainer_id trainer_handoff_planned_at trainer_handed_off_at]).freeze
+    %w[equipment_needs bid_lines bid_group_ids remaining_quantity withdrawn_at purchase_order_id vendor_name unit_cost purpose funding_source shipping_cost
+       tax_cost other_cost other_cost_category invoice_total vendor_invoice_number invoice_on delivered_on installed_on setup_confirmed_at replaced_by_equipment_item_id
+       amount service_date category hourly_rate billable_hours mileage mileage_rate mat_received_at fixed_visit_fee travel_hours travel_hourly_rate funding_service_on
+       equipment_item_id po_assigned_at trainer_handoff_method handoff_trainer_id trainer_handoff_planned_at trainer_handed_off_at]).freeze
 
   EQUIPMENT_AUDIT_ACTION_LABELS = {
     'equipment_bid_created' => 'Bid created', 'equipment_bid_amended' => 'Bid updated',
@@ -218,7 +218,7 @@ module EquipmentHelper
     return equipment_bid_groups_value(value, bid_groups: bid_groups) if field == 'bid_group_ids'
     return 'Not recorded' if value.blank?
 
-    money_fields = %w[unit_cost shipping_cost tax_cost other_cost invoice_total amount hourly_rate mileage_rate]
+    money_fields = %w[unit_cost shipping_cost tax_cost other_cost invoice_total amount hourly_rate mileage_rate fixed_visit_fee travel_hourly_rate]
     return number_to_currency(value, precision: { 'mileage_rate' => 3 }.fetch(field, 2)) if money_fields.include?(field)
     return equipment_funding_source_label(value) if field == 'funding_source'
     return value.humanize if field.in?(%w[purpose shipping_destination trainer_handoff_method])
@@ -235,8 +235,8 @@ module EquipmentHelper
 
   def equipment_field_label(field)
     labels = { 'bid_lines' => 'Reserved products', 'bid_group_ids' => 'Bids', 'equipment_needs' => 'Purchasing needs', 'unit_cost' => 'Price per device',
-               'vendor_name' => 'Supplier name',
-               'mileage' => 'Mileage (miles)', 'mileage_rate' => 'Cost per mile', 'po_assigned_at' => 'Date assigned to PO' }
+               'vendor_name' => 'Supplier name', 'mileage' => 'Mileage (miles)', 'mileage_rate' => 'Cost per mile', 'fixed_visit_fee' => 'Fixed visit fee',
+               'travel_hours' => 'Travel time (hours)', 'travel_hourly_rate' => 'Travel hourly rate', 'po_assigned_at' => 'Date assigned to PO' }
     return labels[field] if labels.key?(field)
 
     model = if field.in?(Equipment::Correction::PO_FIELDS)
@@ -255,7 +255,7 @@ module EquipmentHelper
 
       [field, field == 'number' && event.auditable_type == 'BidGroup' ? 'Bid number' : equipment_field_label(field), *values]
     end
-    render('admin/equipment/audit_changes', changes:, records:, initial: event.action == 'equipment_bid_created') if changes.any?
+    render('admin/equipment/audit_changes', changes:, records:, event:) if changes.any? || event.auditable_type == 'TrainingTrip'
   end
 
   def equipment_audit_details(event, records:)

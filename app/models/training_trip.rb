@@ -15,6 +15,7 @@ class TrainingTrip < ApplicationRecord
   validates :travel_hourly_rate, numericality: { greater_than: 0, less_than: 10_000_000_000 }, allow_nil: true
   validates :financial_document, :superseded_financial_documents, document: { purpose: :financial_evidence }
   validate :travel_cost_present
+  validate :travel_hourly_rate_uses_cents
   validate :mileage_rate_is_precise
 
   def funding_source = 'icanconnect'
@@ -43,7 +44,14 @@ class TrainingTrip < ApplicationRecord
   def travel_cost_present
     return if mileage || travel_hours
 
-    errors.add(:base, 'Enter mileage or travel time')
+    errors.add(:base, :travel_cost_required)
+  end
+
+  def travel_hourly_rate_uses_cents
+    value = travel_hourly_rate_before_type_cast
+    return if value.blank? || value.to_d == value.to_d.round(2)
+
+    errors.add(:travel_hourly_rate, 'must have no more than two decimal places')
   end
 
   def mileage_rate_is_precise

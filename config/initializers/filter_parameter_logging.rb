@@ -76,6 +76,9 @@ Rails.application.config.filter_parameters += %i[financial_document vendor_invoi
                                                  unit_cost shipping_cost tax_cost other_cost invoice_total amount
                                                  correction_reason correction_reference external_reference]
 
+# SQL bind names have no request namespace. Mask serialized metadata as a whole in logs.
+Rails.application.config.filter_parameters += [/\A(?:origin|destination|travel_hours|trip_hours|metadata)\z/]
+
 Rails.application.config.filter_parameters += [:search]
 
 Rails.application.config.filter_parameters += %i[program_disability_groups disability_setup_group supplier_setup_group]

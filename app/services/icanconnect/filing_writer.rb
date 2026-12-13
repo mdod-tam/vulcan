@@ -37,6 +37,7 @@ module Icanconnect
     end
 
     def update_evidence!(record:, attributes:, lock_version:, direct_delivery: false, delivery_session: nil)
+      attributes = attributes.to_h.symbolize_keys
       delivery_action = direct_delivery || delivery_session.present?
       require_admin! unless delivery_action
       ApplicationRecord.transaction do
@@ -69,6 +70,8 @@ module Icanconnect
     def correct!(record:, attributes:, lock_version:, reason:, external_reference:)
       require_admin!
       raise ArgumentError, 'Reason and external correction reference are required' if reason.blank? || external_reference.blank?
+
+      attributes = attributes.to_h.symbolize_keys
 
       ApplicationRecord.transaction do
         FinancialContext.lock!([record])
@@ -147,7 +150,7 @@ module Icanconnect
     end
 
     def save_financial_attributes!(record, attributes)
-      if record.respond_to?(:mileage_rate) && record.mileage_rate.nil? && !attributes.key?(:mileage_rate)
+      if record.respond_to?(:mileage_rate) && record.mileage_rate.nil? && attributes[:mileage_rate].blank?
         miles = attributes.fetch(:mileage, record.mileage).to_d
         attributes[:mileage_rate] = MileageRate.for_service_date(record.service_source_on) if miles.positive?
       end
@@ -166,7 +169,6 @@ module Icanconnect
     end
 
     def resolve_financial_document(record, attributes)
-      attributes = attributes.to_h.symbolize_keys
       document = attributes[:financial_document]
       attributes[:financial_document] = UploadedDocument.resolve!(document, record: record, name: 'financial_document', scan_owner: @actor) if document.present?
       attributes
@@ -183,7 +185,7 @@ module Icanconnect
     end
 
     def retain_prior_invoice(record, attributes)
-      replacement = attributes[:financial_document] || attributes['financial_document']
+      replacement = attributes[:financial_document]
       return unless replacement && record.respond_to?(:financial_document) && record.financial_document.attached?
 
       original = record.financial_document.blob

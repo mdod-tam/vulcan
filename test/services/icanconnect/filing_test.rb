@@ -358,6 +358,17 @@ module Icanconnect
       assert_equal version + 2, session.lock_version
     end
 
+    test 'the financial writer blocks an admin from moving their own MAT visit to ICC using string keys' do
+      session = create(:training_session, :completed, trainer: @admin, funding_source: 'mat')
+      writer = FilingWriter.new(actor: @admin)
+
+      error = assert_raises(ArgumentError) do
+        writer.update_evidence!(record: session, attributes: { 'funding_source' => 'icanconnect' }, lock_version: session.lock_version)
+      end
+      assert_match(/Another administrator/, error.message)
+      assert_equal 'mat', session.reload.funding_source
+    end
+
     test 'mileage rate defaults use the service date and missing rates leave the total unknown' do
       MileageRate.create!(effective_on: Date.current.beginning_of_year, dollars_per_mile: '0.800')
       MileageRate.create!(effective_on: Date.current.prev_year.beginning_of_year, dollars_per_mile: '0.700')

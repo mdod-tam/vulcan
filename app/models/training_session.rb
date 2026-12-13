@@ -78,6 +78,7 @@ class TrainingSession < ApplicationRecord
   validates :summary_locale, inclusion: { in: ->(_session) { I18n.available_locales.map(&:to_s) } }, if: :status_completed?
   validate :actual_completion_within_request_lifetime, if: :status_completed?
   validate :visit_start_precedes_end, if: :actual_started_at?
+  validate :fixed_visit_fee_uses_cents
   validates :planned_minutes, numericality: { only_integer: true, greater_than: 0, less_than_or_equal_to: 1440 }, allow_nil: true
   validates :fixed_visit_fee, numericality: { greater_than: 0, less_than: 10_000_000_000 }, allow_nil: true
   validates :hourly_rate, :billable_hours, :mileage, :mileage_rate, absence: true, if: :fixed_visit_fee?
@@ -241,6 +242,13 @@ class TrainingSession < ApplicationRecord
     return unless scheduled_for.present? && scheduled_for <= Time.current
 
     errors.add(:scheduled_for, 'must be in the future')
+  end
+
+  def fixed_visit_fee_uses_cents
+    value = fixed_visit_fee_before_type_cast
+    return if value.blank? || value.to_d == value.to_d.round(2)
+
+    errors.add(:fixed_visit_fee, 'must have no more than two decimal places')
   end
 
   def visit_start_precedes_end

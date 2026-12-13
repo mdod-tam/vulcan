@@ -731,6 +731,54 @@ module Trainers
       end
     end
 
+    test 'ICC trip validation links translated errors to the relevant controls and retains the report' do
+      travel_to Time.zone.local(2026, 12, 11, 15) do
+        reset!
+        @trainer.update!(locale: 'es')
+        sign_in_for_controller_test(@trainer, bypass_mfa_enrollment: true)
+        start_icanconnect!
+        application = approved_deafblind_application(assigned_trainer: @trainer)
+        session = create(:training_session, :scheduled, application:, trainer: @trainer, funding_source: 'icanconnect', created_at: 4.hours.ago)
+        TrainerBillingTerm.create!(trainer: @trainer, effective_on: Date.yesterday, billing_method: 'hourly_with_mileage', labor_rate: 100)
+        report = completion_params.merge(actual_started_at: '2026-12-11T13:00', completed_at: '2026-12-11T14:30',
+                                         trip_choice: 'new', trip_origin: '', trip_destination: 'Biblioteca')
+        assert_no_difference 'TrainingTrip.count' do
+          post complete_trainers_training_session_path(session), params: report
+        end
+
+        assert_response :unprocessable_content
+        assert_select '#complete-errors a[href="#complete_trip_origin"]', text: /Origen del viaje/
+        assert_select '#complete_trip_origin[required][aria-required="true"][aria-invalid="true"][aria-describedby="complete-trip-origin-error"]'
+        assert_select '#complete-trip-mileage-error', text: /Millas de trabajo son obligatorias para un viaje nuevo/
+        assert_input_value '#complete_trip_destination', 'Biblioteca'
+        assert_select '#complete_constituent_summary', text: report[:constituent_summary]
+
+        post complete_trainers_training_session_path(session), params: report.merge(trip_choice: TrainingTrip.maximum(:id).to_i + 1)
+        assert_response :unprocessable_content
+        assert_select '#complete-errors a[href="#complete_trip_choice"]', text: /ya no está disponible/
+        assert_select '#complete_trip_choice[aria-invalid="true"]'
+      end
+    end
+
+    test 'ICC duration preview and saved report agree across Eastern daylight saving time' do
+      travel_to Time.zone.local(2026, 3, 8, 12) do
+        reset!
+        sign_in_for_controller_test(@trainer, bypass_mfa_enrollment: true)
+        start_icanconnect!
+        application = approved_deafblind_application(assigned_trainer: @trainer)
+        session = create(:training_session, :scheduled, application:, trainer: @trainer, funding_source: 'icanconnect',
+                                                        created_at: Time.zone.local(2026, 3, 8))
+        times = { actual_started_at: '2026-03-08T01:30', completed_at: '2026-03-08T03:30' }
+        get equipment_choices_trainers_training_session_path(session), params: times
+        assert_response :success
+        assert_equal 'Training time: 1 hour', response.parsed_body.fetch('duration')
+
+        post complete_trainers_training_session_path(session), params: completion_params.merge(times)
+        assert_redirected_to trainers_training_session_path(session)
+        assert_equal 1, session.reload.duration_hours
+      end
+    end
+
     test 'a fixed-fee ICC visit hides travel and rejects a submitted trip' do
       travel_to Time.zone.local(2026, 12, 11, 15) do
         reset!

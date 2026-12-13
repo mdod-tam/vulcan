@@ -29,13 +29,22 @@ module Trainers
       TrainerBillingTerm.create!(trainer:, effective_on: planned_start.to_date + 1, billing_method: 'inclusive_hourly', labor_rate: 200)
       MileageRate.create!(effective_on: planned_start.to_date, dollars_per_mile: '0.725')
 
+      existing_trip = TrainingTrip.create!(trainer:, service_date: planned_start.to_date, origin: 'Office', destination: 'Community center',
+                                           mileage: 4, mileage_rate: '0.725')
       travel_to(planned_start + 2.days) do
         system_test_switch_user(trainer, bypass_mfa_enrollment: true)
         visit trainers_training_session_path(visit_record)
         select 'Complete training', from: 'training-outcome'
         assert_field 'complete_actual_started_at', with: planned_start.strftime('%Y-%m-%dT%H:%M')
         assert_field 'complete_completed_at', with: (planned_start + 90.minutes).strftime('%Y-%m-%dT%H:%M')
-        assert_selector 'output', text: '1.5'
+        assert_selector 'output', text: 'Training time: 1.5 hours'
+        select "Link trip ##{existing_trip.id} · Office → Community center", from: 'complete_trip_choice'
+        fill_in 'complete_completed_at', with: ''
+        assert_no_field 'complete_trip_choice'
+        assert_selector 'output', text: /Enter the start and end/
+        fill_in 'complete_completed_at', with: (planned_start + 90.minutes).strftime('%Y-%m-%dT%H:%M')
+        assert_selector "#complete_trip_choice option[value='#{existing_trip.id}']:checked"
+        assert_selector '#complete_trip_origin[disabled], fieldset[disabled] #complete_trip_origin', visible: :all
         select 'Log a new trip', from: 'complete_trip_choice'
         assert_field 'complete_trip_mileage'
         assert_no_field 'complete_trip_hours'
@@ -43,36 +52,40 @@ module Trainers
         assert_no_field 'complete_trip_choice'
         fill_in 'complete_completed_at', with: (planned_start + 1.hour).strftime('%Y-%m-%dT%H:%M')
         select 'Log a new trip', from: 'complete_trip_choice'
-        assert_selector 'output', text: /^1$/
+        assert_selector 'output', text: 'Training time: 1 hour'
         fill_in 'complete_trip_origin', with: 'Office'
         fill_in 'complete_trip_destination', with: 'Library'
-        fill_in 'complete_trip_mileage', with: '12'
         select unit.product.name, from: 'complete_product_trained_on_id'
         check "complete_equipment_item_ids_#{unit.id}"
         fill_in 'complete_constituent_summary', with: 'We practiced using the device.'
         select 'English', from: 'complete_summary_locale'
-        fill_in 'complete_actual_started_at', with: (planned_start + 70.minutes).strftime('%Y-%m-%dT%H:%M')
+        assert_selector '#complete_trip_origin[required][aria-required="true"]'
+        page.current_window.resize_to(375, 812)
         click_button 'Confirm visit'
-        assert_text 'must be earlier than the visit end'
+        assert_selector '#complete-errors:focus'
+        find('#complete-errors a[href="#complete_trip_mileage"]').send_keys(:enter)
+        assert_selector '#complete_trip_mileage[aria-invalid="true"][aria-describedby]:focus'
+        assert_text 'Business miles are required for a new trip'
         assert_field 'complete_trip_origin', with: 'Office'
-        assert_field 'complete_trip_mileage', with: '12'
+        assert_field 'complete_constituent_summary', with: 'We practiced using the device.'
+        assert page.evaluate_script('document.documentElement.scrollWidth <= window.innerWidth')
         take_screenshot('trainer-confirm-icc-visit-retry', html: true, full: true)
-        fill_in 'complete_actual_started_at', with: planned_start.strftime('%Y-%m-%dT%H:%M')
+        page.current_window.resize_to(1200, 900)
         fill_in 'complete_trip_mileage', with: '14'
-        assert_selector 'output', text: /^1$/
-        take_screenshot('trainer-confirm-icc-visit', html: true, full: true)
+        assert_selector 'output', text: 'Training time: 1 hour'
         click_button 'Confirm visit'
 
         assert_text 'Training session completed successfully.'
         assert_equal 100, visit_record.reload.actual_service_cost
         assert_equal [unit.id], visit_record.equipment_item_ids
         assert_equal BigDecimal('10.15'), visit_record.training_trip.mileage_cost
+        take_screenshot('trainer-confirmed-icc-visit', html: true, full: true)
 
         system_test_switch_user(@admin, bypass_mfa_enrollment: true)
         visit admin_icanconnect_filing_prep_path(from: planned_start.to_date.iso8601, through: Date.current.iso8601, category: 'travel')
         assert_text "Training trip ##{visit_record.training_trip_id}"
         assert_text 'Invoice or timesheet missing'
-        click_link 'Review cost and documents'
+        click_link 'Review cost and documents', href: edit_admin_icanconnect_financial_record_path("TrainingTrip:#{visit_record.training_trip_id}")
         assert_link "Training visit ##{visit_record.id}"
         assert_field 'finance_mileage_rate', with: '0.725'
         take_screenshot('admin-icc-trip-evidence', html: true, full: true)

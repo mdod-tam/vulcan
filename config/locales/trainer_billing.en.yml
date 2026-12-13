@@ -3,20 +3,46 @@ en:
     attributes:
       training_session:
         actual_started_at: "Training start"
+        trip_choice: "Trip"
+        trip_origin: "Trip origin"
+        trip_destination: "Trip destination"
+        trip_mileage: "Business miles"
+        trip_hours: "Travel hours"
+      training_trip:
+        origin: "Trip origin"
+        destination: "Trip destination"
+        mileage: "Business miles"
+        travel_hours: "Travel hours"
     errors:
       models:
         training_session:
           attributes:
             actual_started_at:
               before_visit_end: "must be earlier than the visit end"
+        training_trip:
+          attributes:
+            base:
+              travel_cost_required: "Enter mileage or travel time"
   trainer_workflow:
     billing:
+      duration:
+        one: "Training time: %{hours} hour"
+        other: "Training time: %{hours} hours"
+      duration_missing: "Enter the start and end to calculate training time."
+      duration_invalid: "The end time must be later than the start time."
+      enter_visit_time: "Enter the visit end to see available travel options."
+      checking_choices: "Checking visit details."
+      choices_updated: "Visit details updated."
+      choices_unavailable: "Could not check visit details."
+      trip_amounts_help: "Enter business miles, travel hours, or both."
+      trip_amount_required: "or travel hours are required for a new trip"
+      trip_mileage_required: "are required for a new trip"
+      trip_hours_required: "are required for a new trip"
       planned_minutes: "Planned duration in minutes"
       planned_minutes_help: "Optional. The planned start and duration can fill in both times when you confirm the visit."
       started_at: "Training started (%{zone})"
       ended_at: "Training ended (%{zone})"
       time_help: "Check the actual start and end. Include training time only."
-      total_hours: "Training hours"
       confirm: "Confirm visit"
       travel: "Reimbursable travel"
       trip: "Trip"
@@ -24,10 +50,9 @@ en:
       new_trip: "Log a new trip"
       existing_trip: "Link trip #%{id} · %{origin} → %{destination}"
       trip_details: "New trip details"
-      trip_origin: "From"
-      trip_destination: "To"
+      trip_origin: "Trip origin"
+      trip_destination: "Trip destination"
       trip_mileage: "Business miles"
       trip_hours: "Travel hours"
       travel_unavailable: "This visit’s billing terms do not allow a separate travel charge."
-      trip_unavailable: "This trip is no longer available to link. Choose another trip or log a new one."
-      trip_invalid: "Check the trip details. %{errors}"
+      trip_unavailable: "is no longer available. Choose another trip or log a new one"

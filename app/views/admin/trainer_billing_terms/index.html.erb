@@ -18,7 +18,14 @@
     <details class="card p-5" <%= 'open' if @error && term == @term %>>
       <summary class="cursor-pointer font-semibold">Effective <%= term.effective_on_in_database.to_fs(:long) %></summary>
       <% if @trainer == current_user %>
-        <p class="mt-4"><%= term.billing_method.humanize %> · <%= number_to_currency(term.labor_rate) %></p>
+        <dl class="mt-4 space-y-2">
+          <div><dt class="font-medium">Billing method</dt><dd><%= term.billing_method.humanize %></dd></div>
+          <div><dt class="font-medium"><%= term.fixed_visit? ? 'Visit fee' : 'Hourly labor rate' %></dt><dd><%= number_to_currency(term.labor_rate) %></dd></div>
+          <% if term.pays_travel_time? %>
+            <div><dt class="font-medium">Travel hourly rate</dt><dd><%= number_to_currency(term.travel_hourly_rate) %></dd></div>
+          <% end %>
+          <div><dt class="font-medium">Mileage reimbursement</dt><dd><%= term.pays_mileage? ? 'Included as a separate cost' : 'No separate mileage' %></dd></div>
+        </dl>
       <% else %>
         <div class="mt-4"><%= render 'form', term: term, trainer: @trainer %></div>
       <% end %>

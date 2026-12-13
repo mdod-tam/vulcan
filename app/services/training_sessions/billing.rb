@@ -2,6 +2,12 @@
 
 module TrainingSessions
   class Billing
+    def self.duration_hours(started_at, completed_at)
+      return unless started_at && completed_at && started_at < completed_at
+
+      ((completed_at - started_at).to_d / 3600).round(2)
+    end
+
     def initialize(session, service_date)
       @session = session
       @date = service_date
@@ -21,7 +27,7 @@ module TrainingSessions
 
       @session.actual_started_at = params[:actual_started_at]
       validate_visit_times!
-      @session.duration_hours = ((@session.completed_at - @session.actual_started_at).to_d / 3600).round(2)
+      @session.duration_hours = self.class.duration_hours(@session.actual_started_at, @session.completed_at)
       price_session!
       record_trip!(params) if params[:trip_choice].present?
     end
@@ -74,7 +80,10 @@ module TrainingSessions
                                  new_trip!(params)
                                else
                                  trip = available_trips.lock.find_by(id: choice)
-                                 raise OperationError, I18n.t('trainer_workflow.billing.trip_unavailable') unless trip
+                                 unless trip
+                                   @session.errors.add(:trip_choice, I18n.t('trainer_workflow.billing.trip_unavailable'))
+                                   raise ActiveRecord::RecordInvalid, @session
+                                 end
 
                                  trip
                                end
@@ -94,7 +103,22 @@ module TrainingSessions
       trip.save!
       trip
     rescue ActiveRecord::RecordInvalid => e
-      raise OperationError, I18n.t('trainer_workflow.billing.trip_invalid', errors: e.record.errors.full_messages.to_sentence)
+      quantity = terms.pays_mileage? ? :trip_mileage : :trip_hours
+      fields = { origin: :trip_origin, destination: :trip_destination, mileage: :trip_mileage, travel_hours: :trip_hours, base: quantity }
+      e.record.errors.each do |error|
+        message = error.type == :travel_cost_required ? missing_trip_quantity_message(quantity) : error.message
+        @session.errors.add(fields.fetch(error.attribute, :trip_choice), message)
+      end
+      raise ActiveRecord::RecordInvalid, @session
+    end
+
+    def missing_trip_quantity_message(quantity)
+      key = if terms.pays_mileage? && terms.pays_travel_time?
+              :trip_amount_required
+            else
+              :"#{quantity}_required"
+            end
+      I18n.t("trainer_workflow.billing.#{key}")
     end
   end
 end

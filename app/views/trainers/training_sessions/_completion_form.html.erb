@@ -1,8 +1,8 @@
 <%# locals: (training_session:) -%>
 <% icc = training_session.funding_source == 'icanconnect' # rubocop:disable Lint/UselessAssignment %>
-<% complete_action = icc ? 'training-equipment:travel->training-visit#updateTravel' : 'submit->training-duration-confirmation#confirm' # rubocop:disable Lint/UselessAssignment %>
+<% complete_action = icc ? 'training-equipment:visit->training-visit#updateVisit' : 'submit->training-duration-confirmation#confirm' # rubocop:disable Lint/UselessAssignment %>
 <% time_actions = %w[input->training-equipment#change change->training-equipment#change] # rubocop:disable Lint/UselessAssignment %>
-<% time_actions += %w[input->training-visit#updateDuration change->training-visit#updateDuration] if icc # rubocop:disable Lint/UselessAssignment %>
+<% status_scope = icc && @completion_equipment_items.empty? ? 'trainer_workflow.billing' : 'equipment_deliveries' # rubocop:disable Lint/UselessAssignment %>
 <% delivery_product = @equipment_for_delivery.map(&:product).uniq.one? ? @equipment_for_delivery.first.product : nil # rubocop:disable Lint/UselessAssignment %>
 <% delivery_group_id = 'complete-delivered-devices' # rubocop:disable Lint/UselessAssignment %>
 <div class="mt-4">
@@ -11,10 +11,11 @@
                 data: { controller: "training-equipment #{icc ? 'training-visit' : 'training-duration-confirmation'}",
                         action: "submit->training-equipment#preventWhileChecking #{complete_action}",
                         training_equipment_url_value: equipment_choices_trainers_training_session_path(training_session),
-                        training_equipment_enter_time_value: t('equipment_deliveries.enter_visit_time'),
-                        training_equipment_checking_value: t('equipment_deliveries.checking_choices'),
-                        training_equipment_updated_value: t('equipment_deliveries.choices_updated'),
-                        training_equipment_unavailable_value: t('equipment_deliveries.choices_unavailable'),
+                        training_equipment_enter_time_value: t("#{status_scope}.enter_visit_time"),
+                        training_equipment_checking_value: t("#{status_scope}.checking_choices"),
+                        training_equipment_updated_value: t("#{status_scope}.choices_updated"),
+                        training_equipment_unavailable_value: t("#{status_scope}.choices_unavailable"),
+                        training_equipment_incomplete_value: (t('trainer_workflow.billing.duration_missing') if icc),
                         training_duration_confirmation_message_value: t('trainer_workflow.confirmation.message', hours: '__HOURS__') } do |f| %>
     <%= render 'shared/action_errors', action: :complete, form: f, form_errors: @training_form_errors,
                                        field_targets: { delivered_equipment_item_ids: (delivery_group_id if @equipment_for_delivery.any?) },
@@ -23,9 +24,8 @@
       <div>
         <%= f.label :actual_started_at, training_required_label(t('trainer_workflow.billing.started_at', zone: date_time_zone_label)), class: 'form-label' %>
         <%= f.datetime_local_field :actual_started_at,
-                                   value: training_form_value(:complete, :actual_started_at, training_session.scheduled_for&.strftime('%Y-%m-%dT%H:%M'),
-                                                              form_values: @training_form_values),
-                                   data: { training_visit_target: 'start', action: 'input->training-visit#updateDuration change->training-visit#updateDuration' },
+                                   value: @visit_start_value,
+                                   data: { training_equipment_target: 'start', action: 'change->training-equipment#change' },
                                    required: true, class: 'form-input',
                                    aria: training_form_aria(:complete, :actual_started_at, form_errors: @training_form_errors) %>
         <%= render 'shared/field_errors', action: :complete, attribute: :actual_started_at, form_errors: @training_form_errors %>
@@ -38,7 +38,7 @@
       <p id="complete-time-help" class="form-hint"><%= t(icc ? 'trainer_workflow.billing.time_help' : 'trainer_workflow.forms.completed_at_help') %></p>
       <%= f.datetime_local_field :completed_at,
                                  value: @completion_time_value,
-                                 data: { training_equipment_target: 'time', training_visit_target: 'end', action: time_actions.join(' ') },
+                                 data: { training_equipment_target: 'time', action: time_actions.join(' ') },
                                  required: true,
 
                                  class: 'form-input mt-1',
@@ -48,6 +48,10 @@
                                                           form_errors: @training_form_errors) %>
       <%= render 'shared/field_errors', action: :complete, attribute: :completed_at, form_errors: @training_form_errors %>
     </div>
+    <% if icc %>
+      <output class="block font-medium" for="<%= f.field_id(:actual_started_at) %> <%= f.field_id(:completed_at) %>"
+              data-training-visit-target="duration"><%= @visit_duration_text %></output>
+    <% end %>
     <div>
       <%= f.label :product_trained_on_id, training_required_label(t('trainer_workflow.fields.product')), class: 'form-label' %>
       <%= f.collection_select :product_trained_on_id,
@@ -68,7 +72,7 @@
     </div>
     <% if icc || @completion_equipment_items.any? %>
       <p class="text-sm text-gray-700 <%= 'sr-only' if @completion_time %>" role="status" data-training-equipment-target="status">
-        <%= t('equipment_deliveries.enter_visit_time') unless @completion_time %>
+        <%= t("#{status_scope}.enter_visit_time") unless @completion_time %>
       </p>
       <button type="button" class="btn btn-outline [&[hidden]]:hidden" hidden
               data-training-equipment-target="retry" data-action="training-equipment#retry"><%= t('equipment_deliveries.retry_choices') %></button>
@@ -100,9 +104,6 @@
       <% end %>
     <% end %>
     <% if icc %>
-      <p class="font-medium" role="status">
-        <%= t('trainer_workflow.billing.total_hours') %> <output data-training-visit-target="duration"></output>
-      </p>
       <%= render 'trip_fields', form: f, options: @travel_options %>
     <% else %>
     <div>

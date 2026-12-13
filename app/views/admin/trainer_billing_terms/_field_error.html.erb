@@ -1,0 +1,4 @@
+<%# locals: (form:, term:, field:) -%>
+<% if term.errors[field].any? %>
+  <p id="<%= form.field_id(field, :error) %>" class="mt-1 text-sm text-danger-700"><%= term.errors.full_messages_for(field).to_sentence %></p>
+<% end %>

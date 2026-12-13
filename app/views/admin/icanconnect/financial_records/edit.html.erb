@@ -75,7 +75,7 @@
           <%= number_field_tag 'finance[mileage_rate]', @record.mileage_rate_before_type_cast.nil? ? @suggested_mileage_rate : @record.mileage_rate_before_type_cast,
                                min: 0, step: '0.001', autocomplete: 'off', class: 'form-input', aria: { describedby: 'mileage-rate-help' } %>
           <p id="mileage-rate-help" class="text-sm text-gray-600">
-            Starts with the rate for the service date, <strong><%= accessible_date_value(@record.service_source_on) %></strong>.
+            When mileage is entered, an unset rate uses the policy for <strong><%= accessible_date_value(@record.service_source_on) %></strong>.
             This record keeps its saved rate when mileage rates change.
             Mileage cost is miles × this rate.
             <%= link_to 'Manage mileage rates', admin_policies_path(anchor: 'mileage-rates'), class: 'text-primary-700 underline' %>

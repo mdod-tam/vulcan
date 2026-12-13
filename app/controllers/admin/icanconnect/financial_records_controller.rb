@@ -118,7 +118,8 @@ module Admin
 
       def load_mileage_rate
         @suggested_mileage_rate = nil
-        return unless @record.respond_to?(:mileage_rate)
+        return unless financial_fields.include?(:mileage_rate)
+        return if @record.is_a?(TrainingTrip) && !@record.mileage.to_d.positive?
         return if @record.mileage_rate.present?
 
         @suggested_mileage_rate = MileageRate.for_service_date(@record.service_source_on)
@@ -130,7 +131,9 @@ module Admin
 
       def financial_fields
         fields = FINANCE_FIELDS.fetch(@record.class.name)
-        @record.is_a?(TrainingSession) && @record.training_trip_id? ? fields - %i[mileage mileage_rate] : fields
+        return fields - %i[mileage mileage_rate] if @record.is_a?(TrainingSession) && (@record.training_trip_id? || @record.fixed_visit_fee?)
+
+        fields
       end
 
       helper_method :financial_fields
