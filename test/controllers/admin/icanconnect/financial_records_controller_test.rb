@@ -286,6 +286,72 @@ module Admin
         assert_equal 100, session.hourly_rate
       end
 
+      test 'a fixed-fee visit accepts invoice evidence with an effective mileage policy' do
+        MileageRate.create!(effective_on: Date.current, dollars_per_mile: '0.725')
+        session = create(:training_session, :completed, application: @unit.application, product_trained_on: @unit.product,
+                                                        completed_at: Time.current, funding_source: 'icanconnect', funding_service_on: Date.current,
+                                                        fixed_visit_fee: 125)
+        key = "TrainingSession:#{session.id}"
+        get edit_admin_icanconnect_financial_record_path(key)
+        assert_response :success
+        assert_select 'input[name="finance[mileage]"], input[name="finance[mileage_rate]"]', count: 0
+
+        document = icc_blob
+        patch admin_icanconnect_financial_record_path(key), params: {
+          lock_version: session.lock_version,
+          finance: { fixed_visit_fee: '150', vendor_invoice_number: 'TRAIN-FIXED', financial_document_signed_id: document.signed_id }
+        }
+        assert_response :redirect
+        assert_equal document.id, session.reload.financial_document.blob_id
+        assert_equal 'TRAIN-FIXED', session.vendor_invoice_number
+        assert_nil session.mileage_rate
+        get edit_admin_icanconnect_financial_record_path(key)
+        assert_select 'tr' do |rows|
+          assert(rows.any? { |row| row.text.squish.include?('Fixed visit fee $125.00 $150.00') })
+        end
+
+        patch admin_icanconnect_financial_record_path(key), params: { lock_version: session.lock_version, finance: { fixed_visit_fee: '150.123' } }
+        assert_response :unprocessable_content
+        assert_equal 150, session.reload.fixed_visit_fee
+      end
+
+      test 'travel time edits appear in both histories and the trip can add mileage at the policy rate' do
+        MileageRate.create!(effective_on: Date.current, dollars_per_mile: '0.725')
+        trip = TrainingTrip.create!(trainer: create(:trainer), service_date: Date.current, travel_hours: 1, travel_hourly_rate: 30,
+                                    origin: 'Office', destination: 'Original route')
+        create(:training_session, :completed, trainer: trip.trainer, application: @unit.application, product_trained_on: @unit.product,
+                                              funding_source: 'icanconnect', funding_service_on: Date.current, training_trip: trip,
+                                              completed_at: Time.current)
+        key = "TrainingTrip:#{trip.id}"
+        get edit_admin_icanconnect_financial_record_path(key)
+        assert_select 'input[name="finance[mileage_rate]"]' do |fields|
+          assert fields.first['value'].blank?
+        end
+
+        patch admin_icanconnect_financial_record_path(key), params: {
+          lock_version: trip.lock_version, finance: { travel_hours: '1.5', travel_hourly_rate: '35', destination: 'Revised route', mileage_rate: '' }
+        }
+        assert_response :redirect
+        assert_nil trip.reload.mileage_rate
+        [edit_admin_icanconnect_financial_record_path(key), admin_application_path(@unit.application)].each do |path|
+          get path
+          assert_select 'th[scope=row]', text: 'Travel time (hours)'
+          assert_select 'th[scope=row]', text: 'Travel hourly rate'
+          assert_select 'p', text: 'Trip destination changed'
+          assert_no_match(/Original route/, response.body)
+        end
+
+        patch admin_icanconnect_financial_record_path(key), params: {
+          lock_version: trip.lock_version, finance: { mileage: '10', mileage_rate: '' }
+        }
+        assert_response :redirect
+        assert_equal BigDecimal('0.725'), trip.reload.mileage_rate
+
+        patch admin_icanconnect_financial_record_path(key), params: { lock_version: trip.lock_version, finance: { travel_hourly_rate: '35.123' } }
+        assert_response :unprocessable_content
+        assert_equal 35, trip.reload.travel_hourly_rate
+      end
+
       test 'mileage uses a saved effective rate and keeps the hourly charge separate' do
         rate = MileageRate.create!(effective_on: Date.current.beginning_of_year, dollars_per_mile: '0.725')
         MileageRate.create!(effective_on: Date.current.next_year.beginning_of_year, dollars_per_mile: '0.900')

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_160000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_190000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -1094,6 +1094,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_160000) do
     t.index ["user_id"], name: "index_totp_credentials_on_user_id"
   end
 
+  create_table "trainer_billing_terms", force: :cascade do |t|
+    t.bigint "trainer_id", null: false
+    t.date "effective_on", null: false
+    t.string "billing_method", null: false
+    t.decimal "labor_rate", precision: 12, scale: 2, null: false
+    t.decimal "travel_hourly_rate", precision: 12, scale: 2
+    t.boolean "staff_mileage", default: false, null: false
+    t.integer "lock_version", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["trainer_id", "effective_on"], name: "index_trainer_billing_terms_on_trainer_id_and_effective_on", unique: true
+    t.check_constraint "labor_rate > 0::numeric AND (travel_hourly_rate IS NULL OR travel_hourly_rate > 0::numeric)", name: "trainer_billing_rates_positive"
+  end
+
   create_table "training_session_equipment_items", force: :cascade do |t|
     t.bigint "training_session_id", null: false
     t.bigint "equipment_item_id", null: false
@@ -1139,17 +1153,44 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_160000) do
     t.string "icc_external_filing_reference"
     t.datetime "icc_claimed_at"
     t.bigint "icc_claimed_by_id"
+    t.bigint "training_trip_id"
+    t.integer "planned_minutes"
+    t.datetime "actual_started_at"
+    t.decimal "fixed_visit_fee", precision: 12, scale: 2
     t.index ["application_id"], name: "index_training_sessions_on_application_id"
     t.index ["application_id"], name: "index_training_sessions_one_open_per_application", unique: true, where: "(status = ANY (ARRAY[0, 1, 2]))"
     t.index ["icc_claimed_by_id"], name: "index_training_sessions_on_icc_claimed_by_id"
     t.index ["product_trained_on_id"], name: "index_training_sessions_on_product_trained_on_id"
     t.index ["trainer_id"], name: "index_training_sessions_on_trainer_id"
+    t.index ["training_trip_id"], name: "index_training_sessions_on_training_trip_id"
     t.check_constraint "billable_hours IS NULL OR billable_hours >= 0::numeric", name: "training_sessions_billable_hours_nonnegative"
     t.check_constraint "funding_source IS NULL OR (funding_source::text = ANY (ARRAY['mat'::character varying::text, 'icanconnect'::character varying::text]))", name: "training_sessions_funding_source"
     t.check_constraint "hourly_rate IS NULL OR hourly_rate >= 0::numeric", name: "training_sessions_hourly_rate_nonnegative"
     t.check_constraint "icc_claimed_at IS NULL AND icc_claimed_by_id IS NULL AND icc_claim_period IS NULL AND icc_external_filing_reference IS NULL OR icc_claimed_at IS NOT NULL AND icc_claimed_by_id IS NOT NULL AND icc_claim_period IS NOT NULL AND icc_external_filing_reference IS NOT NULL", name: "training_sessions_icc_claim_complete"
     t.check_constraint "mileage IS NULL OR mileage >= 0::numeric", name: "training_sessions_mileage_nonnegative"
     t.check_constraint "mileage_rate IS NULL OR mileage_rate >= 0::numeric", name: "training_sessions_mileage_rate_nonnegative"
+  end
+
+  create_table "training_trips", force: :cascade do |t|
+    t.bigint "trainer_id", null: false
+    t.date "service_date", null: false
+    t.string "origin", null: false
+    t.string "destination", null: false
+    t.decimal "mileage", precision: 8, scale: 2
+    t.decimal "mileage_rate", precision: 6, scale: 3
+    t.decimal "travel_hours", precision: 8, scale: 2
+    t.decimal "travel_hourly_rate", precision: 12, scale: 2
+    t.string "vendor_invoice_number"
+    t.string "icc_claim_period"
+    t.string "icc_external_filing_reference"
+    t.datetime "icc_claimed_at"
+    t.bigint "icc_claimed_by_id"
+    t.integer "lock_version", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["icc_claimed_by_id"], name: "index_training_trips_on_icc_claimed_by_id"
+    t.index ["service_date"], name: "index_training_trips_on_service_date"
+    t.index ["trainer_id", "service_date"], name: "index_training_trips_on_trainer_id_and_service_date"
   end
 
   create_table "user_email_search_tokens", force: :cascade do |t|
@@ -1481,12 +1522,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_160000) do
   add_foreign_key "sessions", "users"
   add_foreign_key "sms_credentials", "users"
   add_foreign_key "totp_credentials", "users"
+  add_foreign_key "trainer_billing_terms", "users", column: "trainer_id"
   add_foreign_key "training_session_equipment_items", "equipment_items"
   add_foreign_key "training_session_equipment_items", "training_sessions"
   add_foreign_key "training_sessions", "applications"
   add_foreign_key "training_sessions", "products", column: "product_trained_on_id"
+  add_foreign_key "training_sessions", "training_trips"
   add_foreign_key "training_sessions", "users", column: "icc_claimed_by_id"
   add_foreign_key "training_sessions", "users", column: "trainer_id"
+  add_foreign_key "training_trips", "users", column: "icc_claimed_by_id"
+  add_foreign_key "training_trips", "users", column: "trainer_id"
   add_foreign_key "user_email_search_tokens", "users", on_delete: :cascade
   add_foreign_key "users", "users", column: "certifying_professional_id"
   add_foreign_key "users", "users", column: "evaluator_id"

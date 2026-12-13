@@ -19,6 +19,31 @@ class FilterParameterLoggingTest < ActiveSupport::TestCase
     %w[mileage mileage_rate hourly_rate billable_hours].each { |field| assert_equal '[FILTERED]', filtered['finance'][field] }
   end
 
+  test 'training trip addresses and quantities are filtered from request and SQL logs' do
+    trip_fields = %w[trip_origin trip_destination trip_mileage trip_hours].index_with('private-trip-report')
+    finance_fields = %w[origin destination travel_hours travel_hourly_rate].index_with('private-trip-finance')
+    filtered = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters).filter(trip_fields.merge('finance' => finance_fields))
+
+    trip_fields.each_key { |field| assert_equal '[FILTERED]', filtered[field] }
+    finance_fields.each_key { |field| assert_equal '[FILTERED]', filtered.dig('finance', field) }
+
+    trainer = create(:trainer)
+    admin = create(:admin)
+    trip = nil
+    sql = capture_active_record_log do
+      trip = TrainingTrip.create!(trainer:, service_date: Date.current, origin: 'private-trip-origin',
+                                  destination: 'private-trip-destination', travel_hours: '2.37', travel_hourly_rate: '30')
+      Icanconnect::FilingWriter.new(actor: admin).update_evidence!(record: trip, lock_version: trip.lock_version,
+                                                                   attributes: { 'origin' => 'private-trip-new-origin' })
+    end
+    %w[origin destination travel_hours travel_hourly_rate metadata].each { |field| assert_match(/"#{field}", "\[FILTERED\]"/, sql) }
+    assert_no_match(/private-trip-/, sql)
+    event = Event.find_by!(auditable: trip, action: 'icc_financial_evidence_updated')
+    assert_includes event.metadata.fetch('changed_fields'), 'origin'
+    assert_equal AuditMetadataPrivacy::WITHHELD, event.metadata.dig('after', 'origin')
+    assert_equal 'private-trip-new-origin', trip.reload.origin
+  end
+
   test 'purchase order amounts are filtered inside finance parameters' do
     amounts = %w[shipping_cost tax_cost other_cost invoice_total].index_with('12.34')
     filtered = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters).filter('finance' => amounts)

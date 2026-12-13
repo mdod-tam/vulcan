@@ -58,7 +58,7 @@
       <% end %>
     </p>
   <% else %>
-    <p><%= @prep.rows.count { |row| row.ready? && !row.claimed? } %> of <%= @prep.rows.size %> costs are ready to file.</p>
+    <p><%= @prep.rows.count { |row| selectable_filing_row?(row) } %> of <%= @prep.rows.size %> costs are ready to file.</p>
     <dl class="flex flex-wrap gap-6" aria-label="Costs by category">
       <% @prep.category_totals.each do |category, total| %>
         <div>
@@ -87,13 +87,16 @@
         <thead><tr><th class="p-3">Select cost</th><th class="p-3">Cost / details</th><th class="p-3">Applicant</th><th class="p-3">Service / receipt date</th><th class="p-3">Cost</th><th class="p-3">Documents / readiness</th><th class="p-3">Filed</th></tr></thead>
         <tbody>
           <% @prep.rows.each_with_index do |row, index| %>
+            <% separate_admin = !row.claimed? && requires_another_filing_admin?(row) # rubocop:disable Lint/UselessAssignment %>
+            <% restriction_id = ("filing-row-#{index}-restriction" if separate_admin) # rubocop:disable Lint/UselessAssignment %>
             <tr class="border-t align-top">
               <td class="p-3">
                 <%= hidden_field_tag "rows[#{index}][key]", row.key %>
                 <%= hidden_field_tag "rows[#{index}][lock_version]", row.record.lock_version %>
                 <%= hidden_field_tag "rows[#{index}][review_version]", row.review_version %>
                 <%= check_box_tag "rows[#{index}][selected]", '1', Array(@selected_keys).include?(row.key),
-                                  disabled: !row.ready? || row.claimed?, aria: { label: "Select #{icc_cost_label(row.record)}" } %>
+                                  disabled: !selectable_filing_row?(row),
+                                  aria: { label: "Select #{icc_cost_label(row.record)}", describedby: restriction_id } %>
               </td>
               <td class="p-3">
                 <strong><%= row.category.humanize %></strong><br>
@@ -111,6 +114,9 @@
                   <% end %>
                 <% elsif row.record.is_a?(Evaluation) %>
                   <span class="block text-gray-600">Evaluator: <%= row.record.evaluator.full_name %></span>
+                <% elsif row.record.is_a?(TrainingTrip) %>
+                  <span class="block text-gray-600"><%= row.record.trainer.full_name %></span>
+                  <span class="block text-gray-600"><%= row.record.origin %> → <%= row.record.destination %></span>
                 <% elsif row.record.is_a?(ApplicationServiceExpense) %>
                   <span class="block text-gray-600">Provider: <%= row.record.vendor_name.presence || 'Not entered' %></span>
                   <span class="block text-gray-600">Device #<%= row.record.equipment_item.id %>: <%= row.record.equipment_item.product.name %></span>
@@ -126,10 +132,18 @@
                 <%= link_to 'Review cost and documents', edit_admin_icanconnect_financial_record_path(row.key), class: 'underline' %>
               </td>
               <td class="p-3"><% if row.application %>
-      <%= link_to row.application.constituent_full_name, admin_application_path(row.application), class: 'underline' %><% else %>Shared PO charges<% end %></td>
+      <%= link_to row.application.constituent_full_name, admin_application_path(row.application), class: 'underline' %>
+                  <% elsif row.record.is_a?(TrainingTrip) %>
+                    <% row.record.training_sessions.map(&:application).uniq.each do |application| %>
+                      <%= link_to application.constituent_full_name, admin_application_path(application), class: 'block underline' %>
+                    <% end %>
+                  <% else %>Shared PO charges<% end %></td>
               <td class="p-3"><%= row.source_on %></td>
               <td class="p-3"><%= row.amount.nil? ? 'Missing' : number_to_currency(row.amount) %></td>
               <td class="p-3"><%= row.ready? ? 'Ready for review' : row.missing.join('; ') %>
+                <% if separate_admin %>
+                  <p id="<%= restriction_id %>" class="mt-1 font-medium">Another administrator must mark this cost as filed.</p>
+                <% end %>
                 <% row.documents.each do |attachment| %>
                   <div class="mt-1">
                     <%= link_to "Current evidence · #{attachment.filename}", document_attachment_path(attachment), class: 'underline' %>

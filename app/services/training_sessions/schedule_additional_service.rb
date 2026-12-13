@@ -20,7 +20,8 @@ module TrainingSessions
         @training_session = application.training_sessions.create!(
           trainer: application.assigned_trainer, funding_source: source.funding_source,
           status: :scheduled, scheduled_for: @params[:scheduled_for],
-          location: @params[:location], internal_notes: @params[:internal_notes], reschedule_reason: @params[:reschedule_reason]
+          planned_minutes: @params[:planned_minutes], location: @params[:location],
+          internal_notes: @params[:internal_notes], reschedule_reason: @params[:reschedule_reason]
         )
         AuditEventService.log(
           actor: @actor, action: 'training_scheduled', auditable: @training_session,

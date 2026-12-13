@@ -1,17 +1,19 @@
 import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
-  static targets = ["time", "status", "retry", "group", "option", "submit"]
+  static targets = ["time", "start", "status", "retry", "group", "option", "submit"]
   static values = {
     url: String,
     enterTime: String,
     checking: String,
     updated: String,
-    unavailable: String
+    unavailable: String,
+    incomplete: String
   }
 
   connect() {
     this.visitTime = this.timeTarget.value
+    this.visitStart = this.startTargetValue
     if (this.hasStatusTarget && this.submitTarget.disabled) this.refresh()
   }
 
@@ -20,7 +22,9 @@ export default class extends Controller {
   }
 
   change() {
-    if (this.hasStatusTarget && this.timeTarget.value !== this.visitTime) this.refresh()
+    if (!this.hasStatusTarget) return
+
+    if (this.timeTarget.value !== this.visitTime || this.startTargetValue !== this.visitStart) this.refresh()
   }
 
   retry() {
@@ -28,14 +32,25 @@ export default class extends Controller {
     this.refresh()
   }
 
+  get startTargetValue() {
+    return this.hasStartTarget ? this.startTarget.value : ""
+  }
+
   async refresh() {
     this.request?.abort()
     const visitTime = this.timeTarget.value
     this.visitTime = visitTime
+    this.visitStart = this.startTargetValue
     this.retryTarget.hidden = true
 
     if (!visitTime) {
       this.applyChoices({ delivered: [], used: [] })
+      if (this.hasStartTarget) {
+        this.dispatch("visit", { detail: {
+          duration: this.incompleteValue,
+          travel: { mileage: false, travel_time: false, trips: [], pendingDate: true }
+        } })
+      }
       this.setBlocked(false)
       this.announce(this.enterTimeValue)
       return
@@ -49,6 +64,7 @@ export default class extends Controller {
     try {
       const url = new URL(this.urlValue, window.location.origin)
       url.searchParams.set("completed_at", visitTime)
+      if (this.hasStartTarget) url.searchParams.set("actual_started_at", this.visitStart)
       const response = await fetch(url, { headers: { Accept: "application/json" }, signal: request.signal })
       if (!response.ok) throw new Error("Equipment choices unavailable")
 
@@ -56,6 +72,7 @@ export default class extends Controller {
       if (request.signal.aborted) return
 
       this.applyChoices(choices)
+      if (choices.travel) this.dispatch("visit", { detail: choices })
       this.setBlocked(false)
       this.announce(this.updatedValue, true)
     } catch {

@@ -19,6 +19,7 @@ class AuditMetadataPrivacy
   ENCRYPTED_DEVICE_FIELDS = %w[tracking_number serial_number imei normalized_imei normalized_serial_number serial_duplicate_reason].freeze
 
   def initialize(auditable: nil)
+    @withheld_fields = auditable.is_a?(TrainingTrip) ? WITHHELD_FIELDS + %w[origin destination] : WITHHELD_FIELDS
     @encrypted_fields = auditable&.class&.try(:encrypted_attributes).to_a.map(&:to_s)
   end
 
@@ -49,7 +50,7 @@ class AuditMetadataPrivacy
     return mask_digits(value, '***-***-') if field.match?(/(?:\A|_)(?:phone|fax)(?:_number)?\z/)
     return mask_digits(value, '***-**-') if %w[business_tax_id ssn_last4].include?(field)
     return mask_name(value) if NAME_FIELDS.include?(field)
-    return WITHHELD if WITHHELD_FIELDS.include?(field)
+    return WITHHELD if @withheld_fields.include?(field)
     return WITHHELD if @encrypted_fields.include?(field) && ENCRYPTED_DEVICE_FIELDS.exclude?(field) && field != 'state'
 
     value

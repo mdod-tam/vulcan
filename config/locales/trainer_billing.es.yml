@@ -1,0 +1,58 @@
+es:
+  activerecord:
+    attributes:
+      training_session:
+        actual_started_at: "Inicio de la capacitación"
+        trip_choice: "Viaje"
+        trip_origin: "Origen del viaje"
+        trip_destination: "Destino del viaje"
+        trip_mileage: "Millas de trabajo"
+        trip_hours: "Horas de viaje"
+      training_trip:
+        origin: "Origen del viaje"
+        destination: "Destino del viaje"
+        mileage: "Millas de trabajo"
+        travel_hours: "Horas de viaje"
+    errors:
+      models:
+        training_session:
+          attributes:
+            actual_started_at:
+              before_visit_end: "debe ser anterior a la hora en que terminó la visita"
+        training_trip:
+          attributes:
+            base:
+              travel_cost_required: "Ingrese las millas o el tiempo de viaje"
+  trainer_workflow:
+    billing:
+      duration:
+        one: "Tiempo de capacitación: %{hours} hora"
+        other: "Tiempo de capacitación: %{hours} horas"
+      duration_missing: "Ingrese el inicio y el fin para calcular el tiempo de capacitación."
+      duration_invalid: "La hora de fin debe ser posterior a la de inicio."
+      enter_visit_time: "Ingrese el fin de la visita para ver las opciones de viaje."
+      checking_choices: "Verificando los detalles de la visita."
+      choices_updated: "Se actualizaron los detalles de la visita."
+      choices_unavailable: "No se pudieron verificar los detalles de la visita."
+      trip_amounts_help: "Ingrese las millas de trabajo, las horas de viaje o ambos datos."
+      trip_amount_required: "u horas de viaje. Ingrese al menos uno de estos datos"
+      trip_mileage_required: "son obligatorias para un viaje nuevo"
+      trip_hours_required: "son obligatorias para un viaje nuevo"
+      planned_minutes: "Duración prevista en minutos"
+      planned_minutes_help: "Opcional. La hora prevista y la duración pueden completar ambas horas al confirmar la visita."
+      started_at: "Inicio de la capacitación (%{zone})"
+      ended_at: "Fin de la capacitación (%{zone})"
+      time_help: "Verifique las horas reales de inicio y fin. Incluya solo el tiempo de capacitación."
+      confirm: "Confirmar visita"
+      travel: "Viaje reembolsable"
+      trip: "Viaje"
+      no_travel: "Sin viaje reembolsable"
+      new_trip: "Registrar un viaje nuevo"
+      existing_trip: "Vincular viaje n.º %{id} · %{origin} → %{destination}"
+      trip_details: "Detalles del viaje nuevo"
+      trip_origin: "Origen del viaje"
+      trip_destination: "Destino del viaje"
+      trip_mileage: "Millas de trabajo"
+      trip_hours: "Horas de viaje"
+      travel_unavailable: "Las condiciones de facturación de esta visita no permiten un cargo de viaje separado."
+      trip_unavailable: "ya no está disponible. Seleccione otro viaje o registre uno nuevo"

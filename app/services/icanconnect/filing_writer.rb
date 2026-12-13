@@ -2,6 +2,12 @@
 
 module Icanconnect
   class FilingWriter
+    def self.separate_admin_required?(record, actor:, proposed_funding_source: nil)
+      return false unless record.is_a?(TrainingTrip) || record.is_a?(TrainingSession)
+
+      record.trainer_id == actor.id && [record.funding_source, proposed_funding_source].include?('icanconnect')
+    end
+
     def initialize(actor:)
       @actor = actor
     end
@@ -17,6 +23,10 @@ module Icanconnect
         FinancialContext.lock!(records)
         reviewed = records.sort_by { |record| [record.class.name, record.id] }.map do |record|
           record.lock!
+          if self.class.separate_admin_required?(record, actor: @actor)
+            raise ArgumentError, 'Another administrator must mark your own training visits and trips as filed.'
+          end
+
           selected = selections.find { |selection| selection.fetch('key') == "#{record.class.name}:#{record.id}" }
           validate_review!(record, selected)
         end
@@ -37,12 +47,14 @@ module Icanconnect
     end
 
     def update_evidence!(record:, attributes:, lock_version:, direct_delivery: false, delivery_session: nil)
+      attributes = attributes.to_h.symbolize_keys
       delivery_action = direct_delivery || delivery_session.present?
       require_admin! unless delivery_action
       ApplicationRecord.transaction do
         actor = delivery_action ? User.lock_for_merge_integrity!(@actor).fetch(@actor.id) : @actor
         FinancialContext.lock!([record])
         record.lock!
+        require_separate_admin!(record, attributes)
         check_version!(record, lock_version)
         if delivery_action
           validate_delivery!(record, attributes, actor, delivery_session)
@@ -69,9 +81,12 @@ module Icanconnect
       require_admin!
       raise ArgumentError, 'Reason and external correction reference are required' if reason.blank? || external_reference.blank?
 
+      attributes = attributes.to_h.symbolize_keys
+
       ApplicationRecord.transaction do
         FinancialContext.lock!([record])
         record.lock!
+        require_separate_admin!(record, attributes)
         check_version!(record, lock_version)
         raise ArgumentError, 'This correction path is for filed costs and their shared invoice evidence' unless record.icc_financial_evidence_locked?
 
@@ -99,6 +114,12 @@ module Icanconnect
       raise ArgumentError, 'Administrator required' unless @actor.admin?
     end
 
+    def require_separate_admin!(record, attributes)
+      return unless self.class.separate_admin_required?(record, actor: @actor, proposed_funding_source: attributes[:funding_source])
+
+      raise ArgumentError, 'Another administrator must edit costs for your own training visits and trips'
+    end
+
     def validate_delivery!(record, attributes, actor, session)
       unless record.is_a?(EquipmentItem) && attributes.keys == [:delivered_on] && attributes[:delivered_on].is_a?(Date)
         raise ArgumentError, 'Delivery evidence can only record an equipment delivery date'
@@ -124,6 +145,12 @@ module Icanconnect
       when TrainingSession
         units = record.equipment_items.pluck(:id, :purchase_order_id)
         context.merge!(equipment_item_ids: units.map(&:first), purchase_order_ids: units.map(&:last).compact.uniq)
+      when TrainingTrip
+        sessions = record.training_sessions
+        units = TrainingSessionEquipmentItem.used_for_training.where(training_session_id: sessions.select(:id)).joins(:equipment_item)
+                                            .distinct.pluck(:equipment_item_id, 'equipment_items.purchase_order_id')
+        context.merge!(application_ids: sessions.distinct.pluck(:application_id), equipment_item_ids: units.map(&:first),
+                       purchase_order_ids: units.filter_map(&:last).uniq)
       when ApplicationServiceExpense
         ids = [previous_equipment_item_id, record.equipment_item_id].compact.uniq
         context.merge!(equipment_item_ids: ids, purchase_order_ids: EquipmentItem.where(id: ids).distinct.pluck(:purchase_order_id).compact)
@@ -132,7 +159,7 @@ module Icanconnect
     end
 
     def save_financial_attributes!(record, attributes)
-      if record.respond_to?(:mileage_rate) && record.mileage_rate.nil? && !attributes.key?(:mileage_rate)
+      if record.respond_to?(:mileage_rate) && record.mileage_rate.nil? && attributes[:mileage_rate].blank?
         miles = attributes.fetch(:mileage, record.mileage).to_d
         attributes[:mileage_rate] = MileageRate.for_service_date(record.service_source_on) if miles.positive?
       end
@@ -151,7 +178,6 @@ module Icanconnect
     end
 
     def resolve_financial_document(record, attributes)
-      attributes = attributes.to_h.symbolize_keys
       document = attributes[:financial_document]
       attributes[:financial_document] = UploadedDocument.resolve!(document, record: record, name: 'financial_document', scan_owner: @actor) if document.present?
       attributes
@@ -168,7 +194,7 @@ module Icanconnect
     end
 
     def retain_prior_invoice(record, attributes)
-      replacement = attributes[:financial_document] || attributes['financial_document']
+      replacement = attributes[:financial_document]
       return unless replacement && record.respond_to?(:financial_document) && record.financial_document.attached?
 
       original = record.financial_document.blob

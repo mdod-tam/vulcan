@@ -18,6 +18,9 @@
         User Details: <%= @user.full_name %>
       </h1>
       <div class="flex flex-wrap gap-3">
+        <% if @user.can_train? || TrainerBillingTerm.exists?(trainer_id: @user.id) %>
+          <%= link_to 'Billing terms', admin_user_trainer_billing_terms_path(@user), class: 'btn btn-outline' %>
+        <% end %>
         <% if @user.needs_duplicate_review %>
           <%= link_to admin_duplicate_review_entry_path(@user),
               class: "inline-flex items-center px-4 py-2 border border-warning-300 rounded-md shadow-elevation-1 " \
