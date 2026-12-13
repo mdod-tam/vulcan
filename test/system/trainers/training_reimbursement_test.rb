@@ -46,12 +46,16 @@ module Trainers
         assert_selector "#complete_trip_choice option[value='#{existing_trip.id}']:checked"
         assert_selector '#complete_trip_origin[disabled], fieldset[disabled] #complete_trip_origin', visible: :all
         select 'Log a new trip', from: 'complete_trip_choice'
-        assert_field 'complete_trip_mileage'
+        assert_field 'complete_trip_mileage', disabled: false
         assert_no_field 'complete_trip_hours'
+        assert_selector '#complete_trip_hours[disabled]', visible: :all
+        assert_no_selector 'fieldset[data-training-visit-target="mileage"], fieldset[data-training-visit-target="travelTime"]', visible: :all
         fill_in 'complete_completed_at', with: (planned_start + 1.day + 1.hour).strftime('%Y-%m-%dT%H:%M')
         assert_no_field 'complete_trip_choice'
+        assert_selector '#complete_trip_mileage[disabled]', visible: :all
         fill_in 'complete_completed_at', with: (planned_start + 1.hour).strftime('%Y-%m-%dT%H:%M')
         select 'Log a new trip', from: 'complete_trip_choice'
+        assert_field 'complete_trip_mileage', disabled: false
         assert_selector 'output', text: 'Training time: 1 hour'
         fill_in 'complete_trip_origin', with: 'Office'
         fill_in 'complete_trip_destination', with: 'Library'
@@ -89,6 +93,31 @@ module Trainers
         assert_link "Training visit ##{visit_record.id}"
         assert_field 'finance_mileage_rate', with: '0.725'
         take_screenshot('admin-icc-trip-evidence', html: true, full: true)
+
+        own_visit = create(:training_session, :completed, trainer: @admin, application:, product_trained_on: unit.product,
+                                                          completed_at: Time.current, funding_source: 'icanconnect', funding_service_on: Date.current,
+                                                          fixed_visit_fee: 125, vendor_invoice_number: 'VISIT-1')
+        own_visit.used_equipment_links.create!(equipment_item: unit)
+        own_visit.financial_document.attach(icc_blob)
+        filing_path = admin_icanconnect_filing_prep_path(category: 'training', from: Date.current.iso8601, through: Date.current.iso8601)
+        visit filing_path
+        within('tr', text: "Training session ##{own_visit.id}") do
+          assert_selector 'input[type=checkbox][disabled][aria-describedby]'
+          assert_text 'Another administrator must mark this cost as filed.'
+        end
+        take_screenshot('admin-own-icc-visit-filing-restricted', html: true, full: true)
+
+        finance_admin = create(:admin)
+        system_test_switch_user(finance_admin, bypass_mfa_enrollment: true)
+        visit filing_path
+        within('tr', text: "Training session ##{own_visit.id}") do
+          check "Select Training session ##{own_visit.id}"
+        end
+        fill_in 'Filing period', with: Date.current.strftime('%Y-%m')
+        fill_in 'External filing reference', with: 'FILED-1'
+        accept_confirm { click_button 'Mark selected costs as filed' }
+        assert_text 'Selected costs marked filed.'
+        assert_equal finance_admin, own_visit.reload.icc_claimed_by
       end
     end
   end

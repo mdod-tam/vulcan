@@ -2,6 +2,12 @@
 
 module Icanconnect
   class FilingWriter
+    def self.separate_admin_required?(record, actor:, proposed_funding_source: nil)
+      return false unless record.is_a?(TrainingTrip) || record.is_a?(TrainingSession)
+
+      record.trainer_id == actor.id && [record.funding_source, proposed_funding_source].include?('icanconnect')
+    end
+
     def initialize(actor:)
       @actor = actor
     end
@@ -17,6 +23,10 @@ module Icanconnect
         FinancialContext.lock!(records)
         reviewed = records.sort_by { |record| [record.class.name, record.id] }.map do |record|
           record.lock!
+          if self.class.separate_admin_required?(record, actor: @actor)
+            raise ArgumentError, 'Another administrator must mark your own training visits and trips as filed.'
+          end
+
           selected = selections.find { |selection| selection.fetch('key') == "#{record.class.name}:#{record.id}" }
           validate_review!(record, selected)
         end
@@ -105,8 +115,7 @@ module Icanconnect
     end
 
     def require_separate_admin!(record, attributes)
-      return unless record.is_a?(TrainingTrip) || record.is_a?(TrainingSession)
-      return unless [record.funding_source, attributes[:funding_source]].include?('icanconnect') && record.trainer_id == @actor.id
+      return unless self.class.separate_admin_required?(record, actor: @actor, proposed_funding_source: attributes[:funding_source])
 
       raise ArgumentError, 'Another administrator must edit costs for your own training visits and trips'
     end

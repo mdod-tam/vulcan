@@ -70,6 +70,49 @@ module Admin
         assert_not_includes keys, "TrainingSession:#{mat.id}"
       end
 
+      test 'another admin must mark an admin trainers visit and trip as filed' do
+        trip = TrainingTrip.create!(trainer: @admin, service_date: Date.current, origin: 'Office', destination: 'Library',
+                                    mileage: 10, mileage_rate: '0.725', vendor_invoice_number: 'TRIP-1')
+        visit = create(:training_session, :completed, application: @unit.application, trainer: @admin,
+                                                      completed_at: Time.current, product_trained_on: @unit.product, training_trip: trip,
+                                                      funding_source: 'icanconnect', funding_service_on: Date.current,
+                                                      fixed_visit_fee: 125, vendor_invoice_number: 'VISIT-1')
+        visit.used_equipment_links.create!(equipment_item: @unit)
+        [visit, trip].each { |record| record.financial_document.attach(icc_blob) }
+        period = { from: Date.current.iso8601, through: Date.current.iso8601 }
+        get admin_icanconnect_filing_prep_path, params: period
+        assert_response :success
+        [visit, trip].each do |record|
+          assert ::Icanconnect::FilingPrep.row(record).ready?
+          assert_select "tr:has(input[value='#{record.class.name}:#{record.id}'])" do
+            assert_select 'input[type=checkbox][disabled][aria-describedby]'
+            assert_select 'p', 'Another administrator must mark this cost as filed.'
+          end
+
+          rows = { '0' => filing_selection(@unit).merge('selected' => '1'), '1' => filing_selection(record).merge('selected' => '1') }
+          assert_no_difference -> { Event.where(action: 'icc_cost_marked_claimed').count } do
+            patch admin_icanconnect_filing_prep_path, params: period.merge(rows: rows,
+                                                                           claim_period: 'Test period', external_reference: 'FILED-1')
+          end
+          assert_response :unprocessable_content
+          assert_select '[role="alert"]', /Another administrator must mark your own training visits and trips/
+          assert_select 'input[type=checkbox][checked]', count: 1
+          assert_select "tr:has(input[value='EquipmentItem:#{@unit.id}']) input[type=checkbox][checked]:not([disabled])"
+          assert_select 'input[name="claim_period"][value="Test period"]'
+          assert_select 'input[name="external_reference"][value="FILED-1"]'
+          assert_not @unit.reload.icc_claimed?
+          assert_not record.reload.icc_claimed?
+        end
+
+        other_admin = create(:admin)
+        reset!
+        sign_in_as(other_admin, bypass_mfa_enrollment: true)
+        rows = { '0' => filing_selection(visit).merge('selected' => '1'), '1' => filing_selection(trip).merge('selected' => '1') }
+        patch admin_icanconnect_filing_prep_path, params: period.merge(rows: rows, claim_period: 'Test period', external_reference: 'FILED-1')
+        assert_response :redirect
+        [visit, trip].each { |record| assert_equal other_admin, record.reload.icc_claimed_by }
+      end
+
       test 'missing filing reference keeps unchanged selected costs for a corrected retry' do
         rows = [@unit, @order].each_with_index.to_h do |record, index|
           [index.to_s, filing_selection(record).merge('selected' => '1')]
@@ -96,7 +139,7 @@ module Admin
           from: Date.current.iso8601, through: Date.current.iso8601, rows: rows, claim_period: 'Test period', external_reference: 'FILED-1'
         }
         assert_response :unprocessable_content
-        assert_select '[role="status"]', 'Changed or incomplete costs were unchecked. Review them and select them again.'
+        assert_select '[role="status"]', 'Some costs were unchecked. Review the costs available to select before trying again.'
         assert_select "tr:has(input[value='EquipmentItem:#{@unit.id}']) input[type='checkbox'][checked]", count: 0
         assert_select "tr:has(input[value='EquipmentItem:#{unchanged.id}']) input[type='checkbox'][checked]", count: 1
         assert_not @unit.reload.icc_claimed?

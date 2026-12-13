@@ -24,8 +24,8 @@ export default class extends Controller {
     if (!pendingDate) this.tripChoice = mileage || travelTime ? select.value : ""
 
     this.setGroup(this.travelTarget, mileage || travelTime)
-    this.setGroup(this.mileageTarget, mileage)
-    this.setGroup(this.travelTimeTarget, travelTime)
+    this.setAmount(this.mileageTarget, mileage)
+    this.setAmount(this.travelTimeTarget, travelTime)
     this.amountsHelpTarget.hidden = !(mileage && travelTime)
     if (mileage && travelTime) {
       this.detailsTarget.setAttribute("aria-describedby", this.amountsHelpTarget.id)
@@ -51,6 +51,11 @@ export default class extends Controller {
         input.removeAttribute("aria-required")
       }
     }
+  }
+
+  setAmount(container, visible) {
+    container.hidden = !visible
+    container.querySelector("input").disabled = !visible
   }
 
   setGroup(group, visible) {

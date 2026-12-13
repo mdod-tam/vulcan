@@ -58,7 +58,7 @@
       <% end %>
     </p>
   <% else %>
-    <p><%= @prep.rows.count { |row| row.ready? && !row.claimed? } %> of <%= @prep.rows.size %> costs are ready to file.</p>
+    <p><%= @prep.rows.count { |row| selectable_filing_row?(row) } %> of <%= @prep.rows.size %> costs are ready to file.</p>
     <dl class="flex flex-wrap gap-6" aria-label="Costs by category">
       <% @prep.category_totals.each do |category, total| %>
         <div>
@@ -87,13 +87,16 @@
         <thead><tr><th class="p-3">Select cost</th><th class="p-3">Cost / details</th><th class="p-3">Applicant</th><th class="p-3">Service / receipt date</th><th class="p-3">Cost</th><th class="p-3">Documents / readiness</th><th class="p-3">Filed</th></tr></thead>
         <tbody>
           <% @prep.rows.each_with_index do |row, index| %>
+            <% separate_admin = !row.claimed? && requires_another_filing_admin?(row) # rubocop:disable Lint/UselessAssignment %>
+            <% restriction_id = ("filing-row-#{index}-restriction" if separate_admin) # rubocop:disable Lint/UselessAssignment %>
             <tr class="border-t align-top">
               <td class="p-3">
                 <%= hidden_field_tag "rows[#{index}][key]", row.key %>
                 <%= hidden_field_tag "rows[#{index}][lock_version]", row.record.lock_version %>
                 <%= hidden_field_tag "rows[#{index}][review_version]", row.review_version %>
                 <%= check_box_tag "rows[#{index}][selected]", '1', Array(@selected_keys).include?(row.key),
-                                  disabled: !row.ready? || row.claimed?, aria: { label: "Select #{icc_cost_label(row.record)}" } %>
+                                  disabled: !selectable_filing_row?(row),
+                                  aria: { label: "Select #{icc_cost_label(row.record)}", describedby: restriction_id } %>
               </td>
               <td class="p-3">
                 <strong><%= row.category.humanize %></strong><br>
@@ -138,6 +141,9 @@
               <td class="p-3"><%= row.source_on %></td>
               <td class="p-3"><%= row.amount.nil? ? 'Missing' : number_to_currency(row.amount) %></td>
               <td class="p-3"><%= row.ready? ? 'Ready for review' : row.missing.join('; ') %>
+                <% if separate_admin %>
+                  <p id="<%= restriction_id %>" class="mt-1 font-medium">Another administrator must mark this cost as filed.</p>
+                <% end %>
                 <% row.documents.each do |attachment| %>
                   <div class="mt-1">
                     <%= link_to "Current evidence · #{attachment.filename}", document_attachment_path(attachment), class: 'underline' %>

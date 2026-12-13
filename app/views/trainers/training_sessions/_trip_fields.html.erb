@@ -32,13 +32,13 @@
     <p id="trip-amounts-help" class="form-hint" data-training-visit-target="amountsHelp"
        <%= 'hidden' unless options[:mileage] && options[:travel_time] %>><%= t('trainer_workflow.billing.trip_amounts_help') %></p>
     <% { trip_mileage: :mileage, trip_hours: :travel_time }.each do |field, setting| %>
-      <fieldset class="min-w-0 [&[hidden]]:hidden" data-training-visit-target="<%= setting == :mileage ? 'mileage' : 'travelTime' %>"
-                <%= 'hidden disabled' unless options[setting] %>>
+      <div class="min-w-0 [&[hidden]]:hidden" data-training-visit-target="<%= setting == :mileage ? 'mileage' : 'travelTime' %>"
+           <%= 'hidden' unless options[setting] %>>
         <%= form.label field, t("trainer_workflow.billing.#{field}"), class: 'form-label' %>
-        <%= form.number_field field, value: reading.call(field), min: '0.01', step: '0.01', class: 'form-input',
+        <%= form.number_field field, value: reading.call(field), min: '0.01', step: '0.01', class: 'form-input', disabled: !options[setting],
                                      aria: field_aria.call(field) %>
         <%= render 'shared/field_errors', action: :complete, attribute: field, form_errors: @training_form_errors %>
-      </fieldset>
+      </div>
     <% end %>
   </fieldset>
 </fieldset>

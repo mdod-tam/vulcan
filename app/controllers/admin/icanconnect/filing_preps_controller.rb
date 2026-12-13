@@ -6,6 +6,7 @@ module Admin
       include PrivateAttachmentStreaming
 
       before_action :prepare_filing
+      helper_method :selectable_filing_row?, :requires_another_filing_admin?
 
       def show
         respond_to do |format|
@@ -60,16 +61,24 @@ module Admin
         rows.select { |row| row['selected'] == '1' }.map(&:to_h)
       end
 
+      def selectable_filing_row?(row)
+        row.ready? && !row.claimed? && !requires_another_filing_admin?(row)
+      end
+
+      def requires_another_filing_admin?(row)
+        ::Icanconnect::FilingWriter.separate_admin_required?(row.record, actor: current_user)
+      end
+
       def restore_selections
         submitted = selected_rows.index_by { |row| row['key'] }
         @selected_keys = @prep.rows.filter_map do |row|
           selected = submitted[row.key]
-          next unless selected && row.ready? && !row.claimed? && selected['lock_version'].to_s == row.record.lock_version.to_s &&
+          next unless selected && selectable_filing_row?(row) && selected['lock_version'].to_s == row.record.lock_version.to_s &&
                       selected['review_version'] == row.review_version
 
           row.key
         end
-        @selection_notice = 'Changed or incomplete costs were unchecked. Review them and select them again.' if @selected_keys.size < submitted.size
+        @selection_notice = 'Some costs were unchecked. Review the costs available to select before trying again.' if @selected_keys.size < submitted.size
       end
     end
   end

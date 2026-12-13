@@ -28,7 +28,7 @@ Open **iCanConnect filing preparation** from the Admin Dashboard and choose the 
 
 The CSV worksheet and document ZIP help staff prepare the external filing. The ZIP contains the worksheet and each referenced current, cleared document once. The filing screen, worksheet, and ZIP use the same document reference. Earlier versions are available in the private financial record history.
 
-After filing externally, select the exact costs included and record the filing period and external reference. The server locks and rechecks the selected records, amounts, documents and readiness before saving their filed status. The audit event records which document supported each cost, including when a later correction replaces that document. Filing status is recorded for each selected cost.
+After filing externally, select the exact costs included and record the filing period and external reference. The server locks and rechecks the selected records, amounts, documents and readiness before saving their filed status. The audit event records which document supported each cost, including when a later correction replaces that document. Filing status is recorded for each selected cost. Another administrator must mark an admin-trainer’s own iCanConnect visits and trips as filed.
 
 Filed costs and shared invoice evidence resist ordinary changes and deletion. An administrator correcting a filed cost must record a reason and external correction reference. Replaced filed invoices remain attached privately as superseded evidence. Do not change clinical or receipt dates to fit a claim. Financial attachments and packages use the existing cleared-upload and authenticated-download controls.
 
