@@ -21,7 +21,7 @@ module Applications
     # @param notes [String, nil] Optional additional notes for internal use
     # @param rejection_reason_code [String, nil] Stable code for locale-aware resolution (e.g. missing_signature)
     # @return [BaseService::Result] Result object with success status and any error messages
-    def reject(rejection_reason:, decision_key:, reviewed_blob_id:, notes: nil, rejection_reason_code: nil)
+    def reject(rejection_reason:, decision_key:, reviewed_blob_id:, notes: nil, rejection_reason_code: nil, submission_method: :admin_review)
       Rails.logger.info "Rejecting disability certification for Application ##{application.id}"
       @decision_key = decision_key
       @reviewed_blob_id = reviewed_blob_id
@@ -31,7 +31,7 @@ module Applications
 
       commit = review_commit
       service_result = commit.run(on_committed: ->(error) { rejection_review&.log_follow_up_failure(error) }) do
-        commit.transaction { reject_certification(rejection_reason, notes, rejection_reason_code) }
+        commit.transaction { reject_certification(rejection_reason, notes, rejection_reason_code, submission_method) }
       end
       # A nil result means the rejection committed and a later step failed.
       return failure(service_result[:error]&.message || 'Disability certification service failed') if service_result && !service_result[:success]
@@ -118,13 +118,14 @@ module Applications
       success
     end
 
-    def reject_certification(rejection_reason, notes, rejection_reason_code)
+    def reject_certification(rejection_reason, notes, rejection_reason_code, submission_method)
       DisabilityCertificationAttachmentService.reject_certification(
         application: application,
         admin: admin,
         decision_key: @decision_key,
         reviewed_blob_id: @reviewed_blob_id,
         reason: rejection_reason,
+        submission_method: submission_method,
         notes: notes,
         reason_code: rejection_reason_code
       )

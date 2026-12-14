@@ -1,8 +1,11 @@
 # frozen_string_literal: true
 
 require 'application_system_test_case'
+require Rails.root.join('test/support/system_test_evidence')
 
 class CertificationLifecycleTest < ApplicationSystemTestCase
+  include SystemTestEvidence
+
   test 'staff request a certification, reject an incomplete response, and approve the replacement' do
     FeatureFlag.disable!(:dcf_auto_request_certification)
     admin = create(:admin)
@@ -20,7 +23,7 @@ class CertificationLifecycleTest < ApplicationSystemTestCase
     assert_text 'Dr. Jane Smith'
     assert_text '555-555-5555'
     assert_difference('application.certification_upload_forms.count', 1) do
-      accept_confirm { click_button 'Send Secure Cert Upload Link' }
+      accept_confirm { click_button 'Email a secure upload link' }
       assert_text I18n.t('admin.applications.certification_upload_requests.create.success')
     end
     assert_equal 'requested', application.reload.disability_certification_status
@@ -32,44 +35,76 @@ class CertificationLifecycleTest < ApplicationSystemTestCase
 
     system_test_switch_user(admin, bypass_mfa_enrollment: true)
     visit admin_application_path(application)
-    assert_selector '[data-testid="disability-certification-upload-form"]', text: 'Upload Disability Certification'
+    assert_text 'Secure form expires in'
+    take_screenshot('certification-outstanding', full: true, html: true)
+    click_button 'Upload mailed certification'
+    fill_in 'Staff notes (optional)', with: 'Unsaved note'
+    within('#disability-certification-upload-form') { click_button 'Reject', exact: true }
+    within('#disability-certification-upload-form') { click_button 'Cancel' }
+    assert_selector 'button[data-modal-id="disability-certification-upload-form"]:focus'
+    click_button 'Upload mailed certification'
+    assert_selector 'dialog[open]', text: 'Before approving'
+    assert_field 'Staff notes (optional)', with: ''
+    assert_button 'Upload and approve'
     assert_no_text 'View Disability Certification Document'
     assert_no_button 'Review Disability Certification'
 
     within '[data-testid="disability-certification-upload-form"]' do
-      choose 'Approve Certification and Upload'
-      click_button 'Process Certification'
+      click_button 'Upload and approve'
     end
     assert_error_message('Please select a file to upload')
     assert_equal 'requested', application.reload.disability_certification_status
 
+    click_button 'Upload mailed certification'
     within '[data-testid="disability-certification-upload-form"]' do
-      choose 'Reject Certification'
+      attach_cleared_document 'disability_certification', file_fixture('disability_certification_valid.pdf')
+      assert_text "Does the signer confirm the applicant's reported disabilities"
+      take_evidence_screenshot('certification-mailed-decision', selector: '#disability-certification-upload-form', html: true)
+      click_button 'Reject'
+      assert_no_selector 'input[name="disability_certification"][type="hidden"]', visible: :all
       reason_field = find('select[name="rejection_reason_code"]')
-      click_button 'Process Certification'
+      click_button 'Reject certification'
       assert_equal false, reason_field.evaluate_script('this.validity.valid')
       assert_current_path admin_application_path(application)
       assert_equal 'requested', application.reload.disability_certification_status
-      select 'Other (custom reason)', from: 'rejection_reason_code'
-      assert_selector '#cert-custom-reason-area', visible: true
+      select 'Other (custom reason)', from: 'rejection_reason_code_select'
+      assert_selector '#cert-custom-reason-area', visible: :visible
       assert_field 'disability_certification_rejection_reason', disabled: false
       assert_selector 'label[for="disability_certification_rejection_reason"]', text: 'Custom Rejection Reason'
-      select 'Missing Signature', from: 'rejection_reason_code'
-      click_button 'Process Certification'
+      select 'Missing Signature', from: 'rejection_reason_code_select'
+      fill_in 'Staff notes (optional)', with: 'Called the office.'
+      take_evidence_screenshot('certification-mailed-rejection', selector: '#disability-certification-upload-form', html: true)
+      click_button 'Reject certification'
     end
     assert_text 'Disability certification rejected.'
     assert_equal 'rejected', application.reload.disability_certification_status
     assert_equal reason.body, application.disability_certification_rejection_reason
     assert_audit_event('disability_certification_status_changed', actor: admin, auditable: application)
 
+    assert_not application.disability_certification.attached?
+    assert_equal 'Called the office.', application.latest_disability_certification_rejection_review.notes
+    notification = Notification.where(notifiable: application, action: 'disability_certification_rejected').sole
+    assert_not_includes notification.metadata.to_s, 'Called the office.'
+    within('#disability-certification-section') do
+      assert_text 'Request a corrected certification from the provider.'
+      assert_text 'No active request'
+    end
+    take_screenshot('certification-no-active-replacement', full: true, html: true)
+    click_button 'Activity history for Disability Certification'
+    assert_selector '#viewCertificationHistoryModal[open]', text: 'Called the office.'
+    take_screenshot('certification-activity', full: true, html: true)
+    find_by_id('viewCertificationHistoryModal').send_keys(:escape)
+    assert_selector 'button[data-modal-id="viewCertificationHistoryModal"]:focus'
+    click_button 'Upload mailed certification'
     within '[data-testid="disability-certification-upload-form"]' do
-      choose 'Approve Certification and Upload'
+      fill_in 'Staff notes (optional)', with: 'Signed copy received.'
       attach_cleared_document 'disability_certification', file_fixture('disability_certification_valid.pdf')
-      click_button 'Process Certification'
+      click_button 'Upload and approve'
     end
     assert_success_message('Disability certification successfully uploaded and approved.')
     assert_equal 'approved', application.reload.disability_certification_status
     assert application.disability_certification.attached?
+    assert_equal 'Signed copy received.', application.status_changes.disability_certification.find_by!(to_status: 'approved').notes
     assert_no_selector '[data-testid="disability-certification-upload-form"]'
     assert_link 'View Disability Certification Document'
     assert_audit_event('disability_certification_status_changed', actor: admin, auditable: application)

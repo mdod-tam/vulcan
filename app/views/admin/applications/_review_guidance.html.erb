@@ -1,0 +1,5 @@
+<%# locals: (id:, proof_type:) -%>
+<div class="mb-4 rounded-md border border-gray-200 bg-gray-50 p-3 text-sm leading-6 text-gray-800 break-words">
+  <h4 class="font-semibold text-gray-900">Before approving</h4>
+  <p id="<%= id %>"><%= proof_review_guidance(@application, proof_type) %></p>
+</div>

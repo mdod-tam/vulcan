@@ -1,0 +1,116 @@
+<%# locals: (proof_type:, activities:, secure_request_forms:) -%>
+<%# The ERB linter checks each fragment separately. These locals feed the card below. %>
+<% name = proof_type == :id ? 'ID' : proof_type.to_s.capitalize
+   title = "#{name} Proof" # rubocop:disable Lint/UselessAssignment
+   label = "#{proof_type == :id ? 'ID' : proof_type} proof" # rubocop:disable Lint/UselessAssignment
+   document = @application.document_attachment_for(proof_type) # rubocop:disable Lint/UselessAssignment
+   state = @application.proof_review_state(proof_type) # rubocop:disable Lint/UselessAssignment
+   active = secure_request_forms.select { |form| proof_request_delivery_active?(form) } # rubocop:disable Lint/UselessAssignment
+   requestable = show_secure_proof_resubmission_button?(@application, proof_type, secure_request_forms: secure_request_forms) # rubocop:disable Lint/UselessAssignment
+   history_id = "#{proof_type}ProofHistoryModal" # rubocop:disable Lint/UselessAssignment %>
+<section id="<%= proof_type %>-proof" aria-labelledby="<%= proof_type %>-proof-title" class="py-4 first:pt-0 last:pb-0 space-y-3 break-words">
+  <%= render 'document_summary', title: title, proof_type: proof_type, history_id: history_id,
+                                 status: document_card_badge(@application, proof_type, state),
+                                 requests: document_request_labels(active), recent: recent_proof_activity(@application, activities) do %>
+    <% if state.in?(%i[pending resubmitted]) %>
+      <%= render 'proof_review_button', proof_type: proof_type, title: title %>
+    <% elsif active.any? %>
+      <%= proof_next_action(active) %>
+    <% elsif requestable %>
+      <button type="button" class="btn btn-secondary border-primary-600 bg-primary-100 text-primary-900" aria-haspopup="dialog"
+              data-action="click->modal#open" data-modal-id="proof_<%= proof_type %>_request_chooser">
+        <%= render 'document_action_icon', action: :request %>
+        Request <%= label %>
+      </button>
+    <% else %>
+      No action needed.
+    <% end %>
+  <% end %>
+  <% if proof_type == :income %>
+    <% if @application.status_approved? && @application.income_proof_update_offered? %>
+      <p class="mb-3 rounded border border-warning-300 bg-warning-50 p-3">
+        Updated income proof is needed before adding iCanConnect equipment or services.
+        The application stays approved and MAT-funded work can continue.
+      </p>
+    <% end %>
+    <% if @application.previous_income_proofs.attached? %>
+      <details class="mb-3">
+        <summary>Previous income documents</summary>
+        <ul class="mt-2 space-y-2">
+          <% @application.previous_income_proofs.each do |document| %>
+            <li><%= link_to "Income document saved #{l(document.created_at.to_date, format: :long)}",
+                            document_attachment_path(document), class: 'underline' %></li>
+          <% end %>
+        </ul>
+      </details>
+    <% end %>
+  <% end %>
+  <% status = document_status(@application, proof_type) # rubocop:disable Lint/UselessAssignment -- Used below. %>
+  <% if !document.attached? &&
+        (status == 'approved' || (status == 'rejected' && activities.none? { |activity| activity.activity_type == :rejection })) %>
+    <p class="mb-3 rounded-md border border-warning-300 bg-warning-50 p-3 text-sm text-warning-800">
+      This proof is marked <%= status %> and has no file attached.
+    </p>
+  <% end %>
+
+  <% if document.attached? %>
+    <%= render 'proof_attachment_summary', document: document %>
+  <% end %>
+  <div class="flex flex-wrap items-center gap-2 empty:hidden">
+    <% if state == :approved_current %>
+      <%= link_to 'View Approved Proof', document_download_path(document, disposition: :inline),
+                  target: '_blank', rel: 'noopener',
+                  aria: { label: "View Approved Proof (#{title}, new tab)" }, class: 'btn btn-outline' %>
+    <% elsif state == :rejected %>
+      <%= render 'proof_review_button', proof_type: proof_type, title: title %>
+    <% end %>
+    <% if active.any? && requestable %>
+      <button type="button" class="btn btn-secondary border-primary-600" aria-haspopup="dialog"
+              data-action="click->modal#open" data-modal-id="proof_<%= proof_type %>_request_chooser">
+        <%= render 'document_action_icon', action: :request %>
+        Request <%= label %> from another recipient
+      </button>
+    <% end %>
+    <% if @application.proof_requestable_via_secure_form?(proof_type) && secure_request_forms.any?(&:recipient_channel_letter?) %>
+      <button type="button" class="btn btn-outline border-gray-500" aria-haspopup="dialog"
+              data-action="click->modal#open" data-modal-id="mailed-<%= proof_type %>-modal">
+        <%= render 'document_action_icon', action: :upload %>
+        Upload mailed <%= label %>
+      </button>
+      <%= render 'document_dialog', id: "mailed-#{proof_type}-modal", title: "Upload mailed #{label}" do %>
+        <%= form_with url: admin_application_mailed_proof_path(@application), method: :post, multipart: true,
+                      class: 'mt-4 space-y-2', data: { turbo: false } do |form| %>
+          <%= hidden_field_tag :proof_type, proof_type, id: nil %>
+          <%= form.label "#{proof_type}_proof", "Scanned #{label}",
+                         for: "mailed-#{proof_type}-document", class: 'block text-sm font-semibold' %>
+          <p id="mailed-<%= proof_type %>-formats" class="text-sm text-gray-700">
+            <%= proof_upload_formats_label %>, up to <%= proof_upload_max_size_label %>.
+          </p>
+          <%= render 'shared/document_upload',
+                     form: form, field: "#{proof_type}_proof", model: @application,
+                     input_id: "mailed-#{proof_type}-document", described_by: "mailed-#{proof_type}-formats" %>
+          <%= form.submit 'Upload for review', class: 'btn btn-secondary' %>
+        <% end %>
+      <% end %>
+    <% end %>
+  </div>
+  <% if requestable %>
+    <%= render 'document_dialog', id: "proof_#{proof_type}_request_chooser", title: "Request #{label}" do %>
+      <%= render 'secure_request_recipient_form', application: @application,
+                                                  recipient_options: secure_proof_recipient_options(@secure_request_recipient_options, secure_request_forms),
+                                                  default_recipient_ids: @secure_request_default_recipient_ids,
+                                                  missing_managing_guardian: @secure_request_missing_managing_guardian,
+                                                  purpose: "proof_#{proof_type}", proof_type: proof_type %>
+    <% end %>
+  <% end %>
+  <%= render 'document_dialog', id: history_id, title: "Activity history for #{label}" do %>
+    <%= render 'proof_history', application: @application, proof_type: proof_type, activities: activities %>
+    <%= render 'document_request_history', forms: secure_request_forms %>
+  <% end %>
+  <% if secure_request_forms.any? %>
+    <details <%= 'open' if active.any? || unresolved_paper_copy?(secure_request_forms) %>>
+      <summary class="cursor-pointer py-2 text-sm font-medium text-primary-700 underline">Request and delivery details for <%= label %></summary>
+      <%= render 'proof_secure_request_forms', proof_type: proof_type, secure_request_forms: secure_request_forms %>
+    </details>
+  <% end %>
+</section>

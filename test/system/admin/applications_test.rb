@@ -42,10 +42,10 @@ module Admin
       if has_selector?('[aria-labelledby="attachments-title"]', wait: 25)
         within '[aria-labelledby="attachments-title"]' do
           assert_text 'Income Proof', wait: 25
-          assert_text 'Not Reviewed', wait: 25
+          assert_text 'Awaiting review', wait: 25
 
           assert_text 'Residency Proof', wait: 25
-          assert_text 'Not Reviewed', wait: 25
+          assert_text 'Awaiting review', wait: 25
         end
       end
     end
@@ -59,6 +59,7 @@ module Admin
                                           metadata: { submission_method: 'paper' }, notes: 'Application approved')
       visit_admin_application_with_retry(@application, user: @admin, bypass_mfa_enrollment: true)
 
+      click_button 'Activity history for Disability Certification'
       within '[data-testid="disability-certification-history"]' do
         assert_selector '.history-item', count: 1, wait: 25
         assert_text 'Rejected on'

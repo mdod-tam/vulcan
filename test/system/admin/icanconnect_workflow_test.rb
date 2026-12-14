@@ -350,6 +350,7 @@ module Admin
       take_screenshot('voucher-icc-income-follow-up', html: true, full: true)
       click_link 'Request income proof'
       assert_current_path(admin_application_path(application)) { |url| url.fragment == 'income-proof' }
+      click_button 'Request income proof'
       within '#proof_income_request_chooser' do
         click_button 'Send Secure Income Upload Link'
       end
@@ -429,6 +430,7 @@ module Admin
       assert_text 'Updated income proof is needed before adding iCanConnect equipment or services.'
       assert_text 'The application stays approved and MAT-funded work can continue.'
       take_screenshot('icc-income-update-existing-application', html: true, full: true)
+      click_button 'Request income proof'
       within '#proof_income_request_chooser' do
         assert_checked_field "proof_income_recipient_#{application.user_id}"
         click_button 'Send Secure Income Upload Link'

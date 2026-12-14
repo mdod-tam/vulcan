@@ -298,6 +298,37 @@ module Admin
       assert_select 'td', text: /Income proof rejected/, count: 0
     end
 
+    test 'rejected certification needs a replacement unless a newer request is active' do
+      @application.transition_disability_certification_status!(
+        :rejected, actor: @admin, metadata: { rejection_reason: 'The provider number was missing.' }
+      )
+      get admin_application_path(@application)
+      assert_select '#disability-certification-section' do
+        assert_select 'dl dd', text: 'No active request'
+        assert_select 'dl dd', text: 'Request a corrected certification from the provider.'
+        assert_select 'p', text: /Rejection 1 .*The provider number was missing\./
+        assert_select 'button[data-modal-id="viewCertificationHistoryModal"]', text: /Activity history/
+        assert_select 'button[data-modal-id="disability-certification-upload-form"]', text: /Upload mailed certification/
+        assert_select 'button', text: 'Print certification form'
+        assert_select 'dialog#disability-certification-upload-form' do
+          assert_select 'h4', text: 'Before approving'
+          assert_select 'p#certification_review_guidance', text: /occupation, and license number/
+          assert_select 'input[type="submit"][value="Upload and approve"]'
+          assert_select 'button', text: 'Reject'
+        end
+      end
+
+      travel 1.minute do
+        create(:certification_upload_form, application: @application, sent_at: Time.current, expires_at: 4.hours.from_now)
+      end
+      get admin_application_path(@application)
+      assert_select '#disability-certification-section dl' do
+        assert_select 'dd', text: /Secure form expires in .*4 hours/
+        assert_select 'dd', text: 'Await the provider’s response.'
+        assert_select 'span', text: 'Rejected'
+      end
+    end
+
     test 'proof summaries show missing files even when staff can send an upload link' do
       application = create(:application, :with_residency_proof, income_proof_required: true)
 
@@ -306,7 +337,7 @@ module Admin
       assert_response :success
       assert_select '#attachments-section' do
         assert_select 'p', text: /File: residency_proof\.pdf/
-        assert_select 'p', text: 'Nothing attached.', count: 2
+        assert_select 'dl dd span', text: 'Not provided', count: 2
         assert_select '#proof_id_request_chooser', count: 1
       end
     end
@@ -463,7 +494,7 @@ module Admin
       end
       assert_select '[data-testid="disability-certification"] [data-scan-status="pending"]', count: 1
       assert_select '[data-testid="additional-disability-certifications"] [data-scan-status="not_scanned"]', text: /Not scanned/, count: 1
-      assert_select 'span', text: 'Not Reviewed', minimum: 3
+      assert_select '#attachments-section dl dd span', text: 'Awaiting review', count: 3
     end
 
     test 'show page displays secure proof and certification submissions in activity history' do

@@ -326,6 +326,8 @@ module Admin
         decision_key: params[:decision_key],
         reviewed_blob_id: params.fetch(:reviewed_blob_id, 'missing'),
         rejection_reason: rejection_reason,
+        submission_method: action_name == 'upload_disability_certification' ? extract_submission_method : :admin_review,
+        notes: certification_notes,
         rejection_reason_code: rejection_reason_code
       )
 
@@ -337,7 +339,7 @@ module Admin
         handle_error_response(
           error_message: "Failed to reject certification: #{result.message}",
           html_redirect_path: admin_application_path(@application),
-          turbo_error_target: 'certification-rejection-errors'
+          turbo_error_target: action_name == 'upload_disability_certification' ? 'mailed-certification-errors' : 'certification-rejection-errors'
         )
       end
     end
@@ -415,8 +417,13 @@ module Admin
       redirect_to admin_application_path(@application), alert: t('.m_not_allowed')
     end
 
+    def certification_notes
+      params.permit(:certification_notes)[:certification_notes].presence
+    end
+
     def extract_submission_method
-      params.permit(:submission_method)[:submission_method].presence || 'admin_upload'
+      method = params.permit(:submission_method)[:submission_method]
+      method.in?(%w[mail fax email portal other]) ? method : 'admin_upload'
     end
 
     def attach_certification_with_status(status)
@@ -426,6 +433,7 @@ module Admin
         status: status,
         admin: current_user,
         submission_method: extract_submission_method,
+        notes: certification_notes,
         metadata: basic_request_metadata
       )
     end
@@ -484,6 +492,7 @@ module Admin
     end
 
     def load_certification_status_changes
+      @certification_form_downloaded_at = PrintQueueItem.where(application: @application, letter_type: :disability_certification_form).maximum(:released_at)
       @certification_status_changes = @application.status_changes.disability_certification
                                                   .includes(:user).order(created_at: :desc, id: :desc).to_a
     end

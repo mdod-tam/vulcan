@@ -101,12 +101,12 @@ module Admin
       wait_for_turbo
 
       accept_confirm do
-        if page.has_button?(/Send DocuSeal Request/i, wait: 5)
-          click_button(/Send DocuSeal Request/i)
+        if page.has_button?(/Email a DocuSeal request/i, wait: 5)
+          click_button(/Email a DocuSeal request/i)
         elsif page.has_button?(/Resend DocuSeal/i, wait: 5)
           click_button(/Resend DocuSeal/i)
-        elsif page.has_button?('Send Secure Cert Upload Link', wait: 5)
-          click_button 'Send Secure Cert Upload Link'
+        elsif page.has_button?('Email a secure upload link', wait: 5)
+          click_button 'Email a secure upload link'
         else
           skip 'No disability certification request buttons available'
         end

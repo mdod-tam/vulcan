@@ -3,19 +3,9 @@
 <div class="mb-4" data-testid="disability-certification-history">
   <div class="flex justify-between items-center">
     <h3 class="text-sm font-medium text-gray-700 mb-2">
-      <%= disability_certification_label(@application) %> History
+      Certification History
     </h3>
   </div>
-
-  <% if @application.disability_certification.attached? %>
-    <% if @application.disability_certification_status == "approved" %>
-      <div class="mt-4">
-        <%= disability_certification_link(@application, :button) %>
-      </div>
-    <% else %>
-      <%= disability_certification_link(@application, :link) %>
-    <% end %>
-  <% end %>
 
   <div class="mt-4 pl-4 border-l-2 border-gray-200">
     <% if @certification_status_changes.any? %>
@@ -36,7 +26,7 @@
             <% end %>
 
             <% if change.metadata&.dig('submission_method').present? %>
-              <span class="text-xs text-gray-500">(via <%= change.metadata['submission_method'] %>)</span>
+              <span class="text-xs text-gray-500">(via <%= change.metadata['submission_method'].humanize.downcase %>)</span>
             <% end %>
           </p>
 
@@ -61,6 +51,8 @@
           <span class="text-xs text-gray-500">(via <%= disability_certification_submission_method(@application) %>)</span>
         </p>
       </div>
+    <% else %>
+      <p class="text-sm text-gray-700">No decisions yet.</p>
     <% end %>
   </div>
 </div>

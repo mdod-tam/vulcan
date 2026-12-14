@@ -1,0 +1,21 @@
+<%# locals: (forms:, certification: false) -%>
+<% if forms.any? %>
+  <h4 class="text-sm font-semibold text-gray-900">Requests</h4>
+  <ol class="divide-y divide-gray-200 text-sm">
+    <% forms.each do |form| %>
+      <li class="py-2">
+        <% if form.recipient_channel_letter? %>
+          <% letter = form.print_queue_items.max_by(&:id) # rubocop:disable Lint/UselessAssignment -- Used below. %>
+          <%= letter&.released_at? ? document_letter_status(letter) : "Paper request created on #{l(form.created_at.to_date, format: :long)}" %>
+          · <%= DeliveryStatusPresenter.new(form).label %>
+        <% else %>
+          Secure form via <%= secure_request_channel_label(form) %> (<%= l(form.sent_at.to_date, format: :long) %>)
+          · <%= form.display_status.to_s.humanize %>
+          <% if certification && form.active? && !replacement_request?(@application, form.sent_at) %>
+            for additional files only
+          <% end %>
+        <% end %>
+      </li>
+    <% end %>
+  </ol>
+<% end %>

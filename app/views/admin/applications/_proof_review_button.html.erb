@@ -1,0 +1,7 @@
+<%# locals: (proof_type:, title:) -%>
+<% label = proof_review_button_text(@application, proof_type) # rubocop:disable Lint/UselessAssignment -- Used below. %>
+<button type="button" data-action="click->modal#open" data-modal-id="<%= proof_type %>ProofReviewModal"
+        data-proof-type="<%= proof_type %>" aria-label="<%= label %> (<%= title %>)" aria-haspopup="dialog" class="btn btn-primary">
+  <%= render 'document_action_icon', action: :review %>
+  <%= label %>
+</button>

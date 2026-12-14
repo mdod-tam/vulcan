@@ -347,6 +347,7 @@ module AdminTests
     end
 
     test 'secure request recipient workflow final evidence' do
+      ensure_system_audit_actor!
       SmsService.stubs(:send_message).returns(true)
       application = create(:application, status: :awaiting_proof,
                                          certifying_professional_name: nil, certifying_professional_phone: nil,
@@ -375,6 +376,7 @@ module AdminTests
       assert_predicate result, :success?
       assert_equal false, result.data[:resubmission_delivered]
       visit_admin_application_with_retry(proof_application, user: @admin, bypass_mfa_enrollment: true)
+      click_button 'Request income proof'
       assert_selector '#proof_income_request_chooser'
       assert_equal '', find("#proof_income_channel_#{sms_recipient.id}").value
       take_screenshot('secure-request-final-proof-recovery-prompt', html: true)
@@ -384,6 +386,7 @@ module AdminTests
       assert_equal 0, proof_application.secure_request_forms.reload.count
       take_screenshot('secure-request-final-proof-empty-disabled', html: true)
       %w[income residency id].each do |proof_type|
+        find("button[data-modal-id='proof_#{proof_type}_request_chooser']").click unless proof_type == 'income'
         within "#proof_#{proof_type}_request_chooser" do
           check "proof_#{proof_type}_recipient_#{sms_recipient.id}"
           find("#proof_#{proof_type}_channel_#{sms_recipient.id} option[value='sms']").select_option
@@ -407,6 +410,9 @@ module AdminTests
                                      recipient_channel: :letter, delivery_owner: guardian,
                                      delivery_source: 'managing_guardian')
       end
+      # A letter counts as outstanding only with its matching print queue item.
+      create(:print_queue_item, application: household, constituent: guardian, secure_request_form: household.secure_request_forms.id_proof.sole,
+                                letter_type: :id_proof_rejected, released_at: Time.current, mail_handoff_at: Time.current, mail_handoff_by: @admin)
       guardian.update!(physical_address_1: '98 Changed Address Road')
       visit_admin_application_with_retry(household, user: @admin, bypass_mfa_enrollment: true)
       assert_selector "label[for='provider_info_recipient_#{guardian.id}']", text: "ID: #{guardian.id}"
@@ -424,6 +430,7 @@ module AdminTests
       create(:secure_request_form, :revoked, application: household, recipient: twin,
                                              kind: :id_proof_resubmission, request_batch_id: active_proof.request_batch_id)
       visit_admin_application_with_retry(household, user: @admin, bypass_mfa_enrollment: true)
+      click_button 'Request ID proof from another recipient'
       within '#proof_id_request_chooser' do
         assert_selector "#proof_id_recipient_#{guardian.id}"
         assert_no_selector "#proof_id_recipient_#{dependent.id}"
@@ -433,6 +440,7 @@ module AdminTests
       assert_predicate active_proof.reload, :active?
       assert_predicate household.secure_request_forms.id_proof.find_by(recipient: guardian, status: :sent), :active?
       take_screenshot('secure-request-final-partial-recovered', html: true)
+      click_button 'Request ID proof from another recipient'
       within '#proof_id_request_chooser' do
         assert_selector "#proof_id_recipient_#{twin.id}"
         assert_no_selector "#proof_id_recipient_#{guardian.id}"
@@ -494,12 +502,15 @@ module AdminTests
       assert_text I18n.t('admin.proof_reviews.create.resubmission_not_delivered', locale: :en)
       take_full_page_screenshot('proof-turbo-recovery-after-rejection')
       %w[income residency id].each do |proof_type|
+        find("button[data-modal-id='proof_#{proof_type}_request_chooser']").click
         assert_selector "#proof_#{proof_type}_recipient_#{recipient.id}:not([disabled])"
+        within("#proof_#{proof_type}_request_chooser") { click_button 'Close' }
         assert_selector "#proof_#{proof_type}_channel_#{recipient.id} option[value='sms']", visible: :all
       end
       assert_predicate application.reload, :income_proof_status_rejected?
       assert_empty application.secure_request_forms
 
+      click_button 'Request income proof'
       within '#proof_income_request_chooser' do
         check "proof_income_recipient_#{recipient.id}"
         find("#proof_income_channel_#{recipient.id} option[value='sms']").select_option

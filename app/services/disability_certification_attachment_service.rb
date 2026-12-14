@@ -84,15 +84,15 @@ class DisabilityCertificationAttachmentService
   # Staff uploads refuse a received or approved certification before file intake.
   # UploadedDocument checks the file before attachment.
   # StaffUploadNotAllowed and UploadedDocument::Refused leave the certification unchanged.
-  def self.attach_certification(application:, blob_or_file:, status: :approved,
-                                admin: nil, submission_method: :admin_upload, metadata: {})
+  def self.attach_certification(application:, blob_or_file:, status: :approved, # rubocop:disable Metrics/ParameterLists
+                                admin: nil, submission_method: :admin_upload, metadata: {}, notes: nil)
     execute_with_timing(status) do
       application.with_lock do
         raise StaffUploadNotAllowed unless application.staff_certification_upload_allowed?
 
         blob = UploadedDocument.resolve!(blob_or_file, record: application, name: 'disability_certification', scan_owner: admin)
         process_attachment(application: application, blob: blob, status: status, admin: admin,
-                           submission_method: submission_method, metadata: metadata)
+                           submission_method: submission_method, metadata: metadata, notes: notes)
       end
     end
   end
@@ -168,13 +168,13 @@ class DisabilityCertificationAttachmentService
   end
 
   # Writes the status, status history, audit event, and notification. The attachment does not change.
-  def self.update_certification_status_only(application, status, admin, submission_method, metadata)
+  def self.update_certification_status_only(application, status, admin, submission_method, metadata, notes: nil)
     raise ArgumentError, 'Use reject_certification to record a rejection' if status.to_s == 'rejected'
 
     ActiveRecord::Base.transaction do
       Rails.logger.info "Updating disability certification status to #{status} for application #{application.id}"
 
-      record_verified_status!(application, status, admin, submission_method: submission_method.to_s, metadata: metadata)
+      record_verified_status!(application, status, admin, submission_method: submission_method.to_s, metadata: metadata, notes: notes)
 
       action_mapping = {
         approved: 'disability_certification_approved',
@@ -252,7 +252,7 @@ class DisabilityCertificationAttachmentService
 
     perform_attachment(params[:application], params[:blob])
     update_certification_status_only(params[:application], params[:status], params[:admin],
-                                     params[:submission_method], params[:metadata])
+                                     params[:submission_method], params[:metadata], notes: params[:notes])
     AttachmentOperation.verify_attached!(params[:application], :disability_certification)
 
     { blob_size: blob_size, status: params[:status].to_s }
@@ -292,8 +292,7 @@ class DisabilityCertificationAttachmentService
       notifiable: params[:application],
       metadata: {
         'proof_review_id' => params[:proof_review].id,
-        'rejection_reason' => params[:resolved_reason],
-        'notes' => params[:notes]
+        'rejection_reason' => params[:resolved_reason]
       },
       channel: :email,
       deliver: false

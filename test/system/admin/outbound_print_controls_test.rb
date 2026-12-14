@@ -125,8 +125,6 @@ module Admin
         click_button 'Generate PDF'
         assert_button 'Mark as printed'
         visit admin_application_path(application)
-        assert_selector '#mailed-id-document[aria-describedby~="mailed-id-formats"]'
-        assert_selector '#mailed-id-formats', text: /up to/
         within "#secure_request_form_#{form.id}" do
           assert_text 'Letter canceled', count: 1
           assert_no_text 'canceled before release'
@@ -138,6 +136,9 @@ module Admin
           assert_no_text 'secure upload link sent'
           assert_no_text 'Proof Resubmission Request Expired'
         end
+        click_button 'Upload mailed ID proof'
+        assert_selector '#mailed-id-document[aria-describedby~="mailed-id-formats"]'
+        assert_selector '#mailed-id-formats', text: /up to/
         take_full_page_screenshot('mailed-proof-upload')
         attach_cleared_document 'mailed-id-document', file_fixture('id_proof.pdf')
         click_button 'Upload for review'

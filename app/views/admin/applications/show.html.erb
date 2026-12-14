@@ -231,17 +231,20 @@
     <% end %>
 
     <section class="card p-6 mb-6" aria-labelledby="attachments-title" id="attachments-section">
-      <h2 id="attachments-title" class="text-xl font-semibold text-gray-900 mb-4">Attachments</h2>
       <%= render "attachments" %>
     </section>
 
-    <%= render "modals" %>
+    <div id="modals">
+      <%= render 'modals' %>
+    </div>
 
     <% if FeatureFlag.enabled?(:vouchers_enabled) && @application.voucher_fulfillment? %>
       <%= render "voucher_details" %>
     <% end %>
 
-    <%= render "audit_logs" %>
+    <section id="audit-logs" class="card p-6 mb-6" aria-labelledby="audit-logs-title">
+      <%= render 'audit_logs' %>
+    </section>
     <% end %>
   </div>
   </div>

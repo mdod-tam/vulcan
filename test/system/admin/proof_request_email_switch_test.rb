@@ -24,7 +24,10 @@ module Admin
 
       system_test_sign_in(admin, bypass_mfa_enrollment: true)
       visit admin_application_path(application)
+      click_button 'Activity history for ID Proof'
       assert_selector 'section[aria-labelledby="id-proof-history-heading"] .history-item', text: 'Marked not provided on', count: 1
+      take_evidence_screenshot('proof-activity-history', selector: '#idProofHistoryModal', html: true)
+      within('#idProofHistoryModal') { click_button 'Close' }
       within "tr#secure_request_form_#{paper.id}" do
         assert_link "Review letter ##{letter.id}"
         assert_button 'Switch to email'

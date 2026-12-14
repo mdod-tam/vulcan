@@ -34,8 +34,9 @@ def render_attachment(attachment, url, time_query)
           data-original-src="<%= url + time_query %>"
           data-turbo="false"
           width="100%"
-          height="500px"
-          class="border-0"
+          title="Document preview"
+          height="500"
+          class="h-[min(48vh,31.25rem)] border-0"
           frameborder="0"></iframe>
         <div class="pdf-fallback bg-gray-50 border rounded p-4 mt-2">
           <p class="text-gray-700 mb-2">If the PDF doesn't display properly:</p>
@@ -49,13 +50,10 @@ def render_attachment(attachment, url, time_query)
     end
     pdf_block
   else
-    image_tag url_for(attachment), class: "max-w-full h-auto"
+    image_tag url_for(attachment), alt: attachment.filename.to_s, class: "max-w-full h-auto"
   end
 end
 %>
-
-<div id="modals">
-  <%= render "certification_history_modal" %>
 
   <% proof_modal_configs = []
      if @application.income_proof_review_applicable?
@@ -68,7 +66,7 @@ end
   <% proof_modal_configs.each do |cfg| %>
     <dialog id="<%= cfg[:id] %>"
             class="backdrop:bg-gray-500 backdrop:bg-opacity-75 bg-white rounded-lg max-w-3xl w-full shadow-elevation-4 p-0"
-            data-controller="modal"
+            data-controller="modal" data-action="cancel->modal#guardCancel"
             aria-labelledby="<%= cfg[:id] %>-heading"
             aria-describedby="<%= cfg[:id] %>-guidance">
       <div class="p-6">
@@ -93,13 +91,10 @@ end
             </div>
           <% end %>
 
+          <%= render 'review_guidance', id: "#{cfg[:id]}-guidance", proof_type: cfg[:key] %>
           <%= render_attachment(proof_files[cfg[:key]], proof_urls[cfg[:key]], time_query) %>
 
-          <p id="<%= cfg[:id] %>-guidance" class="mt-4 rounded-md bg-gray-50 p-3 text-sm leading-6 text-gray-700 break-words">
-            <%= proof_review_guidance(@application, cfg[:key]) %>
-          </p>
-
-          <div class="mt-4 flex space-x-4">
+          <div class="mt-4 flex flex-wrap gap-3">
             <%= button_to cfg[:approve_path],
                           method: :patch,
                           params: cfg[:approve_params].merge(proof_review_request_params(@application, cfg[:key], :approved)),
@@ -128,12 +123,10 @@ end
                 Previously rejected on <%= latest_rejected_review.reviewed_at.strftime('%B %d, %Y') %>
               </span>
             <% end %>
-          </div>
-          <div class="mt-4">
             <button type="button"
                     data-action="click->modal#close"
                     class="btn btn-outline"
-                    aria-label="Close proof review modal">
+                    aria-label="Close <%= cfg[:title] %>">
               Close
             </button>
           </div>
@@ -141,7 +134,7 @@ end
     </dialog>
   <% end %>
 
-  <dialog id="proofRejectionModal" class="backdrop:bg-gray-500 backdrop:bg-opacity-75 bg-white rounded-lg max-w-lg w-full shadow-elevation-4 p-0" data-controller="modal rejection-form"
+  <dialog id="proofRejectionModal" class="backdrop:bg-gray-500 backdrop:bg-opacity-75 bg-white rounded-lg max-w-lg w-full shadow-elevation-4 p-0" data-controller="modal rejection-form" data-action="cancel->modal#guardCancel"
        data-rejection-form-decisions-value="<%= proof_rejection_decisions(@application, proof_modal_configs.pluck(:key)).to_json %>"
        aria-labelledby="proofRejectionModal-heading">
     <div class="p-6">
@@ -227,7 +220,7 @@ end
     </div>
   </dialog>
 
-  <dialog id="disabilityCertificationRejectionModal" class="backdrop:bg-gray-500 backdrop:bg-opacity-75 bg-white rounded-lg max-w-lg w-full shadow-elevation-4 p-0" data-controller="modal rejection-form"
+  <dialog id="disabilityCertificationRejectionModal" class="backdrop:bg-gray-500 backdrop:bg-opacity-75 bg-white rounded-lg max-w-lg w-full shadow-elevation-4 p-0" data-controller="modal rejection-form" data-action="cancel->modal#guardCancel"
        data-rejection-form-decisions-value="<%= proof_rejection_decisions(@application, proof_modal_configs.pluck(:key)).to_json %>"
        aria-labelledby="disabilityCertificationRejectionModal-heading">
     <div class="p-6">
@@ -279,10 +272,10 @@ end
               id: "disability-certification-rejection-reason-code",
               data: { rejection_form_target: "reasonCode" } %>
           <div>
-            <%= f.label :rejection_reason, "Reason for Rejection", class: "form-label" %>
+            <%= f.label :rejection_reason, 'Reason for Rejection', for: 'certification-rejection-reason', class: 'form-label' %>
             <%= f.text_area :rejection_reason,
                 rows: 4,
-                id: "rejection_reason",
+                id: 'certification-rejection-reason',
                 class: "form-input mt-1",
                 required: true,
                 placeholder: "Please provide a detailed explanation...",
@@ -309,4 +302,3 @@ end
         <% end %>
     </div>
   </dialog>
-</div>

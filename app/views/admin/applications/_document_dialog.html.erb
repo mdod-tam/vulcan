@@ -1,0 +1,11 @@
+<%# locals: (id:, title:) -%>
+<dialog id="<%= id %>" aria-labelledby="<%= id %>-heading" data-controller="modal" data-action="cancel->modal#guardCancel"
+        class="backdrop:bg-gray-500 backdrop:bg-opacity-75 bg-white rounded-lg max-w-2xl w-full shadow-elevation-4 p-0">
+  <div class="space-y-4 p-4 sm:p-6">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h3 id="<%= id %>-heading" class="text-lg font-semibold text-gray-900"><%= title %></h3>
+      <button type="button" class="btn btn-outline" data-action="click->modal#close">Close</button>
+    </div>
+    <%= yield %>
+  </div>
+</dialog>
