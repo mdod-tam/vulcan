@@ -44,6 +44,78 @@ module Admin
       assert es_template.locale_needs_sync?
     end
 
+    test 'save and mark synced saves the template and clears its sync flag' do
+      template = create(:email_template, :text,
+                        name: "save_and_mark_synced_#{SecureRandom.hex(4)}",
+                        locale: 'en',
+                        subject: 'Original subject',
+                        body: 'Original body %<name>s',
+                        description: 'Original description',
+                        locale_needs_sync: true)
+
+      get edit_admin_email_template_path(template), headers: default_headers
+
+      assert_response :success
+      assert_select 'button[name="mark_synced"][value="true"]', text: 'Save and Mark Synced'
+      assert_select 'input[type="submit"][value="Save English"] + button[name="mark_synced"][value="true"]'
+      assert_not_includes response.body, 'Another locale variant of this template was updated.'
+
+      patch admin_email_template_path(template), headers: default_headers, params: {
+        locale: template.locale,
+        mark_synced: 'true',
+        email_template: {
+          subject: 'Updated subject',
+          body: 'Updated body %<name>s',
+          description: 'Updated description'
+        }
+      }
+
+      assert_redirected_to edit_admin_email_template_path(template)
+      assert_match 'template updated and marked as synced', flash[:notice]
+      template.reload
+      assert_equal 'Updated subject', template.subject
+      assert_equal 'Updated body %<name>s', template.body
+      assert_equal 'Updated description', template.description
+      assert_not template.locale_needs_sync?
+    end
+
+    test 'save and mark synced works without content edits' do
+      template = create(:email_template, :text,
+                        name: "save_unchanged_and_mark_synced_#{SecureRandom.hex(4)}",
+                        locale: 'en',
+                        locale_needs_sync: true)
+
+      patch admin_email_template_path(template), headers: default_headers, params: {
+        locale: template.locale,
+        mark_synced: 'true',
+        email_template: {
+          subject: template.subject,
+          body: template.body,
+          description: template.description
+        }
+      }
+
+      assert_redirected_to edit_admin_email_template_path(template)
+      assert_not template.reload.locale_needs_sync?
+    end
+
+    test 'a failed save and mark synced keeps the template out of sync' do
+      template = create(:email_template, :text,
+                        name: "invalid_save_and_mark_synced_#{SecureRandom.hex(4)}",
+                        locale: 'en',
+                        locale_needs_sync: true)
+
+      patch admin_email_template_path(template), headers: default_headers, params: {
+        locale: template.locale,
+        mark_synced: 'true',
+        email_template: { subject: '', body: '', description: '' }
+      }
+
+      assert_response :unprocessable_content
+      assert template.reload.locale_needs_sync?
+      assert_select 'button[name="mark_synced"][value="true"]', text: 'Save and Mark Synced'
+    end
+
     test 'update saves ES only and flags EN as needing sync' do
       en_template = create(:email_template, :text,
                            name: 'dual_locale_update_es_test',
@@ -301,7 +373,7 @@ module Admin
       assert_response :success
       assert_select 'iframe#template-preview-en-document[name="template-preview-en-document"][sandbox][srcdoc]' do |frames|
         assert_includes frames.first['srcdoc'], 'role="alert"'
-        assert_includes frames.first['srcdoc'], 'inserted details'
+        assert_includes frames.first['srcdoc'], 'inserted variables'
       end
       assert_select '#template-preview-en [role="alert"][aria-atomic="true"]', text: /Preview unavailable.*correct the draft/
       assert_select 'input[value="Preview Draft"][formtarget="template-preview-en-document"]'
@@ -650,7 +722,7 @@ module Admin
         }
         assert_response :unprocessable_content
         assert_select 'turbo-frame#template-preview-en [role="alert"]',
-                      text: 'This template could not be previewed. Check the inserted details and try again.'
+                      text: 'This template could not be previewed. Check the inserted variables and try again.'
         assert_not_includes response.body, sentinel
         assert_not_includes response.body, 'person@example.test'
         assert_equal original, template.reload.attributes
@@ -681,8 +753,8 @@ module Admin
       assert_select 'turbo-frame#template-preview-en'
       assert_select 'turbo-frame#template-preview-en[aria-live="polite"][aria-atomic="true"]'
       assert_select 'turbo-frame#template-preview-en [role="alert"]'
-      assert_includes response.body, 'Use Insert a detail to add information'
-      assert_equal 1, response.body.scan('Use Insert a detail to add information').size
+      assert_includes response.body, 'Use Insert a variable to add information'
+      assert_equal 1, response.body.scan('Use Insert a variable to add information').size
       assert_no_match(/Invalid Liquid syntax|Liquid render failed/i, response.body)
     end
 
@@ -739,7 +811,7 @@ module Admin
 
       assert_response :unprocessable_content
       assert_equal 'legacy_percent', template.reload.syntax
-      assert_includes response.body, 'Check the inserted details, then save again.'
+      assert_includes response.body, 'Check the inserted variables, then save again.'
       assert_no_match(/Invalid Liquid syntax|Liquid syntax error/i, response.body)
     end
 
@@ -868,7 +940,7 @@ module Admin
         end
         assert_select 'details summary', text: 'Advanced template settings', count: 2
         assert_select "details:not([open]) select#email-template-syntax-#{locale}", count: 1
-        assert_select "#insert-detail-help-#{locale}", text: 'Choose a detail to fill in when the email is sent.'
+        assert_select "#insert-detail-help-#{locale}", text: 'Choose a variable to fill in when the email is sent.'
         assert_select "#subject-variable-insert-#{locale} option[data-variable-name='name']", text: 'Name'
         assert_select "#variable-insert-#{locale} option[data-variable-name='name']", text: 'Name'
         assert_select "#syntax-liquid-help-#{locale}", count: 1
@@ -883,7 +955,7 @@ module Admin
       assert_response :success
       %w[en es].each do |locale|
         assert_select "#confirmation-outcome-help-#{locale}",
-                      text: /outside the catalog.*no suitable product.*Recommendation details as written/m
+                      text: /outside the catalog.*no suitable product.*Recommendation variables as written/m
         assert_select "#body-editor-#{locale}[aria-describedby~='variable-help-#{locale}']"
       end
 

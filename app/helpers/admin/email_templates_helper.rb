@@ -113,11 +113,11 @@ module Admin
                  .uniq
       message = messages.join(', ')
 
-      return message.sub('Use variables from Insert Variable only.', 'Use Insert a detail to add information.') if admin_actionable_template_error?(message)
+      return message.sub('Use variables from Insert Variable only.', 'Use Insert a variable to add information.') if admin_actionable_template_error?(message)
 
-      return 'Check the inserted details, then preview again.' if template_placeholder_error?(message)
+      return 'Check the inserted variables, then preview again.' if template_placeholder_error?(message)
 
-      'This template could not be previewed. Check the inserted details and try again.'
+      'This template could not be previewed. Check the inserted variables and try again.'
     end
 
     def template_validation_error_messages(messages)
@@ -127,13 +127,13 @@ module Admin
     def template_validation_error_message(message)
       cleaned_message = message.to_s.sub(/\A(?:Base|Body|Subject|Syntax) /, '')
 
-      return 'Check the inserted details, then save again.' if invalid_liquid_syntax_error?(cleaned_message)
+      return 'Check the inserted variables, then save again.' if invalid_liquid_syntax_error?(cleaned_message)
 
       if (match = cleaned_message.match(/\AMust include the required variable (.+) in the subject or body\z/))
-        return "Use Insert a detail to add #{variable_display_label(match[1])}."
+        return "Use Insert a variable to add #{variable_display_label(match[1])}."
       end
 
-      cleaned_message.sub('Use variables from Insert Variable only.', 'Use Insert a detail to add information.')
+      cleaned_message.sub('Use variables from Insert Variable only.', 'Use Insert a variable to add information.')
     end
 
     private

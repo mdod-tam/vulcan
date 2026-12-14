@@ -126,8 +126,14 @@ module Admin
         return
       end
 
-      if update_template(target_template)
-        redirect_to edit_admin_email_template_path(target_template), notice: "#{target_locale} template updated."
+      mark_synced = boolean_param(:mark_synced) && target_template.locale_needs_sync?
+      if update_template(target_template, mark_synced: mark_synced)
+        notice = if mark_synced
+                   "#{target_locale} template updated and marked as synced."
+                 else
+                   "#{target_locale} template updated."
+                 end
+        redirect_to edit_admin_email_template_path(target_template), notice: notice
       else
         render_update_failure(target_template, target_locale)
       end
@@ -307,18 +313,27 @@ module Admin
       }
     end
 
-    def update_template(template)
+    def update_template(template, mark_synced: false)
+      was_out_of_sync = false
       template.with_lock do
         @original_values = capture_original_values(template)
-        template.update!(email_template_params.merge(updated_by: current_user))
+        was_out_of_sync = template.locale_needs_sync?
+        attributes = email_template_params.merge(updated_by: current_user)
+        attributes[:locale_needs_sync] = false if mark_synced
+        template.update!(attributes)
         @email_template = template
         log_template_update_event
+        log_audit_event('email_template_marked_synced') if mark_synced && was_out_of_sync
       end
       true
     rescue ActiveRecord::RecordInvalid => e
       raise unless e.record.equal?(template)
 
+      template.locale_needs_sync = true if mark_synced && was_out_of_sync
       false
+    rescue ArgumentError
+      template.locale_needs_sync = true if mark_synced && was_out_of_sync
+      raise
     end
 
     # A resubmitted form that changes nothing is not a new edit.

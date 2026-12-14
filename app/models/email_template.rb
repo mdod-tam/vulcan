@@ -264,7 +264,7 @@ class EmailTemplate < ApplicationRecord
     return unless stale_translation_content_changing?
 
     errors.add(:base, 'This template is out of sync with another locale variant. ' \
-                      'Update the body or subject to resolve it, or use "Mark Synced" to dismiss.')
+                      'Update the body or subject to resolve it, or use "Save and Mark Synced" to dismiss.')
   end
 
   def stale_translation_content_changing?
