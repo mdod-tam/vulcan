@@ -4,18 +4,18 @@ EmailTemplate.find_or_create_by!(name: 'training_session_notifications_training_
   template.subject = 'Su informe de capacitación está listo'
   template.description = 'Se envía cuando el capacitador presenta un informe de capacitación completada.'
   template.body = <<~TEXT
-    %<header_text>s
+    {{ header_text }}
 
-    Hola %<recipient_full_name>s:
+    Hola {{ recipient_full_name }}:
 
-    Su capacitación con %<trainer_full_name>s para %<constituent_full_name>s se completó el %<completed_date_formatted>s a las %<completed_time_formatted>s.
+    Su capacitación con {{ trainer_full_name }} para {{ constituent_full_name }} se completó el {{ completed_date_formatted }} a las {{ completed_time_formatted }}.
 
-    %<report_access_text>s
-    %<report_url>s
+    {{ report_access_text }}
+    {{ report_url }}
 
     El resumen conserva el idioma en el que lo escribió su capacitador.
 
-    %<footer_text>s
+    {{ footer_text }}
   TEXT
   template.variables = {
     'required' => %w[header_text recipient_full_name constituent_full_name trainer_full_name

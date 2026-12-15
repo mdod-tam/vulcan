@@ -50,13 +50,13 @@ class RegistrationsMailerTest < ActiveSupport::TestCase
         format: :text,
         # Ensure required variables are present for EmailTemplate validation
         body: "Subject: Welcome to the Maryland Accessible Telecommunications Program\n\n" \
-              "%<header_text>s\n\n" \
-              "Dear %<user_full_name>s,\n\n" \
+              "{{ header_text }}\n\n" \
+              "Dear {{ user_full_name }},\n\n" \
               "Welcome to the program.\n\n" \
-              "Access your dashboard here: %<dashboard_url>s\n\n" \
-              "Apply for services: %<new_application_url>s\n\n" \
-              "Active vendors: %<active_vendors_text_list>s\n\n" \
-              '%<footer_text>s',
+              "Access your dashboard here: {{ dashboard_url }}\n\n" \
+              "Apply for services: {{ new_application_url }}\n\n" \
+              "Active vendors: {{ active_vendors_text_list }}\n\n" \
+              '{{ footer_text }}',
         subject: 'Welcome to the Maryland Accessible Telecommunications Program',
         # Add description to satisfy validation
         description: 'Email sent to constituents upon successful registration.'
@@ -67,7 +67,7 @@ class RegistrationsMailerTest < ActiveSupport::TestCase
       EmailTemplate.create!(
         name: 'email_header_text',
         format: :text,
-        body: "=== %<title>s ===\n\n",
+        body: "=== {{ title }} ===\n\n",
         subject: 'Header Template',
         description: 'Standard email header partial.'
       )
@@ -78,7 +78,7 @@ class RegistrationsMailerTest < ActiveSupport::TestCase
     EmailTemplate.create!(
       name: 'email_footer_text',
       format: :text,
-      body: "\n\nThank you,\nThe MAT Team\nContact: %<contact_email>s",
+      body: "\n\nThank you,\nThe MAT Team\nContact: {{ contact_email }}",
       subject: 'Footer Template',
       description: 'Standard email footer partial.'
     )

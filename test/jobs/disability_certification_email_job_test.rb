@@ -77,17 +77,17 @@ class DisabilityCertificationEmailJobTest < ActiveJob::TestCase
 
   def ensure_request_certification_template!
     EmailTemplate.find_or_create_by!(name: 'certifying_professional_request_certification', format: :text, locale: 'en') do |template|
-      template.subject = 'Disability Certification Request for %<constituent_full_name>s'
+      template.subject = 'Disability Certification Request for {{ constituent_full_name }}'
       template.body = <<~TEXT
-        Please complete the requested certification for %<constituent_full_name>s.
-        Request: %<request_count_message>s
-        Timestamp: %<timestamp_formatted>s
-        DOB: %<constituent_dob_formatted>s
-        Phone: %<constituent_phone_formatted>s
-        Email: %<constituent_email>s
-        Address: %<constituent_address_formatted>s
-        Application ID: %<application_id>s
-        Form URL: %<download_form_url>s
+        Please complete the requested certification for {{ constituent_full_name }}.
+        Request: {{ request_count_message }}
+        Timestamp: {{ timestamp_formatted }}
+        DOB: {{ constituent_dob_formatted }}
+        Phone: {{ constituent_phone_formatted }}
+        Email: {{ constituent_email }}
+        Address: {{ constituent_address_formatted }}
+        Application ID: {{ application_id }}
+        Form URL: {{ download_form_url }}
       TEXT
       template.description = 'Test template for certifying professional request certification emails.'
       template.variables = {

@@ -11,12 +11,12 @@ class TrainingSessionNotificationsMailerTest < ActionMailer::TestCase
     template_instance.stubs(:render).with(any_parameters).returns do |**vars|
       rendered_subject = subject_format
       rendered_body = if vars[:trainer_full_name] && vars[:constituent_full_name]
-                        body_format.gsub('%<trainer_full_name>s', vars[:trainer_full_name])
-                                   .gsub('%<constituent_full_name>s', vars[:constituent_full_name])
+                        body_format.gsub('{{ trainer_full_name }}', vars[:trainer_full_name])
+                                   .gsub('{{ constituent_full_name }}', vars[:constituent_full_name])
                       elsif vars[:constituent_name] && vars[:trainer_name] && vars[:scheduled_date]
-                        body_format.gsub('%<constituent_name>s', vars[:constituent_name])
-                                   .gsub('%<trainer_name>s', vars[:trainer_name])
-                                   .gsub('%<scheduled_date>s', vars[:scheduled_date])
+                        body_format.gsub('{{ constituent_name }}', vars[:constituent_name])
+                                   .gsub('{{ trainer_name }}', vars[:trainer_name])
+                                   .gsub('{{ scheduled_date }}', vars[:scheduled_date])
                       else
                         body_format
                       end
@@ -51,13 +51,13 @@ class TrainingSessionNotificationsMailerTest < ActionMailer::TestCase
     )
 
     @trainer_assigned_template = mock_template(
-      'Mock New Training Assignment - App %<application_id>s',
-      'Mock Body for %<trainer_full_name>s about %<constituent_full_name>s'
+      'Mock New Training Assignment - App {{ application_id }}',
+      'Mock Body for {{ trainer_full_name }} about {{ constituent_full_name }}'
     )
 
     @training_scheduled_template = mock_template(
-      'Mock Training Scheduled - App %<application_id>s',
-      'Mock Body for %<constituent_name>s with %<trainer_name>s on %<scheduled_date>s'
+      'Mock Training Scheduled - App {{ application_id }}',
+      'Mock Body for {{ constituent_name }} with {{ trainer_name }} on {{ scheduled_date }}'
     )
 
     TrainingSessionNotificationsMailer.any_instance.stubs(:find_text_template)
@@ -182,11 +182,11 @@ class TrainingSessionNotificationsMailerTest < ActionMailer::TestCase
       subject: 'Trainer assigned',
       description: 'Trainer assigned footer test template',
       body: <<~TEXT,
-        %<trainer_full_name>s
-        %<constituent_language>s
-        %<constituent_contact_method>s
-        %<constituent_communication_modality>s
-        %<footer_text>s
+        {{ trainer_full_name }}
+        {{ constituent_language }}
+        {{ constituent_contact_method }}
+        {{ constituent_communication_modality }}
+        {{ footer_text }}
       TEXT
       variables: {
         'required' => %w[

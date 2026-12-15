@@ -28,7 +28,7 @@ class ApplicationNotificationsMailerTest < ActionMailer::TestCase
     form = create(:secure_request_form, application: application, recipient: recipient,
                                         recipient_email: owner.email, delivery_owner: owner,
                                         delivery_source: 'managing_guardian')
-    spanish_template = mock_template('Spanish delivery owner', 'Spanish message for %<user_first_name>s')
+    spanish_template = mock_template('Spanish delivery owner', 'Spanish message for {{ user_first_name }}')
     EmailTemplate.stubs(:find_with_locale).with(name: 'application_notifications_provider_info_requested', format: :text, locale: 'es').returns(spanish_template)
     EmailTemplate.stubs(:find_with_locale).with(name: 'application_notifications_provider_info_requested', format: :text, locale: 'en').returns(@mock_requested_text)
 
@@ -47,7 +47,7 @@ class ApplicationNotificationsMailerTest < ActionMailer::TestCase
                                           kind: :income_proof_resubmission, delivery_owner: owner,
                                           recipient_email: owner.email, delivery_source: 'managing_guardian')
       %w[es en].each do |locale|
-        template = mock_template("#{locale} delivery", "#{locale} message %<proof_type_formatted>s")
+        template = mock_template("#{locale} delivery", "#{locale} message {{ proof_type_formatted }}")
         EmailTemplate.stubs(:find_with_locale).with(name: "application_notifications_#{action}", format: :text, locale: locale).returns(template)
       end
       %w[es unsupported].each do |locale|
@@ -333,44 +333,44 @@ class ApplicationNotificationsMailerTest < ActionMailer::TestCase
 
   def setup_email_template_mocks
     @mock_approved_text = mock_template('Mock Proof Approved: Income',
-                                        'Text Body: Income approved for %<user_first_name>s.')
+                                        'Text Body: Income approved for {{ user_first_name }}.')
     @mock_rejected_text = mock_template('Mock Proof Needs Revision: Income',
-                                        'Text Body: Income needs revision for %<user_first_name>s. ' \
-                                        'Reason: %<rejection_reason>s ' \
-                                        '%<default_options_text>s')
-    @mock_requested_text = mock_template('Mock Proof Requested: %<proof_type_formatted>s',
-                                         'Text Body: Please submit %<proof_type_formatted>s. ' \
-                                         '%<default_options_text>s')
-    @mock_received_text = mock_template('Mock Proof Received: %<proof_type_formatted>s',
-                                        'Text Body: Received %<proof_type_formatted>s for %<user_first_name>s.')
+                                        'Text Body: Income needs revision for {{ user_first_name }}. ' \
+                                        'Reason: {{ rejection_reason }} ' \
+                                        '{{ default_options_text }}')
+    @mock_requested_text = mock_template('Mock Proof Requested: {{ proof_type_formatted }}',
+                                         'Text Body: Please submit {{ proof_type_formatted }}. ' \
+                                         '{{ default_options_text }}')
+    @mock_received_text = mock_template('Mock Proof Received: {{ proof_type_formatted }}',
+                                        'Text Body: Received {{ proof_type_formatted }} for {{ user_first_name }}.')
     @mock_max_reached = mock_template('Mock Application Archived - ID 7',
                                       '<p>HTML Body: Application 7 archived for John.</p>')
     @mock_max_reached_text = mock_template('Mock Application Archived - ID 7',
-                                           'Text Body: Application %<application_id>s archived for ' \
-                                           '%<user_first_name>s.')
-    @mock_reminder = mock_template('Mock Reminder: %<stale_reviews_count>s Apps Need Review',
-                                   '<p>HTML Body: Reminder for %<admin_full_name>s. ' \
-                                   '%<stale_reviews_count>s apps need review. %<stale_reviews_html_table>s</p>')
-    @mock_reminder_text = mock_template('Mock Reminder: %<stale_reviews_count>s Apps Need Review',
-                                        'Text Body: Reminder for %<admin_full_name>s. ' \
-                                        '%<stale_reviews_count>s apps need review. %<stale_reviews_text_list>s')
-    @mock_account_created = mock_template('Mock Account Created for %<constituent_first_name>s',
-                                          '<p>HTML Body: Welcome %<constituent_first_name>s! ' \
-                                          'Contact %<support_email>s. Website: %<program_website_url>s</p>')
-    @mock_account_created_text = mock_template('Mock Account Created for %<constituent_first_name>s',
-                                               "Text Body: Welcome %<constituent_first_name>s!\n" \
-                                               "Contact %<support_email>s.\n\n" \
-                                               "MAT program website:\n%<program_website_url>s")
-    @mock_income_exceeded = mock_template('Mock Income Threshold Exceeded for %<constituent_first_name>s',
-                                          '<p>HTML Body: %<constituent_first_name>s, your income ' \
-                                          '%<annual_income_formatted>s exceeds the threshold ' \
-                                          '%<threshold_formatted>s for household size %<household_size>s.</p> ' \
-                                          '%<additional_notes>s')
-    @mock_income_exceeded_text = mock_template('Mock Income Threshold Exceeded for %<constituent_first_name>s',
-                                               'Text Body: %<constituent_first_name>s, your income ' \
-                                               '%<annual_income_formatted>s exceeds the threshold ' \
-                                               '%<threshold_formatted>s for household size %<household_size>s. ' \
-                                               '%<additional_notes>s')
+                                           'Text Body: Application {{ application_id }} archived for ' \
+                                           '{{ user_first_name }}.')
+    @mock_reminder = mock_template('Mock Reminder: {{ stale_reviews_count }} Apps Need Review',
+                                   '<p>HTML Body: Reminder for {{ admin_full_name }}. ' \
+                                   '{{ stale_reviews_count }} apps need review. {{ stale_reviews_html_table }}</p>')
+    @mock_reminder_text = mock_template('Mock Reminder: {{ stale_reviews_count }} Apps Need Review',
+                                        'Text Body: Reminder for {{ admin_full_name }}. ' \
+                                        '{{ stale_reviews_count }} apps need review. {{ stale_reviews_text_list }}')
+    @mock_account_created = mock_template('Mock Account Created for {{ constituent_first_name }}',
+                                          '<p>HTML Body: Welcome {{ constituent_first_name }}! ' \
+                                          'Contact {{ support_email }}. Website: {{ program_website_url }}</p>')
+    @mock_account_created_text = mock_template('Mock Account Created for {{ constituent_first_name }}',
+                                               "Text Body: Welcome {{ constituent_first_name }}!\n" \
+                                               "Contact {{ support_email }}.\n\n" \
+                                               "MAT program website:\n{{ program_website_url }}")
+    @mock_income_exceeded = mock_template('Mock Income Threshold Exceeded for {{ constituent_first_name }}',
+                                          '<p>HTML Body: {{ constituent_first_name }}, your income ' \
+                                          '{{ annual_income_formatted }} exceeds the threshold ' \
+                                          '{{ threshold_formatted }} for household size {{ household_size }}.</p> ' \
+                                          '{{ additional_notes }}')
+    @mock_income_exceeded_text = mock_template('Mock Income Threshold Exceeded for {{ constituent_first_name }}',
+                                               'Text Body: {{ constituent_first_name }}, your income ' \
+                                               '{{ annual_income_formatted }} exceeds the threshold ' \
+                                               '{{ threshold_formatted }} for household size {{ household_size }}. ' \
+                                               '{{ additional_notes }}')
     @mock_registration = mock_template('Mock Welcome Jane!',
                                        '<p>HTML Body: Welcome, Jane! Dashboard: http://example.com/dashboard. ' \
                                        'New App: http://example.com/applications/new</p>')
@@ -379,13 +379,13 @@ class ApplicationNotificationsMailerTest < ActionMailer::TestCase
                                             "Dashboard link:\nhttp://example.com/dashboard\n\n" \
                                             "New application link:\nhttp://example.com/applications/new\n\n" \
                                             'No authorized vendors found at this time.')
-    @mock_training_requested_text = mock_template('Training Requested for Application #%<application_id>s',
-                                                  'Training requested by %<constituent_full_name>s for application %<application_id>s.')
+    @mock_training_requested_text = mock_template('Training Requested for Application #{{ application_id }}',
+                                                  'Training requested by {{ constituent_full_name }} for application {{ application_id }}.')
     @mock_security_key_recovery_text = mock_template('Security Key Recovery Approved',
-                                                     "Recovery approved for %<user_first_name>s.\n\n" \
-                                                     "Sign in:\n%<sign_in_url>s")
+                                                     "Recovery approved for {{ user_first_name }}.\n\n" \
+                                                     "Sign in:\n{{ sign_in_url }}")
     @mock_application_submitted_text = mock_template('Application Submitted',
-                                                     'Application submitted for %<constituent_first_name>s.')
+                                                     'Application submitted for {{ constituent_first_name }}.')
   end
 
   def setup_email_template_stubs
@@ -548,7 +548,7 @@ class ApplicationNotificationsMailerTest < ActionMailer::TestCase
     proof_review = create(:proof_review, :with_income_proof, application: application, rejection_reason: 'Documento borroso')
 
     spanish_template = mock_template('Asunto de prueba en espanol',
-                                     'Texto de prueba para %<user_first_name>s')
+                                     'Texto de prueba para {{ user_first_name }}')
     EmailTemplate.stubs(:find_with_locale).with(name: 'application_notifications_proof_approved', format: :text, locale: 'es').returns(spanish_template)
 
     email = ApplicationNotificationsMailer.proof_approved(application, proof_review)
@@ -574,7 +574,7 @@ class ApplicationNotificationsMailerTest < ActionMailer::TestCase
     proof_review = create(:proof_review, :with_income_proof, application: application, rejection_reason: 'Document unclear')
 
     english_template = mock_template('Dependent locale subject',
-                                     'Dependent locale body for %<user_first_name>s')
+                                     'Dependent locale body for {{ user_first_name }}')
     EmailTemplate.stubs(:find_with_locale).with(name: 'application_notifications_proof_approved', format: :text, locale: 'en').returns(english_template)
 
     email = ApplicationNotificationsMailer.proof_approved(application, proof_review)
@@ -588,7 +588,7 @@ class ApplicationNotificationsMailerTest < ActionMailer::TestCase
     @user.update!(communication_preference: 'letter', locale: 'es')
 
     spanish_template = mock_template('Documento Aprobado: Ingreso',
-                                     'Texto: Ingreso aprobado para %<user_first_name>s.')
+                                     'Texto: Ingreso aprobado para {{ user_first_name }}.')
     EmailTemplate.stubs(:find_with_locale).with(name: 'application_notifications_proof_approved', format: :text, locale: 'es').returns(spanish_template)
 
     pdf_service_mock = mock('pdf_service')
@@ -733,10 +733,10 @@ class ApplicationNotificationsMailerTest < ActionMailer::TestCase
     proof_review = create(:proof_review, :with_income_proof, application: application, rejection_reason: 'Document unclear')
 
     spanish_template = mock_template('Rechazo en espanol',
-                                     'Texto de rechazo para %<user_first_name>s. ' \
-                                     'Reason: %<rejection_reason>s ' \
-                                     '%<remaining_attempts_message_text>s ' \
-                                     '%<default_options_text>s')
+                                     'Texto de rechazo para {{ user_first_name }}. ' \
+                                     'Reason: {{ rejection_reason }} ' \
+                                     '{{ remaining_attempts_message_text }} ' \
+                                     '{{ default_options_text }}')
     EmailTemplate.stubs(:find_with_locale).with(name: 'application_notifications_proof_rejected', format: :text, locale: 'es').returns(spanish_template)
 
     email = ApplicationNotificationsMailer.proof_rejected(application, proof_review)
@@ -915,8 +915,8 @@ class ApplicationNotificationsMailerTest < ActionMailer::TestCase
 
   test 'security_key_recovery_approved uses recipient locale for Spanish locale staff recipient when available' do
     spanish_template = mock_template('Recuperacion de llave de seguridad aprobada',
-                                     "Recuperacion aprobada para %<user_first_name>s.\n\n" \
-                                     "Iniciar sesion:\n%<sign_in_url>s")
+                                     "Recuperacion aprobada para {{ user_first_name }}.\n\n" \
+                                     "Iniciar sesion:\n{{ sign_in_url }}")
     EmailTemplate.stubs(:find_with_locale).with(name: 'application_notifications_security_key_recovery_approved', format: :text, locale: 'es').returns(spanish_template)
     user = create(:admin, first_name: 'Staff', locale: 'es')
     recovery_request = create(:recovery_request, user: user, status: 'approved')
@@ -1066,7 +1066,7 @@ class ApplicationNotificationsMailerTest < ActionMailer::TestCase
     create(:vendor, :approved, business_name: 'Zeta Devices')
     create(:vendor, :approved, business_name: 'Alpha Mobility')
     create(:vendor, business_name: 'Pending Shop')
-    template = mock_template('Welcome', "Authorized vendors:\n%<active_vendors_text_list>s")
+    template = mock_template('Welcome', "Authorized vendors:\n{{ active_vendors_text_list }}")
     EmailTemplate.stubs(:find_with_locale).with(name: 'application_notifications_registration_confirmation', format: :text, locale: 'en').returns(template)
 
     email = ApplicationNotificationsMailer.registration_confirmation(user)
@@ -1269,7 +1269,7 @@ class ApplicationNotificationsMailerTest < ActionMailer::TestCase
 
   test 'provider_info_requested letter prints to the resolver-selected address owner' do
     provider_info_template = mock_template('Mock Provider Info Requested',
-                                           'Text Body: provider info requested for %<user_first_name>s.')
+                                           'Text Body: provider info requested for {{ user_first_name }}.')
     EmailTemplate.stubs(:find_with_locale).with(name: 'application_notifications_provider_info_requested', format: :text, locale: 'en').returns(provider_info_template)
     guardian = create(:constituent)
     dependent = create(:constituent, communication_preference: 'email')
@@ -1300,7 +1300,7 @@ class ApplicationNotificationsMailerTest < ActionMailer::TestCase
 
   test 'provider_info_requested email uses the delivery owner locale and encrypted snapshot address' do
     provider_info_template = mock_template('Mock Provider Info Requested',
-                                           'Text Body: provider info requested for %<user_first_name>s.')
+                                           'Text Body: provider info requested for {{ user_first_name }}.')
     owner = create(:constituent, locale: 'es')
     EmailTemplate.stubs(:find_with_locale).with(name: 'application_notifications_provider_info_requested', format: :text, locale: 'es').returns(provider_info_template)
     snapshot_email = "snapshot.#{SecureRandom.hex(3)}@example.com"
@@ -1328,7 +1328,7 @@ class ApplicationNotificationsMailerTest < ActionMailer::TestCase
 
   test 'provider_info_requested letter builds variables in the address owner locale not the recipient locale' do
     provider_info_template = mock_template('Mock Provider Info Requested',
-                                           'Text Body: %<provider_info_instructions>s')
+                                           'Text Body: {{ provider_info_instructions }}')
     EmailTemplate.stubs(:find_with_locale).with(name: 'application_notifications_provider_info_requested', format: :text, locale: 'en').returns(provider_info_template)
     guardian = create(:constituent, locale: 'en')
     dependent = create(:constituent, locale: 'es', communication_preference: 'letter')
@@ -1360,7 +1360,7 @@ class ApplicationNotificationsMailerTest < ActionMailer::TestCase
 
   test 'provider_info_requested letter uses the spanish address owner locale for a spanish guardian' do
     provider_info_template_es = mock_template('Mock Solicitud de Información',
-                                              'Texto: %<provider_info_instructions>s')
+                                              'Texto: {{ provider_info_instructions }}')
     EmailTemplate.stubs(:find_with_locale).with(name: 'application_notifications_provider_info_requested', format: :text, locale: 'es').returns(provider_info_template_es)
     guardian = create(:constituent, locale: 'es')
     dependent = create(:constituent, locale: 'en', communication_preference: 'letter')
@@ -1431,7 +1431,7 @@ class ApplicationNotificationsMailerTest < ActionMailer::TestCase
              format: :text,
              locale: locale,
              subject: "LETTER SUBJECT #{locale.upcase} MARKER",
-             body: "LETTER BODY #{locale.upcase} MARKER\n\n%<provider_info_instructions>s",
+             body: "LETTER BODY #{locale.upcase} MARKER\n\n{{ provider_info_instructions }}",
              variables: { 'required' => %w[provider_info_instructions], 'optional' => [] })
     end
     guardian = create(:constituent, locale: 'es')
@@ -1476,7 +1476,7 @@ class ApplicationNotificationsMailerTest < ActionMailer::TestCase
              format: :text,
              locale: locale,
              subject: "LETTER SUBJECT #{locale.upcase} MARKER",
-             body: "LETTER BODY #{locale.upcase} MARKER\n\n%<provider_info_instructions>s",
+             body: "LETTER BODY #{locale.upcase} MARKER\n\n{{ provider_info_instructions }}",
              variables: { 'required' => %w[provider_info_instructions], 'optional' => [] })
     end
     guardian = create(:constituent, locale: 'es', physical_address_1: '9 Guardian Way')

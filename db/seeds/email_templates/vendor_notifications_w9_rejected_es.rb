@@ -4,27 +4,27 @@ template = EmailTemplate.find_or_initialize_by(name: 'vendor_notifications_w9_re
 template.subject = 'El Formulario W9 Requiere Corrección'
 template.description = 'Enviado a un proveedor cuando su formulario W9 enviado ha sido rechazado y requiere correcciones.'
 template.body = <<~TEXT
-  %<header_text>s
+  {{ header_text }}
 
-  Estimado/a %<vendor_business_name>s,
+  Estimado/a {{ vendor_business_name }},
 
   Hemos revisado su formulario W9 enviado y hemos encontrado que requiere algunas correcciones antes de que podamos continuar.
 
-  %<status_box_text>s
+  {{ status_box_text }}
 
   Motivo del Rechazo:
-  %<rejection_reason>s
+  {{ rejection_reason }}
 
   Próximos Pasos:
-  %<w9_resubmission_instructions>s
+  {{ w9_resubmission_instructions }}
 
   Una vez que haya enviado un formulario W9 corregido, nuestro equipo lo revisará de inmediato.
 
-  Si tiene alguna pregunta o necesita ayuda, no dude en comunicarse con nuestro equipo al %<support_email>s o llame al (410) 767-6960.
+  Si tiene alguna pregunta o necesita ayuda, no dude en comunicarse con nuestro equipo al {{ support_email }} o llame al (410) 767-6960.
 
   Gracias por su cooperación.
 
-  %<footer_text>s
+  {{ footer_text }}
 TEXT
 template.variables = {
   'required' => %w[header_text vendor_business_name status_box_text rejection_reason w9_resubmission_instructions footer_text support_email],

@@ -4,11 +4,11 @@ EmailTemplate.create_or_find_by!(name: 'application_notifications_max_rejections
   template.subject = 'Important Application Status Update'
   template.description = 'Sent when an application is archived because the maximum number of document revision attempts has been reached.'
   template.body = <<~TEXT
-    %<header_text>s
+    {{ header_text }}
 
-    Dear %<user_first_name>s,
+    Dear {{ user_first_name }},
 
-    We regret to inform you that your application (ID: %<application_id>s) has been archived due to reaching the maximum number of document revision attempts.
+    We regret to inform you that your application (ID: {{ application_id }}) has been archived due to reaching the maximum number of document revision attempts.
 
     Your current application cannot proceed further in the review process.
 
@@ -22,9 +22,9 @@ EmailTemplate.create_or_find_by!(name: 'application_notifications_max_rejections
     * Current proof of Maryland residency
     * Any disability documentation required for the program
 
-    If you have any questions about this decision or need assistance with a future application, please contact our team at %<support_email>s or call (410) 767-6960.
+    If you have any questions about this decision or need assistance with a future application, please contact our team at {{ support_email }} or call (410) 767-6960.
 
-    %<footer_text>s
+    {{ footer_text }}
   TEXT
   template.variables = {
     'required' => %w[header_text user_first_name application_id footer_text support_email],

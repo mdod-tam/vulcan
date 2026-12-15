@@ -4,20 +4,20 @@ EmailTemplate.create_or_find_by!(name: 'application_notifications_account_create
   template.subject = 'Recibimos su solicitud de Telecomunicaciones Accesibles de Maryland'
   template.description = 'Enviado cuando se recibe una solicitud y se crea una cuenta de constituyente.'
   template.body = <<~TEXT
-    %<header_text>s
+    {{ header_text }}
 
-    Estimado/a %<constituent_first_name>s,
+    Estimado/a {{ constituent_first_name }},
 
     Hemos recibido su solicitud de equipos y servicios de telecomunicaciones accesibles.
 
     Le enviaremos actualizaciones importantes y documentos sobre el estado de su solicitud mientras la revisamos.
 
-    Si tiene alguna pregunta o necesita ayuda, comuníquese con nuestro equipo a %<support_email>s o llame al (410) 767-6960.
+    Si tiene alguna pregunta o necesita ayuda, comuníquese con nuestro equipo a {{ support_email }} o llame al (410) 767-6960.
 
     Sitio web del programa MAT:
-    %<program_website_url>s
+    {{ program_website_url }}
 
-    %<footer_text>s
+    {{ footer_text }}
   TEXT
   template.variables = {
     'required' => %w[header_text constituent_first_name support_email program_website_url footer_text],

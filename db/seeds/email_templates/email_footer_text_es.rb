@@ -5,12 +5,12 @@ EmailTemplate.create_or_find_by!(name: 'email_footer_text', format: :text, local
   template.description = 'Pie de página de texto estándar utilizado en todas las plantillas de correo electrónico'
   template.body = <<~TEXT
     --
-    %<organization_name>s
-    Correo Electrónico: %<contact_email>s
+    {{ organization_name }}
+    Correo Electrónico: {{ contact_email }}
     Sitio web del programa MAT:
-    %<website_url>s
+    {{ website_url }}
 
-    %<show_automated_message>s
+    {{ show_automated_message }}
     Este es un mensaje automático. Por favor, no responda directamente a este correo electrónico.
   TEXT
   template.variables = {

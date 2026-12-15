@@ -6,12 +6,12 @@ EmailTemplate.create_or_find_by!(name: 'user_mailer_email_verification', format:
   template.body = <<~TEXT
     Hola,
 
-    Esto es para confirmar que %<user_email>s es el correo electrónico que ha elegido usar en su cuenta. Si alguna vez pierde su contraseña, ahí es donde enviaremos un enlace de restablecimiento.
+    Esto es para confirmar que {{ user_email }} es el correo electrónico que ha elegido usar en su cuenta. Si alguna vez pierde su contraseña, ahí es donde enviaremos un enlace de restablecimiento.
 
     Use el enlace de verificación de correo electrónico para confirmar que recibió este correo electrónico.
 
     Enlace de verificación de correo electrónico:
-    %<verification_url>s
+    {{ verification_url }}
 
     ---
 

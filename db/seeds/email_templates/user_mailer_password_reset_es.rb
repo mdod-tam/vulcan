@@ -6,12 +6,12 @@ EmailTemplate.create_or_find_by!(name: 'user_mailer_password_reset', format: :te
   template.body = <<~TEXT
     Hola,
 
-    Recibimos una solicitud de acceso a la cuenta o de restablecimiento de contraseña para %<user_email>s.
+    Recibimos una solicitud de acceso a la cuenta o de restablecimiento de contraseña para {{ user_email }}.
 
     Use el enlace de restablecimiento de contraseña para establecer su contraseña y acceder a su cuenta.
 
     Enlace de restablecimiento de contraseña:
-    %<reset_url>s
+    {{ reset_url }}
 
     Este enlace caduca en 20 minutos. Si no solicitó acceso a la cuenta, puede ignorar este correo electrónico.
 

@@ -7,43 +7,27 @@ describe("ProtectedVariablesController", () => {
   beforeEach(async () => {
     document.body.innerHTML = `
       <div data-controller="protected-variables">
-        <select data-protected-variables-target="syntaxSelect">
-          <option value="legacy_percent" selected>Standard</option>
-          <option value="liquid">Liquid</option>
-        </select>
-        <div class="hidden" data-protected-variables-target="liquidHelp">Liquid help</div>
-        <div class="hidden" data-protected-variables-target="convertPanel">
-          <button type="button" data-action="protected-variables#convertStandardPlaceholders">Convert</button>
-        </div>
-        <input data-protected-variables-target="subjectInput" value="Subject %<name>s">
+        <input data-protected-variables-target="subjectInput" value="Subject {{ name }}">
         <div data-protected-variables-target="subjectEditor" contenteditable="true" hidden></div>
         <select data-protected-variables-target="subjectVariableSelect">
           <option value="">-- Select a variable to insert --</option>
-          <option value="%<name>s"
+          <option value="{{ name }}"
                   data-variable-name="name"
-                  data-variable-kind="required"
-                  data-legacy-placeholder="%<name>s"
-                  data-liquid-placeholder="{{ name }}">Name</option>
-          <option value="%<nickname>s"
+                  data-variable-kind="required">Name</option>
+          <option value="{{ nickname }}"
                   data-variable-name="nickname"
-                  data-variable-kind="optional"
-                  data-legacy-placeholder="%<nickname>s"
-                  data-liquid-placeholder="{{ nickname }}">Nickname</option>
+                  data-variable-kind="optional">Nickname</option>
         </select>
-        <textarea data-protected-variables-target="textarea">Hello {{- user.first_name -}} and %<name>s</textarea>
+        <textarea data-protected-variables-target="textarea">Hello {{- user.first_name -}} and {{ name }}</textarea>
         <div data-protected-variables-target="editor"></div>
         <select data-protected-variables-target="variableSelect">
           <option value="">-- Select a variable to insert --</option>
-          <option value="%<name>s"
+          <option value="{{ name }}"
                   data-variable-name="name"
-                  data-variable-kind="required"
-                  data-legacy-placeholder="%<name>s"
-                  data-liquid-placeholder="{{ name }}">Name</option>
-          <option value="%<nickname>s"
+                  data-variable-kind="required">Name</option>
+          <option value="{{ nickname }}"
                   data-variable-name="nickname"
-                  data-variable-kind="optional"
-                  data-legacy-placeholder="%<nickname>s"
-                  data-liquid-placeholder="{{ nickname }}">Nickname</option>
+                  data-variable-kind="optional">Nickname</option>
           <option value="{{ user.first_name }}" data-variable-name="user.first_name">First name</option>
         </select>
       </div>
@@ -81,34 +65,16 @@ describe("ProtectedVariablesController", () => {
     expect(document.querySelector('[data-placeholder="{{- user.first_name -}}"]').textContent).toBe("First name")
   })
 
-  test("updates variable option values when syntax changes", () => {
-    jest.spyOn(window, "confirm").mockReturnValue(true)
-    const syntaxSelect = document.querySelector("[data-protected-variables-target='syntaxSelect']")
-    const variableOption = document.querySelector("[data-protected-variables-target='variableSelect'] [data-legacy-placeholder='%<name>s']")
-    const optionalVariableOption = document.querySelector("[data-protected-variables-target='variableSelect'] [data-legacy-placeholder='%<nickname>s']")
-    const subjectVariableOption = document.querySelector("[data-protected-variables-target='subjectVariableSelect'] [data-legacy-placeholder='%<name>s']")
-    const optionalSubjectOption = document.querySelector("[data-protected-variables-target='subjectVariableSelect'] [data-legacy-placeholder='%<nickname>s']")
+  test("optional variables remain selectable and use Liquid placeholders", () => {
+    const optionalVariableOption = document.querySelector("[data-protected-variables-target='variableSelect'] option[data-variable-kind='optional']")
+    const variableSelect = document.querySelector("[data-protected-variables-target='variableSelect']")
+    const textarea = document.querySelector("[data-protected-variables-target='textarea']")
 
-    expect(variableOption.value).toBe("%<name>s")
-    expect(subjectVariableOption.value).toBe("%<name>s")
+    expect(optionalVariableOption.value).toBe("{{ nickname }}")
     expect(optionalVariableOption.disabled).toBe(false)
-    expect(optionalSubjectOption.disabled).toBe(false)
-    expect(variableOption.textContent).toBe("Name")
-    expect(document.querySelector("[data-protected-variables-target='liquidHelp']").classList).toContain("hidden")
-    expect(document.querySelector("[data-protected-variables-target='convertPanel']").classList).toContain("hidden")
-
-    syntaxSelect.value = "liquid"
-    syntaxSelect.dispatchEvent(new Event("change"))
-
-    expect(variableOption.value).toBe("{{ name }}")
-    expect(subjectVariableOption.value).toBe("{{ name }}")
-    expect(variableOption.textContent).toBe("Name")
-    expect(optionalVariableOption.value).toBe("%<nickname>s")
-    expect(optionalVariableOption.disabled).toBe(true)
-    expect(optionalVariableOption.textContent).toBe("Nickname")
-    expect(optionalSubjectOption.disabled).toBe(true)
-    expect(document.querySelector("[data-protected-variables-target='liquidHelp']").classList).not.toContain("hidden")
-    expect(document.querySelector("[data-protected-variables-target='convertPanel']").classList).not.toContain("hidden")
+    variableSelect.value = optionalVariableOption.value
+    variableSelect.dispatchEvent(new Event("change"))
+    expect(textarea.value).toContain("{{ nickname }}")
   })
 
   test("inserts selected variable into subject at cursor", () => {
@@ -122,10 +88,10 @@ describe("ProtectedVariablesController", () => {
     window.getSelection().removeAllRanges()
     window.getSelection().addRange(range)
 
-    subjectSelect.value = "%<name>s"
+    subjectSelect.value = "{{ name }}"
     subjectSelect.dispatchEvent(new Event("change"))
 
-    expect(subjectInput.value).toBe("Hello %<name>sfriend")
+    expect(subjectInput.value).toBe("Hello {{ name }}friend")
     expect(editor.querySelector(".protected-variable").textContent).toBe("Name")
     expect(editor.textContent).toBe("Hello Namefriend")
     expect(subjectSelect.value).toBe("")
@@ -144,10 +110,10 @@ describe("ProtectedVariablesController", () => {
     window.getSelection().removeAllRanges()
     window.getSelection().addRange(range)
 
-    variableSelect.value = "%<name>s"
+    variableSelect.value = "{{ name }}"
     variableSelect.dispatchEvent(new Event("change"))
 
-    expect(textarea.value).toBe("Hello %<name>sfriend")
+    expect(textarea.value).toBe("Hello {{ name }}friend")
     expect(variableSelect.value).toBe("")
   })
 
@@ -166,10 +132,10 @@ describe("ProtectedVariablesController", () => {
     editor.dispatchEvent(new Event("keyup"))
     window.getSelection().removeAllRanges()
 
-    variableSelect.value = "%<name>s"
+    variableSelect.value = "{{ name }}"
     variableSelect.dispatchEvent(new Event("change"))
 
-    expect(textarea.value).toBe("Hello %<name>sfriend")
+    expect(textarea.value).toBe("Hello {{ name }}friend")
   })
 
   test("appends selected body variable when no cursor was saved", () => {
@@ -180,41 +146,10 @@ describe("ProtectedVariablesController", () => {
     textarea.value = "Hello"
     window.getSelection().removeAllRanges()
 
-    variableSelect.value = "%<name>s"
+    variableSelect.value = "{{ name }}"
     variableSelect.dispatchEvent(new Event("change"))
 
-    expect(textarea.value).toBe("Hello%<name>s")
-  })
-
-  test("confirms before switching to Liquid with Standard placeholders", () => {
-    jest.spyOn(window, "confirm").mockReturnValue(false)
-    const syntaxSelect = document.querySelector("[data-protected-variables-target='syntaxSelect']")
-    const variableOption = document.querySelector("[data-protected-variables-target='variableSelect'] [data-legacy-placeholder='%<name>s']")
-
-    syntaxSelect.value = "liquid"
-    syntaxSelect.dispatchEvent(new Event("change"))
-
-    expect(window.confirm).toHaveBeenCalledWith("Changing the format leaves the existing details as written. Review them before saving.")
-    expect(syntaxSelect.value).toBe("legacy_percent")
-    expect(variableOption.value).toBe("%<name>s")
-  })
-
-  test("converts matching Standard placeholders in subject and body", () => {
-    jest.spyOn(window, "confirm").mockReturnValue(true)
-    const syntaxSelect = document.querySelector("[data-protected-variables-target='syntaxSelect']")
-    const subjectInput = document.querySelector("[data-protected-variables-target='subjectInput']")
-    const textarea = document.querySelector("[data-protected-variables-target='textarea']")
-    const convertButton = document.querySelector("[data-action='protected-variables#convertStandardPlaceholders']")
-
-    subjectInput.value = "Subject %<name>s"
-    textarea.value = "Hello %{name}\nOptional %<nickname>s\nUnknown %<not_allowed>s"
-    syntaxSelect.value = "liquid"
-    syntaxSelect.dispatchEvent(new Event("change"))
-    convertButton.click()
-
-    expect(subjectInput.value).toBe("Subject {{ name }}")
-    expect(textarea.value).toBe("Hello {{ name }}\nOptional %<nickname>s\nUnknown %<not_allowed>s")
-    expect(document.querySelector('[data-placeholder="{{ name }}"]').textContent).toBe("Name")
+    expect(textarea.value).toBe("Hello{{ name }}")
   })
 
   test("pastes plain text and syncs it without HTML formatting", () => {
@@ -241,7 +176,7 @@ describe("ProtectedVariablesController", () => {
     const subject = document.querySelector("[data-protected-variables-target='subjectEditor']")
     const subjectInput = document.querySelector("[data-protected-variables-target='subjectInput']")
     const range = document.createRange()
-    range.selectNode(body.querySelector('[data-placeholder="%<name>s"]'))
+    range.selectNode(body.querySelector('[data-placeholder="{{ name }}"]'))
     window.getSelection().removeAllRanges()
     window.getSelection().addRange(range)
     const clipboard = new Map()
@@ -257,17 +192,17 @@ describe("ProtectedVariablesController", () => {
 
     expect(copy.defaultPrevented).toBe(true)
     expect(subject.textContent).toBe("Hello Name")
-    expect(subjectInput.value).toBe("Hello %<name>s")
+    expect(subjectInput.value).toBe("Hello {{ name }}")
   })
 
   test("preserves pasted block formatting when syncing to textarea", () => {
     const editor = document.querySelector("[data-protected-variables-target='editor']")
     const textarea = document.querySelector("[data-protected-variables-target='textarea']")
 
-    editor.innerHTML = '<div>First paragraph</div><p>Second <span class="protected-variable" contenteditable="false" data-placeholder="%&lt;name&gt;s">Name</span><br>third line</p><div><span>Fourth line</span></div>'
+    editor.innerHTML = '<div>First paragraph</div><p>Second <span class="protected-variable" contenteditable="false" data-placeholder="{{ name }}">Name</span><br>third line</p><div><span>Fourth line</span></div>'
 
     editor.dispatchEvent(new Event("input"))
 
-    expect(textarea.value).toBe("First paragraph\nSecond %<name>s\nthird line\nFourth line")
+    expect(textarea.value).toBe("First paragraph\nSecond {{ name }}\nthird line\nFourth line")
   })
 })

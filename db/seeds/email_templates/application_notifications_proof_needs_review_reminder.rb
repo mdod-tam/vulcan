@@ -4,25 +4,25 @@ EmailTemplate.create_or_find_by!(name: 'application_notifications_proof_needs_re
   template.subject = 'Applications Awaiting Review'
   template.description = 'Sent to administrators summarizing applications that have been awaiting review for too long (e.g., > 3 days).'
   template.body = <<~TEXT
-    %<header_text>s
+    {{ header_text }}
 
-    Dear %<admin_full_name>s,
+    Dear {{ admin_full_name }},
 
     ==================================================
     ! ATTENTION REQUIRED
     ==================================================
 
-    There are %<stale_reviews_count>s applications that have been awaiting document review for more than 3 days.
+    There are {{ stale_reviews_count }} applications that have been awaiting document review for more than 3 days.
 
     APPLICATIONS REQUIRING ATTENTION
-    %<stale_reviews_text_list>s
+    {{ stale_reviews_text_list }}
 
     Please review these applications as soon as possible to ensure timely processing for our applicants.
 
     Admin dashboard link:
-    %<admin_dashboard_url>s
+    {{ admin_dashboard_url }}
 
-    %<footer_text>s
+    {{ footer_text }}
   TEXT
   template.variables = {
     'required' => %w[header_text admin_full_name stale_reviews_count stale_reviews_text_list

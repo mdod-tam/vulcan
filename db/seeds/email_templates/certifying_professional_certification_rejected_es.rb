@@ -15,18 +15,18 @@ template.body = <<~TEXT
 
   Hemos recibido el formulario de certificación de discapacidad para la siguiente persona:
 
-  Nombre: %<constituent_full_name>s
-  ID de Solicitud: %<application_id>s
+  Nombre: {{ constituent_full_name }}
+  ID de Solicitud: {{ application_id }}
 
   Lamentablemente, el formulario de certificación ha sido rechazado por el siguiente motivo:
 
-  %<rejection_reason>s
+  {{ rejection_reason }}
 
   PRÓXIMOS PASOS
 
   Por favor envíe un nuevo formulario de certificación de discapacidad utilizando uno de los siguientes métodos:
 
-  %<certification_resubmission_instructions>s
+  {{ certification_resubmission_instructions }}
 
   Gracias por su ayuda para que este solicitante acceda a los servicios de telecomunicaciones que necesita.
 

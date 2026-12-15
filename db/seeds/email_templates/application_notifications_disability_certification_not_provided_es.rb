@@ -6,9 +6,9 @@ EmailTemplate.create_or_find_by!(name: 'application_notifications_disability_cer
                          'discapacidad o información de contacto del proveedor, o cuando se ha rechazado una ' \
                          'certificación enviada.'
   template.body = <<~TEXT
-    %<header_text>s
+    {{ header_text }}
 
-    Estimado/a %<user_first_name>s,
+    Estimado/a {{ user_first_name }},
 
     Gracias por enviar su solicitud al Programa de Telecomunicaciones Accesibles de Maryland. Hemos recibido su envío y estamos comenzando nuestro proceso de revisión.
 
@@ -27,13 +27,13 @@ EmailTemplate.create_or_find_by!(name: 'application_notifications_disability_cer
 
     Requerimos un formulario de certificación de discapacidad completado por un profesional calificado (médico, psiquiatra, psicólogo, trabajador social u otro proveedor calificado) que pueda confirmar que usted tiene una discapacidad que le dificulta usar un teléfono estándar.
 
-    %<rejection_reason_message>s
+    {{ rejection_reason_message }}
 
     Si tiene preguntas sobre qué documentación se necesita o necesita ayuda, comuníquese con nuestro equipo de soporte.
 
-    ID de Solicitud: %<application_id>s
+    ID de Solicitud: {{ application_id }}
 
-    %<footer_text>s
+    {{ footer_text }}
   TEXT
   template.variables = {
     'required' => %w[header_text user_first_name application_id footer_text],

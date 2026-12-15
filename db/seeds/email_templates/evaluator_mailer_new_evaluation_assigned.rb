@@ -4,31 +4,31 @@ template = EmailTemplate.find_or_initialize_by(name: 'evaluator_mailer_new_evalu
 template.subject = 'New Evaluation Assigned'
 template.description = 'Sent to an evaluator when a new constituent evaluation has been assigned to them.'
 template.body = <<~TEXT
-  %<header_text>s
+  {{ header_text }}
 
-  Hi %<evaluator_full_name>s,
+  Hi {{ evaluator_full_name }},
 
-  %<status_box_text>s
+  {{ status_box_text }}
 
   CONSTITUENT DETAILS:
-  - Name: %<constituent_full_name>s
-  - Address: %<constituent_address_formatted>s
-  - Phone: %<constituent_phone_formatted>s
-  - Email: %<constituent_email>s
-  - Contact Method: %<constituent_contact_method>s
-  - Preferred Language: %<constituent_preferred_language>s
-  - Communication Modality: %<constituent_communication_modality>s
-  - Delivery Preference: %<constituent_delivery_preference>s
+  - Name: {{ constituent_full_name }}
+  - Address: {{ constituent_address_formatted }}
+  - Phone: {{ constituent_phone_formatted }}
+  - Email: {{ constituent_email }}
+  - Contact Method: {{ constituent_contact_method }}
+  - Preferred Language: {{ constituent_preferred_language }}
+  - Communication Modality: {{ constituent_communication_modality }}
+  - Delivery Preference: {{ constituent_delivery_preference }}
 
   DISABILITIES:
-  %<constituent_disabilities_text_list>s
+  {{ constituent_disabilities_text_list }}
 
   Evaluator evaluation link:
-  %<evaluators_evaluation_url>s
+  {{ evaluators_evaluation_url }}
 
   Please begin the evaluation process by contacting the constituent to schedule an assessment.
 
-  %<footer_text>s
+  {{ footer_text }}
 TEXT
 template.variables = {
   'required' => %w[header_text evaluator_full_name status_box_text constituent_full_name

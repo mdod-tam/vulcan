@@ -5,14 +5,14 @@ template.update!(
   subject: 'Evaluation Submission Confirmation',
   description: 'Sent to the constituent after the evaluator submits an evaluation.',
   body: <<~TEXT,
-    %<header_text>s
+    {{ header_text }}
 
-    Dear %<constituent_first_name>s
+    Dear {{ constituent_first_name }}
 
     We are writing to confirm that the Maryland Accessible Telecommunications Program has received your evaluation report.
 
     The evaluation outcome and any product recommendations are:
-    %<recommended_products_text_list>s
+    {{ recommended_products_text_list }}
 
     This information is being provided for your records. Please note that the recommendation is based on the evaluator’s assessment.
 
@@ -20,7 +20,7 @@ template.update!(
 
     Sincerely,
 
-    %<footer_text>s
+    {{ footer_text }}
   TEXT
   variables: {
     'required' => %w[header_text constituent_first_name recommended_products_text_list footer_text],

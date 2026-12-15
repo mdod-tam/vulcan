@@ -6,19 +6,19 @@ EmailTemplate.create_or_find_by!(name: 'vendor_notifications_invoice_generated',
   template.body = <<~TEXT
     Nueva Factura Generada
 
-    Estimado/a %<vendor_business_name>s,
+    Estimado/a {{ vendor_business_name }},
 
     Se ha generado una nueva factura por sus transacciones de vales recientes.
 
     DETALLES DE LA FACTURA
     --------------
-    Número de Factura: %<invoice_number>s
-    Período: %<period_start_formatted>s - %<period_end_formatted>s
-    Monto Total: %<total_amount_formatted>s
+    Número de Factura: {{ invoice_number }}
+    Período: {{ period_start_formatted }} - {{ period_end_formatted }}
+    Monto Total: {{ total_amount_formatted }}
 
     RESUMEN DE TRANSACCIONES
     -----------------
-    %<transactions_text_list>s
+    {{ transactions_text_list }}
 
     PRÓXIMOS PASOS
     ---------
@@ -26,7 +26,7 @@ EmailTemplate.create_or_find_by!(name: 'vendor_notifications_invoice_generated',
 
     Se adjunta una copia en PDF de esta factura para sus registros.
 
-    Si tiene alguna pregunta sobre esta factura, comuníquese con nuestro equipo al %<support_email>s o llame al (410) 767-6960.
+    Si tiene alguna pregunta sobre esta factura, comuníquese con nuestro equipo al {{ support_email }} o llame al (410) 767-6960.
 
     ¡Gracias por participar en nuestro programa!
   TEXT

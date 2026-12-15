@@ -4,19 +4,19 @@ EmailTemplate.create_or_find_by!(name: 'voucher_notifications_voucher_expired', 
   template.subject = 'Su Vale ha Expirado'
   template.description = 'Enviado al constituyente cuando su vale asignado ha caducado.'
   template.body = <<~TEXT
-    %<header_text>s
+    {{ header_text }}
 
-    Estimado/a %<user_first_name>s,
+    Estimado/a {{ user_first_name }},
 
     Lamentamos informarle que su vale ha expirado.
 
     Detalles del Vale Expirado:
-    - Código de Vale: %<voucher_code>s
-    - Valor Inicial: %<initial_value_formatted>s
-    - Valor no Utilizado: %<unused_value_formatted>s
-    - Fecha de Vencimiento: %<expiration_date_formatted>s
+    - Código de Vale: {{ voucher_code }}
+    - Valor Inicial: {{ initial_value_formatted }}
+    - Valor no Utilizado: {{ unused_value_formatted }}
+    - Fecha de Vencimiento: {{ expiration_date_formatted }}
 
-    %<transaction_history_text>s
+    {{ transaction_history_text }}
 
     Qué Significa Esto:
     * El vale ya no se puede utilizar para compras
@@ -28,7 +28,7 @@ EmailTemplate.create_or_find_by!(name: 'voucher_notifications_voucher_expired', 
     Atentamente,
     El Equipo del Programa MAT
 
-    %<footer_text>s
+    {{ footer_text }}
   TEXT
   template.variables = {
     'required' => %w[header_text user_first_name voucher_code initial_value_formatted unused_value_formatted

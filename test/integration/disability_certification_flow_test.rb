@@ -119,15 +119,15 @@ class DisabilityCertificationFlowTest < ActionDispatch::IntegrationTest
       locale: 'en',
       subject: 'Disability Certification Request',
       body: "Dear Certifying Professional,\n\n" \
-            "We need disability certification for %<constituent_full_name>s.\n\n" \
-            "Application ID: %<application_id>s\n" \
-            "Date: %<timestamp_formatted>s\n" \
-            "DOB: %<constituent_dob_formatted>s\n" \
-            "Phone: %<constituent_phone_formatted>s\n" \
-            "Email: %<constituent_email>s\n" \
-            "Address: %<constituent_address_formatted>s\n\n" \
-            "%<request_count_message>s\n\n" \
-            "Download form: %<download_form_url>s\n\n" \
+            "We need disability certification for {{ constituent_full_name }}.\n\n" \
+            "Application ID: {{ application_id }}\n" \
+            "Date: {{ timestamp_formatted }}\n" \
+            "DOB: {{ constituent_dob_formatted }}\n" \
+            "Phone: {{ constituent_phone_formatted }}\n" \
+            "Email: {{ constituent_email }}\n" \
+            "Address: {{ constituent_address_formatted }}\n\n" \
+            "{{ request_count_message }}\n\n" \
+            "Download form: {{ download_form_url }}\n\n" \
             "Please provide the required certification.\n\n" \
             'Thank you.',
       description: 'Sent to certifying professionals requesting certification.'

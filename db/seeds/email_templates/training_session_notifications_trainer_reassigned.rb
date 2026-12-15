@@ -4,27 +4,27 @@ EmailTemplate.create_or_find_by!(name: 'training_session_notifications_trainer_r
   template.subject = 'Training Reassigned to You'
   template.description = 'Sent to a trainer when open training has been transferred to them.'
   template.body = <<~TEXT
-    %<header_text>s
+    {{ header_text }}
 
-    Hello %<trainer_full_name>s,
+    Hello {{ trainer_full_name }},
 
-    Open training for %<constituent_full_name>s has been transferred to you. Any appointment already scheduled has not changed: %<training_session_schedule_text>s. Please confirm the arrangements with the constituent.
+    Open training for {{ constituent_full_name }} has been transferred to you. Any appointment already scheduled has not changed: {{ training_session_schedule_text }}. Please confirm the arrangements with the constituent.
 
     Constituent details:
-    - Name: %<constituent_full_name>s
-    - Email: %<constituent_email>s
-    - Phone: %<constituent_phone_formatted>s
-    - Address: %<constituent_address_formatted>s
-    - Disabilities: %<constituent_disabilities_text_list>s
+    - Name: {{ constituent_full_name }}
+    - Email: {{ constituent_email }}
+    - Phone: {{ constituent_phone_formatted }}
+    - Address: {{ constituent_address_formatted }}
+    - Disabilities: {{ constituent_disabilities_text_list }}
 
     Communication preferences:
-    - Preferred language: %<constituent_language>s
-    - Preferred contact method: %<constituent_contact_method>s
-    - Communication modality: %<constituent_communication_modality>s
+    - Preferred language: {{ constituent_language }}
+    - Preferred contact method: {{ constituent_contact_method }}
+    - Communication modality: {{ constituent_communication_modality }}
 
-    Application ID: %<application_id>s
+    Application ID: {{ application_id }}
 
-    %<footer_text>s
+    {{ footer_text }}
   TEXT
   template.variables = {
     'required' => %w[header_text trainer_full_name constituent_full_name constituent_email
