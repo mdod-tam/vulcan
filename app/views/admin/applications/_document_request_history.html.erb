@@ -10,7 +10,7 @@
           · <%= DeliveryStatusPresenter.new(form).label %>
         <% else %>
           Secure form via <%= secure_request_channel_label(form) %> (<%= l(form.sent_at.to_date, format: :long) %>)
-          · <%= form.display_status.to_s.humanize %>
+          · <%= secure_request_status_label(form) %>
           <% if certification && form.active? && !replacement_request?(@application, form.sent_at) %>
             for additional files only
           <% end %>

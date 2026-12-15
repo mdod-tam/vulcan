@@ -19,7 +19,25 @@ module Admin
 
     test 'proof attention links to the affected request row' do
       form = create(:secure_request_form, application: @application, kind: :residency_proof_resubmission)
-      assert_attention_target(form, 'ApplicationNotificationsMailer#proof_resubmission_requested', "secure_request_form_#{form.id}")
+      attempt = assert_attention_target(form, 'ApplicationNotificationsMailer#proof_resubmission_requested', "secure_request_form_#{form.id}")
+      assert_select '#residency-proof dl dd', text: 'Check request delivery.'
+
+      attempt.dup.update!(correlation_id: SecureRandom.uuid, bounced_at: nil, delivered_at: Time.current)
+      get admin_application_path(@application)
+      assert_select '#residency-proof dl dd', text: 'Await the response.'
+    end
+
+    test 'an approved proof keeps the old request in details without asking staff to wait' do
+      application = create(:application, :with_residency_proof, residency_proof_status: :approved)
+      form = create(:secure_request_form, application: application, kind: :residency_proof_resubmission, sent_at: 1.day.ago)
+
+      get admin_application_path(application)
+
+      assert_predicate form.reload, :active?
+      assert_select '#residency-proof dl dd', text: 'No active request'
+      assert_select '#residency-proof dl dd', text: 'No action needed.'
+      assert_select "#residency-proof #secure_request_form_#{form.id}", text: /Not accepting uploads/
+      assert_select '#residencyProofHistoryModal li', text: /Not accepting uploads/
     end
 
     test 'historical income request does not need attention when income proof is not required' do
@@ -43,11 +61,17 @@ module Admin
     test 'certification upload attention links to the affected request row' do
       form = create(:certification_upload_form, application: @application)
       assert_attention_target(form, 'CertifyingProfessionalMailer#request_certification', "secure_request_form_#{form.id}")
+      assert_select '#disability-certification-section dl dd', text: 'Check delivery before sending another request.'
     end
 
     test 'certification email attention links to the displayed certification delivery' do
-      notification = create(:notification, notifiable: @application, action: 'disability_certification_requested')
+      @application.update!(disability_certification_requested_at: 1.hour.ago)
+      issued_at = @application.reload.disability_certification_requested_at.iso8601(6)
+      notification = create(:notification, notifiable: @application, action: 'disability_certification_requested',
+                                           metadata: { certification_request_state: { issued_at: issued_at } })
       assert_attention_target(@application, 'CertifyingProfessionalMailer#request_certification', notification: notification)
+      assert_select '#disability-certification-section dl dd', text: /Provider email requested on/
+      assert_select '#disability-certification-section dl dd', text: 'Check delivery before sending another request.'
     end
 
     test 'rejection attention links to the exact bounced attempt despite a newer request notification' do

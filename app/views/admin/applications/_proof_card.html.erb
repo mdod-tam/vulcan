@@ -5,7 +5,8 @@
    label = "#{proof_type == :id ? 'ID' : proof_type} proof" # rubocop:disable Lint/UselessAssignment
    document = @application.document_attachment_for(proof_type) # rubocop:disable Lint/UselessAssignment
    state = @application.proof_review_state(proof_type) # rubocop:disable Lint/UselessAssignment
-   active = secure_request_forms.select { |form| proof_request_delivery_active?(form) } # rubocop:disable Lint/UselessAssignment
+   can_upload = @application.proof_requestable_via_secure_form?(proof_type)
+   active = can_upload ? secure_request_forms.select { |form| proof_request_delivery_active?(form) } : [] # rubocop:disable Lint/UselessAssignment
    requestable = show_secure_proof_resubmission_button?(@application, proof_type, secure_request_forms: secure_request_forms) # rubocop:disable Lint/UselessAssignment
    history_id = "#{proof_type}ProofHistoryModal" # rubocop:disable Lint/UselessAssignment %>
 <section id="<%= proof_type %>-proof" aria-labelledby="<%= proof_type %>-proof-title" class="py-4 first:pt-0 last:pb-0 space-y-3 break-words">
@@ -71,7 +72,7 @@
         Request <%= label %> from another recipient
       </button>
     <% end %>
-    <% if @application.proof_requestable_via_secure_form?(proof_type) && secure_request_forms.any?(&:recipient_channel_letter?) %>
+    <% if can_upload && secure_request_forms.any?(&:recipient_channel_letter?) %>
       <button type="button" class="btn btn-outline border-gray-500" aria-haspopup="dialog"
               data-action="click->modal#open" data-modal-id="mailed-<%= proof_type %>-modal">
         <%= render 'document_action_icon', action: :upload %>

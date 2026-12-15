@@ -395,9 +395,13 @@ module Admin
 
     def process_accepted_certification
       if params[:disability_certification].blank?
-        redirect_to admin_application_path(@application),
-                    alert: t('.c_file_select')
-        return
+        message = t('.c_file_select')
+        return respond_to do |format|
+          format.html { redirect_to admin_application_path(@application), alert: message }
+          format.turbo_stream do
+            render turbo_stream: turbo_stream.update('disability_certification_status', message), status: :unprocessable_content
+          end
+        end
       end
 
       result = attach_certification_with_status(:approved)

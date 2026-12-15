@@ -10,16 +10,18 @@ module Admin
       status_badge(:proof, document_status(application, proof_type), label: proof_status_label(application, proof_type))
     end
 
-    def certification_request_labels(application, actions, forms, total:)
+    def certification_request_summary(application, actions, forms, total:)
       labels = document_request_labels(forms, secure_number: total > 1 ? total : nil)
       signing = application.document_signing_status_sent? || application.document_signing_status_opened?
       labels << "DocuSeal request #{application.document_signing_status}" if signing && replacement_request?(application, application.document_signing_requested_at)
+      deliveries = forms
       request = actions.latest_certification_request
       if request && application.disability_certification_status_requested? && application.disability_certification_requested_at &&
          application.disability_certification_requested_at.iso8601(6) == request.metadata&.dig('certification_request_state', 'issued_at')
         labels << "Provider email requested on #{l(request.created_at.to_date, format: :long)}"
+        deliveries = forms + [request]
       end
-      labels
+      [labels, certification_next_action(application, labels, deliveries)]
     end
 
     # Older invitations can still accept an additional file but cannot replace a refused one.
@@ -29,10 +31,10 @@ module Admin
       DisabilityCertificationAttachmentService.submission_retention_reason(application, requested_at).nil?
     end
 
-    def certification_next_action(application, requests, forms)
+    def certification_next_action(application, requests, deliveries)
       return 'No action needed.' if application.disability_certification_status_approved? || application.status_archived?
       return 'Check the missing certification file.' if application.disability_certification_status_received?
-      return 'Check delivery before sending another request.' if document_delivery_failed?(forms)
+      return 'Check delivery before sending another request.' if document_delivery_failed?(deliveries)
       return 'Await the provider’s response.' if requests.any?
       return 'Check the signed document.' if application.document_signing_status_signed?
       return 'Add a provider email or print the form.' if application.certifying_professional_email.blank? && !application.disability_certification_status_rejected?
@@ -51,8 +53,11 @@ module Admin
       methods.filter_map { |method| labels[method] }.uniq
     end
 
-    def document_delivery_failed?(forms)
-      forms.any? { |form| DeliveryStatusPresenter.new(form).status.in?(%w[failed suppressed bounced complained]) }
+    def document_delivery_failed?(deliveries)
+      deliveries.any? do |record|
+        attempt = record.email_delivery_attempts.max_by(&:id)
+        DeliveryStatusPresenter.new(record, attempt: attempt).status.in?(%w[failed suppressed bounced complained])
+      end
     end
 
     def document_request_labels(forms, secure_number: nil)

@@ -7,7 +7,7 @@
    signing = can_request && FeatureFlag.enabled?(:docusign_enabled, default: true) # rubocop:disable Lint/UselessAssignment
    pending = disability_certification_pending_review?(@application) # rubocop:disable Lint/UselessAssignment
    active = @certification_upload_forms.select { |form| form.active? && replacement_request?(@application, form.sent_at) }
-   requests = certification_request_labels(@application, actions, active, total: @certification_upload_forms.size) # rubocop:disable Lint/UselessAssignment %>
+   requests, next_action = certification_request_summary(@application, actions, active, total: @certification_upload_forms.size) # rubocop:disable Lint/UselessAssignment %>
 <%= render 'document_summary', title: 'Disability Certification', proof_type: :disability_certification,
                                history_id: 'viewCertificationHistoryModal', requests: requests,
                                status: document_card_badge(@application, :disability_certification, pending ? :pending : nil),
@@ -19,7 +19,7 @@
       Review Disability Certification
     </button>
   <% else %>
-    <%= certification_next_action(@application, requests, active) %>
+    <%= next_action %>
   <% end %>
 <% end %>
 <% if @application.dcf_auto_request_not_sent? %>

@@ -13,7 +13,7 @@
         <%= f.hidden_field key, value: value, id: nil %>
       <% end %>
       <%= f.hidden_field :proof_type, value: 'disability_certification', id: nil %>
-      <%= f.hidden_field :disability_certification_status, value: 'approved', data: { document_proof_handler_target: 'decision' } %>
+      <%= f.hidden_field :disability_certification_status, value: 'approved', id: nil, data: { document_proof_handler_target: 'decision' } %>
       <div>
         <%= f.label :submission_method, 'Submission Method', class: 'form-label' %>
         <%= f.select :submission_method, [['Postal mail', 'mail'], ['Fax', 'fax'], ['Email', 'email'], ['Portal', 'portal'], ['Other', 'other']],
