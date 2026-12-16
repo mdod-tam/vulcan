@@ -138,7 +138,7 @@ module Admin
     def run_role_conversion(admin, user)
       result = Users::CapabilityWriter.call(
         actor: User.find(admin.id), user: User.find(user.id), operation_id: SecureRandom.uuid,
-        intent: Users::CapabilityWriter::Intent.change_role(Users::Administrator)
+        intent: Users::CapabilityWriter::Intent.change_role(Users::Administrator), **freshly_authenticated_session(admin)
       )
       { success: result.changed?, message: result.message }
     end

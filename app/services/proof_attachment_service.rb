@@ -7,8 +7,8 @@
 # Integration tests must call the real attach_proof method.
 # A stub can report success without storing an attachment.
 class ProofAttachmentService
-  class IncomeUpdateUnavailable < ArgumentError; end
   class ProofNoLongerNeeded < ArgumentError; end
+  class IncomeUpdateUnavailable < ProofNoLongerNeeded; end
 
   AttachmentEventContext = Struct.new(
     :application, :proof_type, :status, :submission_method,
@@ -24,7 +24,8 @@ class ProofAttachmentService
   #     A String is a signed blob ID; see UploadedDocument for how each input is resolved and refused.
   #   - :submission_method [Symbol] (required) The method of submission (:paper, :web, :email, etc.).
   #   - :status [Symbol] (optional, default: :not_reviewed) The status to set for the proof.
-  #   - :admin [User] (optional) The admin user if this is an admin action.
+  #   - :admin [User] (optional) Acting administrator or signed-in portal submitter.
+  #   - :portal_resubmission [Boolean] Recheck portal access and eligibility under the application lock.
   #   - :metadata [Hash] (optional) Additional metadata to store with the attachment audit.
   #   - :signed_ids [Boolean] (optional, default: true) Whether a signed blob ID is an accepted input.
   #   - :min_bytes [Integer, nil] (optional) Smallest accepted file, for channels that require one.
@@ -146,12 +147,13 @@ class ProofAttachmentService
     private
 
     def perform_attachment_flow(result, params)
-      if params[:require_requestable]
+      if params[:portal_resubmission]
+        income_update_admins = lock_portal_request!(params)
+      elsif params[:require_requestable]
         application = params.fetch(:application)
         application.lock!
         raise ProofNoLongerNeeded unless application.proof_requestable_via_secure_form?(params.fetch(:proof_type))
       end
-
       flow_data = prepare_flow_data(params)
 
       prepare_income_update!(flow_data)
@@ -175,7 +177,28 @@ class ProofAttachmentService
         )
       end
 
-      send_notification(context, event_metadata)
+      send_notification(context, event_metadata, income_update_admins)
+    end
+
+    # Audit and notification foreign keys need these users. Match staff issuance's
+    # lock order and refuse a changed applicant instead of locking more users late.
+    def lock_portal_request!(params)
+      application = params.fetch(:application)
+      actor = params.fetch(:admin)
+      proof_type = params.fetch(:proof_type).to_s
+      applicant_id = application.user_id
+      admin_ids = User.admins.ids if proof_type == 'income' && application.status_approved?
+      User.lock_for_merge_integrity!(applicant_id, actor, admin_ids, references_only: true)
+      application.lock!
+      raise ProofNoLongerNeeded unless application.user_id == applicant_id && application.accessible_by?(actor)
+
+      if proof_type == 'income' && application.status_approved?
+        raise IncomeUpdateUnavailable unless admin_ids && application.proof_resubmittable_via_portal?(proof_type)
+
+        return User.admins.where(id: admin_ids)
+      end
+
+      raise ProofNoLongerNeeded unless application.proof_resubmittable_via_portal?(proof_type)
     end
 
     # Paper acceptance already owns its attachment audit and notifications. Record the same decision here
@@ -327,7 +350,7 @@ class ProofAttachmentService
       Rails.logger.error "Workflow reconciliation failed for Application #{application.id}: #{e.class.name}"
     end
 
-    def send_notification(context, event_metadata)
+    def send_notification(context, event_metadata, income_update_admins)
       # The paper intake owns notifications for a paper submission, and while its paper context is active.
       return if context.submission_method.to_sym == :paper || Current.paper_context
 
@@ -340,7 +363,7 @@ class ProofAttachmentService
       )
       return unless context.proof_type.to_s == 'income' && context.application.status_approved?
 
-      User.admins.find_each do |admin|
+      (income_update_admins || User.admins).find_each do |admin|
         NotificationService.create_and_deliver!(type: 'income_proof_update_received', recipient: admin,
                                                 actor: context.admin || context.application.user, notifiable: context.application,
                                                 metadata: event_metadata, deliver: false)

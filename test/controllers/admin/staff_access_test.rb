@@ -11,7 +11,38 @@ module Admin
     setup do
       @admin = create(:admin)
       sign_in_for_integration_test(@admin, bypass_mfa_enrollment: true)
+      freshly_authenticated_session(@admin, record: @issued_test_session)
       @evaluator = create(:evaluator)
+    end
+
+    test 'stale grants return to a one-time review after reauthentication and require an explicit submission' do
+      credential = @admin.totp_credentials.create!(secret: ROTP::Base32.random, nickname: 'Staff', last_used_at: 1.minute.ago)
+      freshly_authenticated_session(@admin.reload, record: @issued_test_session)
+      @issued_test_session.update!(reauthenticated_at: 6.minutes.ago)
+      change = grant('can_train')
+
+      assert_no_difference 'RoleCapability.count' do
+        patch update_capabilities_admin_user_path(@evaluator), params: change, headers: TURBO
+        assert_response :see_other
+        return_to = Rack::Utils.parse_query(URI(response.location).query).fetch('return_to')
+        assert_redirected_to new_reauthentication_path(return_to: return_to)
+        post reauthentication_path, params: {
+          password: 'password1234', factor_type: 'totp', code: ROTP::TOTP.new(credential.secret).now, return_to: return_to
+        }
+        assert_redirected_to return_to
+        get return_to
+        assert_select "dialog form[action='#{update_capabilities_admin_user_path(@evaluator)}']" do
+          assert_select "input[name=operation_id][value='#{change.fetch(:operation_id)}']"
+          assert_select 'input[name=capability][value=can_train]'
+          assert_select 'button', text: 'Confirm change'
+        end
+        get return_to
+        assert_select '#staff_access_dialog dialog', count: 0
+      end
+
+      patch update_capabilities_admin_user_path(@evaluator), params: change, headers: TURBO
+      assert_response :success
+      assert @evaluator.reload.assignable_trainer?
     end
 
     test 'granting a capability refreshes the row and badges and tells the admin' do

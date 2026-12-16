@@ -41,7 +41,9 @@ module Users
       def changed? = status == :changed
     end
 
-    def self.call(**) = new(**).call
+    def self.call(session_record: nil, token: nil, **change)
+      new(**change).call(session_record: session_record, token: token)
+    end
 
     def initialize(actor:, user:, intent:, operation_id:, confirmation: nil)
       @actor = actor
@@ -52,18 +54,18 @@ module Users
       raise ArgumentError, 'operation_id is required' if @operation_id.blank?
     end
 
-    def call
+    def call(session_record:, token:)
       ApplicationRecord.transaction do
         locked = User.lock_for_merge_integrity!(@actor, @user)
         @actor = locked.fetch(@actor.id)
         @target = locked.fetch(@user.id)
-        perform
+        perform(session_record, token)
       end
     end
 
     private
 
-    def perform
+    def perform(session_record, token)
       return refuse('Your admin session is no longer eligible for this action.') unless @actor.admin? && @actor.public_login_active?
       return refuse('This record is no longer an eligible active record.') if @target.merged?
 
@@ -75,6 +77,7 @@ module Users
       change = plan
       return change if change.is_a?(Result)
 
+      require_fresh_access!(session_record, token)
       @after = change.fetch(:after)
       @impacts = lost_access_impacts
       return @impacts if @impacts.is_a?(Result)
@@ -87,6 +90,15 @@ module Users
       @target.role_capabilities.reset
       record_audit
       finish(change.fetch(:status), change.fetch(:message))
+    end
+
+    def require_fresh_access!(session_record, token)
+      return if @intent.kind == :revoke
+
+      raise Session::AuthenticationRequired unless session_record
+
+      session_record.require_recent_authentication!(token: token, user: @actor)
+      raise Session::AuthenticationRequired unless session_record.mfa_verified?(user: @actor, token: token)
     end
 
     # Returns a Result for a refusal or a harmless no-op, or what to write.

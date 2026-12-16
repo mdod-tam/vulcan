@@ -116,6 +116,28 @@ class ConstituentProofsSubmissionTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test 'an ordinary resubmission losing to another upload returns without tracking a second success' do
+    winner = scanned_upload(fixture_file_upload('income_proof.pdf', 'application/pdf'), user: @user)
+    attach = ProofAttachmentService.method(:attach_proof)
+    concurrent_upload = lambda do |arguments|
+      accepted = attach.call(arguments.merge(application: Application.find(@application.id), blob_or_file: winner.signed_id))
+      assert accepted[:success], accepted[:error]&.message
+      attach.call(arguments)
+    end
+
+    ProofAttachmentService.stub(:attach_proof, concurrent_upload) do
+      post "/constituent_portal/applications/#{@application.id}/proofs/resubmit",
+           params: { proof_type: 'income', income_proof: @valid_pdf }
+    end
+
+    assert_response :see_other
+    assert_redirected_to constituent_portal_application_path(@application)
+    assert_equal I18n.t('applications.proof_resubmission.messages.no_longer_needed'), flash[:alert]
+    assert_equal winner.id, @application.reload.income_proof.blob.id
+    assert_equal 1, Event.where(auditable: @application, action: 'income_proof_attached').count
+    assert_empty Event.where(auditable: @application, action: 'proof_submitted')
+  end
+
   %w[en es].each do |locale|
     test "a concurrent income update keeps the accepted proof and returns a friendly #{locale} response" do
       ensure_system_audit_actor!

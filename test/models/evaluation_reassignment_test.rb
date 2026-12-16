@@ -71,7 +71,7 @@ class EvaluationReassignmentTest < ActiveSupport::TestCase
   test 'transfer preserves the appointment and report context and records both evaluator identities' do
     before = @evaluation.attributes.except('evaluator_id', 'updated_at', 'assignment_operation_id', 'lock_version')
     previous_operation = @evaluation.assignment_operation_id
-    products = @evaluation.recommended_product_ids
+    original_recommendations = @evaluation.recommended_product_ids.sort
 
     assert_no_difference('Evaluation.count') do
       assert_difference('Event.where(action: "evaluator_reassigned").count', 1) do
@@ -81,7 +81,7 @@ class EvaluationReassignmentTest < ActiveSupport::TestCase
 
     assert_equal @replacement.id, @evaluation.reload.evaluator_id
     assert_equal before, @evaluation.attributes.except('evaluator_id', 'updated_at', 'assignment_operation_id', 'lock_version')
-    assert_equal products, @evaluation.recommended_product_ids
+    assert_equal original_recommendations, @evaluation.recommended_product_ids.sort
     event = Event.find_by!(action: 'evaluator_reassigned', auditable: @evaluation)
     assert_equal @evaluation.assignment_operation_id, event.metadata['operation_id']
     assert_not_equal previous_operation, @evaluation.assignment_operation_id

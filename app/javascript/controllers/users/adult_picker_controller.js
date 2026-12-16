@@ -15,6 +15,7 @@ export default class extends Controller {
     "incomeCopyButton",
     "certifyingProfessionalCopyButton",
     "contactModeRadio",
+    "accountChoices",
     "largePrintField",
     "verificationCheckbox",
     "verificationSection",
@@ -110,13 +111,13 @@ export default class extends Controller {
         el.readOnly = true
         el.classList.add("bg-gray-100", "text-gray-500")
       })
-      this._lockRadioGroups(true)
+      this._lockDeliveryPreference(true)
     } else {
       contactFields.forEach(el => {
         el.readOnly = false
         el.classList.remove("bg-gray-100", "text-gray-500")
       })
-      this._lockRadioGroups(false)
+      this._lockDeliveryPreference(false)
     }
 
     if (this.hasLargePrintFieldTarget) {
@@ -170,7 +171,8 @@ export default class extends Controller {
     this._storeOnFileData(data.user)
     // A retry can have no search-result card. Fill that empty card without replacing richer search markup.
     this._fillSelectedCardIfEmpty(data.user)
-    // Preserve submitted fields on retry. The summary, contact mode, and verification controls still need the context.
+    // Only editable fields can come from a retry. Refresh protected contacts and their feedback.
+    this._setAccountContacts(this._onFileData)
     if (!this._restoredFromSubmission) this._autopopulateFields(data.user)
     this._showOnFileSummary(data)
     this._showContactMode()
@@ -211,9 +213,32 @@ export default class extends Controller {
   }
 
   togglePanes() {
+    this.accountChoicesTargets.forEach(group => { group.disabled = this.selectedValue })
+    if (this.selectedValue) this._setAccountContacts({})
     const hideSearch = this.selectedValue
     if (this.hasSearchPaneTarget) setVisible(this.searchPaneTarget, !hideSearch)
     if (this.hasSelectedPaneTarget) setVisible(this.selectedPaneTarget, hideSearch)
+  }
+
+  _setAccountContacts(data) {
+    for (const key of ["email", "phone"]) {
+      const field = this.element.querySelector(`input[name="constituent[${key}]"]`)
+      if (!field) continue
+
+      const checkbox = this.element.querySelector(key === "email" ? "#no_email_address_checkbox" : "#no_phone_number_checkbox")
+      const missing = data[key] === ""
+      if (checkbox && checkbox.checked !== missing) {
+        checkbox.checked = missing
+        checkbox.dispatchEvent(new Event("change", { bubbles: true }))
+      }
+      field.value = data[key] || ""
+      field.readOnly = this.selectedValue
+      field.classList.toggle("bg-gray-100", this.selectedValue)
+      field.dispatchEvent(new Event("input", { bubbles: true }))
+    }
+    const radios = this.element.querySelectorAll('input[name="constituent[phone_type]"]')
+    radios.forEach(radio => { radio.checked = radio.value === data.phone_type })
+    radios[0]?.dispatchEvent(new Event("change", { bubbles: true }))
   }
 
   _storeOnFileData(user) {
@@ -244,8 +269,6 @@ export default class extends Controller {
       'constituent[middle_initial]': user.middle_initial,
       'constituent[last_name]': user.last_name,
       'constituent[date_of_birth]': this._formatDateForInput(user.date_of_birth),
-      'constituent[email]': user.email,
-      'constituent[phone]': user.phone,
       'constituent[physical_address_1]': user.physical_address_1,
       'constituent[physical_address_2]': user.physical_address_2,
       'constituent[city]': user.city,
@@ -264,14 +287,6 @@ export default class extends Controller {
       el.dispatchEvent(new Event('input', { bubbles: true }))
       el.dispatchEvent(new Event('change', { bubbles: true }))
     })
-
-    if (user.phone_type) {
-      const radio = document.querySelector(`input[name="constituent[phone_type]"][value="${user.phone_type}"]`)
-      if (radio) {
-        radio.checked = true
-        radio.dispatchEvent(new Event('change', { bubbles: true }))
-      }
-    }
 
     if (user.communication_preference) {
       const radio = document.querySelector(`input[name="constituent[communication_preference]"][value="${user.communication_preference}"]`)
@@ -373,7 +388,7 @@ export default class extends Controller {
       el.readOnly = false
       el.classList.remove("bg-gray-100", "text-gray-500")
     })
-    this._lockRadioGroups(false)
+    this._lockDeliveryPreference(false)
     delete this.element.dataset.onFileDeliveryPreference
     this.dispatch("contactModeChange")
   }
@@ -407,12 +422,13 @@ export default class extends Controller {
   }
 
   _clearPrefillFields() {
+    this._setAccountContacts({})
     this._setLargePrintCheckbox(false)
     if (this.hasLargePrintFieldTarget) this.largePrintFieldTarget.disabled = false
 
     const fields = [
       'constituent[first_name]', 'constituent[middle_initial]', 'constituent[last_name]',
-      'constituent[date_of_birth]', 'constituent[email]', 'constituent[phone]',
+      'constituent[date_of_birth]',
       'constituent[physical_address_1]', 'constituent[physical_address_2]',
       'constituent[city]', 'constituent[state]', 'constituent[zip_code]',
       'constituent[locale]', 'constituent[preferred_means_of_communication]',
@@ -441,7 +457,6 @@ export default class extends Controller {
 
   _getContactFieldElements() {
     const contactFieldNames = [
-      'constituent[email]', 'constituent[phone]',
       'constituent[physical_address_1]', 'constituent[physical_address_2]',
       'constituent[city]', 'constituent[state]', 'constituent[zip_code]',
       'constituent[locale]', 'constituent[preferred_means_of_communication]'
@@ -457,11 +472,9 @@ export default class extends Controller {
     }
   }
 
-  _lockRadioGroups(lock) {
-    ;['constituent[phone_type]', 'constituent[communication_preference]'].forEach(name => {
-      document.querySelectorAll(`input[name="${name}"]`).forEach(radio => {
-        radio.disabled = lock
-      })
+  _lockDeliveryPreference(lock) {
+    this.element.querySelectorAll('input[name="constituent[communication_preference]"]').forEach(radio => {
+      radio.disabled = lock
     })
   }
 

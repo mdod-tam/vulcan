@@ -27,14 +27,17 @@ module UserMergeIntegrity
     # Locks users in ascending id order and returns fresh records keyed by id.
     # Requires an open transaction. The locks last until the transaction ends.
     # Accepts User instances, ids, or a mix. Duplicate ids require one lock.
-    def lock_for_merge_integrity!(*users_or_ids)
+    # Reference-only callers insert foreign keys without editing users. KEY SHARE
+    # still conflicts with merge and issuance locks, but allows other references.
+    def lock_for_merge_integrity!(*users_or_ids, references_only: false)
       ids = users_or_ids.flatten.compact.map { |value| value.is_a?(User) ? value.id : value.to_i }.uniq
       raise ArgumentError, 'lock_for_merge_integrity! requires at least one user' if ids.empty?
       raise ArgumentError, 'lock_for_merge_integrity! must run inside an open transaction' unless User.connection.transaction_open?
 
       # Use the base User class to avoid an STI subclass's `type` scope.
       # For example, Users::Constituent.lock_for_merge_integrity! must also lock and return users of other STI types.
-      locked = User.unscoped.where(id: ids).order(:id).lock('FOR UPDATE').to_a
+      strength = references_only ? 'FOR KEY SHARE' : 'FOR UPDATE'
+      locked = User.unscoped.where(id: ids).order(:id).lock(strength).to_a
       raise ActiveRecord::RecordNotFound, "Could not lock all users for merge integrity: #{ids}" if locked.size != ids.size
 
       locked.index_by(&:id)

@@ -1,0 +1,29 @@
+<%# locals: (user:, change:, role_change:) %>
+<dialog id="staff_access_dialog_<%= user.id %>" data-controller="modal" data-modal-auto-open-value="true" data-turbo-temporary
+        data-action="click->modal#clickOutside cancel->modal#guardCancel close->modal#onClose"
+        aria-labelledby="access_review_title" aria-describedby="access_review_details"
+        class="rounded-lg p-0 shadow-elevation-4 backdrop:bg-gray-900/50 w-full max-w-lg">
+  <%= form_with url: (role_change ? update_role_admin_user_path(user) : update_capabilities_admin_user_path(user)), method: :patch, class: 'p-6 space-y-4' do %>
+    <h2 id="access_review_title" class="text-lg font-semibold text-gray-900">Review access change</h2>
+    <%= hidden_field_tag :operation_id, change.fetch('operation_id'), id: nil %>
+    <div id="access_review_details" class="space-y-2 text-sm text-gray-700">
+      <p class="font-medium"><%= user.full_name %> (User #<%= user.id %>)</p>
+      <% if role_change %>
+        <%= hidden_field_tag :role, change.fetch('role'), id: nil %>
+        <p>Change the role from <%= user.role_type %> to <%= change.fetch('role').demodulize %>?</p>
+        <% if user.vendor? %><p><%= vendor_conversion_warning %></p><% end %>
+      <% else %>
+        <%= hidden_field_tag :capability, change.fetch('capability'), id: nil %>
+        <%= hidden_field_tag :enabled, true, id: nil %>
+        <p>Grant the <%= change.fetch('capability').titleize %> capability?</p>
+      <% end %>
+    </div>
+    <p hidden data-modal-unknown-outcome role="alert" class="text-sm text-danger-700">
+      We could not confirm whether this change was saved. Reload the page to check before trying again.
+    </p>
+    <div class="flex justify-end gap-3">
+      <button type="button" data-action="modal#close" autofocus class="btn btn-outline">Cancel</button>
+      <%= button_tag 'Confirm change', class: 'btn btn-primary' %>
+    </div>
+  <% end %>
+</dialog>

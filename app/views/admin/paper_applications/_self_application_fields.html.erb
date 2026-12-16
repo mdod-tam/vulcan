@@ -77,33 +77,36 @@
         Contact Information
       </h3>
       
-      <div class="mb-4">
-        <label class="flex items-center gap-2 cursor-pointer">
-          <%= hidden_field_tag :no_email_address, "0", id: nil %>
-          <input type="checkbox"
-                 name="no_email_address"
-                 value="1"
-                 id="no_email_address_checkbox"
-                 class="h-4 w-4 text-primary-600 border-gray-300 rounded"
-                 data-action="change->contact-feedback#toggleEmailField"
-                 <%= 'checked' if no_email_checked %>>
-          <span class="text-sm font-medium text-gray-700">Applicant does not have an email address</span>
-        </label>
-      </div>
+      <fieldset data-adult-picker-target="accountChoices">
+        <legend class="sr-only">Unavailable contact methods</legend>
+        <div class="mb-4">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <%= hidden_field_tag :no_email_address, '0', id: nil %>
+            <input type="checkbox"
+                   name="no_email_address"
+                   value="1"
+                   id="no_email_address_checkbox"
+                   class="h-4 w-4 text-primary-600 border-gray-300 rounded"
+                   data-action="change->contact-feedback#toggleEmailField"
+                   <%= 'checked' if no_email_checked %>>
+            <span class="text-sm font-medium text-gray-700">Applicant does not have an email address</span>
+          </label>
+        </div>
 
-      <div class="mb-4">
-        <label class="flex items-center gap-2 cursor-pointer">
-          <%= hidden_field_tag :no_phone_number, "0", id: nil %>
-          <input type="checkbox"
-                 name="no_phone_number"
-                 value="1"
-                 id="no_phone_number_checkbox"
-                 class="h-4 w-4 text-primary-600 border-gray-300 rounded"
-                 data-action="change->contact-feedback#togglePhoneField"
-                 <%= 'checked' if no_phone_checked %>>
-          <span class="text-sm font-medium text-gray-700">Applicant does not have a phone number</span>
-        </label>
-      </div>
+        <div class="mb-4">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <%= hidden_field_tag :no_phone_number, '0', id: nil %>
+            <input type="checkbox"
+                   name="no_phone_number"
+                   value="1"
+                   id="no_phone_number_checkbox"
+                   class="h-4 w-4 text-primary-600 border-gray-300 rounded"
+                   data-action="change->contact-feedback#togglePhoneField"
+                   <%= 'checked' if no_phone_checked %>>
+            <span class="text-sm font-medium text-gray-700">Applicant does not have a phone number</span>
+          </label>
+        </div>
+      </fieldset>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
         <div data-contact-feedback-target="emailWrapper" class="<%= 'hidden' if no_email_checked %>">
@@ -129,7 +132,7 @@
         </div>
       </div>
 
-      <fieldset data-contact-feedback-target="phoneTypeFieldset" class="mb-4<%= ' hidden' if no_phone_checked %>" aria-describedby="constituent_contact_method_help constituent_contact_method_feedback">
+      <fieldset data-adult-picker-target="accountChoices" data-contact-feedback-target="phoneTypeFieldset" class="mb-4<%= ' hidden' if no_phone_checked %>" aria-describedby="constituent_contact_method_help constituent_contact_method_feedback">
         <legend class="text-sm font-medium text-gray-700 mb-2">Contact method</legend>
         <p id="constituent_contact_method_help" class="text-xs text-gray-500 mb-2">How would you like us to contact you if we have any questions?</p>
         <div class="flex flex-wrap gap-4">

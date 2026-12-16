@@ -43,6 +43,7 @@ describe("AdultPickerController", () => {
           date_of_birth: "1980-01-01",
           email: "pat@example.com",
           phone: "555-111-2222",
+          phone_type: "voice",
           physical_address_1: "123 Main Street",
           physical_address_2: "Apt 4",
           city: "Baltimore",
@@ -92,6 +93,12 @@ describe("AdultPickerController", () => {
         <input type="text" name="constituent[middle_initial]" value="" />
         <input type="text" name="constituent[last_name]" value="" />
         <input type="text" name="constituent[date_of_birth]" value="" />
+        <fieldset id="accountChoices">
+          <input type="checkbox" id="no_email_address_checkbox" />
+          <input type="checkbox" id="no_phone_number_checkbox" />
+          <input type="radio" name="constituent[phone_type]" value="voice" />
+          <input type="radio" name="constituent[phone_type]" value="text" />
+        </fieldset>
         <input type="email" name="constituent[email]" value="" />
         <input type="text" name="constituent[phone]" value="" />
         <input type="text" name="constituent[physical_address_1]" value="" />
@@ -133,6 +140,9 @@ describe("AdultPickerController", () => {
     defineTarget("certifyingProfessionalCopyButton", "#certifyingProfessionalCopyButton")
     defineTarget("contactModeSection", "#contactModeSection")
     defineTarget("largePrintField", "#largePrintField")
+    Object.defineProperty(controller, "accountChoicesTargets", {
+      value: [fixture.querySelector("#accountChoices")]
+    })
     defineTarget("verificationSection", "#verificationSection")
     defineTarget("verificationCheckbox", "#verificationCheckbox")
 
@@ -163,6 +173,41 @@ describe("AdultPickerController", () => {
     controller.selectedValue = true
     await controller.fetchAdultContext('42')
   }
+
+  it("locks contacts while loading, replaces rejected values on retry and unlocks for new applicants", async () => {
+    const email = fixture.querySelector('[name="constituent[email]"]')
+    const phone = fixture.querySelector('[name="constituent[phone]"]')
+    const choices = fixture.querySelector("#accountChoices")
+    fixture.dataset.adultPickerRestoredValue = "true"
+    controller.constituentIdFieldTarget.value = "42"
+    email.value = "rejected@example.test"
+    phone.value = "202-555-0199"
+    choices.querySelector('[value="text"]').checked = true
+    choices.querySelector("#no_phone_number_checkbox").checked = true
+
+    controller.connect()
+    expect(phone.readOnly).toBe(true)
+    expect(phone.value).toBe("")
+    expect(choices.disabled).toBe(true)
+    await loadSelectedAdultContext()
+
+    for (const mode of ["on_file", "update"]) {
+      controller.contactModeChanged({ target: { value: mode } })
+      expect(email.readOnly).toBe(true)
+      expect(email.value).toBe("pat@example.com")
+      expect(phone.readOnly).toBe(true)
+      expect(phone.value).toBe("555-111-2222")
+      expect(choices.querySelector('[value="voice"]')).toBeChecked()
+      expect(choices.querySelector('[value="text"]')).toBeDisabled()
+      expect(choices.querySelector("#no_phone_number_checkbox")).not.toBeChecked()
+    }
+
+    controller.createNewApplicant()
+    expect(email.readOnly).toBe(false)
+    expect(phone.readOnly).toBe(false)
+    expect(phone.value).toBe("")
+    expect(choices.disabled).toBe(false)
+  })
 
   it("does not silently copy application fields when adult context loads", async () => {
     await loadSelectedAdultContext()

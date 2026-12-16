@@ -131,12 +131,14 @@ describe("ContactFeedbackController", () => {
     })
   })
 
-  it("does not ask for dependent phone when guardian phone path is selected", () => {
+  it.each(["", "202-555-0199"])("uses the selected guardian phone even with a hidden dependent value of %s", phone => {
+    controller.phoneTarget.value = phone
     fixture.querySelector('#use_guardian_phone_checkbox').checked = true
 
     const feedback = controller._buildContactFeedback('text')
 
-    expect(feedback.content.textContent).toContain('guardian phone path')
+    expect(feedback.content.textContent).toContain("Guardian's phone selected.")
+    expect(feedback.content.textContent).not.toContain('0199')
     expect(feedback.content.textContent).not.toContain('Please enter a phone number above')
     expect(feedback.className).toContain('bg-teal-50')
   })
