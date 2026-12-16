@@ -119,6 +119,8 @@ en:
     options: "Sign-in methods"
     welcome: "Your account is ready."
     sms_instruction: "Enter the 6-digit code we texted to %{number}. It expires in 10 minutes."
+    sms_sending: "Sending…"
+    sms_send_failed: "We couldn’t confirm that the text was sent. Wait a minute and try again, or choose another verification method."
     sms_help: "If the code doesn’t arrive, check the phone number or choose another sign-in method."
     backup: "Add a backup sign-in method"
     continue: "Continue to Dashboard"

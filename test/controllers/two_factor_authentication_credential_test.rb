@@ -134,6 +134,19 @@ class TwoFactorAuthenticationCredentialTest < ActionDispatch::IntegrationTest
     assert_equal '555-123-4567', metadata[:phone_number] || metadata['phone_number']
   end
 
+  test 'a refused SMS send shows localized retry guidance without starting a challenge' do
+    @user.update!(locale: 'es')
+    TwilioVerifyService.expects(:send_verification).returns(success: false)
+
+    post create_credential_two_factor_authentication_path(type: 'sms'),
+         params: { phone_number: '410-555-0113' }, headers: { 'Accept' => Mime[:turbo_stream].to_s }
+
+    assert_response :unprocessable_content
+    assert_select 'turbo-stream[action=update][target=flash] [role=alert]', text: I18n.t('credential_setup.sms_send_failed', locale: :es)
+    assert_nil session[TwoFactorAuth::SESSION_KEYS[:type]]
+    assert_empty @user.sms_credentials
+  end
+
   test 'sending SMS setup code for existing phone does not create duplicate' do
     @user.sms_credentials.create!(
       phone_number: '555-123-4567',
@@ -191,11 +204,12 @@ class TwoFactorAuthenticationCredentialTest < ActionDispatch::IntegrationTest
     assert_select 'a', 'Add a backup sign-in method'
   end
 
-  test 'successful SMS setup confirmation redirects Turbo requests to success page' do
+  test 'successful SMS setup and confirmation redirect Turbo requests to verification and success' do
     post create_credential_two_factor_authentication_path(type: 'sms'), params: {
       phone_number: '555-123-4567'
-    }
+    }, headers: { 'Accept' => Mime[:turbo_stream].to_s }
     assert_redirected_to verify_pending_sms_credential_two_factor_authentication_path
+    assert_response :see_other
 
     post confirm_pending_sms_credential_two_factor_authentication_path,
          params: { code: '123456' },

@@ -119,6 +119,8 @@ es:
     options: "Métodos de inicio de sesión"
     welcome: "Su cuenta está lista."
     sms_instruction: "Ingrese el código de 6 dígitos que enviamos por mensaje de texto al %{number}. Vence en 10 minutos."
+    sms_sending: "Enviando…"
+    sms_send_failed: "No pudimos confirmar el envío del mensaje de texto. Espere un minuto y vuelva a intentarlo o elija otro método de verificación."
     sms_help: "Si el código no llega, compruebe el número de teléfono o elija otro método de inicio de sesión."
     backup: "Agregar un método de inicio de sesión de respaldo"
     continue: "Ir al panel"
