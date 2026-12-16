@@ -680,19 +680,18 @@ en:
       archived_message: "Unfortunately, you have reached the maximum number of submission attempts for this application. Your application has been archived."
   certifying_professional_mailer:
     certification_submission_instructions:
-      secure: |-
-        1. Blank disability certification form:
-           %{download_form_url}
-        2. Complete all required fields and sign the form
-        3. Secure certification upload link:
-           %{secure_upload_url}
-      fax: |-
-        1. Blank disability certification form:
-           %{download_form_url}
-        2. Complete all required fields
-        3. Sign the form
-        4. Return the completed form by fax to (410) 767-4276
-        5. If fax is not available, contact %{support_email} to request a secure upload link
+      form_and_return: |-
+        Blank disability certification form:
+        %{download_form_url}
+
+        Please complete all required fields and sign the form. You can return the signed form using any of these options.
+
+        - Mail the signed form to Maryland Accessible Telecommunications, %{office_address}.
+        - Email a scanned copy of the signed form to %{support_email}.
+        - Fax the signed form to 410-767-4276.
+      secure_upload: |-
+        - Secure certification upload link:
+          %{secure_upload_url}
     certification_resubmission_instructions:
       secure: |-
         1. Secure certification upload link:

@@ -100,8 +100,8 @@ class TextEmailLinkAccessibilityTest < ActiveSupport::TestCase
     %w[secure_proof_forms sms message],
     %w[passwords account_access_sms message],
     %w[document_signing disability_certification_request body],
-    %w[certifying_professional_mailer certification_submission_instructions secure],
-    %w[certifying_professional_mailer certification_submission_instructions fax],
+    %w[certifying_professional_mailer certification_submission_instructions form_and_return],
+    %w[certifying_professional_mailer certification_submission_instructions secure_upload],
     %w[certifying_professional_mailer certification_resubmission_instructions secure],
     %w[certifying_professional_mailer certification_resubmission_instructions fax]
   ].freeze

@@ -872,19 +872,18 @@ es:
       archived_message: "Lamentablemente, ha alcanzado el número máximo de intentos de envío para esta solicitud. Su solicitud ha sido archivada."
   certifying_professional_mailer:
     certification_submission_instructions:
-      secure: |-
-        1. Formulario de certificación de discapacidad en blanco:
-           %{download_form_url}
-        2. Complete todos los campos obligatorios y firme el formulario
-        3. Enlace seguro para cargar la certificación:
-           %{secure_upload_url}
-      fax: |-
-        1. Formulario de certificación de discapacidad en blanco:
-           %{download_form_url}
-        2. Complete todos los campos obligatorios
-        3. Firme el formulario
-        4. Devuelva el formulario completado por fax al (410) 767-4276
-        5. Si no puede enviar fax, comuníquese con %{support_email} para solicitar un enlace de carga seguro
+      form_and_return: |-
+        Formulario de certificación de discapacidad en blanco:
+        %{download_form_url}
+
+        Complete todos los campos obligatorios y firme el formulario. Puede devolver el formulario firmado por cualquiera de estos medios.
+
+        - Envíe el formulario firmado por correo postal a Maryland Accessible Telecommunications, %{office_address}.
+        - Envíe una copia escaneada del formulario firmado por correo electrónico a %{support_email}.
+        - Envíe el formulario firmado por fax al 410-767-4276.
+      secure_upload: |-
+        - Enlace seguro para cargar la certificación:
+          %{secure_upload_url}
     certification_resubmission_instructions:
       secure: |-
         1. Enlace seguro para cargar la certificación:

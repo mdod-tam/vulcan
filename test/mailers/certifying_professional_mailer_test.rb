@@ -16,7 +16,7 @@ class CertifyingProfessionalMailerTest < ActionMailer::TestCase
     )
   end
 
-  test 'a first request delivers actual applicant contacts and fax instructions to the provider in English' do
+  test 'a first request delivers applicant details and mail, email, and fax instructions to the provider in English' do
     emails = capture_emails do
       CertifyingProfessionalMailer.with(application: @application).request_certification.deliver_now
     end
@@ -37,13 +37,15 @@ class CertifyingProfessionalMailerTest < ActionMailer::TestCase
     assert_includes body, 'Silver Spring, MD 20901'
     assert_includes body, "- Application ID: #{@application.id}"
     assert_includes body, Rails.application.routes.url_helpers.disability_certification_form_url(host: 'example.com')
-    assert_includes body, 'Return the completed form by fax to (410) 767-4276'
-    assert_includes body, ProgramContact.support_email
+    assert_includes body, 'Please complete all required fields and sign the form.'
+    assert_includes body, "Mail the signed form to Maryland Accessible Telecommunications, #{ProgramContact.office_address}."
+    assert_includes body, "Email a scanned copy of the signed form to #{ProgramContact.support_email}."
+    assert_includes body, 'Fax the signed form to 410-767-4276.'
     assert_not_includes body, 'This is a follow-up request'
     assert_not_includes body, 'Secure certification upload link:'
   end
 
-  test 'a secure follow-up request uses the recorded provider recipient and real upload instructions' do
+  test 'a secure follow-up request delivers all return options and the issued link to the recorded provider' do
     @application.update!(disability_certification_request_count: 2)
     secure_url = 'https://example.test/secure_certification_form?token=request-proof'
     emails = capture_emails do
@@ -58,7 +60,9 @@ class CertifyingProfessionalMailerTest < ActionMailer::TestCase
     assert_includes body, 'Secure certification upload link:'
     assert_includes body, secure_url
     assert_includes body, 'Blank disability certification form:'
-    assert_not_includes body, 'Return the completed form by fax'
+    assert_includes body, "Mail the signed form to Maryland Accessible Telecommunications, #{ProgramContact.office_address}."
+    assert_includes body, "Email a scanned copy of the signed form to #{ProgramContact.support_email}."
+    assert_includes body, 'Fax the signed form to 410-767-4276.'
   end
 
   test 'rejection without a secure link delivers the actual English reason and fax instructions for a Spanish applicant' do
