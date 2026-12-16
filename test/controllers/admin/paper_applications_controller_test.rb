@@ -225,6 +225,23 @@ module Admin
                       'a non-default guardian state was not restored'
     end
 
+    test 'paper dependent contact fields cannot replace the selected account contacts' do
+      guardian = create(:constituent)
+      dependent = create(:constituent)
+      create(:guardian_relationship, guardian_user: guardian, dependent_user: dependent, relationship_type: 'Parent')
+      original = dependent.attributes.slice('email', 'phone', 'phone_type', 'dependent_email', 'dependent_phone', 'security_version')
+      params = dependent_probe_params(guardian).merge(
+        dependent_id: dependent.id, use_guardian_email: '0', use_guardian_phone: '0', contact_info_verified: '1',
+        constituent: { dependent_email: 'paper-change@example.test', dependent_phone: '410-555-9292', hearing_disability: '1' }
+      )
+      assert_no_difference ['Application.count', 'ContactChangeRequest.count'] do
+        post admin_paper_applications_path, headers: default_headers, params: params
+      end
+      assert_response :unprocessable_content
+      assert_includes response.body, Applications::PaperApplicantIntake::ACCOUNT_CONTACT_MESSAGE
+      assert_equal original, dependent.reload.attributes.slice(*original.keys)
+    end
+
     # The preserved dependent_id reuses an existing record. The form must describe that selection accurately.
     test 'a retry naming an existing dependent does not present it as a new one' do
       guardian = create(:constituent, first_name: 'Existing', last_name: 'Guardian')

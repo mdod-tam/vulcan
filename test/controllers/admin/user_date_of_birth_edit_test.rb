@@ -9,6 +9,7 @@ module Admin
     setup do
       @admin = create(:admin)
       sign_in_for_integration_test(@admin, bypass_mfa_enrollment: true)
+      freshly_authenticated_session(@admin, record: @issued_test_session)
       @constituent = create(:constituent, date_of_birth: Date.new(1980, 9, 10))
     end
 

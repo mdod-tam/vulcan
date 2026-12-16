@@ -205,55 +205,52 @@ module Applications
       assert_includes service.errors, 'Please upload a file for disability certification before sending it for review'
     end
 
-    test 'editing an existing paper applicant records masked from-to contact evidence' do
-      applicant = create(:constituent, email: 'paper-original@example.test', phone: '202-555-1234')
-      service_params = {
-        applicant_type: 'self', existing_constituent_id: applicant.id,
-        contact_info_mode: 'update', contact_info_verified: true,
-        constituent: { email: 'paper-replacement@example.test', phone: '202-555-5678' },
-        application: @application_params
-      }
-      service = confirmed_paper_service(service_params)
+    test 'paper intake cannot replace or clear existing account contacts using verified intake flags' do
+      applicant, params = existing_contact_edit_params(:self)
+      contacts = applicant.attributes.slice('email', 'phone', 'phone_type')
+      [{ constituent: { email: 'replacement@example.test' } },
+       { no_email_address: '1', constituent: { locale: 'es' } },
+       { no_phone_number: '1', constituent: { locale: 'es' } }].each do |override|
+        service = confirmed_paper_service(params.merge(override))
+        assert_no_difference ['Application.count', 'ContactChangeRequest.count'] do
+          assert_not service.create
+        end
+        assert_includes service.errors, PaperApplicantIntake::ACCOUNT_CONTACT_MESSAGE
+        assert_equal contacts, applicant.reload.attributes.slice(*contacts.keys)
+      end
+    end
 
+    test 'choosing a guardian cannot overwrite a dependent login identifier' do
+      dependent, params = existing_contact_edit_params(:dependent)
+      guardian = User.find(params[:guardian_id])
+      original = dependent.attributes.slice('email', 'phone', 'phone_type', 'security_version')
+      params.merge!(email_strategy: 'guardian', phone_strategy: 'guardian', constituent: { locale: 'es' })
+      service = confirmed_paper_service(params, skip_proof_processing: true)
       assert service.create, service.errors.inspect
-
-      assert_equal 'paper-replacement@example.test', applicant.reload.email
-      event = Event.find_by!(action: 'constituent_contact_updated', auditable: applicant)
-      assert_equal @admin.id, event.user_id
-      assert_equal 'paper_application', event.metadata['source']
-      assert_equal({ 'from' => 'p***@e***.test', 'to' => 'p***@e***.test' }, event.field_changes['email'])
-      assert_equal({ 'from' => '***-***-1234', 'to' => '***-***-5678' }, event.field_changes['phone'])
-      assert_equal event.metadata['changes'], event.field_changes
-      assert_nil event.change_values
+      assert_equal original, dependent.reload.attributes.slice(*original.keys)
+      assert_equal [guardian.email, guardian.phone], [dependent.dependent_email, dependent.dependent_phone]
+      event = Event.where(action: 'constituent_contact_updated', auditable: dependent, user: @admin).sole
+      assert_includes event.metadata.fetch('changes'), 'dependent_email'
+      assert_not_includes event.metadata.to_json, guardian.email
+      assert_not_includes event.metadata.to_json, guardian.phone
     end
 
     %i[self dependent].each do |scenario|
-      test "paper #{scenario} contact edit invalidates pending authority while retaining the ordinary session" do
+      test "paper #{scenario} refuses account edits without disturbing pending authority" do
         subject, service_params = existing_contact_edit_params(scenario)
         record, change, pending_mfa = pending_contact_authority(subject)
-        version = subject.security_version
-        original_email = subject.email
-        service_params[:constituent] = { phone: unique_paper_phone, phone_type: 'voice' }
-        service = PaperApplicationService.new(params: service_params, admin: @admin, skip_proof_processing: true)
-
-        assert service.create, service.errors.inspect
-
-        assert_equal version + 1, subject.reload.security_version
-        assert_equal original_email, subject.email, 'A phone edit must invalidate the pending operation for the other contact kind'
-        assert change.reload.canceled_at
-        assert_nil User.find_by_token_for(:two_factor_sign_in, pending_mfa)
-        assert_equal subject.id, record.reload.user_id
-        assert_not record.freshly_authenticated?(user: subject)
-        User.transaction do
-          locked_user = User.lock_for_merge_integrity!(subject).fetch(subject.id)
-          assert record.require_live!(token: record.session_token, user: locked_user)
-          assert_raises(Session::AuthenticationRequired) { record.require_recent_authentication!(token: record.session_token, user: locked_user) }
-          record.rotate_after_authentication!(user: locked_user)
+        original = subject.attributes.slice('email', 'phone', 'phone_type', 'security_version')
+        [{ phone: unique_paper_phone }, { phone_type: subject.phone_type == 'text' ? 'voice' : 'text' },
+         { email: 'replacement@example.test' }].each do |attributes|
+          service_params[:constituent] = attributes
+          service = PaperApplicationService.new(params: service_params, admin: @admin, skip_proof_processing: true)
+          assert_not service.create
+          assert_includes service.errors, PaperApplicantIntake::ACCOUNT_CONTACT_MESSAGE
+          assert_equal original, subject.reload.attributes.slice(*original.keys)
+          assert_nil change.reload.canceled_at
+          assert_equal subject, User.find_by_token_for(:two_factor_sign_in, pending_mfa)
+          assert record.reload.freshly_authenticated?(user: subject)
         end
-        assert_raises(ContactChangeRequest::Refused) do
-          Users::ContactChange.new(user: subject, actor: subject, session: record, token: record.session_token).complete!(change)
-        end
-        assert_equal original_email, subject.reload.email
       end
 
       test "paper #{scenario} equivalent contacts and ordinary data changes preserve pending authority" do
@@ -272,12 +269,13 @@ module Applications
         assert record.reload.freshly_authenticated?(user: subject)
       end
 
-      test "paper #{scenario} later validation failure rolls back contact authority invalidation" do
+      test "paper #{scenario} later validation failure rolls back allowed address edits" do
         subject, service_params = existing_contact_edit_params(scenario)
         record, change, pending_mfa = pending_contact_authority(subject)
         original_phone = subject.phone
         version = subject.security_version
-        service_params[:constituent] = { phone: unique_paper_phone, phone_type: 'voice' }
+        original_address = subject.physical_address_1
+        service_params[:constituent] = { physical_address_1: '123 Allowed Change Street' }
         service_params[:application] = @application_params.merge(maryland_resident: false)
         service = PaperApplicationService.new(params: service_params, admin: @admin, skip_proof_processing: true)
 
@@ -285,6 +283,7 @@ module Applications
         assert service.errors.any? { |error| error.include?('You must be a Maryland resident to apply') }, service.errors.inspect
 
         assert_equal original_phone, subject.reload.phone
+        assert_equal original_address, subject.physical_address_1
         assert_equal version, subject.security_version
         assert_nil change.reload.canceled_at
         assert_equal subject, User.find_by_token_for(:two_factor_sign_in, pending_mfa)

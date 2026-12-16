@@ -244,7 +244,11 @@
           <div data-adult-picker-target="contactModeSection" class="hidden mb-6">
             <fieldset class="p-4 bg-warning-50 border border-warning-200 rounded-lg">
               <legend class="text-sm font-semibold text-warning-900 px-2">Contact Information Mode</legend>
-              <p class="text-xs text-warning-700 mb-3">Choose how to handle contact information for this applicant</p>
+              <p class="text-sm text-warning-900 mb-3">
+                Keep the email, phone and phone type on file. Verify changes in
+                <%= link_to 'Manage Users', admin_users_path, target: '_blank', rel: 'noopener', class: 'underline' %>
+                (opens in a new tab) before submitting.
+              </p>
               <div class="flex flex-wrap gap-6">
                 <label class="flex items-start cursor-pointer">
                   <input type="radio" name="contact_info_mode" value="update" <%= "checked" if contact_info_mode != "on_file" %>
@@ -253,7 +257,7 @@
                          data-action="change->adult-picker#contactModeChanged">
                   <span class="ml-2">
                     <span class="form-label">Update from paper form</span>
-                    <span class="block text-xs text-gray-500">Fields are prefilled and editable. Changes will be saved.</span>
+                    <span class="block text-xs text-gray-500">Update the address and communication preferences.</span>
                   </span>
                 </label>
                 <label class="flex items-start cursor-pointer">

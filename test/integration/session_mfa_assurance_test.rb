@@ -65,7 +65,7 @@ class SessionMfaAssuranceTest < ActionDispatch::IntegrationTest
       browser.assert_response :success
 
       grant = Users::CapabilityWriter.call(actor: operator, user: staff, operation_id: SecureRandom.uuid,
-                                           intent: Users::CapabilityWriter::Intent.grant('can_evaluate'))
+                                           intent: Users::CapabilityWriter::Intent.grant('can_evaluate'), **freshly_authenticated_session(operator))
       assert_predicate grant, :changed?
       browser.get evaluators_dashboard_path
       browser.assert_redirected_to new_reauthentication_path(return_to: evaluators_dashboard_path)
@@ -76,7 +76,8 @@ class SessionMfaAssuranceTest < ActionDispatch::IntegrationTest
       browser.assert_response :success
 
       result = Users::CapabilityWriter.call(actor: operator, user: staff, operation_id: SecureRandom.uuid,
-                                            intent: Users::CapabilityWriter::Intent.change_role(Users::Administrator))
+                                            intent: Users::CapabilityWriter::Intent.change_role(Users::Administrator),
+                                            **freshly_authenticated_session(operator))
       assert_predicate result, :changed?
       browser.get admin_dashboard_path
       browser.assert_redirected_to new_reauthentication_path(return_to: admin_dashboard_path)

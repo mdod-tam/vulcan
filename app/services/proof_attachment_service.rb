@@ -7,8 +7,8 @@
 # Integration tests must call the real attach_proof method.
 # A stub can report success without storing an attachment.
 class ProofAttachmentService
-  class IncomeUpdateUnavailable < ArgumentError; end
   class ProofNoLongerNeeded < ArgumentError; end
+  class IncomeUpdateUnavailable < ProofNoLongerNeeded; end
 
   AttachmentEventContext = Struct.new(
     :application, :proof_type, :status, :submission_method,
@@ -24,7 +24,8 @@ class ProofAttachmentService
   #     A String is a signed blob ID; see UploadedDocument for how each input is resolved and refused.
   #   - :submission_method [Symbol] (required) The method of submission (:paper, :web, :email, etc.).
   #   - :status [Symbol] (optional, default: :not_reviewed) The status to set for the proof.
-  #   - :admin [User] (optional) The admin user if this is an admin action.
+  #   - :admin [User] (optional) Acting administrator or signed-in portal submitter.
+  #   - :portal_resubmission [Boolean] Recheck portal access and eligibility under the application lock.
   #   - :metadata [Hash] (optional) Additional metadata to store with the attachment audit.
   #   - :signed_ids [Boolean] (optional, default: true) Whether a signed blob ID is an accepted input.
   #   - :min_bytes [Integer, nil] (optional) Smallest accepted file, for channels that require one.
@@ -146,12 +147,7 @@ class ProofAttachmentService
     private
 
     def perform_attachment_flow(result, params)
-      if params[:require_requestable]
-        application = params.fetch(:application)
-        application.lock!
-        raise ProofNoLongerNeeded unless application.proof_requestable_via_secure_form?(params.fetch(:proof_type))
-      end
-
+      check_current_request!(params) if params[:portal_resubmission] || params[:require_requestable]
       flow_data = prepare_flow_data(params)
 
       prepare_income_update!(flow_data)
@@ -176,6 +172,25 @@ class ProofAttachmentService
       end
 
       send_notification(context, event_metadata)
+    end
+
+    # A competing upload or review can finish after the portal authorized this request.
+    def check_current_request!(params)
+      application = params.fetch(:application)
+      proof_type = params.fetch(:proof_type)
+      application.lock!
+      unless params[:portal_resubmission]
+        raise ProofNoLongerNeeded unless application.proof_requestable_via_secure_form?(proof_type)
+
+        return
+      end
+
+      raise ProofNoLongerNeeded unless application.accessible_by?(params.fetch(:admin))
+      return if application.proof_resubmittable_via_portal?(proof_type)
+
+      raise IncomeUpdateUnavailable if application.status_approved? && proof_type.to_s == 'income'
+
+      raise ProofNoLongerNeeded
     end
 
     # Paper acceptance already owns its attachment audit and notifications. Record the same decision here

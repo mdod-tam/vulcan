@@ -97,7 +97,7 @@ module ConstituentPortal
 
         return if result[:success]
 
-        if result[:error].is_a?(ProofAttachmentService::IncomeUpdateUnavailable)
+        if result[:error].is_a?(ProofAttachmentService::ProofNoLongerNeeded)
           redirect_to constituent_portal_application_path(@application),
                       alert: t('applications.proof_resubmission.messages.no_longer_needed'), status: :see_other
           return
@@ -141,6 +141,7 @@ module ConstituentPortal
           status: :not_reviewed,
           admin: current_user,
           submission_method: :web,
+          portal_resubmission: true,
           metadata: proof_submission_metadata(params[:proof_type], {
                                                 resubmitting: is_resubmitting
                                               })

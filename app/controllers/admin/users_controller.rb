@@ -45,6 +45,7 @@ module Admin
       end
 
       load_user_metrics
+      load_access_review if params[:access_review].present? && request.format.html?
 
       filtered_scope = apply_user_filters(User.preload(*USER_RELATIONSHIP_PRELOADS))
       @pagy, @users = paginate_or_first_page(filtered_scope)
@@ -551,16 +552,48 @@ module Admin
 
     def change_access(intent)
       user = User.find(params[:id])
+      operation_id = params[:operation_id].presence || SecureRandom.uuid
+      return render_access_refusal('Select the access change again.', user: user) unless operation_id.is_a?(String) && operation_id.bytesize <= 128
+
       result = Users::CapabilityWriter.call(
         actor: current_user, user: user, intent: intent,
-        operation_id: params[:operation_id].presence || SecureRandom.uuid, confirmation: params[:confirmation]
+        operation_id: operation_id, confirmation: params[:confirmation],
+        session_record: current_session, token: presented_session_token
       )
       render_access_result(result, intent)
+    rescue Session::AuthenticationRequired
+      request_access_reauthentication(user, intent, operation_id)
     rescue ActiveRecord::RecordNotFound
       raise
     rescue StandardError => e
       Rails.logger.error "Admin::UsersController access change failed: #{e.class.name}"
       render_access_refusal('The change could not be saved and nothing was changed. Try again.', user: user)
+    end
+
+    # Reauthentication resets the Rails session. Keep only the proposed change,
+    # never its confirmation, and bind it to the same administrator and session row.
+    def request_access_reauthentication(user, intent, operation_id)
+      key = SecureRandom.hex(12)
+      cookies.encrypted[:pending_staff_access] = {
+        value: intent.normalized.merge('key' => key, 'user_id' => user.id, 'actor_id' => current_user.id,
+                                       'session_id' => current_session.id, 'operation_id' => operation_id),
+        expires: 15.minutes.from_now, httponly: true, same_site: :lax, secure: request.ssl?
+      }
+      redirect_to new_reauthentication_path(return_to: admin_users_path(access_review: key)), status: :see_other
+    end
+
+    def load_access_review
+      response.headers['Cache-Control'] = 'no-store'
+      pending = cookies.encrypted[:pending_staff_access]
+      unless pending && pending['key'] == params[:access_review] && pending['actor_id'] == current_user.id &&
+             pending['session_id'] == current_session.id && current_session.freshly_authenticated?(user: current_user)
+        flash.now[:alert] = 'This access request expired. Select the change again.'
+        return
+      end
+
+      cookies.delete(:pending_staff_access)
+      @access_user = User.find_by(id: pending['user_id'])
+      @access_review = pending if @access_user
     end
 
     def render_access_result(result, intent)

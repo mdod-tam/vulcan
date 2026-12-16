@@ -8,7 +8,9 @@ module Admin
     TURBO = { 'Accept' => Mime[:turbo_stream].to_s }.freeze
 
     setup do
-      sign_in_for_integration_test(create(:admin), bypass_mfa_enrollment: true)
+      admin = create(:admin)
+      sign_in_for_integration_test(admin, bypass_mfa_enrollment: true)
+      freshly_authenticated_session(admin, record: @issued_test_session)
     end
 
     test 'a vendor becomes a constituent with every vendor-only field reset' do

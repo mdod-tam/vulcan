@@ -42,7 +42,7 @@ A dependent's effective contact may resolve to a guardian's. That routes message
 
 [`UserProfile`](../../app/models/concerns/user_profile.rb) treats a profile edit differently from intake. A constituent editing their own portal profile keeps a real primary email. An ordinary admin edit cannot strip a constituent's last usable email or phone and turn them into an address-only record, though records already in that state stay editable with letter delivery and a full address. Email delivery needs a real email, and a dependent's valid delivery email satisfies that even when their primary is synthetic — again without granting portal access.
 
-Deliberate no-contact transitions belong to paper intake, which asks for them explicitly. The [admin contact-edit tests](../../test/controllers/admin/users_controller_test.rb) pin the distinctions.
+Staff can record missing contact details when creating a paper applicant. For an existing adult or dependent, paper intake preserves the primary email, phone and phone type. Verify corrections through Edit User before submitting the application. Staff can still edit the mailing address and preferences. The [paper intake tests](../../test/services/applications/paper_application_service_test.rb) cover these distinctions.
 
 ## How people get into the table
 
@@ -116,6 +116,8 @@ A relationship and an application's `managing_guardian` answer different questio
 [`Admin::UsersController`](../../app/controllers/admin/users_controller.rb) covers lists, profile edits, roles, capabilities, and account actions, with search and filtering in [`Users::FilterService`](../../app/services/users/filter_service.rb). Because email is encrypted, email search goes through [HMAC search tokens](../../app/models/concerns/user_email_search.rb); a dependent with no email of their own can also be found by a linked guardian's.
 
 ### Staff access and recovery
+
+Changing a role or granting a capability requires a current MFA session authenticated within five minutes. If prompted, confirm your identity, review the person and proposed change, then choose **Confirm change**. Cancelling leaves access unchanged. Removing an explicit capability can proceed without another identity check.
 
 Roles provide capabilities (an administrator can both train and evaluate); `can_train` and `can_evaluate` can also be granted to a role that does not provide them, and a grant is never stored for a role that provides it. [`Users::CapabilityWriter`](../../app/services/users/capability_writer.rb) is the one writer for role and capability changes. A change that would leave a person with open assigned work (training or evaluation rows that are neither completed nor cancelled) first answers with a confirmation dialog naming the open work; the confirmation is a signed, 15-minute token bound to the admin, the person, the change and the work shown, so work that changed in the meantime asks again. The change, its audits and a receipt event (`staff_capability_operation_applied`) commit together, and replaying the same operation returns the first outcome instead of repeating it. Receipt messages never name the person, because the receipt stores the message and a replay shows it again. Removing access never cancels or reassigns work: each affected application records `trainer_access_removed` or `evaluator_access_removed`, the target user's page lists the change history, and the work waits for reassignment.
 

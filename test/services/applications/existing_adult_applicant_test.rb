@@ -52,9 +52,9 @@ module Applications
       assert_empty @intake_errors
     end
 
-    test 'process_existing_self_applicant updates contact info with audit trail' do
-      new_email = "updated_#{SecureRandom.hex(4)}@example.com"
-      service_params = build_existing_adult_params(@constituent, email: new_email)
+    test 'an existing adult can update their address with a masked audit trail' do
+      service_params = build_existing_adult_params(@constituent)
+      service_params[:constituent][:physical_address_1] = '45 New Street'
       service = applicant_intake(service_params)
 
       assert_difference -> { Event.where(action: 'constituent_contact_updated').count }, 1 do
@@ -63,12 +63,13 @@ module Applications
       end
 
       @constituent.reload
-      assert_equal new_email, @constituent.email
+      assert_equal '45 New Street', @constituent.physical_address_1
 
       contact_event = Event.where(action: 'constituent_contact_updated').order(:id).last
       assert_equal @admin, contact_event.user
       assert_equal 'paper_application', contact_event.metadata['source']
-      assert contact_event.metadata['changes'].key?('email')
+      assert_equal({ 'from' => '[withheld]', 'to' => '[withheld]' }, contact_event.field_changes['physical_address_1'])
+      assert_nil contact_event.change_values
     end
 
     test 'process_existing_self_applicant rejects non-candidate user id' do

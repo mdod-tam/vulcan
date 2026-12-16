@@ -157,7 +157,11 @@
         <%= render 'admin/shared/filter_failure' if @filter_failed %>
         <%= render partial: 'users_table', locals: { users: @users, pagy: @pagy } %>
       <% end %>
-      <div id="staff_access_dialog"></div>
+      <div id="staff_access_dialog">
+        <% if @access_review %>
+          <%= render 'access_review', user: @access_user, change: @access_review, role_change: @access_review.fetch('kind') == 'role' %>
+        <% end %>
+      </div>
     </section>
   </div>
 

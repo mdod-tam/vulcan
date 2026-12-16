@@ -9,6 +9,7 @@ module Applications
       preferred_means_of_communication referral_source
     ].freeze
     APPLICANT_DISABILITY_FIELDS = Users::Constituent::DISABILITY_FLAGS
+    ACCOUNT_CONTACT_MESSAGE = 'Keep the email, phone and phone type on file. To change them, verify the new contact in Manage Users first.'
 
     attr_reader :constituent, :guardian_user_for_app, :identity_review, :created_portal_user_ids
 
@@ -315,19 +316,29 @@ module Applications
       return false if attrs.nil?
 
       updates = build_dependent_contact_updates(attrs)
-      return true if updates.empty?
+      return add_error(ACCOUNT_CONTACT_MESSAGE) if dependent_account_change?(dependent, updates)
 
-      if dependent.update(updates)
-        invalidate_changed_contact_authority!(dependent)
-        Rails.logger.info "Updated contact info for dependent #{dependent.id}: #{updates.keys.join(', ')}"
-        true
-      else
-        add_error("Failed to update dependent information: #{dependent.errors.full_messages.join(', ')}")
-        false
-      end
+      save_contact_updates(dependent, updates, 'dependent')
     rescue ActiveRecord::RecordInvalid => e
       add_error("Failed to update dependent information: #{e.record.errors.full_messages.join(', ')}")
       false
+    end
+
+    # The creation strategy also produces login placeholders. On reuse, only
+    # the guardian's delivery details or the dependent's own on-file contacts qualify.
+    def dependent_account_change?(dependent, updates)
+      primary = updates.slice(:email, :phone, :phone_type)
+      %i[email phone].each do |field|
+        snapshot = :"dependent_#{field}"
+        if params[:"#{field}_strategy"] == 'guardian'
+          primary.delete(field)
+          primary.delete(:phone_type) if field == :phone
+        elsif updates.key?(snapshot)
+          # Keeping an existing delivery address must not promote it to a login.
+          primary[field] = updates[snapshot] == dependent[snapshot] ? dependent[field] : updates[snapshot]
+        end
+      end
+      Users::ContactChange.primary_attributes_changed?(dependent, primary)
     end
 
     def update_existing_applicant_disability_info(user)
@@ -408,18 +419,22 @@ module Applications
 
       flagged = paper_contact_flags(:constituent).apply_to(constituent_attrs)
       updates = build_adult_contact_updates(flagged)
-      updates[:communication_preference] = adult_delivery_preference(updates[:email]) if updates.key?(:email)
-      return true if updates.empty?
+      return add_error(ACCOUNT_CONTACT_MESSAGE) if Users::ContactChange.primary_attributes_changed?(user, updates)
 
+      updates[:communication_preference] = adult_delivery_preference(updates[:email]) if updates.key?(:email)
+      save_contact_updates(user, updates, 'applicant')
+    end
+
+    def save_contact_updates(user, updates, subject)
+      updates.except!(:email, :phone, :phone_type)
       changed_fields = contact_field_changes(user, updates)
       return true if changed_fields.empty?
 
       if user.update(updates)
-        invalidate_changed_contact_authority!(user)
         log_constituent_contact_updated!(user, changed_fields)
         true
       else
-        add_error("Failed to update applicant information: #{user.errors.full_messages.join(', ')}")
+        add_error("Failed to update #{subject} information: #{user.errors.full_messages.join(', ')}")
         false
       end
     end
@@ -433,15 +448,6 @@ module Applications
         old_val = user.read_attribute(key)
         changes[key] = { from: old_val, to: new_val } if old_val.to_s != new_val.to_s
       end
-    end
-
-    def invalidate_changed_contact_authority!(user)
-      return unless user.saved_changes.keys.intersect?(%w[email phone phone_type])
-
-      # Existing-applicant selection holds ordered User locks. Keep paper session
-      # disposition while expiring proof and freshness issued for the previous contact.
-      user.advance_security_version!
-      ContactChangeRequest.unresolved.where(user_id: user.id).find_each { |change| change.update!(canceled_at: Time.current) }
     end
 
     def log_constituent_contact_updated!(user, changed_fields)

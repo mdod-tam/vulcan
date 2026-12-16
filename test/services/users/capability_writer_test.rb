@@ -14,6 +14,39 @@ module Users
       @trainer = create(:trainer)
     end
 
+    test 'grants and role changes require the original live recently verified administrator session' do
+      expired = freshly_authenticated_session(@admin)
+      expired[:session_record].update!(reauthenticated_at: Session::REAUTHENTICATION_WINDOW.ago)
+      rotated = freshly_authenticated_session(@admin)
+      Session.find(rotated[:session_record].id).rotate_after_authentication!(user: @admin, mfa_verified: true)
+      revoked = freshly_authenticated_session(@admin)
+      Session.find(revoked[:session_record].id).destroy!
+      foreign = freshly_authenticated_session(create(:admin))
+      outdated = freshly_authenticated_session(@admin)
+      outdated[:session_record].update!(reauthenticated_security_version: @admin.security_version - 1)
+
+      assert_no_difference ['RoleCapability.count', 'Event.count'] do
+        [{}, expired, rotated, revoked, foreign, outdated].each do |authority|
+          [Intent.grant('can_train'), Intent.change_role(Users::Administrator)].each do |intent|
+            assert_raises Session::AuthenticationRequired do
+              CapabilityWriter.call(actor: @admin, user: @evaluator, intent: intent, operation_id: SecureRandom.uuid, **authority)
+            end
+          end
+        end
+      end
+      assert_equal 'Users::Evaluator', User.find(@evaluator.id).type
+    end
+
+    test 'a recent password alone cannot authorize a grant for an enrolled administrator' do
+      @admin.totp_credentials.create!(secret: ROTP::Base32.random, nickname: 'Staff', last_used_at: 1.minute.ago)
+      authority = freshly_authenticated_session(@admin.reload)
+      authority[:session_record].update!(mfa_verified_security_version: nil)
+      assert_raises Session::AuthenticationRequired do
+        CapabilityWriter.call(actor: @admin, user: @evaluator, intent: Intent.grant('can_train'), operation_id: SecureRandom.uuid, **authority)
+      end
+      assert_not @evaluator.reload.assignable_trainer?
+    end
+
     test 'granting an allowed capability stores it, makes the user eligible, and records audit and receipt together' do
       result = write(@evaluator, Intent.grant('can_train'))
 
@@ -233,7 +266,8 @@ module Users
     private
 
     def write(user, intent, operation_id: SecureRandom.uuid, confirmation: nil, actor: @admin)
-      CapabilityWriter.call(actor: actor, user: user, intent: intent, operation_id: operation_id, confirmation: confirmation)
+      CapabilityWriter.call(actor: actor, user: user, intent: intent, operation_id: operation_id, confirmation: confirmation,
+                            **freshly_authenticated_session(actor))
     end
 
     def receipt_for(user) = Event.where(action: described_receipt, auditable: user).order(:id).last

@@ -26,6 +26,16 @@ module SystemTestAuthentication
     end
   end
 
+  def sign_in_admin_with_totp(admin)
+    credential = admin.totp_credentials.create!(secret: ROTP::Base32.random, nickname: 'Staff', last_used_at: 1.minute.ago)
+    totp = ROTP::TOTP.new(credential.secret)
+    system_test_sign_in(admin, verify_path: verify_method_two_factor_authentication_path(type: 'totp'))
+    fill_in 'code', with: totp.now
+    click_button I18n.t('two_factor_verification.common.submit')
+    assert_current_path admin_dashboard_path
+    totp
+  end
+
   def system_test_sign_in(user, verify_path: nil, bypass_mfa_enrollment: false)
     debug_authentication_state('SIGN_IN_START', user)
 

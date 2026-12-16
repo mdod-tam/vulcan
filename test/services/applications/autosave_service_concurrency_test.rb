@@ -415,7 +415,7 @@ module Applications
     def run_role_conversion(user)
       result = Users::CapabilityWriter.call(
         actor: User.find(@conversion_admin.id), user: User.find(user.id), operation_id: SecureRandom.uuid,
-        intent: Users::CapabilityWriter::Intent.change_role(Users::Administrator)
+        intent: Users::CapabilityWriter::Intent.change_role(Users::Administrator), **freshly_authenticated_session(@conversion_admin)
       )
       { success: result.changed?, message: result.message }
     end

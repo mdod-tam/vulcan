@@ -19,6 +19,12 @@ module AuthenticationTestHelper
   end
   alias sign_in_for_integration_test sign_in_for_controller_test
 
+  def freshly_authenticated_session(user, record: create_test_session(user))
+    record.update!(reauthenticated_at: Time.current, reauthenticated_security_version: user.security_version,
+                   mfa_verified_security_version: user.security_version)
+    { session_record: record, token: record.session_token }
+  end
+
   # Sets only Current.user. It creates no session.
   def sign_in_for_unit_test(user)
     Current.user = user if defined?(Current)

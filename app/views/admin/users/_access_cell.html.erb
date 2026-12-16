@@ -8,6 +8,7 @@
     <% capabilities = RoleCapability::CAPABILITIES.select { |capability| user.role_provided_capabilities.include?(capability) || user.grantable_capabilities.include?(capability) } %>
     <%= form_with url: update_role_admin_user_path(user), method: :patch, id: access_dom_id(user, :access_form), class: "space-y-4",
           data: { controller: "role-select",
+                  turbo_frame: '_top',
                   action: "turbo:submit-start->role-select#lock turbo:submit-end->role-select#unlock modal:closed@window->role-select#restore",
                   role_select_user_id_value: user.id,
                   role_select_update_role_url_value: update_role_admin_user_path(user),

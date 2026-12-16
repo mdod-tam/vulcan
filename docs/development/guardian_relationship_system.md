@@ -113,7 +113,9 @@ Email, phone, and address choices are independent. A dependent might use their o
 
 Synthetic emails ending in `@system.matvulcan.local` and `000-` phone placeholders are internal values, not delivery destinations. The primary email and phone have unique database indexes; the dependent contact fields allow shared guardian values. See [PII encryption](../security/pii_encryption.md) for field storage and contact lookup.
 
-In paper intake, choosing the dependent's own email or phone requires a usable value. For an existing dependent, omitting the field can retain their real on-file contact; explicitly submitting a blank is refused. Selecting guardian contact does not require a dependent-owned value. [PaperDependentContactChoice](../../app/services/applications/paper_dependent_contact_choice.rb) applies this rule to identity preview and both new- and existing-dependent writes.
+In paper intake, choosing the dependent's own email or phone requires a usable value. For an existing dependent, omitting the field can retain their real on-file contact. An explicit blank is refused. Selecting guardian contact does not require a dependent-owned value. [PaperDependentContactChoice](../../app/services/applications/paper_dependent_contact_choice.rb) applies this rule to identity preview and both new- and existing-dependent writes.
+
+The primary-field assignments in the table apply when creating a dependent. For an existing dependent, [PaperApplicantIntake](../../app/services/applications/paper_applicant_intake.rb) preserves the primary email, phone and phone type. Staff may select a linked guardian for correspondence or keep an existing contact. Verify new account contacts in Edit User first. The paper audit records correspondence changes with masked contact values.
 
 `dependent_email_contact` and `dependent_phone_contact` return the **value, owner, and source** together, each field resolved independently within the relevant guardian scope. That is the answer delivery services need — comparing contact values by hand reconstructs it badly, since an address shared between guardian and dependent is ambiguous on its own.
 
