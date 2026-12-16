@@ -239,6 +239,11 @@ module Admin
       end
       assert_response :unprocessable_content
       assert_includes response.body, Applications::PaperApplicantIntake::ACCOUNT_CONTACT_MESSAGE
+      assert_select '#dependent-info-section' do
+        assert_select 'input[name=?][readonly][value=?]', 'constituent[dependent_email]', dependent.email
+        assert_select 'input[name=?][readonly][value=?]', 'constituent[dependent_phone]', dependent.phone
+        assert_select 'fieldset[disabled] input[name=?]', 'constituent[phone_type]'
+      end
       assert_equal original, dependent.reload.attributes.slice(*original.keys)
     end
 

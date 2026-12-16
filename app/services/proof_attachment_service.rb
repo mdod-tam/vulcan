@@ -147,7 +147,13 @@ class ProofAttachmentService
     private
 
     def perform_attachment_flow(result, params)
-      check_current_request!(params) if params[:portal_resubmission] || params[:require_requestable]
+      if params[:portal_resubmission]
+        income_update_admins = lock_portal_request!(params)
+      elsif params[:require_requestable]
+        application = params.fetch(:application)
+        application.lock!
+        raise ProofNoLongerNeeded unless application.proof_requestable_via_secure_form?(params.fetch(:proof_type))
+      end
       flow_data = prepare_flow_data(params)
 
       prepare_income_update!(flow_data)
@@ -171,26 +177,28 @@ class ProofAttachmentService
         )
       end
 
-      send_notification(context, event_metadata)
+      send_notification(context, event_metadata, income_update_admins)
     end
 
-    # A competing upload or review can finish after the portal authorized this request.
-    def check_current_request!(params)
+    # Audit and notification foreign keys need these users. Match staff issuance's
+    # lock order and refuse a changed applicant instead of locking more users late.
+    def lock_portal_request!(params)
       application = params.fetch(:application)
-      proof_type = params.fetch(:proof_type)
+      actor = params.fetch(:admin)
+      proof_type = params.fetch(:proof_type).to_s
+      applicant_id = application.user_id
+      admin_ids = User.admins.ids if proof_type == 'income' && application.status_approved?
+      User.lock_for_merge_integrity!(applicant_id, actor, admin_ids, references_only: true)
       application.lock!
-      unless params[:portal_resubmission]
-        raise ProofNoLongerNeeded unless application.proof_requestable_via_secure_form?(proof_type)
+      raise ProofNoLongerNeeded unless application.user_id == applicant_id && application.accessible_by?(actor)
 
-        return
+      if proof_type == 'income' && application.status_approved?
+        raise IncomeUpdateUnavailable unless admin_ids && application.proof_resubmittable_via_portal?(proof_type)
+
+        return User.admins.where(id: admin_ids)
       end
 
-      raise ProofNoLongerNeeded unless application.accessible_by?(params.fetch(:admin))
-      return if application.proof_resubmittable_via_portal?(proof_type)
-
-      raise IncomeUpdateUnavailable if application.status_approved? && proof_type.to_s == 'income'
-
-      raise ProofNoLongerNeeded
+      raise ProofNoLongerNeeded unless application.proof_resubmittable_via_portal?(proof_type)
     end
 
     # Paper acceptance already owns its attachment audit and notifications. Record the same decision here
@@ -342,7 +350,7 @@ class ProofAttachmentService
       Rails.logger.error "Workflow reconciliation failed for Application #{application.id}: #{e.class.name}"
     end
 
-    def send_notification(context, event_metadata)
+    def send_notification(context, event_metadata, income_update_admins)
       # The paper intake owns notifications for a paper submission, and while its paper context is active.
       return if context.submission_method.to_sym == :paper || Current.paper_context
 
@@ -355,7 +363,7 @@ class ProofAttachmentService
       )
       return unless context.proof_type.to_s == 'income' && context.application.status_approved?
 
-      User.admins.find_each do |admin|
+      (income_update_admins || User.admins).find_each do |admin|
         NotificationService.create_and_deliver!(type: 'income_proof_update_received', recipient: admin,
                                                 actor: context.admin || context.application.user, notifiable: context.application,
                                                 metadata: event_metadata, deliver: false)

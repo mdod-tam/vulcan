@@ -7,7 +7,7 @@
 <%# Retry contact choices and relationship type use the same submitted parameters. %>
 <% submitted_dependent_params = (@paper_application.is_a?(Hash) ? @paper_application[:submitted_params] : nil).to_h.with_indifferent_access %>
 
-<fieldset id="dependent-info-section" class="card mb-6 p-4 border border-gray-200"
+<fieldset id="dependent-info-section" class="card min-w-0 mb-6 p-4 border border-gray-200"
           data-controller="dependent-fields contact-feedback" data-contact-feedback-paper-delivery-value="dependent"
           data-action="turbo:frame-load@document->contact-feedback#updateDeliveryFeedback">
   <%# The summary card announces the dependent's identity, so the legend omits it. %>
@@ -18,7 +18,7 @@
   <% if identity_read_only %>
     <div id="existing-dependent-summary"
          tabindex="-1"
-         class="mb-4 p-4 bg-info-50 border border-info-200 rounded-md text-sm">
+         class="mb-4 break-words p-4 bg-info-50 border border-info-200 rounded-md text-sm">
       <h3 class="text-sm font-semibold text-info-900">Existing dependent selected</h3>
 
       <%# Keep guidance and controls outside the status region so Turbo updates announce only the selection. %>
@@ -152,15 +152,8 @@
         </label>
       </div>
       
-      <%# Restore submitted dependent contact directly on retry. Stored contact can reflect the guardian strategy instead. %>
+      <%# Preserve the routing choice on retry, but never redisplay a rejected account edit. %>
       <% submitted_dependent_constituent = submitted_dependent_params[:constituent] || {} %>
-      <%# A submitted blank means staff cleared the field. key? preserves that choice instead of restoring stored contact. %>
-      <% dependent_own_email = submitted_dependent_constituent.key?(:dependent_email) ?
-                                 submitted_dependent_constituent[:dependent_email] :
-                                 dependent&.paper_intake_own_email %>
-      <% dependent_own_phone = submitted_dependent_constituent.key?(:dependent_phone) ?
-                                 submitted_dependent_constituent[:dependent_phone] :
-                                 dependent&.paper_intake_own_phone %>
       <%# Submitted choices override stored contact. An absent checkbox key differs from a submitted unchecked value. %>
       <% submitted_use_guardian_email = submitted_dependent_params.key?(:use_guardian_email) ? ActiveModel::Type::Boolean.new.cast(submitted_dependent_params[:use_guardian_email]) : nil %>
       <% submitted_use_guardian_phone = submitted_dependent_params.key?(:use_guardian_phone) ? ActiveModel::Type::Boolean.new.cast(submitted_dependent_params[:use_guardian_phone]) : nil %>
@@ -178,7 +171,7 @@
             class: "mt-1 h-4 w-4 text-primary-600 border-gray-300 rounded", 
             data: { 
               dependent_fields_target: "sameEmailCheckbox",
-              action: 'change->dependent-fields#toggleEmailField change->contact-feedback#updateDeliveryFeedback'
+              action: 'change->dependent-fields#toggleEmailField change->contact-feedback#updateDeliveryFeedback change->contact-feedback#updateFeedback'
             }
           } %>
           <label for="use_guardian_email_checkbox" class="ml-2">
@@ -189,14 +182,14 @@
         
         <div class="ml-6 <%= 'hidden' if use_guardian_email_default %>" data-dependent-fields-target="emailFieldContainer">
           <%= d.label :dependent_email, "Dependent's Email Address", class: "form-label" %>
-          <%= d.email_field :dependent_email, 
-              value: dependent_own_email,
-              autocomplete: "email",
-              class: "form-input mt-1", 
-              data: { 
-                dependent_fields_target: "dependentEmail",
-                "contact-feedback-target": "email"
-              } %>
+          <%= d.email_field(
+                :dependent_email,
+                value: identity_read_only ? identity_record.paper_intake_own_email : submitted_dependent_constituent[:dependent_email],
+                readonly: identity_read_only,
+                autocomplete: 'email',
+                class: 'form-input mt-1 read-only:bg-gray-100',
+                data: { dependent_fields_target: 'dependentEmail', contact_feedback_target: 'email' }
+              ) %>
           <p class="mt-1 text-xs text-gray-500"><%= t("applications.dependent_contact.dependent_email_help") %></p>
         </div>
       </div>
@@ -210,7 +203,7 @@
             class: "mt-1 h-4 w-4 text-primary-600 border-gray-300 rounded", 
             data: { 
               dependent_fields_target: "samePhoneCheckbox",
-              action: "change->dependent-fields#togglePhoneField"
+              action: 'change->dependent-fields#togglePhoneField change->contact-feedback#updateFeedback'
             }
           } %>
           <label for="use_guardian_phone_checkbox" class="ml-2">
@@ -221,57 +214,37 @@
         
         <div class="ml-6 <%= 'hidden' if use_guardian_phone_default %>" data-dependent-fields-target="phoneFieldContainer">
           <%= d.label :dependent_phone, "Dependent's Phone Number", class: "form-label" %>
-          <%= d.telephone_field :dependent_phone, 
-              value: dependent_own_phone,
-              autocomplete: "tel",
-              placeholder: "XXX-XXX-XXXX",
-              class: "form-input mt-1", 
-              data: { 
-                dependent_fields_target: "dependentPhone",
-                "contact-feedback-target": "phone"
-              } %>
+          <%= d.telephone_field(
+                :dependent_phone,
+                value: identity_read_only ? identity_record.paper_intake_own_phone : submitted_dependent_constituent[:dependent_phone],
+                readonly: identity_read_only,
+                autocomplete: 'tel',
+                placeholder: 'XXX-XXX-XXXX',
+                class: 'form-input mt-1 read-only:bg-gray-100',
+                data: { dependent_fields_target: 'dependentPhone', contact_feedback_target: 'phone' }
+              ) %>
         </div>
       </div>
 
-      <fieldset class="mb-4" aria-describedby="dependent_contact_method_help dependent_contact_method_feedback">
+      <fieldset class="mb-4" aria-describedby="dependent_contact_method_help dependent_contact_method_feedback" <%= 'disabled' if identity_read_only %>>
         <legend class="text-sm font-medium text-gray-700 mb-2">Contact method</legend>
         <p id="dependent_contact_method_help" class="text-xs text-gray-500 mb-2">How would you like us to contact the dependent if we have any questions?</p>
         <div class="flex flex-wrap gap-4">
-          <div class="flex items-center">
-            <%= d.radio_button :phone_type, "voice", 
-                id: "dependent_constituent_phone_type_voice", 
-                class: "h-4 w-4 text-primary-600 border-gray-300",
-                data: { action: "change->contact-feedback#updateFeedback" } %>
-            <%= d.label :phone_type_voice, "Call them", for: "dependent_constituent_phone_type_voice", class: "ml-2 text-sm text-gray-700" %>
-          </div>
-          <div class="flex items-center">
-            <%= d.radio_button :phone_type, "text", 
-                id: "dependent_constituent_phone_type_text", 
-                class: "h-4 w-4 text-primary-600 border-gray-300",
-                data: { action: "change->contact-feedback#updateFeedback" } %>
-            <%= d.label :phone_type_text, "Text them", for: "dependent_constituent_phone_type_text", class: "ml-2 text-sm text-gray-700" %>
-          </div>
-          <div class="flex items-center">
-            <%= d.radio_button :phone_type, "videophone", 
-                id: "dependent_constituent_phone_type_videophone", 
-                class: "h-4 w-4 text-primary-600 border-gray-300",
-                data: { action: "change->contact-feedback#updateFeedback" } %>
-            <%= d.label :phone_type_videophone, "Call using ASL (videophone)", for: "dependent_constituent_phone_type_videophone", class: "ml-2 text-sm text-gray-700" %>
-          </div>
-          <div class="flex items-center">
-            <%= d.radio_button :phone_type, "email", 
-                id: "dependent_constituent_phone_type_email", 
-                class: "h-4 w-4 text-primary-600 border-gray-300",
-                data: { action: "change->contact-feedback#updateFeedback" } %>
-            <%= d.label :phone_type_email, "Email them", for: "dependent_constituent_phone_type_email", class: "ml-2 text-sm text-gray-700" %>
-          </div>
-          <div class="flex items-center">
-            <%= d.radio_button :phone_type, "letter", 
-                id: "dependent_constituent_phone_type_letter", 
-                class: "h-4 w-4 text-primary-600 border-gray-300",
-                data: { action: "change->contact-feedback#updateFeedback" } %>
-            <%= d.label :phone_type_letter, "Send a letter", for: "dependent_constituent_phone_type_letter", class: "ml-2 text-sm text-gray-700" %>
-          </div>
+          <% { voice: 'Call them', text: 'Text them', videophone: 'Call using ASL (videophone)',
+               email: 'Email them', letter: 'Send a letter' }.each do |method, label| %>
+            <div class="flex items-center">
+              <%= d.radio_button(
+                    :phone_type, method,
+                    checked: identity_record&.phone_type == method.to_s,
+                    id: "dependent_constituent_phone_type_#{method}",
+                    class: 'h-4 w-4 text-primary-600 border-gray-300',
+                    data: { action: 'change->contact-feedback#updateFeedback' }
+                  ) %>
+              <%= d.label(
+                    :phone_type, label, for: "dependent_constituent_phone_type_#{method}", class: 'ml-2 text-sm text-gray-700'
+                  ) %>
+            </div>
+          <% end %>
         </div>
         <div id="dependent_contact_method_feedback" data-contact-feedback-target="feedback" class="hidden" aria-live="polite"></div>
       </fieldset>

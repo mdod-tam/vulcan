@@ -539,16 +539,15 @@ export default class ContactFeedbackController extends Controller {
         if (this._noPhoneChecked()) {
           return success(this.mailMessageValue)
         }
+        if (this._usesGuardianPhonePath()) return success("Guardian's phone selected.")
         if (phone) {
           const message = { voice: this.callMessageValue, text: this.textMessageValue, videophone: this.videophoneMessageValue }[method]
           return success(message, phone)
         }
-        if (this._usesGuardianPhonePath()) {
-          return success('We will use the guardian phone path.')
-        }
         return warning(method === 'videophone' ? 'Please enter your videophone number above' : 'Please enter a phone number above')
         
       case 'email':
+        if (this.element.querySelector('#use_guardian_email_checkbox')?.checked) return success("Guardian's email selected.")
         if (this._noEmailChecked()) {
           return success(this.mailMessageValue)
         }

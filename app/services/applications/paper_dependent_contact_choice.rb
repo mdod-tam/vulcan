@@ -33,6 +33,7 @@ module Applications
     def call
       return missing_email if own_email_selected? && own_contact_missing?(:email)
       return missing_phone if own_phone_selected? && own_contact_missing?(:phone)
+      return unavailable_guardian_phone if guardian_phone_would_use_dependent?
 
       Result.new(
         valid: true,
@@ -53,6 +54,12 @@ module Applications
 
     def own_phone_selected?
       strategy_params[:phone_strategy].to_s == 'dependent'
+    end
+
+    # A missing phone snapshot falls back to a real primary phone. When neither
+    # person has a phone, the existing mail-only path can still clear a stale snapshot.
+    def guardian_phone_would_use_dependent?
+      strategy_params[:phone_strategy].to_s == 'guardian' && existing_dependent&.real_phone? && !guardian&.real_phone?
     end
 
     def own_contact_missing?(kind)
@@ -100,6 +107,16 @@ module Applications
         field: :dependent_email,
         reason: :missing_dependent_email,
         message: "Enter the dependent's email or choose the guardian's email address.",
+        resolved_applicant_data: applicant_data.deep_dup
+      )
+    end
+
+    def unavailable_guardian_phone
+      Result.new(
+        valid: false,
+        field: :use_guardian_phone,
+        reason: :missing_guardian_phone,
+        message: "The guardian has no usable phone number. Choose the dependent's number or verify the guardian's phone in Manage Users.",
         resolved_applicant_data: applicant_data.deep_dup
       )
     end

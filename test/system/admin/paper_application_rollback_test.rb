@@ -142,14 +142,20 @@ module Admin
     # Submitted corrections must survive the adult picker refresh on retry.
     test 'a retry keeps corrections to a selected existing adult rather than the on-file values' do
       existing = create(:constituent, first_name: 'OnFile', last_name: 'Applicant',
-                                      phone: '202-555-0101')
+                                      phone: '202-555-0101', phone_type: 'voice')
       ProofAttachmentService.stubs(:attach_proof).returns(
         { success: false, error: StandardError.new('Income proof was rejected by storage') }
       )
 
       select_existing_adult_through_the_ui(existing)
-      corrected_phone = '202-555-0199'
-      find('input[name="constituent[phone]"]:not([disabled])').set(corrected_phone)
+      assert_protected_adult_contacts(existing)
+      choose 'Use on-file contact info'
+      assert_protected_adult_contacts(existing)
+      assert_field 'constituent[physical_address_1]', readonly: true
+      choose 'Update from paper form'
+      assert_protected_adult_contacts(existing)
+      corrected_address = '42 Corrected Avenue'
+      fill_in 'constituent[physical_address_1]', with: corrected_address
       verify_existing_adult_contact
       fill_in_application_details(household_size: 2, annual_income: 20_000)
       fill_in_disability_information
@@ -164,8 +170,9 @@ module Admin
 
       # Wait for the context fetch before asserting that the submitted correction survived.
       assert_selector '[data-adult-picker-target="onFileSummary"]', visible: true, wait: 15
-      assert_equal corrected_phone, enabled_field('constituent[phone]').value,
-                   'the correction was overwritten by the on-file value'
+      assert_protected_adult_contacts(existing)
+      assert_field 'constituent[physical_address_1]', with: corrected_address, readonly: false
+      assert_not_equal corrected_address, existing.reload.physical_address_1
       assert_equal existing.id.to_s, first("input[name='existing_constituent_id']", visible: :all).value
 
       within '[data-adult-picker-target="selectedPane"]' do
@@ -192,6 +199,8 @@ module Admin
 
       assert_equal existing.id, Application.order(:id).last.user_id,
                    'the retry must attach to the selected existing applicant, not a new one'
+      assert_equal corrected_address, existing.reload.physical_address_1
+      assert_equal '202-555-0101', existing.phone
       take_evidence_screenshot('paper-application-rollback-existing-adult-succeeded', full: true, html: true)
     end
 
@@ -254,7 +263,7 @@ module Admin
       guardian = create(:constituent, first_name: 'Initial', last_name: 'Guardian')
       # Use a long name to test the card at narrow width.
       dependent = create(:constituent, first_name: 'Aleksandra-Wilhelmina',
-                                       last_name: 'Oyelaran-Fitzgerald',
+                                       last_name: 'Oyelaran-Fitzgerald', phone_type: 'voice',
                                        date_of_birth: Date.new(2012, 9, 14))
       GuardianRelationship.create!(guardian_user: guardian, dependent_user: dependent,
                                    relationship_type: 'Parent')
@@ -264,12 +273,15 @@ module Admin
 
       assert_text(/Existing dependent selected/i)
       assert_text(/Aleksandra-Wilhelmina Oyelaran-Fitzgerald/)
-      assert_text(/will not change them/i)
-      assert_text(/contact the MAT support team/i)
+      assert_protected_dependent_contacts(dependent)
       assert_no_selector '#dependent_constituent_first_name', visible: :all
       assert_no_selector '#dependent_constituent_date_of_birth', visible: :all
 
-      assert_selector "input[name='constituent[dependent_email]']", visible: :all
+      check 'use_guardian_phone_checkbox'
+      assert_selector '#dependent_contact_method_feedback', text: "Guardian's phone selected."
+      assert_no_selector '#dependent_contact_method_feedback', text: dependent.phone
+      uncheck 'use_guardian_phone_checkbox'
+      assert_field 'constituent[dependent_phone]', with: dependent.phone, readonly: true
 
       take_evidence_screenshot('paper-application-existing-dependent-initial-selection',
                                full: true, html: true)
@@ -340,7 +352,7 @@ module Admin
                    "focus went to #{landed} instead of the on-file dependent list"
     end
 
-    test 'an existing-dependent retry shows on-file identity and keeps editable contact' do
+    test 'an existing-dependent retry keeps on-file contacts and editable guardian choices' do
       guardian = create(:constituent, first_name: 'Existing', last_name: 'Guardian')
       dependent = create(:constituent, first_name: 'Jonathan', last_name: 'Smith',
                                        date_of_birth: Date.new(2011, 4, 3))
@@ -366,8 +378,7 @@ module Admin
 
       assert_text(/Existing dependent selected/i)
       assert_text(/Jonathan Smith/)
-      assert_text(/will not change them/i)
-      assert_text(/contact the MAT support team/i)
+      assert_protected_dependent_contacts(dependent)
       assert_no_selector '#dependent_constituent_first_name', visible: :all
       assert_no_selector '#dependent_constituent_date_of_birth', visible: :all
       assert_equal dependent.id.to_s, first("input[name='dependent_id']", visible: :all).value
@@ -435,6 +446,30 @@ module Admin
       choose 'An Adult (applying for themselves)', allow_label_click: true
       click_button 'Create New Applicant'
       assert_selector '#self-info-section', text: "Applicant's Information", wait: 10
+    end
+
+    def assert_protected_adult_contacts(applicant)
+      within '#self-info-section' do
+        assert_field 'constituent[email]', with: applicant.email, readonly: true
+        assert_field 'constituent[phone]', with: applicant.phone, readonly: true
+        assert_selector '#constituent_phone_type_voice:checked:disabled'
+        assert_no_selector 'input[name="constituent[phone_type]"]:enabled'
+        assert_selector '#no_email_address_checkbox:disabled'
+        assert_selector '#no_phone_number_checkbox:disabled'
+        assert_selector '#constituent_contact_method_feedback', text: /call you at.*0101/i
+      end
+    end
+
+    def assert_protected_dependent_contacts(dependent)
+      within '#dependent-info-section' do
+        assert_text 'This form uses the name and date of birth on file.'
+        assert_link 'Edit User', href: edit_admin_user_path(dependent)
+        assert_field 'constituent[dependent_email]', with: dependent.email, readonly: true
+        assert_field 'constituent[dependent_phone]', with: dependent.phone, readonly: true
+        assert_no_selector 'input[name="constituent[phone_type]"]:enabled'
+        assert_selector '#use_guardian_phone_checkbox:enabled'
+        assert_selector '#use_guardian_email_checkbox:enabled'
+      end
     end
 
     def select_existing_dependent_through_the_ui(dependent)

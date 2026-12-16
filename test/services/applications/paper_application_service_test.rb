@@ -229,6 +229,7 @@ module Applications
       assert service.create, service.errors.inspect
       assert_equal original, dependent.reload.attributes.slice(*original.keys)
       assert_equal [guardian.email, guardian.phone], [dependent.dependent_email, dependent.dependent_phone]
+      assert_equal guardian, ContactContext.new(application: service.application.reload).phone_owner
       event = Event.where(action: 'constituent_contact_updated', auditable: dependent, user: @admin).sole
       assert_includes event.metadata.fetch('changes'), 'dependent_email'
       assert_not_includes event.metadata.to_json, guardian.email
@@ -1066,6 +1067,27 @@ module Applications
       assert_match(/not on file|not eligible/i, service.errors.join(' '))
       assert_equal original_dependent, dependent.reload.attributes,
                    'contact and disability facts must not change before relationship requalification'
+    end
+
+    [nil, '000-000-0001'].each do |phone|
+      test "a #{phone ? 'synthetic' : 'missing'} guardian phone cannot route correspondence to the dependent" do
+        guardian = create(:constituent)
+        guardian.update_columns(phone: phone)
+        dependent = create(:constituent, phone: unique_paper_phone, phone_type: 'text', dependent_phone: unique_paper_phone)
+        create(:guardian_relationship, guardian_user: guardian, dependent_user: dependent)
+        original = dependent.attributes
+        params = existing_dependent_service_params(
+          guardian, dependent,
+          email_strategy: 'dependent', phone_strategy: 'guardian', constituent: { dependent_email: dependent.email, locale: 'es' }
+        )
+        service = confirmed_paper_service(params, skip_proof_processing: true)
+
+        assert_no_difference ['Application.count', 'Event.count', 'Notification.count'] do
+          assert_not service.create
+        end
+        assert_match(/guardian has no usable phone/i, service.errors.join(' '))
+        assert_equal original, dependent.reload.attributes
+      end
     end
 
     test 'process_existing_dependent clears stale dependent_phone when guardian has no phone' do
