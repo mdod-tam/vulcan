@@ -380,7 +380,7 @@ class TwoFactorCredentialsController < ApplicationController
   def sms_delivery_error(outcome)
     return t("outbound_delivery.sms_#{outcome}") if %i[suppressed configuration_error].include?(outcome)
 
-    t('two_factor_verification.sms.send_failed')
+    t('credential_setup.sms_send_failed', locale: current_user.effective_message_locale || I18n.default_locale)
   end
 
   def send_pending_sms_setup_verification(phone_number)

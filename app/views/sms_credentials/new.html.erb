@@ -62,9 +62,7 @@
 
           <section aria-labelledby="phone-form-heading" class="bg-white p-6 rounded-lg border border-gray-200">
             <h2 id="phone-form-heading" class="sr-only">Enter Phone Number</h2>
-            <%= form_with url: create_credential_two_factor_authentication_path(type: 'sms'),
-                          method: :post,
-                          data: { turbo: false } do |form| %>
+            <%= form_with url: create_credential_two_factor_authentication_path(type: 'sms'), method: :post do |form| %>
               <div class="mb-4">
                 <label for="phone_number" class="form-label mb-1">Phone Number</label>
                 <%= form.telephone_field :phone_number,
@@ -81,6 +79,7 @@
                 <% end %>
 
                 <%= form.submit 'Continue',
+                                data: { turbo_submits_with: t('credential_setup.sms_sending', locale: current_user.effective_message_locale || I18n.default_locale) },
                                 class: 'btn btn-primary' %>
               </div>
             <% end %>
