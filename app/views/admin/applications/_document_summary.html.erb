@@ -1,0 +1,31 @@
+<%# locals: (title:, proof_type:, history_id:, status:, requests:, recent:) -%>
+<div class="flex flex-wrap items-center justify-between gap-2">
+  <% if proof_type == :disability_certification %>
+    <h2 id="certification-title" class="text-xl font-semibold text-gray-900"><%= title %></h2>
+  <% else %>
+    <h3 id="<%= proof_type %>-proof-title" class="text-lg font-semibold text-gray-900"><%= title %></h3>
+  <% end %>
+  <button type="button" class="btn btn-sm btn-outline border-primary-600 text-primary-800"
+          aria-haspopup="dialog" aria-controls="<%= history_id %>" aria-label="Activity history for <%= title %>"
+          data-modal-id="<%= history_id %>" data-action="click->modal#open">
+    <%= render 'document_action_icon', action: :history %>
+    Activity history
+  </button>
+</div>
+<dl class="mt-3 grid gap-3 text-sm text-gray-900 lg:grid-cols-[1fr_1.6fr_2fr]">
+  <div>
+    <dt class="mb-1 font-medium text-gray-600"><%= proof_type == :disability_certification ? 'Certification' : 'Proof' %></dt>
+    <dd><%= status %></dd>
+  </div>
+  <div>
+    <dt class="mb-1 font-medium text-gray-600">Request status</dt>
+    <dd><%= requests.empty? ? 'No active request' : safe_join(requests, tag.br) %></dd>
+  </div>
+  <div>
+    <dt class="mb-1 font-medium text-gray-600">Next action</dt>
+    <dd class="font-semibold"><%= yield %></dd>
+  </div>
+</dl>
+<% if recent.present? %>
+  <p class="mt-3 border-t border-gray-200 pt-3 text-sm text-gray-700 break-words"><%= recent %></p>
+<% end %>

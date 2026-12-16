@@ -88,6 +88,26 @@ describe("FinalSubmitGateController", () => {
     document.body.innerHTML = ""
   })
 
+  test("checks the visible recipient group on open and stops listening on disconnect", () => {
+    const dialog = document.createElement("dialog")
+    document.body.append(dialog)
+    dialog.append(form)
+    form.innerHTML = '<fieldset data-requires-one-checkbox><input type="checkbox"></fieldset>'
+    form.append(submitButton)
+    controller.elementIsVisible = () => dialog.open
+    controller.connect()
+    dialog.open = true
+    dialog.dispatchEvent(new Event("toggle"))
+    expect(submitButton.disabled).toBe(true)
+    form.querySelector("input").checked = true
+    form.dispatchEvent(new Event("change"))
+    expect(submitButton.disabled).toBe(false)
+    controller.disconnect()
+    form.querySelector("input").checked = false
+    dialog.dispatchEvent(new Event("toggle"))
+    expect(submitButton.disabled).toBe(false)
+  })
+
   function attachRequiredFile() {
     const fileInput = document.querySelector('input[name="application[income_proof]"]')
     Object.defineProperty(fileInput, "files", {

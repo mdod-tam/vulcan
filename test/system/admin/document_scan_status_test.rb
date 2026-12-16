@@ -14,6 +14,7 @@ module Admin
       application = create(:application, disability_certification_status: :requested)
       other_application = create(:application, disability_certification_status: :requested)
       visit admin_application_path(other_application)
+      click_button 'Upload mailed certification'
       other_context = find('#disability-certification-upload-form [data-document-upload-context-value]')['data-document-upload-context-value']
       within '#disability-certification-upload-form' do
         attach_file 'Certification Document', Rails.root.join('test/fixtures/files/disability_certification_valid.pdf')
@@ -23,6 +24,7 @@ module Admin
       scan.update!(status: :clean, completed_at: Time.current)
 
       visit admin_application_path(application)
+      click_button 'Upload mailed certification'
       within '#disability-certification-upload-form' do
         assert_equal "admin/applications:#{application.id}", find('[data-document-upload-context-value]')['data-document-upload-context-value']
         assert_no_selector 'input[type="hidden"][name="disability_certification"]', visible: :all
@@ -32,6 +34,7 @@ module Admin
       take_screenshot('admin-certification-other-application-empty', html: true, full: true)
 
       visit admin_application_path(other_application)
+      click_button 'Upload mailed certification'
       within '#disability-certification-upload-form' do
         assert_selector '[data-scan-state="clean"]', text: 'Ready:'
         receipt = find('input[type="hidden"][name="disability_certification"]', visible: :all).value
@@ -51,12 +54,21 @@ module Admin
       within('[aria-labelledby="attachments-title"]') do
         assert_selector '[data-scan-status="clean"]', text: /Virus scan\s+Passed/
         assert_selector '[data-scan-status="not_scanned"]', text: /Virus scan\s+Not scanned/
-        assert_text 'Not Reviewed'
+        assert_text 'Awaiting review'
       end
       within('[data-testid="disability-certification"]') do
         assert_selector '[data-scan-status="clean"]', text: /Virus scan\s+Passed/
       end
       take_screenshot('admin-application-virus-scan-desktop', html: true, full: true)
+      click_button 'Review Disability Certification'
+      within '#disabilityCertificationReviewModal' do
+        assert_text 'Before approving'
+        assert_text "Are the signer's name, occupation, and license number clearly visible?"
+        assert_button 'Approve'
+        assert_button 'Reject'
+        take_screenshot('certification-direct-review', full: true, html: true)
+        click_button 'Close'
+      end
 
       page.current_window.resize_to(390, 844)
       assert_selector '[data-scan-status="clean"]', text: /Virus scan\s+Passed/, count: 2

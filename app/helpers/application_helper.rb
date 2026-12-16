@@ -71,10 +71,6 @@ module ApplicationHelper
     end
   end
 
-  def proof_review_button_class(application, proof_type)
-    application.proof_review_state(proof_type) == :rejected ? 'btn-danger' : 'btn-primary'
-  end
-
   # Alias of the generated constituent_portal_application_new_proof_path. Views and tests use this name.
   def new_proof_constituent_portal_application_path(application, **)
     constituent_portal_application_new_proof_path(application, **)

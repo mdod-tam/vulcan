@@ -139,28 +139,31 @@ class CertifyingProfessionalMailer < ApplicationMailer
   end
 
   def certification_submission_instructions
-    certification_instructions(
-      'certifying_professional_mailer.certification_submission_instructions',
-      locale: provider_email_locale
+    locale = provider_email_locale
+    scope = 'certifying_professional_mailer.certification_submission_instructions'
+    instructions = I18n.t(
+      "#{scope}.form_and_return",
+      locale: locale,
+      download_form_url: build_download_form_url,
+      office_address: ProgramContact.office_address,
+      support_email: ProgramContact.support_email
     )
+
+    secure_upload_url = params[:secure_upload_url].presence
+    return instructions unless secure_upload_url
+
+    secure_upload = I18n.t("#{scope}.secure_upload", locale: locale, secure_upload_url: secure_upload_url)
+    "#{instructions}\n#{secure_upload}"
   end
 
   def certification_resubmission_instructions(locale)
-    certification_instructions(
-      'certifying_professional_mailer.certification_resubmission_instructions',
-      locale: locale
-    )
-  end
-
-  def certification_instructions(scope, locale:)
     delivery_method = params[:secure_upload_url].present? ? 'secure' : 'fax'
 
     I18n.t(
-      "#{scope}.#{delivery_method}",
+      "certifying_professional_mailer.certification_resubmission_instructions.#{delivery_method}",
       locale: locale,
       download_form_url: build_download_form_url,
-      secure_upload_url: params[:secure_upload_url],
-      support_email: ProgramContact.support_email
+      secure_upload_url: params[:secure_upload_url]
     ).strip
   end
 

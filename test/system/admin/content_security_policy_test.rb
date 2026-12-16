@@ -163,7 +163,7 @@ module Admin
       assert_no_difference [-> { application.certification_upload_forms.count },
                             -> { Event.where(auditable: application, action: 'disability_certification_requested').count }] do
         within(request_form) do
-          dismiss_confirm(confirmation) { click_button 'Send secure certification upload link to Dr. CSP' }
+          dismiss_confirm(confirmation) { click_button 'Email a secure upload link' }
         end
       end
       assert_equal 'not_requested', application.reload.disability_certification_status
@@ -171,9 +171,9 @@ module Admin
       assert_no_parent_violations
       take_screenshot('default-csp-certification-link-dismissed', full: true, html: true)
 
-      page.driver.clear_network_traffic
+      page.driver.browser.network.clear(:traffic)
       within(request_form) do
-        accept_confirm(confirmation) { find_button('Send secure certification upload link to Dr. CSP').double_click }
+        accept_confirm(confirmation) { find_button('Email a secure upload link').double_click }
       end
       assert_text I18n.t('admin.applications.certification_upload_requests.create.success')
       assert_current_path admin_application_path(application)
@@ -184,7 +184,7 @@ module Admin
       assert_equal @admin.id, request.requested_by_id
       assert_equal @admin.id, Event.where(auditable: application, action: 'disability_certification_requested').sole.user_id
       assert_not application.disability_certification.attached?
-      assert_equal(1, page.driver.network_traffic.count { |exchange| URI(exchange.request.url).path == request_path })
+      assert_equal(1, page.driver.browser.network.traffic.count { |exchange| URI(exchange.request.url).path == request_path })
       assert_no_parent_violations
       take_screenshot('default-csp-certification-link-confirmed', full: true, html: true)
     end
@@ -193,12 +193,12 @@ module Admin
       application = create(:application, disability_certification_status: :requested)
       fixture_path = Rails.root.join('test/fixtures/files/disability_certification_valid.pdf')
       visit admin_application_path(application)
+      click_button 'Upload mailed certification'
       upload_path = upload_disability_certification_admin_application_path(application)
       assert_selector "form[action='#{upload_path}'][enctype='multipart/form-data']"
-      page.driver.clear_network_traffic
+      page.driver.browser.network.clear(:traffic)
 
       within('[data-testid="disability-certification-upload-form"]') do
-        choose 'Approve Certification and Upload'
         select 'Email', from: 'Submission Method'
         attach_file 'disability_certification', fixture_path
         assert_selector '[data-scan-state="pending"]'
@@ -206,15 +206,15 @@ module Admin
         input = find_field('disability_certification')
         assert_equal I18n.t('documents.upload.wait'), input.evaluate_script('this.validationMessage')
         assert_includes find('noscript', visible: :all).text(:all), I18n.t('documents.upload.javascript_required')
-        click_button 'Process Certification'
+        click_button 'Upload and approve'
         assert_current_path admin_application_path(application)
         assert_not application.reload.disability_certification.attached?
-        assert_empty(page.driver.network_traffic.select { |exchange| URI(exchange.request.url).path == upload_path })
+        assert_empty(page.driver.browser.network.traffic.select { |exchange| URI(exchange.request.url).path == upload_path })
         take_screenshot('default-csp-certification-scan-pending', full: true, html: true)
         scan = DocumentScan.where(user: @admin, slot: 'disability_certification').sole
         scan.update!(status: :clean, completed_at: Time.current)
         assert_selector '[data-scan-state="clean"]'
-        find_button('Process Certification').double_click
+        find_button('Upload and approve').double_click
       end
 
       assert_text I18n.t('admin.applications.upload_disability_certification.c_upload_pass')
@@ -228,7 +228,7 @@ module Admin
       assert_equal @admin.id, history.user_id
       assert_equal 'email', history.metadata.fetch('submission_method')
       assert_equal @admin.id, Event.where(auditable: application, action: 'disability_certification_status_changed').sole.user_id
-      assert_equal(1, page.driver.network_traffic.count { |exchange| URI(exchange.request.url).path == upload_path })
+      assert_equal(1, page.driver.browser.network.traffic.count { |exchange| URI(exchange.request.url).path == upload_path })
       assert_no_parent_violations
       take_screenshot('default-csp-certification-file-approved', full: true, html: true)
     end

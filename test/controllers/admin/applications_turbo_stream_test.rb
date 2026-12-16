@@ -51,6 +51,8 @@ module Admin
       assert_turbo_stream action: 'update', target: 'modals'
       assert_turbo_stream action: 'update', target: 'attachments-section'
       assert_turbo_stream action: 'update', target: 'audit-logs'
+      assert_select 'turbo-stream template #modals, turbo-stream template #audit-logs', count: 0
+      assert_select 'turbo-stream[target="attachments-section"] template #attachments-title', text: 'Proofs'
       assert_includes response.body, 'Historical purchasing model'
       assert_includes response.body, '2 devices'
       assert_equal 'rejected', @application.reload.income_proof_status

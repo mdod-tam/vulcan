@@ -30,12 +30,19 @@ module SecureRequestFormsHelper
       default: t('admin.applications.secure_request_forms.contact.unknown'))
   end
 
+  def secure_request_status_label(form)
+    proof_type = SecureRequestForm::PROOF_TYPES_BY_KIND[form.kind]
+    return 'Not accepting uploads' if proof_type && form.active? && !form.application.proof_requestable_via_secure_form?(proof_type)
+
+    t("admin.applications.secure_request_forms.statuses.#{form.display_status}")
+  end
+
   def secure_request_row_status(form)
     letter = form.print_queue_items.max_by(&:id) if form.recipient_channel_letter?
     request_status = if letter&.downloaded_copy_to_resolve?
                        tag.span('Request closed. Do not mail this copy.', class: 'text-danger-800')
                      elsif letter.nil?
-                       tag.span(t("admin.applications.secure_request_forms.statuses.#{form.display_status}"))
+                       tag.span(secure_request_status_label(form))
                      end
     safe_join([request_status, delivery_visibility(form)].compact)
   end

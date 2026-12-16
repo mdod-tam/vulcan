@@ -360,8 +360,8 @@ module Admin
       assert_response :success
       assert_select "form[action='#{admin_application_certification_upload_request_path(application)}'][method='post'][data-turbo-frame='_top'][data-turbo-confirm=?]:not([data-turbo='false']):not([onsubmit])",
                     'Send secure certification upload link to secure@example.test?'
-      assert_includes response.body, 'Send Secure Cert Upload Link'
-      assert_includes response.body, 'Print DCF'
+      assert_includes response.body, 'Email a secure upload link'
+      assert_includes response.body, 'Print certification form'
       assert_not_includes response.body, 'Send Email'
     end
 
@@ -376,7 +376,7 @@ module Admin
 
       assert_response :success
       assert_includes response.body, 'Review Disability Certification'
-      assert_not_includes response.body, 'Send Secure Cert Upload Link'
+      assert_not_includes response.body, 'Email a secure upload link'
     end
 
     test 'show page hides secure certification upload link when certification is attached before request' do
@@ -390,7 +390,7 @@ module Admin
 
       assert_response :success
       assert_select '[data-testid="disability-certification"]', text: /disability_certification\.pdf/
-      assert_not_includes response.body, 'Send Secure Cert Upload Link'
+      assert_not_includes response.body, 'Email a secure upload link'
     end
 
     test 'show page offers secure certification upload link after attached certification is rejected' do
@@ -404,7 +404,7 @@ module Admin
 
       assert_response :success
       assert_select "form[action='#{admin_application_certification_upload_request_path(application)}'][data-turbo-frame='_top'][data-turbo-confirm]:not([data-turbo='false']):not([onsubmit])"
-      assert_includes response.body, 'Send Secure Cert Upload Link'
+      assert_includes response.body, 'Email a secure upload link'
     end
 
     test 'show page warns before secure certification upload when DocuSeal is active' do

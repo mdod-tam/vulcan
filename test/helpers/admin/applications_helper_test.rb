@@ -9,6 +9,22 @@ module Admin
     include ::ApplicationHelper
     include ::BadgeHelper
 
+    test 'only a handed-off proof letter becomes due for follow-up after thirty days' do
+      freeze_time do
+        letter = PrintQueueItem.new(released_at: 40.days.ago)
+        request = SecureRequestForm.new(recipient_channel: :letter)
+        request.print_queue_items << letter
+        assert_match(/Downloaded for printing on/, document_request_labels([request]).sole)
+        assert_equal 'Review the letter in the print queue.', proof_next_action([request])
+        letter.mail_handoff_at = 29.days.ago
+        assert_equal 'Await the response.', proof_next_action([request])
+        letter.mail_handoff_at = 30.days.ago
+        assert_equal 'Follow up on the mailed request.', proof_next_action([request])
+        letter.follow_up_closed_at = Time.current
+        assert_equal 'Await the response.', proof_next_action([request])
+      end
+    end
+
     setup do
       @application = create(
         :application,

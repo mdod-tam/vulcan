@@ -198,7 +198,7 @@ module Admin
       sign_in(@admin, bypass_mfa_enrollment: true)
       visit admin_application_path(application)
 
-      accept_confirm { click_button('Send DocuSeal Request (Default)') }
+      accept_confirm { click_button('Email a DocuSeal request') }
 
       assert_text 'Signing request not sent'
       assert_text 'Blank forms remain available'

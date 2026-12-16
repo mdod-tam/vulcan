@@ -1,33 +1,125 @@
 <%# Rendered inside #disability-certification-section, whose contents Turbo Stream updates replace. %>
 <% preload_document_scans([@application.disability_certification, *@application.additional_disability_certifications.attachments]) %>
-<div class="flex justify-between items-start">
-  <div class="flex items-center gap-3">
-    <h2 id="certification-title" class="text-xl font-semibold text-gray-900">Disability Certification</h2>
-    <% if @application.disability_certification_status == 'not_requested' %>
-      <span class="badge badge-neutral">
-        Not Requested
-      </span>
-    <% end %>
-  </div>
-  <div class="flex items-center space-x-2">
-    <%= disability_certification_card_badge(@application) %>
-    <%= document_signing_status_badge(@application) %>
-  </div>
-</div>
-
+<%# The ERB linter checks each fragment separately. These locals feed the card below. %>
+<% actions = disability_certification_action_state(@application, secure_request_forms: @certification_upload_forms)
+   can_request = show_disability_certification_request_buttons?(@application) && !@application.document_signing_status_signed?
+   secure = show_secure_cert_upload_button?(@application) # rubocop:disable Lint/UselessAssignment
+   signing = can_request && FeatureFlag.enabled?(:docusign_enabled, default: true) # rubocop:disable Lint/UselessAssignment
+   pending = disability_certification_pending_review?(@application) # rubocop:disable Lint/UselessAssignment
+   active = @certification_upload_forms.select { |form| form.active? && replacement_request?(@application, form.sent_at) }
+   requests, next_action = certification_request_summary(@application, actions, active, total: @certification_upload_forms.size) # rubocop:disable Lint/UselessAssignment %>
+<%= render 'document_summary', title: 'Disability Certification', proof_type: :disability_certification,
+                               history_id: 'viewCertificationHistoryModal', requests: requests,
+                               status: document_card_badge(@application, :disability_certification, pending ? :pending : nil),
+                               recent: recent_certification_activity(@application, @certification_status_changes) do %>
+  <% if pending %>
+    <button type="button" data-action="click->modal#open" data-modal-id="disabilityCertificationReviewModal"
+            class="btn btn-primary" aria-haspopup="dialog">
+      <%= render 'document_action_icon', action: :review %>
+      Review Disability Certification
+    </button>
+  <% else %>
+    <%= next_action %>
+  <% end %>
+<% end %>
 <% if @application.dcf_auto_request_not_sent? %>
   <p role="status" class="mt-4 rounded bg-warning-50 p-4 text-warning-900">Auto-send not sent — request manually. Check the provider email and communication settings before sending the request below.</p>
 <% end %>
 
-<div class="mt-6 space-y-4">
-  <%= render 'disability_certification_upload' %>
-  <%= render 'disability_certification_history' %>
-
+<div class="mt-3 space-y-3 break-words">
+  <% if @application.disability_certification_status_rejected? %>
+    <% channels = previous_certification_channels(@certification_status_changes, @certification_upload_forms) # rubocop:disable Lint/UselessAssignment -- Used below. %>
+    <% if channels.any? %>
+      <p class="text-sm text-gray-700"><strong class="mr-2">Previous requests</strong> <%= channels.to_sentence %></p>
+    <% end %>
+  <% end %>
+  <% if @application.certifying_professional_info_present? %>
+    <div class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-700" data-testid="provider-information">
+      <h3 class="sr-only">Provider Information</h3>
+      <strong><%= @application.certifying_professional_name %></strong>
+      <%= certifying_professional_phone_fax_line(@application) %>
+      <% if @application.certifying_professional_email.present? %>
+        <p>Email: <%= @application.certifying_professional_email %></p>
+      <% end %>
+    </div>
+  <% end %>
+  <% if @certification_form_downloaded_at %>
+    <p class="text-sm">Downloaded for printing on <%= l(@certification_form_downloaded_at.to_date, format: :long) %></p>
+  <% end %>
+  <div class="flex flex-wrap gap-x-6 gap-y-3">
+    <% if signing || secure %>
+      <div>
+        <h3 class="mb-1 text-sm font-semibold text-gray-700">Request certification</h3>
+        <div class="flex flex-wrap gap-2">
+          <% if signing %>
+            <% if actions.provider_ready_for_docuseal %>
+              <%= button_to send_document_signing_request_admin_application_path(@application),
+                            method: :post,
+                            class: 'btn btn-secondary border-primary-600 bg-primary-100 text-primary-900',
+                            form: { data: { turbo_confirm: actions.docuseal_confirm, turbo_frame: '_top' } },
+                            data: { disable_with: 'Sending...' } do %>
+                <%= render 'document_action_icon', action: :request %>
+                <%= actions.docuseal_text %>
+              <% end %>
+            <% else %>
+              <button type="button" disabled aria-describedby="docuseal-disabled-reason" class="btn btn-secondary">
+                <%= actions.docuseal_text %>
+              </button>
+            <% end %>
+          <% end %>
+          <% if secure %>
+            <% if @application.certifying_professional_email.present? %>
+              <%= button_to admin_application_certification_upload_request_path(@application),
+                            method: :post,
+                            class: 'btn btn-secondary border-primary-600',
+                            form: { data: { turbo_confirm: actions.secure_cert_upload_confirm, turbo_frame: '_top' } },
+                            data: { disable_with: 'Sending...' } do %>
+                <%= render 'document_action_icon', action: :request %>
+                Email a secure upload link
+              <% end %>
+            <% else %>
+              <button type="button" disabled aria-describedby="secure-cert-upload-disabled-reason" class="btn btn-secondary">
+                Email a secure upload link
+              </button>
+            <% end %>
+          <% end %>
+        </div>
+        <% if signing && !actions.provider_ready_for_docuseal %>
+          <p id="docuseal-disabled-reason" class="mt-2 text-sm text-gray-700">Provider name and email required for DocuSeal</p>
+        <% end %>
+        <% if secure && @application.certifying_professional_email.blank? %>
+          <p id="secure-cert-upload-disabled-reason" class="mt-2 text-sm text-gray-700" data-testid="secure-cert-upload-disabled-reason">
+            <%= actions.secure_cert_upload_message %>
+          </p>
+        <% end %>
+      </div>
+    <% end %>
+    <% if @application.staff_certification_upload_allowed? || can_request %>
+      <div>
+        <h3 class="mb-1 text-sm font-semibold text-gray-700">Other actions</h3>
+        <div class="flex flex-wrap items-center gap-3">
+          <% if @application.staff_certification_upload_allowed? %>
+            <button type="button" class="btn btn-outline border-gray-500" aria-haspopup="dialog"
+                    data-action="click->modal#open" data-modal-id="disability-certification-upload-form">
+              <%= render 'document_action_icon', action: :upload %>
+              Upload mailed certification
+            </button>
+          <% end %>
+          <% if can_request %>
+            <%= button_to 'Print certification form', queue_disability_certification_form_admin_application_path(@application),
+                          method: :post, params: { operation_id: SecureRandom.uuid },
+                          class: 'text-sm py-2 underline text-primary-700 font-medium',
+                          data: { disable_with: 'Queuing...', turbo_confirm: 'Add Disability Certification Form to the print queue?' } %>
+          <% end %>
+        </div>
+      </div>
+    <% end %>
+  </div>
   <% if @application.disability_certification.attached? %>
     <div class="mb-4" data-testid="disability-certification">
-      <h3 class="text-sm font-medium text-gray-700 mb-2">Disability Certification</h3>
+      <%= disability_certification_link(@application) %>
       <div class="pl-4 border-l-2 border-gray-200">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p class="text-sm font-medium text-gray-900">
               <%= @application.disability_certification.blob.filename %>
@@ -38,7 +130,7 @@
             <%= render 'shared/document_scan_status', document: @application.disability_certification %>
           </div>
           <a href="<%= document_download_path(@application.disability_certification, disposition: 'attachment') %>"
-             class="btn btn-primary btn-sm"
+             class="btn btn-outline btn-sm"
              download>
             Download
           </a>
@@ -52,7 +144,7 @@
       <h3 class="text-sm font-medium text-gray-700 mb-2">Additional Certification Submissions</h3>
       <div class="space-y-2 pl-4 border-l-2 border-gray-200">
         <% @application.additional_disability_certifications.each do |certification| %>
-          <div class="flex items-center justify-between">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="min-w-0">
               <p class="text-sm font-medium text-gray-900 break-all">
                 <%= certification.blob.filename %>
@@ -63,7 +155,7 @@
               <%= render 'shared/document_scan_status', document: certification %>
             </div>
             <a href="<%= document_download_path(certification, disposition: 'attachment') %>"
-               class="btn btn-primary btn-sm ml-3 shrink-0"
+               class="btn btn-outline btn-sm ml-3 shrink-0"
                download>
               Download
             </a>
@@ -73,131 +165,33 @@
     </div>
   <% end %>
 
-  <% if @application.certifying_professional_info_present? %>
-    <div class="mb-4" data-testid="provider-information">
-      <h3 class="text-sm font-medium text-gray-700 mb-2">Provider Information</h3>
-      <div class="pl-4 border-l-2 border-gray-200">
-        <% if @application.certifying_professional_name.present? %>
-          <p class="text-sm font-medium text-gray-900"><%= @application.certifying_professional_name %></p>
-        <% end %>
-        <%= certifying_professional_phone_fax_line(@application) %>
-        <% if @application.certifying_professional_email.present? %>
-          <p class="text-sm text-gray-600">Email: <%= @application.certifying_professional_email %></p>
-        <% end %>
-      </div>
-    </div>
-  <% end %>
-
-  <%= render 'certifying_professional_secure_request_forms_panel' %>
-
-  <div class="mt-6">
-    <%# RuboCop checks each ERB fragment separately; the local is read below. %>
-    <% certification_action_state = disability_certification_action_state(@application, secure_request_forms: @certification_upload_forms) %> <%# erb_lint:disable Rubocop %>
-
-    <% if show_disability_certification_request_buttons?(@application) && !@application.document_signing_status_signed? %>
-      <div class="flex flex-wrap gap-2">
-      <% if FeatureFlag.enabled?(:docusign_enabled, default: true) %>
-        <% if certification_action_state.provider_ready_for_docuseal %>
-          <%= button_to send_document_signing_request_admin_application_path(@application),
-                        method: :post,
-                        class: 'btn btn-primary',
-                        form: {
-                          data: {
-                            turbo_confirm: certification_action_state.docuseal_confirm,
-                            turbo_frame: '_top'
-                          }
-                        },
-                        data: {
-                          disable_with: 'Sending...'
-                        },
-                        'aria-label': "Send DocuSeal digital signing request to #{@application.certifying_professional_name}" do %>
-            <%= certification_action_state.docuseal_text %>
+  <% if @certification_upload_forms.any? || @certification_delivery_attempts&.any? ||
+        @certification_local_delivery_notifications&.any? || @application.document_signing_submission_id.present? %>
+    <details>
+      <summary class="py-2 text-sm font-medium text-primary-700 underline cursor-pointer">Request and delivery details</summary>
+      <%= document_signing_status_badge(@application) %>
+      <%= render 'certifying_professional_secure_request_forms_panel' %>
+      <% if @certification_delivery_attempts&.any? || @certification_local_delivery_notifications&.any? %>
+        <div class="mt-4" id="latest-certification-delivery">
+          <h3 class="text-sm font-medium text-gray-900"><%= t('delivery_visibility.certification_history') %></h3>
+          <% @certification_delivery_attempts.each do |attempt| %>
+            <div id="<%= dom_id(attempt) %>">
+              <%= render 'shared/delivery/status', presenter: DeliveryStatusPresenter.new(attempt, attempt: attempt) %>
+            </div>
           <% end %>
-        <% else %>
-          <button disabled
-                  aria-disabled="true"
-                  aria-describedby="docuseal-disabled-reason"
-                  class="btn btn-outline">
-            <%= certification_action_state.docuseal_text %>
-          </button>
-          <p id="docuseal-disabled-reason" class="w-full text-sm text-gray-600">Provider name and email required for DocuSeal</p>
-        <% end %>
+          <% @certification_local_delivery_notifications.each do |notification| %>
+            <div id="<%= dom_id(notification, :certification_delivery) %>">
+              <%= render 'shared/delivery/status', presenter: DeliveryStatusPresenter.new(notification) %>
+            </div>
+          <% end %>
+        </div>
       <% end %>
-        <%= button_to queue_disability_certification_form_admin_application_path(@application),
-                      method: :post,
-                      params: { operation_id: SecureRandom.uuid },
-                      class: 'btn btn-outline',
-                      data: {
-                        disable_with: 'Queuing...',
-                        turbo_confirm: 'Add Disability Certification Form to the print queue?'
-                      },
-                      'aria-label': 'Queue disability certification form for printing' do %>
-          Print DCF
-        <% end %>
-      </div>
 
-    <% elsif (@application.disability_certification_status == "received" ||
-           (@application.disability_certification_status == "requested" && @application.disability_certification.attached?) ||
-           certification_action_state.requested_after_rejection) &&
-           !["approved"].include?(@application.disability_certification_status) %>
-      <button type="button"
-            data-action="click->modal#open"
-            data-modal-id="disabilityCertificationReviewModal"
-            class="btn btn-primary">
-        Review Disability Certification
-      </button>
-    <% end %>
-
-    <% if show_secure_cert_upload_button?(@application) %>
-      <div class="mt-2 flex flex-wrap gap-2">
-        <% if @application.certifying_professional_email.present? %>
-          <%= button_to admin_application_certification_upload_request_path(@application),
-                        method: :post,
-                        class: 'btn btn-outline',
-                        form: {
-                          data: {
-                            turbo_confirm: certification_action_state.secure_cert_upload_confirm,
-                            turbo_frame: '_top'
-                          }
-                        },
-                        data: {
-                          disable_with: 'Sending...'
-                        },
-                        'aria-label': "Send secure certification upload link to #{@application.certifying_professional_name}" do %>
-            Send Secure Cert Upload Link
-          <% end %>
-        <% else %>
-          <button disabled
-                  aria-disabled="true"
-                  aria-describedby="secure-cert-upload-disabled-reason"
-                  class="btn btn-outline">
-            Send Secure Cert Upload Link
-          </button>
-          <p id="secure-cert-upload-disabled-reason" class="w-full text-sm text-gray-600" data-testid="secure-cert-upload-disabled-reason">
-            <%= certification_action_state.secure_cert_upload_message %>
-          </p>
-        <% end %>
-      </div>
-    <% end %>
-  </div>
+      <% if @application.document_signing_service == 'docuseal' && @application.document_signing_submission_id.present? %>
+        <p class="mt-3 text-sm text-gray-700">DocuSeal invitation requested. Signing status: <%= @application.document_signing_status.humanize %>. Email delivery is not confirmed by this integration.</p>
+      <% end %>
+    </details>
+  <% end %>
 </div>
-
-<% if @certification_delivery_attempts&.any? || @certification_local_delivery_notifications&.any? %>
-  <div class="mt-4" id="latest-certification-delivery">
-    <h3 class="text-sm font-medium text-gray-900"><%= t('delivery_visibility.certification_history') %></h3>
-    <% @certification_delivery_attempts.each do |attempt| %>
-      <div id="<%= dom_id(attempt) %>">
-        <%= render 'shared/delivery/status', presenter: DeliveryStatusPresenter.new(attempt, attempt: attempt) %>
-      </div>
-    <% end %>
-    <% @certification_local_delivery_notifications.each do |notification| %>
-      <div id="<%= dom_id(notification, :certification_delivery) %>">
-        <%= render 'shared/delivery/status', presenter: DeliveryStatusPresenter.new(notification) %>
-      </div>
-    <% end %>
-  </div>
-<% end %>
-
-<% if @application.document_signing_service == 'docuseal' && @application.document_signing_submission_id.present? %>
-  <p class="mt-3 text-sm text-gray-700">DocuSeal invitation requested. Signing status: <%= @application.document_signing_status.humanize %>. Email delivery is not confirmed by this integration.</p>
-<% end %>
+<%= render 'disability_certification_upload' if @application.staff_certification_upload_allowed? %>
+<%= render 'certification_history_modal' %>

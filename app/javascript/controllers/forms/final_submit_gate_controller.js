@@ -19,6 +19,9 @@ export default class extends Controller {
     this._conditionalRequiredSourceValues = new Map()
     this._boundUpdate = this.update.bind(this)
     this._boundHandleIncomeValidation = this.handleIncomeValidation.bind(this)
+    // Required controls in a closed dialog have no layout until it opens.
+    this.dialog = this.element.closest("dialog")
+    this.dialog?.addEventListener("toggle", this._boundUpdate)
     this.element.addEventListener("input", this._boundUpdate)
     this.element.addEventListener("change", this._boundUpdate)
     this.element.addEventListener("document-upload:status", this._boundUpdate)
@@ -27,6 +30,7 @@ export default class extends Controller {
   }
 
   disconnect() {
+    this.dialog?.removeEventListener("toggle", this._boundUpdate)
     this.element.removeEventListener("input", this._boundUpdate)
     this.element.removeEventListener("change", this._boundUpdate)
     this.element.removeEventListener("document-upload:status", this._boundUpdate)
@@ -39,6 +43,7 @@ export default class extends Controller {
   }
 
   update() {
+    if (this.dialog && !this.dialog.open) return
     // Autosave keeps controls disabled during Turbo submission. Do not override that state while aria-busy is true.
     if (this.element.getAttribute("aria-busy") === "true") return
     this._syncConditionalRequiredControls()

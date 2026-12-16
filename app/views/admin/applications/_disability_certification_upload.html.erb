@@ -1,138 +1,81 @@
-<%# Certifications can arrive unexpectedly (mail, fax, email) without a formal request, so the form
-    stays available until one awaits review or is approved. %>
-<% if @application.staff_certification_upload_allowed? %>
-  <div class="mb-4 p-4 bg-info-50 border-l-4 border-info-500 rounded-md"
-       id="disability-certification-upload-form"
-       data-testid="disability-certification-upload-form">
-    <h3 class="text-sm font-medium text-info-700 mb-2">Upload Disability Certification</h3>
-    <p class="text-sm text-info-600 mb-2">
-      Use this form to attach a disability certification received for this application.
-    </p>
-    
-    <%= form_with url: upload_disability_certification_admin_application_path(@application), 
-                  method: :patch, 
-                  local: true, 
-                  class: "mt-3",
-                  multipart: true,
-                  data: { controller: 'document-proof-handler' } do |f| %>
+<dialog id="disability-certification-upload-form" data-testid="disability-certification-upload-form"
+        aria-labelledby="mailed-certification-heading" aria-describedby="certification_review_guidance"
+        data-controller="modal document-proof-handler" data-action="cancel->modal#guardCancel close->document-proof-handler#resetDecision"
+        class="backdrop:bg-gray-500 backdrop:bg-opacity-75 bg-white rounded-lg max-w-2xl w-full shadow-elevation-4 p-0">
+  <div class="p-4 sm:p-6">
+    <h3 id="mailed-certification-heading" class="mb-4 text-lg font-semibold text-gray-900">Upload mailed certification</h3>
+    <%= render 'review_guidance', id: 'certification_review_guidance', proof_type: :disability_certification %>
+    <div id="mailed-certification-errors" data-modal-errors></div>
+
+    <%= form_with url: upload_disability_certification_admin_application_path(@application),
+                  method: :patch, multipart: true, class: 'space-y-4' do |f| %>
       <% proof_review_request_params(@application, :disability_certification, :rejected).each do |key, value| %>
-        <%= f.hidden_field key, value: value %>
+        <%= f.hidden_field key, value: value, id: nil %>
       <% end %>
-      <%= f.hidden_field :proof_type, value: 'disability_certification' %>
+      <%= f.hidden_field :proof_type, value: 'disability_certification', id: nil %>
+      <%= f.hidden_field :disability_certification_status, value: 'approved', id: nil, data: { document_proof_handler_target: 'decision' } %>
+      <div>
+        <%= f.label :submission_method, 'Submission Method', class: 'form-label' %>
+        <%= f.select :submission_method, [['Postal mail', 'mail'], ['Fax', 'fax'], ['Email', 'email'], ['Portal', 'portal'], ['Other', 'other']],
+                     {}, class: 'form-input mt-1 pr-10' %>
+      </div>
+      <div id="disability_certification_upload" data-document-proof-handler-target="uploadSection">
+        <%= f.label :disability_certification, 'Certification Document', class: 'form-label' %>
+        <p id="certification_hint" class="mb-2 text-sm text-gray-700">
+          <%= proof_upload_formats_label %>, up to <%= ProofUploadFormats.max_megabytes(:certification) %> MB.
+        </p>
+        <%= render 'shared/document_upload',
+                   form: f, field: 'disability_certification', model: @application, described_by: 'certification_hint',
+                   input_data: { document_proof_handler_target: 'fileInput' } %>
+      </div>
+      <div id="disability_certification_rejection" class="hidden" data-document-proof-handler-target="rejectionSection">
+        <label for="rejection_reason_code_select" class="form-label">Rejection Reason</label>
+        <p id="certification_rejection_hint" class="mb-2 text-sm text-gray-700">The reason goes to the signer. The scan won’t be attached.</p>
+        <select name="rejection_reason_code"
+                id="rejection_reason_code_select"
+                class="form-input mt-1 pr-10"
+                aria-describedby="certification_rejection_hint"
+                data-action="change->document-proof-handler#handleReasonSelectionChanged"
+                data-document-proof-handler-target="rejectionReasonSelect">
+          <option value="">Select a reason</option>
+          <% RejectionReason.options_for(locale: 'en', proof_type: 'disability_certification').each do |reason| %>
+            <option value="<%= reason.code %>" data-reason-text="<%= reason.body_for(@application) %>"><%= RejectionReason.label_for(reason.code) %></option>
+          <% end %>
+          <option value="other">Other (custom reason)</option>
+        </select>
 
-      <p id="certification_review_guidance" class="mb-4 rounded-md bg-gray-50 p-3 text-sm leading-6 text-gray-700 break-words">
-        <%= proof_review_guidance(@application, :disability_certification) %>
-      </p>
-
-      <div class="flex items-center space-x-4 mb-4">
-        <div>
-          <%= f.radio_button "disability_certification_status", "approved",
-              checked: true,
-              class: "h-4 w-4 text-primary-600 border-gray-300",
-              'aria-describedby': 'certification_status_help certification_review_guidance',
-              id: "accept_disability_certification",
-              data: { document_proof_handler_target: 'acceptRadio', action: 'change->document-proof-handler#toggleProofAction' } %>
-          <%= f.label "accept_disability_certification", "Approve Certification and Upload",
-              class: "ml-2 text-sm text-gray-700" %>
+        <div id="cert-rejection-reason-preview"
+             role="status" aria-live="polite" data-document-proof-handler-target="reasonPreview"
+             class="hidden mt-2 p-3 bg-gray-50 border border-gray-200 rounded-md text-sm text-gray-700 whitespace-pre-wrap">
         </div>
-        <div>
-          <%= f.radio_button "disability_certification_status", "rejected",
-              class: "h-4 w-4 text-primary-600 border-gray-300",
-              'aria-describedby': 'certification_status_help certification_review_guidance',
-              id: "reject_disability_certification",
-              data: { document_proof_handler_target: 'rejectRadio', action: 'change->document-proof-handler#toggleProofAction' } %>
-          <%= f.label "reject_disability_certification", "Reject Certification",
-              class: "ml-2 text-sm text-gray-700" %>
+
+        <div id="cert-custom-reason-area" class="hidden mt-2" data-document-proof-handler-target="customReasonSection">
+          <label for="disability_certification_rejection_reason" class="form-label">Custom Rejection Reason</label>
+          <p id="cert-custom-reason-help" class="form-hint">Tell the signer what to fix.</p>
+          <textarea name="disability_certification_rejection_reason"
+                    id="disability_certification_rejection_reason"
+                    rows="3"
+                    disabled
+                    data-document-proof-handler-target="customReasonField"
+                    class="form-input mt-1"
+                    aria-describedby="cert-custom-reason-help"></textarea>
         </div>
       </div>
-      <p id="certification_status_help" class="sr-only">
-        Choose whether to approve this disability certification and upload a document, or reject it and provide a reason
-      </p>
-      
-      <div id="disability_certification_upload" class="mt-4" data-document-proof-handler-target="uploadSection">
-        <div class="mb-4">
-          <%= f.label "submission_method", "Submission Method",
-              class: "form-label" %>
-          <p id="submission_method_hint" class="text-xs text-gray-700 mb-2">
-            Select how this certification was received
-          </p>
-          <%= f.select "submission_method",
-              options_for_select([
-                ["Fax", "fax"],
-                ["Email", "email"],
-                ["Portal", "portal"],
-                ["Mail", "mail"],
-                ["Other", "other"]
-              ], "fax"),
-              {},
-              { class: "form-input mt-1 pr-10",
-                "aria-describedby": "submission_method_hint" } %>
-        </div>
-        
-        
-        <div>
-          <%= f.label "disability_certification", "Certification Document",
-              class: "form-label" %>
-          <p id="certification_hint" class="text-xs text-gray-700 mb-2">
-            Upload the disability certification document. Accepted formats: <%= proof_upload_formats_label %>, <%= ProofUploadFormats.max_megabytes(:certification) %> MB or smaller.
-          </p>
-          
-          <%= render 'shared/document_upload',
-                     form: f, field: 'disability_certification', model: @application, described_by: 'certification_hint',
-                     input_data: { document_proof_handler_target: 'fileInput' } %>
-
-          <p id="certification_keyboard_hint" class="mt-1 text-xs text-gray-700">
-            <span class="sr-only">Keyboard users:</span> Press Space or Enter to open the file browser
-          </p>
-        </div>
+      <div>
+        <%= f.label :certification_notes, 'Staff notes (optional)', class: 'form-label' %>
+        <%= f.text_area :certification_notes, rows: 2, class: 'form-input mt-1' %>
       </div>
-      
-      <div id="disability_certification_rejection" class="mt-4 hidden" data-document-proof-handler-target="rejectionSection">
-        <div class="space-y-4">
-          <div>
-            <%= f.label "rejection_reason_code", "Rejection Reason",
-                class: "form-label" %>
-            <p id="certification_rejection_hint" class="text-xs text-gray-700 mb-2">
-              Select the reason why this disability certification cannot be accepted
-            </p>
-            <select name="rejection_reason_code"
-                    id="rejection_reason_code_select"
-                    class="form-input mt-1 pr-10"
-                    aria-describedby="certification_rejection_hint"
-                    data-action="change->document-proof-handler#handleReasonSelectionChanged"
-                    data-document-proof-handler-target="rejectionReasonSelect">
-              <option value="">Select a reason</option>
-              <% RejectionReason.options_for(locale: 'en', proof_type: 'disability_certification').each do |reason| %>
-                <option value="<%= reason.code %>" data-reason-text="<%= reason.body_for(@application) %>"><%= RejectionReason.label_for(reason.code) %></option>
-              <% end %>
-              <option value="other">Other (custom reason)</option>
-            </select>
-
-            <div id="cert-rejection-reason-preview"
-                 role="status" aria-live="polite" data-document-proof-handler-target="reasonPreview"
-                 class="hidden mt-2 p-3 bg-gray-50 border border-gray-200 rounded-md text-sm text-gray-700 whitespace-pre-wrap">
-            </div>
-
-            <div id="cert-custom-reason-area" class="hidden mt-2" data-document-proof-handler-target="customReasonSection">
-              <label for="disability_certification_rejection_reason" class="form-label">Custom Rejection Reason</label>
-              <p id="cert-custom-reason-help" class="form-hint">Tell the signer what to fix.</p>
-              <textarea name="disability_certification_rejection_reason"
-                        id="disability_certification_rejection_reason"
-                        rows="3"
-                        disabled
-                        data-document-proof-handler-target="customReasonField"
-                        class="form-input mt-1"
-                        aria-describedby="cert-custom-reason-help"></textarea>
-            </div>
-          </div>
-
+      <div class="flex flex-wrap gap-2">
+        <div data-document-proof-handler-target="approveActions" class="flex flex-wrap gap-2">
+          <%= f.submit 'Upload and approve', class: 'btn btn-primary' %>
+          <button type="button" class="btn btn-danger-outline" data-action="click->document-proof-handler#reject">Reject</button>
         </div>
-      </div>
-      
-      <div class="mt-4">
-        <%= f.submit "Process Certification", 
-                    class: "btn btn-primary" %>
+        <div data-document-proof-handler-target="rejectActions" class="hidden flex flex-wrap gap-2">
+          <%= f.submit 'Reject certification', class: 'btn btn-danger' %>
+          <button type="button" class="btn btn-outline" data-action="click->document-proof-handler#approve">Back to approval</button>
+        </div>
+        <button type="button" class="btn btn-outline" data-action="click->modal#close">Cancel</button>
       </div>
     <% end %>
   </div>
-<% end %>
+</dialog>

@@ -8,6 +8,9 @@ import { setVisible } from "../../utils/visibility"
  */
 class DocumentProofHandlerController extends Controller {
   static targets = [
+    "decision",
+    "approveActions",
+    "rejectActions",
     "acceptRadio",
     "uploadOnlyRadio",
     "rejectRadio",
@@ -81,13 +84,19 @@ class DocumentProofHandlerController extends Controller {
    * Shows file controls for acceptance or later review, and reason controls for rejection.
    */
   updateVisibility() {
-    if (!this.hasAcceptRadioTarget || !this.hasUploadSectionTarget || !this.hasRejectionSectionTarget) {
-      return;
-    }
+    if (!this.hasUploadSectionTarget || !this.hasRejectionSectionTarget) return
+    if (!this.hasDecisionTarget && !this.hasAcceptRadioTarget) return
 
-    const isAccepted = this.acceptRadioTarget.checked;
-    const isUploadOnly = this.hasUploadOnlyRadioTarget && this.uploadOnlyRadioTarget.checked;
-    const isRejected = this.rejectRadioTarget.checked;
+    const isAccepted = this.hasDecisionTarget ? this.decisionTarget.value === "approved" : this.acceptRadioTarget.checked
+    const isUploadOnly = this.hasUploadOnlyRadioTarget && this.uploadOnlyRadioTarget.checked
+    const isRejected = this.hasDecisionTarget ? !isAccepted : this.rejectRadioTarget.checked
+    if (this.hasDecisionTarget) {
+      setVisible(this.approveActionsTarget, isAccepted)
+      setVisible(this.rejectActionsTarget, isRejected)
+      this.approveActionsTarget.querySelector('[type="submit"]').disabled = !isAccepted
+      this.rejectActionsTarget.querySelector('[type="submit"]').disabled = !isRejected
+      this.rejectionReasonSelectTarget.disabled = !isRejected
+    }
   
     setVisible(this.uploadSectionTarget, isAccepted || isUploadOnly);
     setVisible(this.rejectionSectionTarget, isRejected);
@@ -99,8 +108,7 @@ class DocumentProofHandlerController extends Controller {
 
       // Rejection must submit no file, including a pending upload reference.
       if (isRejected) {
-        this.uploadSectionTarget.querySelector('[data-controller~="document-upload"]')
-          ?.dispatchEvent(new CustomEvent('document-upload:clear'));
+        this.clearUpload()
       }
     }
 
@@ -121,6 +129,30 @@ class DocumentProofHandlerController extends Controller {
     }
   }
 
+
+  reject() {
+    this.decisionTarget.value = "rejected"
+    this.updateVisibility()
+    this.rejectionReasonSelectTarget.focus()
+  }
+
+  approve() {
+    this.decisionTarget.value = "approved"
+    this.updateVisibility()
+    this.fileInputTarget.focus()
+  }
+
+  resetDecision() {
+    this.decisionTarget.form.reset()
+    this.clearUpload()
+    this.decisionTarget.value = "approved"
+    this.updateVisibility()
+  }
+
+  clearUpload() {
+    this.uploadSectionTarget.querySelector('[data-controller~="document-upload"]')
+      ?.dispatchEvent(new CustomEvent("document-upload:clear"))
+  }
 
   handleReasonSelectionChanged() {
     this.previewRejectionReason();

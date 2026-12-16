@@ -2,6 +2,8 @@
 
 module Admin
   module ApplicationsHelper
+    include Admin::DocumentReviewHelper
+
     def proof_review_request_params(application, proof_type, status)
       submitted = params[:proof_type].to_s == proof_type.to_s &&
                   (params[:status] || params[:disability_certification_status]).to_s == status.to_s && params[:decision_key].present?
@@ -207,7 +209,6 @@ module Admin
       status_badge(:certification, application.disability_certification_status, label: 'Not Provided')
     end
 
-    # What a proof history entry says for a rejection.
     def proof_rejection_verb(activity)
       activity.source.none_provided? ? 'Marked not provided on' : 'Rejected on'
     end
@@ -238,15 +239,13 @@ module Admin
 
     def docuseal_button_text(application)
       case application.document_signing_status
-      when 'not_sent', nil
-        'Send DocuSeal Request (Default)'
       when 'sent', 'opened'
         days_since = application.document_signing_requested_at ? (Time.current - application.document_signing_requested_at) / 1.day : 0
         "Resend DocuSeal (#{days_since.round} days since sent)"
       when 'declined'
         'Resend DocuSeal (Provider Declined)'
       else
-        'Send DocuSeal Request'
+        'Email a DocuSeal request'
       end
     end
 
