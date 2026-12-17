@@ -144,8 +144,13 @@ module Applications
                   .find_each do |review|
         next if Applications::RequestProofResubmission.delivery_confirmed_for_review?(review)
 
-        note = "#{review.proof_type.to_s.humanize} proof resubmission form could not be automatically sent. " \
-               'You can send it from the application page.'
+        code = ProofDecisionFollowUp.resubmission_failure_for(review)['delivery_failure_code']
+        proof = "#{review.proof_type.humanize} proof"
+        note = if code
+                 "#{proof} is still needed. #{RequestProofResubmission.delivery_warning(code)}"
+               else
+                 "#{proof} resubmission form could not be automatically sent. You can send it from the application page."
+               end
         @reconciliation_note = [@reconciliation_note, note].compact.join(' ')
       end
     end

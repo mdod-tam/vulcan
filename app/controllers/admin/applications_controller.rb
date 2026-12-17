@@ -304,7 +304,7 @@ module Admin
       return unless proof_resubmission_delivery_failed?(result)
       return t('admin.proof_reviews.create.resubmission_suppressed', locale: :en) if result.data[:resubmission_suppressed]
 
-      t('admin.proof_reviews.create.resubmission_not_delivered', locale: :en)
+      Applications::RequestProofResubmission.delivery_warning(result.data[:resubmission_failure_code])
     end
 
     def proof_resubmission_delivery_failed?(result)

@@ -38,6 +38,15 @@ module Applications
       raise ArgumentError, 'The rejection decision must belong to this application and proof'
     end
 
+    def self.delivery_warning(code)
+      key = case code
+            when 'inactive_recipient' then :inactive_recipient
+            when 'temporary' then :temporary_delivery_failure
+            else :resubmission_not_delivered
+            end
+      I18n.t(key, scope: 'admin.proof_reviews.create', locale: :en)
+    end
+
     def self.delivery_confirmed_for_review?(proof_review)
       proof_type = proof_review.proof_type.to_sym
       return false unless PROOF_KIND_BY_TYPE.key?(proof_type)
@@ -290,8 +299,27 @@ module Applications
       EmailDelivery.deliver_now!(proof_request_mail(delivery, secure_upload_url: nil, mailer: mailer), context: delivery_context_for(delivery))
     end
 
-    def delivery_failure_details(forms)
-      super.merge(proof_type: proof_type.to_s)
+    def delivery_failure_context(error, deliveries)
+      context = super.merge(proof_type: proof_type.to_s)
+      return context if context[:configuration_error] || context[:recipient_channels] != ['email']
+
+      context.merge(email_failure: email_failure_code(error))
+    end
+
+    def email_failure_code(error)
+      return 'inactive_recipient' if error.is_a?(Postmark::InactiveRecipientError)
+      return 'temporary' if error.is_a?(EmailDelivery::RetryableFailure) || EmailDelivery::RetryableFailure.transient?(error)
+
+      'unknown'
+    end
+
+    def delivery_failure_result(data)
+      return super if public_recovery || data[:failed_recipient_channels].exclude?('email')
+
+      # Mixed failures need a status check before staff retry any recipient.
+      codes = data[:delivery_failures].pluck(:email_failure).uniq
+      code = codes.size == 1 ? codes.first : 'unknown'
+      failure(self.class.delivery_warning(code), data.merge(delivery_failure_code: code))
     end
 
     def public_recovery_message = message(:resent, user: resend_of&.recipient || actor)

@@ -428,11 +428,12 @@ module Admin
         rejected_proofs = []
         rejected_proofs << 'income' if application.income_proof_status_rejected?
         rejected_proofs << 'residency' if application.residency_proof_status_rejected?
+        rejected_proofs << 'ID' if application.id_proof_status_rejected?
 
         if rejected_proofs.any?
           message = "Paper application successfully submitted with #{rejected_proofs.length} rejected "
           message += rejected_proofs.length == 1 ? 'proof' : 'proofs'
-          message += ": #{rejected_proofs.join(' and ')}. Notifications will be sent."
+          message += ": #{rejected_proofs.to_sentence(locale: :en)}."
           return message
         end
       end

@@ -186,7 +186,7 @@ module Applications
           return configuration_failure(configuration[:reason], data, unsupported_codepoint: configuration[:unsupported_codepoint])
         end
 
-        return failure(message(:delivery_failed), data)
+        return delivery_failure_result(data)
       end
       return suppressed(suppression_reason, deliveries) if suppression_reason
 
@@ -249,6 +249,10 @@ module Applications
       else
         notification&.mark_delivery_failed!(error, channel: delivery_channel(delivery), details: delivery_failure_context(error, [delivery]))
       end
+    end
+
+    def delivery_failure_result(data)
+      failure(message(:delivery_failed), data)
     end
 
     def delivery_failure_data(delivery_failures, deliveries)

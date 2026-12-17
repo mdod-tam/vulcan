@@ -284,6 +284,20 @@ module Admin
       end
     end
 
+    test 'paper intake confirms the rejected proof separately from an inactive email warning' do
+      params = rollback_probe_params.except(:income_proof).merge(income_proof_action: 'reject', income_proof_rejection_reason: 'none_provided')
+      Mail::TestMailer.any_instance.expects(:deliver!).raises(Postmark::InactiveRecipientError.new(406))
+
+      post admin_paper_applications_path, headers: default_headers, params: params
+
+      application = Application.find_by!(user: User.find_by_email(params[:constituent][:email]))
+      assert_redirected_to admin_application_path(application)
+      assert_predicate application, :income_proof_status_rejected?
+      follow_redirect!
+      assert_select '[data-testid="flash-notice"]', text: 'Paper application successfully submitted with 1 rejected proof: income.'
+      assert_select '[data-testid="flash-alert"]', text: /Income proof is still needed.*Resending to the same address is unlikely to succeed/
+    end
+
     # An unconfirmed commit routes to the list because the application page could return not found.
     test 'an unconfirmed commit redirects to the list with the warning and no success notice' do
       Applications::ProofDecisionFollowUp.any_instance.stubs(:call).raises(StandardError, 'after commit exploded')

@@ -65,6 +65,48 @@ module Admin
       assert_equal 'income', event.metadata['proof_type']
     end
 
+    [
+      ['422', 406, /marked the recipient’s email address as inactive.*Resending to the same address is unlikely to succeed/, 'failed'],
+      ['503', 100, /temporary email delivery problem.*try again in a few minutes/, 'failed'],
+      ['500', 101, /Review the delivery status before trying again.*contact technical support/, 'unknown']
+    ].each do |status, code, warning, state|
+      test "income rejection and manual resend give safe guidance for email response #{status}" do
+        attach_income_proof!
+        load_seeded_email_templates('application_notifications_proof_rejected')
+        provider_detail = 'private-address@example.test token=private-link'
+        transport = mock('offline Postmark HTTP transport')
+        Postmark::HttpClient.any_instance.stubs(:build_http).returns(transport)
+        transport.expects(:post).twice.returns(stub(code: status, body: { ErrorCode: code, Message: provider_detail }.to_json))
+
+        EmailDelivery.stubs(:postmark_server_id!).returns('23')
+        ApplicationNotificationsMailer.stubs(:delivery_method).returns(:postmark)
+
+        patch update_proof_status_admin_application_path(@application),
+              params: { **proof_decision_params(@application, :income), proof_type: 'income', status: 'rejected', rejection_reason: 'Unreadable' },
+              as: :turbo_stream
+
+        assert_response :success
+        assert_predicate @application.reload, :income_proof_status_rejected?
+        assert_select 'turbo-stream[target="flash"] template' do
+          assert_select '[role="status"]', text: 'Income proof rejected successfully.'
+          assert_select '[role="alert"]', text: warning
+        end
+        assert_not_includes response.body, 'private-link'
+        assert_equal state, EmailDeliveryAttempt.where(application: @application).sole.state
+        assert_predicate @application.secure_request_forms.income_proof.sole, :revoked?
+        event = @application.events.where(action: 'proof_resubmission_request_failed').sole
+        assert_not_includes event.metadata.to_json, 'private-link'
+
+        post admin_application_proof_resubmission_request_path(@application), params: { proof_type: 'income' }
+        assert_redirected_to admin_application_path(@application)
+        follow_redirect!
+        assert_select '[data-testid="flash-alert"]', text: warning
+        assert_select '[data-testid="flash-notice"]', count: 0
+        assert_not_includes response.body, 'private-address@example.test'
+        assert_equal 2, @application.secure_request_forms.income_proof.status_revoked.count
+      end
+    end
+
     test 'rejected proof turbo response shows alert when resubmission delivery is not confirmed' do
       attach_income_proof!
 
