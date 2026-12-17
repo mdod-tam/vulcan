@@ -12,6 +12,7 @@ module Applications
     def self.resubmission_failure_for(review)
       Event.where(action: 'proof_resubmission_request_failed', auditable: review.application)
            .where("metadata->>'proof_review_id' = ?", review.id.to_s)
+           .order(created_at: :desc, id: :desc)
            .pick(:metadata) || {}
     end
 
