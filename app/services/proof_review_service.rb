@@ -17,7 +17,7 @@ class ProofReviewService < BaseService
   end
 
   # @return [BaseService::Result] on success, data has :proof_review.
-  #   A rejection also adds :resubmission_delivered and :resubmission_suppressed.
+  #   A rejection also reports handoff, suppression and any delivery failure code.
   def call
     validation_result = validate_params
     return validation_result unless validation_result.success?
@@ -94,23 +94,16 @@ class ProofReviewService < BaseService
     data[:warning] = @review_warning if @review_warning
     return data unless proof_review&.status_rejected?
 
+    failure = Applications::ProofDecisionFollowUp.resubmission_failure_for(proof_review)
     data.merge(
       resubmission_delivered: proof_resubmission_delivered?,
-      resubmission_suppressed: proof_resubmission_suppressed?
+      resubmission_suppressed: failure['delivery_suppressed'] == true,
+      resubmission_failure_code: failure['delivery_failure_code']
     )
   rescue StandardError => e
     log_review_error(e)
     warning = 'The proof review was saved, but resubmission delivery could not be confirmed. Check this application before reviewing it again.'
     data.merge(warning: [data[:warning], warning].compact.join(' '))
-  end
-
-  # True when the email controls stopped the resubmission email on purpose.
-  def proof_resubmission_suppressed?
-    return false unless proof_review&.persisted?
-
-    Event.where(action: 'proof_resubmission_request_failed', auditable: application)
-         .where("metadata->>'proof_review_id' = ?", proof_review.id.to_s)
-         .exists?(["metadata->>'delivery_suppressed' = 'true'"])
   end
 
   def proof_resubmission_delivered?

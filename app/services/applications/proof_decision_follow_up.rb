@@ -9,6 +9,13 @@ module Applications
   # A disability certification rejection has its own follow-up in DisabilityCertificationReviewer, so a certification
   # review must never be scheduled here.
   class ProofDecisionFollowUp
+    def self.resubmission_failure_for(review)
+      Event.where(action: 'proof_resubmission_request_failed', auditable: review.application)
+           .where("metadata->>'proof_review_id' = ?", review.id.to_s)
+           .order(created_at: :desc, id: :desc)
+           .pick(:metadata) || {}
+    end
+
     # @raise [ArgumentError] when the review is not an income, residency, or ID review
     def initialize(review)
       unless ProofReview.reviewable_proof_type?(review.proof_type)
@@ -100,7 +107,7 @@ module Applications
       return unless result.failure?
 
       Rails.logger.warn("Proof resubmission request failed for ProofReview #{review.id}: #{result.message}")
-      log_resubmission_request_failure(result.message, delivery_suppressed: result.data.is_a?(Hash) && result.data[:delivery_suppressed])
+      log_resubmission_request_failure(result.message, result.data || {})
     rescue StandardError => e
       Rails.logger.error "Failed to request proof resubmission for ProofReview #{review.id}: #{e.class.name}"
       log_resubmission_request_failure(e.class.name)
@@ -109,13 +116,13 @@ module Applications
     # The rejection stands when its secure link cannot be sent. This audit event lets staff follow up.
     # This method does not try a different recipient.
     # delivery_suppressed means that the email controls stopped the email on purpose. It is not a delivery failure.
-    def log_resubmission_request_failure(reason, delivery_suppressed: false)
+    def log_resubmission_request_failure(reason, data = {})
       AuditEventService.log(
         action: 'proof_resubmission_request_failed',
         actor: admin,
         auditable: application,
         metadata: { proof_type: review.proof_type, proof_review_id: review.id, reason: reason.to_s,
-                    delivery_suppressed: delivery_suppressed.presence }.compact
+                    delivery_suppressed: data[:delivery_suppressed].presence, delivery_failure_code: data[:delivery_failure_code] }.compact
       )
     rescue StandardError => e
       Rails.logger.error "Failed to record proof resubmission request failure for ProofReview #{review.id}: #{e.class.name}"

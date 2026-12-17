@@ -702,6 +702,29 @@ module Admin
       assert_includes messages.join, application.id.to_s
     end
 
+    test 'HTML rejection confirms the decision separately and a successful resend clears the delivery warning on replay' do
+      application = create(:application, :in_progress, :with_income_proof)
+      params = proof_decision_params(application, :income).merge(proof_type: 'income', status: 'rejected', rejection_reason: 'Unreadable')
+      Mail::TestMailer.any_instance.expects(:deliver!).raises(Postmark::HttpServerError.new(429))
+
+      patch update_proof_status_admin_application_path(application), params: params
+      assert_redirected_to admin_application_path(application)
+      follow_redirect!
+      assert_select '[data-testid="flash-notice"][role="status"]', text: 'Income proof rejected successfully.'
+      assert_select '[data-testid="flash-alert"][role="alert"]', text: /temporary email delivery problem/
+
+      Mail::TestMailer.any_instance.unstub(:deliver!)
+      assert_emails(1) { post admin_application_proof_resubmission_request_path(application), params: { proof_type: 'income' } }
+      assert_redirected_to admin_application_path(application)
+      follow_redirect!
+      assert_select '[data-testid="flash-alert"]', count: 0
+      assert_no_difference ['ProofReview.count', 'SecureRequestForm.count'] do
+        patch update_proof_status_admin_application_path(application), params: params
+      end
+      assert_redirected_to admin_application_path(application)
+      assert_nil flash[:alert]
+    end
+
     test 'secure proof resubmission request redirects with service success message' do
       application = create(:application, :in_progress, income_proof_status: :rejected)
       result = BaseService::Result.new(success: true, message: 'Secure proof upload request sent.', data: {})

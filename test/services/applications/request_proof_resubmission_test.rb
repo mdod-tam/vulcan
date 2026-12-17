@@ -217,6 +217,20 @@ module Applications
       assert_equal [@application.user_id], result.data.fetch(:secure_request_forms).map(&:recipient_id)
     end
 
+    test 'different failures in one proof request do not recommend a blanket email retry' do
+      guardian = create(:constituent)
+      create(:guardian_relationship, guardian_user: guardian, dependent_user: @application.user, relationship_type: 'Parent')
+      @application.update!(managing_guardian: guardian)
+      @mailer_delivery.expects(:deliver_now).twice.raises(EmailDelivery::RetryableFailure).then.raises(Postmark::InactiveRecipientError.new(406))
+
+      result = RequestProofResubmission.new(application: @application, actor: @actor, proof_type: :income,
+                                            recipient_ids: [@application.user_id, guardian.id]).call
+
+      assert_predicate result, :failure?
+      assert_equal 2, result.data[:failed_recipient_ids].size
+      assert_equal I18n.t('admin.proof_reviews.create.resubmission_not_delivered'), result.message
+    end
+
     test 'delivery error reporting identifies failure without secure proof upload urls' do
       raw_url = 'https://example.test/secure_proof_form?token=raw-proof-token'
       @mailer_delivery.stubs(:deliver_now).raises(StandardError, "smtp rendered #{raw_url}")
