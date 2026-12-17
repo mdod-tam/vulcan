@@ -6,9 +6,9 @@ module EmailTemplates
   class SampleDataTest < ActiveSupport::TestCase
     test 'preview sample data uses the default locale template in the requested format' do
       name = "preview_locale_#{SecureRandom.hex(4)}"
-      english = create(:email_template, :text, name: name, locale: 'en', subject: 'Notice', body: '%<notice_detail>s',
+      english = create(:email_template, :text, name: name, locale: 'en', subject: 'Notice', body: '{{ notice_detail }}',
                                                variables: { 'required' => ['notice_detail'], 'optional' => [] })
-      create(:email_template, :html, name: name, locale: 'es', subject: 'Aviso', body: '<p>%<html_detail>s</p>',
+      create(:email_template, :html, name: name, locale: 'es', subject: 'Aviso', body: '<p>{{ html_detail }}</p>',
                                      variables: { 'required' => ['html_detail'], 'optional' => [] })
 
       sample_data = EmailTemplates::SampleData.for_template_name(name, locale: 'es', format: :text)
@@ -54,7 +54,7 @@ module EmailTemplates
         assert_equal expected, sample['request_explanation']
         assert_includes body, expected
         assert_not_includes body, 'Sample Request Explanation'
-        assert_not_includes body, '%<request_explanation>s'
+        assert_not_includes body, '{{ request_explanation }}'
       end
     end
   end

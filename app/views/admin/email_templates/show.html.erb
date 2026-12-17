@@ -168,14 +168,9 @@
         detected_vars = @email_template.extract_variables
         required_vars = @email_template.required_variables || []
         optional_vars = @email_template.optional_variables || []
-        optional_placeholder_syntax = @email_template.render_syntax == 'liquid' ? :legacy_percent : nil
       %>
       <p class="mb-4 text-sm text-gray-500">
-        <% if @email_template.render_syntax == 'liquid' %>
-          Liquid templates can only use Required Variables during send. Optional variables are shown below in Standard syntax for reference and cannot be inserted into Liquid templates because sends may omit them.
-        <% else %>
-          Optional variables are available for Standard templates when the message needs them.
-        <% end %>
+        Liquid templates can use required and optional variables. Optional variables render as blank when no value is provided.
       </p>
       
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -198,15 +193,13 @@
           <% end %>
         </div>
         <div>
-          <h3 class="text-lg font-medium text-gray-700 mb-2">
-            Optional Variables (<%= @email_template.render_syntax == 'liquid' ? 'Standard Only' : 'Only If Needed' %>)
-          </h3>
+          <h3 class="text-lg font-medium text-gray-700 mb-2">Optional Variables</h3>
           <% if optional_vars.any? %>
             <ul class="list-disc list-inside space-y-1">
               <% optional_vars.each do |var| %>
                 <li class="text-sm">
                   <span class="font-medium text-gray-800"><%= variable_display_label(var) %></span>
-                  <code class="ml-1 text-xs bg-gray-100 px-1 py-0.5 rounded"><%= variable_placeholder_for(@email_template, var, syntax: optional_placeholder_syntax) %></code>
+                  <code class="ml-1 text-xs bg-gray-100 px-1 py-0.5 rounded"><%= variable_placeholder_for(@email_template, var) %></code>
                   <% if detected_vars.include?(var) %>
                     <span class="text-xs text-primary-600">Used</span>
                   <% end %>

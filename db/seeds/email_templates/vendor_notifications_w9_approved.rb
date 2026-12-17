@@ -4,15 +4,15 @@ EmailTemplate.find_or_create_by!(name: 'vendor_notifications_w9_approved', forma
   template.subject = 'W9 Form Approved'
   template.description = 'Sent to a vendor when their submitted W9 form has been reviewed and approved. Program authorization is a separate step.'
   template.body = <<~TEXT
-    %<header_text>s
+    {{ header_text }}
 
-    Dear %<vendor_business_name>s,
+    Dear {{ vendor_business_name }},
 
     We approved your W9. Check your vendor dashboard for any remaining steps to redeem vouchers.
 
-    For help, email %<support_email>s or call 410-767-6960.
+    For help, email {{ support_email }} or call 410-767-6960.
 
-    %<footer_text>s
+    {{ footer_text }}
   TEXT
   template.variables = {
     'required' => %w[header_text vendor_business_name support_email footer_text],

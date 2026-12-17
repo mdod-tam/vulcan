@@ -12,18 +12,18 @@ template.body = <<~TEXT
 
   We have received the disability certification form for the following individual:
 
-  Name: %<constituent_full_name>s
-  Application ID: %<application_id>s
+  Name: {{ constituent_full_name }}
+  Application ID: {{ application_id }}
 
   Unfortunately, the certification form has been rejected due to the following reason:
 
-  %<rejection_reason>s
+  {{ rejection_reason }}
 
   NEXT STEPS
 
   Please submit a new disability certification form using one of the following methods:
 
-  %<certification_resubmission_instructions>s
+  {{ certification_resubmission_instructions }}
 
   Thank you for your assistance in helping the applicant access needed telecommunications services.
 

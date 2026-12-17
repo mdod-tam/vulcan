@@ -12,8 +12,8 @@ EmailTemplate.create_or_find_by!(name: 'certifying_professional_certification_ap
 
     This is to confirm that your signed disability certification copy has been received and approved.
 
-    Name: %<constituent_full_name>s
-    Application ID: %<application_id>s
+    Name: {{ constituent_full_name }}
+    Application ID: {{ application_id }}
 
     No further action is needed at this time.
 

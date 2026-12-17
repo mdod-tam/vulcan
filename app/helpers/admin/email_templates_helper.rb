@@ -54,33 +54,11 @@ module Admin
       [locale&.upcase, ("v#{version}" if version.present?), changed_fields.presence].compact.join(' · ')
     end
 
-    def template_syntax_label(template_or_syntax)
-      syntax = template_or_syntax.respond_to?(:render_syntax) ? template_or_syntax.render_syntax : template_or_syntax.to_s
+    def template_syntax_label(_template_or_syntax) = 'Liquid'
 
-      case syntax
-      when 'liquid'
-        'Liquid'
-      else
-        'Standard'
-      end
-    end
+    def template_syntax_badge_classes(_template) = badge_classes(:info)
 
-    def template_syntax_badge_classes(template)
-      badge_classes(template&.render_syntax == 'liquid' ? :info : :neutral)
-    end
-
-    def email_template_syntax_options(template)
-      options = [['Standard (%<name>s)', 'legacy_percent']]
-      return options unless template&.text?
-
-      options << ['Liquid ({{ name }})', 'liquid']
-      options
-    end
-
-    def variable_placeholder_for(template, variable, syntax: nil)
-      selected_syntax = syntax.presence || template.render_syntax
-      selected_syntax.to_s == 'liquid' ? "{{ #{variable} }}" : "%<#{variable}>s"
-    end
+    def variable_placeholder_for(_template, variable) = "{{ #{variable} }}"
 
     def variable_display_label(variable)
       case variable.to_s
@@ -90,17 +68,6 @@ module Admin
       when 'check_number_line' then 'Check number with label'
       else variable.to_s.tr('._', ' ').squish.titleize
       end
-    end
-
-    def placeholder_style_help_classes(style, template)
-      visible = template.render_syntax == style.to_s
-      classes = ['rounded-md border px-3 py-2 text-sm']
-      classes.unshift('hidden') unless visible
-      classes.join(' ')
-    end
-
-    def liquid_placeholder_style_help_classes(template)
-      "#{placeholder_style_help_classes(:liquid, template)} border-info-200 bg-info-50 text-info-900"
     end
 
     def display_template_body(template)
@@ -166,9 +133,7 @@ module Admin
 
     def admin_actionable_template_error?(message)
       message.include?('Use variables from Insert Variable only') ||
-        message.include?('Liquid templates can only use Required Variables') ||
-        message.include?('still has standard placeholders') ||
-        message.include?('only available for text templates')
+        message.include?('still has legacy placeholders')
     end
 
     def template_placeholder_error?(message)

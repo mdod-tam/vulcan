@@ -5,12 +5,12 @@ EmailTemplate.create_or_find_by!(name: 'email_footer_text', format: :text, local
   template.description = 'Standard text footer used in all email templates'
   template.body = <<~TEXT
     --
-    %<organization_name>
-    Email: %<contact_email>
+    {{ organization_name }}
+    Email: {{ contact_email }}
     MAT program website:
-    %<website_url>s
+    {{ website_url }}
 
-    %<show_automated_message>
+    {{ show_automated_message }}
     This is an automated message. Please do not reply directly to this email.
   TEXT
   template.variables = {

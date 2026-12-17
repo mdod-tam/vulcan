@@ -4,28 +4,28 @@ EmailTemplate.create_or_find_by!(name: 'training_session_notifications_training_
   template.subject = 'Training Session Rescheduled'
   template.description = 'Sent to the constituent when their training session has been rescheduled.'
   template.body = <<~TEXT
-    %<header_text>s
+    {{ header_text }}
 
-    Hello %<constituent_full_name>s,
+    Hello {{ constituent_full_name }},
 
-    Your training session with %<trainer_full_name>s has been rescheduled.
+    Your training session with {{ trainer_full_name }} has been rescheduled.
 
     Previous time:
-    - Date: %<old_scheduled_date_formatted>s
-    - Time: %<old_scheduled_time_formatted>s
+    - Date: {{ old_scheduled_date_formatted }}
+    - Time: {{ old_scheduled_time_formatted }}
 
     New time:
-    - Date: %<scheduled_date_formatted>s
-    - Time: %<scheduled_time_formatted>s
+    - Date: {{ scheduled_date_formatted }}
+    - Time: {{ scheduled_time_formatted }}
 
 
     If you have questions, please contact your trainer:
-    - Email: %<trainer_email>s
-    - Phone: %<trainer_phone_formatted>s
+    - Email: {{ trainer_email }}
+    - Phone: {{ trainer_phone_formatted }}
 
-    Location or meeting instructions: %<scheduled_location>s
+    Location or meeting instructions: {{ scheduled_location }}
 
-    %<footer_text>s
+    {{ footer_text }}
   TEXT
   template.variables = {
     'required' => %w[header_text constituent_full_name trainer_full_name old_scheduled_date_formatted

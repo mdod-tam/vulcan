@@ -13,12 +13,12 @@ module Letters
       @template = create(:email_template,
                          name: 'application_notifications_account_created',
                          subject: 'We Received Your Maryland Accessible Telecommunications Application',
-                         body: "Hello %<constituent_first_name>s,\n\n" \
+                         body: "Hello {{ constituent_first_name }},\n\n" \
                                "Welcome to the service!\n\n" \
-                               "Questions? Contact %<support_email>s.\n" \
-                               "Program website: %<program_website_url>s.\n\n" \
-                               "%<header_text>s\n" \
-                               "%<footer_text>s\n",
+                               "Questions? Contact {{ support_email }}.\n" \
+                               "Program website: {{ program_website_url }}.\n\n" \
+                               "{{ header_text }}\n" \
+                               "{{ footer_text }}\n",
                          variables: {
                            'required' => %w[constituent_first_name support_email program_website_url header_text footer_text],
                            'optional' => []
@@ -92,13 +92,13 @@ module Letters
       assert_not_includes result, 'SecurePassword123'
       assert_not_includes result, 'sign_in'
 
-      assert_no_match(/%<\w+>s/, result)
+      assert_not_includes result, '{{'
     end
 
     test 'queue_for_printing raises before creating print queue item when required variables are missing' do
       @template.update!(
         subject: 'Missing variable notice',
-        body: 'Hello %<constituent_first_name>s. Code: %<missing_code>s.',
+        body: 'Hello {{ constituent_first_name }}. Code: {{ missing_code }}.',
         variables: { 'required' => %w[constituent_first_name missing_code], 'optional' => [] }
       )
 
@@ -175,14 +175,14 @@ module Letters
       create(:email_template, :html,
              name: template_name,
              subject: 'HTML Test',
-             body: '<p>%<header_text>s</p><p>%<footer_text>s</p>',
+             body: '<p>{{ header_text }}</p><p>{{ footer_text }}</p>',
              variables: { 'required' => %w[header_text footer_text], 'optional' => [] },
              locale: 'en')
 
       create(:email_template, :text,
              name: template_name,
              subject: 'Text Test',
-             body: 'Body %<name>s',
+             body: 'Body {{ name }}',
              variables: { 'required' => ['name'], 'optional' => [] },
              locale: 'en')
 
@@ -197,7 +197,7 @@ module Letters
 
     test 'shared partial handling follows the template loaded for rendering after an admin edit' do
       service = TextTemplateToPdfService.new(template_name: @template.name, recipient: @user, variables: @variables)
-      @template.update!(body: 'Updated body %<constituent_first_name>s',
+      @template.update!(body: 'Updated body {{ constituent_first_name }}',
                         variables: { 'required' => ['constituent_first_name'], 'optional' => [] })
 
       assert_includes pdf_text(service), 'Header text for testing'

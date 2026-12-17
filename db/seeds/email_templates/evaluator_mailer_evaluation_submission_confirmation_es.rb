@@ -5,14 +5,14 @@ template.update!(
   subject: 'Confirmación de Envío de Evaluación',
   description: 'Enviado a la persona solicitante después de que el evaluador envía una evaluación.',
   body: <<~TEXT,
-    %<header_text>s
+    {{ header_text }}
 
-    Estimado/a %<constituent_first_name>s:
+    Estimado/a {{ constituent_first_name }}:
 
     Le escribimos para confirmar que el Programa de Telecomunicaciones Accesibles de Maryland ha recibido su informe de evaluación.
 
     El resultado de la evaluación y las recomendaciones de productos, si las hay, son:
-    %<recommended_products_text_list>s
+    {{ recommended_products_text_list }}
 
     Esta información se proporciona para sus registros. Tenga en cuenta que la recomendación se basa en la evaluación del evaluador.
 
@@ -20,7 +20,7 @@ template.update!(
 
     Atentamente,
 
-    %<footer_text>s
+    {{ footer_text }}
   TEXT
   variables: {
     'required' => %w[header_text constituent_first_name recommended_products_text_list footer_text],

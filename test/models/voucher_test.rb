@@ -354,7 +354,7 @@ class VoucherTest < ActiveSupport::TestCase
         name: 'voucher_notifications_voucher_assigned',
         format: :text,
         subject: 'Your Voucher Has Been Assigned',
-        body: "Dear %<user_first_name>s,\n\nYour voucher %<voucher_code>s with value %<initial_value_formatted>s has been assigned.\n\nExpires: %<expiration_date_formatted>s\n\nValid for %<validity_period_months>s months.\nMinimum redemption: %<minimum_redemption_amount_formatted>s",
+        body: "Dear {{ user_first_name }},\n\nYour voucher {{ voucher_code }} with value {{ initial_value_formatted }} has been assigned.\n\nExpires: {{ expiration_date_formatted }}\n\nValid for {{ validity_period_months }} months.\nMinimum redemption: {{ minimum_redemption_amount_formatted }}",
         description: 'Sent when a voucher is assigned to a constituent.'
       )
     end
@@ -365,7 +365,7 @@ class VoucherTest < ActiveSupport::TestCase
         name: 'voucher_notifications_voucher_expired',
         format: :text,
         subject: 'Your Voucher Has Expired',
-        body: "%<header_text>s\n\nDear %<user_first_name>s,\n\nYour voucher %<voucher_code>s has expired.\n\nInitial Value: %<initial_value_formatted>s\nUnused Value: %<unused_value_formatted>s\nExpiration Date: %<expiration_date_formatted>s\n\n%<footer_text>s",
+        body: "{{ header_text }}\n\nDear {{ user_first_name }},\n\nYour voucher {{ voucher_code }} has expired.\n\nInitial Value: {{ initial_value_formatted }}\nUnused Value: {{ unused_value_formatted }}\nExpiration Date: {{ expiration_date_formatted }}\n\n{{ footer_text }}",
         description: 'Sent when a voucher expires.'
       )
     end
@@ -377,7 +377,7 @@ class VoucherTest < ActiveSupport::TestCase
       name: 'voucher_notifications_voucher_redeemed',
       format: :text,
       subject: 'Voucher Successfully Redeemed',
-      body: "Dear %<vendor_business_name>s,\n\nVoucher %<voucher_code>s has been redeemed by %<user_first_name>s.\n\nTransaction Date: %<transaction_date_formatted>s\nAmount: %<transaction_amount_formatted>s\nReference: %<transaction_reference_number>s\nExpiration Date: %<expiration_date_formatted>s\nRemaining Balance: %<remaining_balance_formatted>s\n\n%<remaining_value_message_text>s\n%<fully_redeemed_message_text>s",
+      body: "Dear {{ vendor_business_name }},\n\nVoucher {{ voucher_code }} has been redeemed by {{ user_first_name }}.\n\nTransaction Date: {{ transaction_date_formatted }}\nAmount: {{ transaction_amount_formatted }}\nReference: {{ transaction_reference_number }}\nExpiration Date: {{ expiration_date_formatted }}\nRemaining Balance: {{ remaining_balance_formatted }}\n\n{{ remaining_value_message_text }}\n{{ fully_redeemed_message_text }}",
       description: 'Sent when a voucher is redeemed.'
     )
   end

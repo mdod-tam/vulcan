@@ -4,26 +4,26 @@ EmailTemplate.create_or_find_by!(name: 'training_session_notifications_training_
   template.subject = 'Sesión de Entrenamiento Programada'
   template.description = 'Enviado al usuario cuando se ha programado su sesión de capacitación.'
   template.body = <<~TEXT
-    %<header_text>s
+    {{ header_text }}
 
-    Hola %<constituent_full_name>s,
+    Hola {{ constituent_full_name }},
 
     SESIÓN DE ENTRENAMIENTO PROGRAMADA
-    Su sesión de entrenamiento ha sido programada con %<trainer_full_name>s.
+    Su sesión de entrenamiento ha sido programada con {{ trainer_full_name }}.
 
     Detalles del Entrenamiento:
-    - Fecha: %<scheduled_date_formatted>s
-    - Hora: %<scheduled_time_formatted>s
-    - Entrenador: %<trainer_full_name>s
+    - Fecha: {{ scheduled_date_formatted }}
+    - Hora: {{ scheduled_time_formatted }}
+    - Entrenador: {{ trainer_full_name }}
 
     Si necesita reprogramar o tiene alguna pregunta, comuníquese directamente con su entrenador:
-    - Correo Electrónico: %<trainer_email>s
-    - Teléfono: %<trainer_phone_formatted>s
+    - Correo Electrónico: {{ trainer_email }}
+    - Teléfono: {{ trainer_phone_formatted }}
 
     ¡Esperamos ayudarle con su sesión de entrenamiento!
-    Lugar o instrucciones para reunirse: %<scheduled_location>s
+    Lugar o instrucciones para reunirse: {{ scheduled_location }}
 
-    %<footer_text>s
+    {{ footer_text }}
   TEXT
   template.variables = {
     'required' => %w[header_text constituent_full_name scheduled_date_formatted scheduled_time_formatted

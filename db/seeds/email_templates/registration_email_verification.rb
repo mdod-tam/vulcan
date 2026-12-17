@@ -9,9 +9,9 @@ EmailTemplate.create_or_find_by!(name: 'registration_email_verification', format
     We received a request to create an account with Maryland Accessible Telecommunications.
 
     If this was you, use this link to confirm your email and continue:
-    %<verification_url>s
+    {{ verification_url }}
 
-    This link expires %<expires_at>s.
+    This link expires {{ expires_at }}.
 
     If you did not request this, ignore this email. No action will be taken.
   TEXT

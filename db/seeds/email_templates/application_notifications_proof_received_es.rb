@@ -4,13 +4,13 @@ EmailTemplate.create_or_find_by!(name: 'application_notifications_proof_received
   template.subject = 'Documento Recibido'
   template.description = 'Enviado cuando se ha recibido un documento enviado por el solicitante y está esperando revisión.'
   template.body = <<~TEXT
-    %<header_text>s
+    {{ header_text }}
 
-    Hola, %<user_first_name>s,
+    Hola, {{ user_first_name }},
 
-    Recibimos su comprobante de %<proof_type_formatted>s. Le avisaremos cuando terminemos de revisarlo.
+    Recibimos su comprobante de {{ proof_type_formatted }}. Le avisaremos cuando terminemos de revisarlo.
 
-    %<footer_text>s
+    {{ footer_text }}
   TEXT
   template.variables = {
     'required' => %w[header_text user_first_name proof_type_formatted footer_text],

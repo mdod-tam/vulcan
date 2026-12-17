@@ -6,9 +6,9 @@ EmailTemplate.create_or_find_by!(name: 'contact_change_verification', format: :t
   template.body = <<~TEXT
     Confirm this account contact change using the link below. The link expires twenty minutes after the request was made.
 
-    %<confirmation_url>s
+    {{ confirmation_url }}
 
-    If you did not request this change, contact %<support_email>s. Your existing contact stays active until all required confirmations are complete.
+    If you did not request this change, contact {{ support_email }}. Your existing contact stays active until all required confirmations are complete.
   TEXT
   template.variables = { 'required' => %w[confirmation_url support_email], 'optional' => [] }
   template.version = 1

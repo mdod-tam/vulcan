@@ -81,7 +81,7 @@ class UrlHelpersInMailersTest < ActionMailer::TestCase
            name: 'user_mailer_password_reset',
            locale: 'en',
            subject: 'Reset password',
-           body: 'Reset link: %<reset_url>s for %<user_email>s',
+           body: 'Reset link: {{ reset_url }} for {{ user_email }}',
            variables: {
              'required' => %w[user_email reset_url],
              'optional' => []
@@ -120,13 +120,13 @@ class UrlHelpersInMailersTest < ActionMailer::TestCase
 
       template_body = case name
                       when 'application_notifications_proof_rejected'
-                        "Subject: Your proof was rejected\n\n%<header_text>s\n\nDear %<constituent_full_name>s,\n\nYour %<proof_type_formatted>s proof has been rejected by %<organization_name>s.\n\nRejection reason: %<rejection_reason>s\n\nPlease visit http://%<host>s/dashboard to resubmit.\n\n%<footer_text>s"
+                        "Subject: Your proof was rejected\n\n{{ header_text }}\n\nDear {{ constituent_full_name }},\n\nYour {{ proof_type_formatted }} proof has been rejected by {{ organization_name }}.\n\nRejection reason: {{ rejection_reason }}\n\nPlease visit http://{{ host }}/dashboard to resubmit.\n\n{{ footer_text }}"
                       when 'evaluator_mailer_new_evaluation_assigned'
-                        "Subject: New Evaluation\n\n%<header_text>s\n\nDear %<evaluator_full_name>s,\n\nA new evaluation has been assigned for constituent %<constituent_full_name>s.\n\nConstituent Details:\nEmail: %<constituent_email>s\nPhone: %<constituent_phone_formatted>s\nAddress: %<constituent_address_formatted>s\nDisabilities: %<constituent_disabilities_text_list>s\n\n%<status_box_text>s\n\nPlease visit %<evaluators_evaluation_url>s to view.\n\n%<footer_text>s"
+                        "Subject: New Evaluation\n\n{{ header_text }}\n\nDear {{ evaluator_full_name }},\n\nA new evaluation has been assigned for constituent {{ constituent_full_name }}.\n\nConstituent Details:\nEmail: {{ constituent_email }}\nPhone: {{ constituent_phone_formatted }}\nAddress: {{ constituent_address_formatted }}\nDisabilities: {{ constituent_disabilities_text_list }}\n\n{{ status_box_text }}\n\nPlease visit {{ evaluators_evaluation_url }} to view.\n\n{{ footer_text }}"
                       when 'email_header_text'
-                        "=== %<title>s ===\n\n"
+                        "=== {{ title }} ===\n\n"
                       when 'email_footer_text'
-                        "\n\nThank you,\nThe MAT Team\nContact: %<contact_email>s"
+                        "\n\nThank you,\nThe MAT Team\nContact: {{ contact_email }}"
                       end
 
       EmailTemplate.create!(

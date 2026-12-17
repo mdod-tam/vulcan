@@ -6,19 +6,19 @@ EmailTemplate.create_or_find_by!(name: 'vendor_notifications_invoice_generated',
   template.body = <<~TEXT
     New Invoice Generated
 
-    Dear %<vendor_business_name>s,
+    Dear {{ vendor_business_name }},
 
     A new invoice has been generated for your recent voucher transactions.
 
     INVOICE DETAILS
     --------------
-    Invoice Number: %<invoice_number>s
-    Period: %<period_start_formatted>s - %<period_end_formatted>s
-    Total Amount: %<total_amount_formatted>s
+    Invoice Number: {{ invoice_number }}
+    Period: {{ period_start_formatted }} - {{ period_end_formatted }}
+    Total Amount: {{ total_amount_formatted }}
 
     TRANSACTION SUMMARY
     -----------------
-    %<transactions_text_list>s
+    {{ transactions_text_list }}
 
     NEXT STEPS
     ---------
@@ -26,7 +26,7 @@ EmailTemplate.create_or_find_by!(name: 'vendor_notifications_invoice_generated',
 
     A PDF copy of this invoice is attached for your records.
 
-    If you have any questions about this invoice, please contact our team at %<support_email>s or call (410) 767-6960.
+    If you have any questions about this invoice, please contact our team at {{ support_email }} or call (410) 767-6960.
 
     Thank you for participating in our program!
   TEXT

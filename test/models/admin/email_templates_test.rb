@@ -13,8 +13,8 @@ module Admin
       text_name  = "test_template_text_#{unique_id}"
 
       @template_html = create(:email_template, :html, name: html_name, subject: 'HTML Subject',
-                                                      body: '<p>HTML Body %<name>s</p>')
-      @template_text = create(:email_template, :text, name: text_name, subject: 'Text Subject', body: 'Text Body %<name>s')
+                                                      body: '<p>HTML Body {{ name }}</p>')
+      @template_text = create(:email_template, :text, name: text_name, subject: 'Text Subject', body: 'Text Body {{ name }}')
 
       EmailTemplates::SampleData.stubs(:for_template_name).returns({ 'name' => 'System Test User' })
     end
@@ -60,7 +60,7 @@ module Admin
     end
 
     test 'validate_variables_in_body rejects unauthorized variables' do
-      @template_text.body = 'Hello %<name>s, here is an unauthorized variable: %<unauthorized_var>s'
+      @template_text.body = 'Hello {{ name }}, here is an unauthorized variable: {{ unauthorized_var }}'
 
       assert_not @template_text.valid?, 'Template should be invalid with unauthorized variables'
       assert @template_text.errors[:body].any?, 'Should have body errors'
@@ -72,10 +72,10 @@ module Admin
       optional_vars = @template_text.optional_variables
 
       if optional_vars.any?
-        @template_text.body = "Hello %<name>s, optional: %<#{optional_vars.first}>s"
+        @template_text.body = "Hello {{ name }}, optional: {{ #{optional_vars.first} }}"
         assert @template_text.valid?, 'Template should be valid with optional variables'
       else
-        @template_text.body = 'Hello %<name>s'
+        @template_text.body = 'Hello {{ name }}'
         assert @template_text.valid?, 'Template should remain valid when no optional variables are configured'
       end
     end
@@ -84,16 +84,16 @@ module Admin
       required_vars = @template_text.required_variables
 
       if required_vars.any?
-        @template_text.body = "Hello %<#{required_vars.first}>s"
+        @template_text.body = "Hello {{ #{required_vars.first} }}"
         assert @template_text.valid?, 'Template should be valid with required variables'
       else
-        @template_text.body = 'Hello %<name>s'
+        @template_text.body = 'Hello {{ name }}'
         assert @template_text.valid?, 'Template should remain valid when no required variables are configured'
       end
     end
 
     test 'validate_variables_in_body rejects multiple unauthorized variables' do
-      @template_text.body = 'Hello %<name>s, bad1: %<bad_var_1>s, bad2: %<bad_var_2>s'
+      @template_text.body = 'Hello {{ name }}, bad1: {{ bad_var_1 }}, bad2: {{ bad_var_2 }}'
 
       assert_not @template_text.valid?, 'Template should be invalid'
       error_message = @template_text.errors[:body].first

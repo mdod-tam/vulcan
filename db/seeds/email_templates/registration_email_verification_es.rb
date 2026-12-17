@@ -9,9 +9,9 @@ EmailTemplate.create_or_find_by!(name: 'registration_email_verification', format
     Recibimos una solicitud para crear una cuenta con Maryland Accessible Telecommunications.
 
     Si usted solicitó la cuenta, use este enlace para confirmar su correo electrónico y continuar:
-    %<verification_url>s
+    {{ verification_url }}
 
-    Este enlace vence el %<expires_at>s.
+    Este enlace vence el {{ expires_at }}.
 
     Si no solicitó crear una cuenta, ignore este correo. No tiene que hacer nada.
   TEXT

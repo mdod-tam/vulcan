@@ -4,20 +4,20 @@ EmailTemplate.create_or_find_by!(name: 'voucher_notifications_voucher_assigned',
   template.subject = 'Su Vale Ha Sido Asignado'
   template.description = 'Enviado al constituyente cuando se ha generado y asignado un vale a su solicitud aprobada.'
   template.body = <<~TEXT
-    %<header_text>s
+    {{ header_text }}
 
-    Estimado/a %<user_first_name>s,
+    Estimado/a {{ user_first_name }},
 
     ¡Excelentes noticias! Su vale de Telecomunicaciones Accesibles de Maryland está listo para usar.
 
     DETALLES DE SU VALE:
-    Código de Vale: %<voucher_code>s
-    Valor: %<initial_value_formatted>s
-    Fecha de Vencimiento: %<expiration_date_formatted>s
+    Código de Vale: {{ voucher_code }}
+    Valor: {{ initial_value_formatted }}
+    Fecha de Vencimiento: {{ expiration_date_formatted }}
 
     REGLAS IMPORTANTES:
-    * Su vale es válido por %<validity_period_months>s meses a partir de hoy.
-    * El monto mínimo de compra es %<minimum_redemption_amount_formatted>s.
+    * Su vale es válido por {{ validity_period_months }} meses a partir de hoy.
+    * El monto mínimo de compra es {{ minimum_redemption_amount_formatted }}.
     * Por favor, guarde su código de vale en un lugar seguro y no lo comparta.
 
     ¿QUÉ PUEDO COMPRAR?
@@ -32,9 +32,9 @@ EmailTemplate.create_or_find_by!(name: 'voucher_notifications_voucher_assigned',
     CÓMO USAR SU VALE:
     Puede usar su vale en cualquiera de nuestros proveedores autorizados. Simplemente proporcione su código de vale y se le pedirá que verifique su fecha de nacimiento para procesar la compra.
 
-    Si tiene alguna pregunta, responda a este correo electrónico o comuníquese con nuestro equipo al %<support_email>s o llame al (410) 767-6960.
+    Si tiene alguna pregunta, responda a este correo electrónico o comuníquese con nuestro equipo al {{ support_email }} o llame al (410) 767-6960.
 
-    %<footer_text>s
+    {{ footer_text }}
   TEXT
   template.variables = {
     'required' => %w[header_text user_first_name voucher_code initial_value_formatted expiration_date_formatted validity_period_months

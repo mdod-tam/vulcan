@@ -4,6 +4,7 @@ require 'test_helper'
 require_relative '../../../db/migrate/20260620120000_update_text_email_link_accessibility_copy'
 require_relative '../../../db/migrate/20261020124000_install_spanish_trainer_assignment_template'
 require_relative '../../../db/migrate/20261211160000_add_link_to_trainer_assignment_templates'
+require_relative '../../../db/migrate/20261209120000_convert_email_templates_to_liquid'
 
 module TrainingSessions
   class TrainerAssignmentTemplateInstallationTest < ActiveSupport::TestCase
@@ -17,12 +18,14 @@ module TrainingSessions
       seed_contract = EmailTemplate.find_by!(name: NAME, format: :text, locale: 'es').attributes.slice(*CONTRACT_ATTRIBUTES)
 
       UpdateTextEmailLinkAccessibilityCopy.new.up
+      ConvertEmailTemplatesToLiquid.new.up
       assert_nil EmailTemplate.find_by(name: NAME, format: :text, locale: 'es')
       english_attributes = EmailTemplate.find_by!(name: NAME, format: :text, locale: 'en').attributes
 
       assert_difference -> { EmailTemplate.where(name: NAME, format: :text, locale: 'es').count }, 1 do
         InstallSpanishTrainerAssignmentTemplate.new.up
       end
+      ConvertEmailTemplatesToLiquid.new.up
 
       assert_equal english_attributes, EmailTemplate.find_by!(name: NAME, format: :text, locale: 'en').attributes
       assert_equal %w[en es], EmailTemplate.where(name: NAME, format: :text).order(:locale).pluck(:locale)

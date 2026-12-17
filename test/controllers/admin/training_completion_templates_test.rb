@@ -11,25 +11,23 @@ module Admin
       @template = EmailTemplate.find_by!(name: 'training_session_notifications_training_completed', format: :text, locale: 'en')
     end
 
-    test 'editor and draft preview reject private or unknown completion placeholders for both syntaxes' do
-      { legacy_percent: '%<internal_notes>s', liquid: '{{ cancellation_reason }}' }.each do |syntax, placeholder|
-        body = public_body(syntax) + "\n#{placeholder}"
-        patch admin_email_template_path(@template), params: {
-          locale: 'en', email_template: { subject: 'Training report', body: body, description: 'Confirmation', syntax: syntax,
-                                          variables: { required: ['internal_notes'] } }
-        }
-        assert_response :unprocessable_content
-        assert_includes response.body, 'not available for this template'
-        assert_not_includes @template.reload.body, placeholder
-        assert_not_includes @template.allowed_variables, 'internal_notes'
+    test 'editor and draft preview reject private or unknown completion placeholders' do
+      placeholder = '{{ cancellation_reason }}'
+      body = "#{public_body}\n#{placeholder}"
+      patch admin_email_template_path(@template), params: {
+        locale: 'en', email_template: { subject: 'Training report', body: body, description: 'Confirmation' }
+      }
+      assert_response :unprocessable_content
+      assert_includes response.body, 'not available for this template'
+      assert_not_includes @template.reload.body, placeholder
+      assert_not_includes @template.allowed_variables, 'cancellation_reason'
 
-        patch preview_admin_email_template_path(@template), headers: { 'Turbo-Frame' => 'template-preview-en' }, params: {
-          locale: 'en', email_template: { subject: 'Training report', body: body, description: 'Confirmation', syntax: syntax }
-        }
-        assert_response :unprocessable_content
-        assert_includes response.body, 'not available for this template'
-        assert_not_includes response.body, 'PRIVATE TRAINING'
-      end
+      patch preview_admin_email_template_path(@template), headers: { 'Turbo-Frame' => 'template-preview-en' }, params: {
+        locale: 'en', email_template: { subject: 'Training report', body: body, description: 'Confirmation' }
+      }
+      assert_response :unprocessable_content
+      assert_includes response.body, 'not available for this template'
+      assert_not_includes response.body, 'PRIVATE TRAINING'
     end
 
     test 'test send refuses an unsafe persisted completion template in either syntax' do
@@ -48,10 +46,8 @@ module Admin
 
     private
 
-    def public_body(syntax)
-      @template.required_variables.map do |name|
-        syntax == :liquid ? "{{ #{name} }}" : "%<#{name}>s"
-      end.join("\n")
+    def public_body
+      @template.required_variables.map { |name| "{{ #{name} }}" }.join("\n")
     end
   end
 end

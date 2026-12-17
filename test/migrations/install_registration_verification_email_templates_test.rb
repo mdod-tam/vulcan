@@ -2,6 +2,7 @@
 
 require 'test_helper'
 require_relative '../../db/migrate/20261203154000_install_registration_verification_email_templates'
+require_relative '../../db/migrate/20261209120000_convert_email_templates_to_liquid'
 
 class InstallRegistrationVerificationEmailTemplatesTest < ActiveSupport::TestCase
   test 'release installation renders both signup locales and preserves an existing customized row' do
@@ -13,6 +14,7 @@ class InstallRegistrationVerificationEmailTemplatesTest < ActiveSupport::TestCas
     migration = InstallRegistrationVerificationEmailTemplates.new
     assert_difference -> { templates.count }, 2 do
       migration.up
+      ConvertEmailTemplatesToLiquid.new.up
     end
     assert_equal %w[en es], templates.pluck(:locale)
     assert_equal seed_bodies, templates.pluck(:locale, :body).to_h
@@ -37,7 +39,10 @@ class InstallRegistrationVerificationEmailTemplatesTest < ActiveSupport::TestCas
     edited = english.reload.attributes
     spanish.destroy!
 
-    2.times { migration.up }
+    2.times do
+      migration.up
+      ConvertEmailTemplatesToLiquid.new.up
+    end
 
     assert_equal edited, english.reload.attributes
     assert_equal initial_spanish, templates.find_by!(locale: 'es').attributes.slice(*fields)

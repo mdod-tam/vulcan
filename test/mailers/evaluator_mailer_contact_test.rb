@@ -137,7 +137,7 @@ class EvaluatorMailerContactTest < ActionMailer::TestCase
     evaluation = create(:evaluation, :completed, application: application, constituent: applicant,
                                                  report_submitted_at: submitted_at, appointment_completed_at: 2.hours.ago)
     EmailTemplate.find_by!(name: 'evaluator_mailer_evaluation_submission_confirmation', format: :text, locale: 'en').update!(
-      body: 'Report received: %<submission_date_formatted>s',
+      body: 'Report received: {{ submission_date_formatted }}',
       variables: { 'required' => ['submission_date_formatted'], 'optional' => [] }
     )
 
@@ -193,7 +193,8 @@ class EvaluatorMailerContactTest < ActionMailer::TestCase
   test 'an existing stock or edited confirmation placeholder receives an explicit noncatalog outcome without reseeding' do
     evaluation = completed_outcome_evaluation('no_suitable_product', 'A different assessment approach is needed.')
     template = EmailTemplate.find_by!(name: 'evaluator_mailer_evaluation_submission_confirmation', format: :text, locale: 'en')
-    template.update_columns(body: NeutralizeEvaluationConfirmationOutcomeCopy::OLD_BODIES.fetch('en'))
+    template.update_columns(syntax: EmailTemplate.syntaxes.fetch('legacy_percent'),
+                            body: NeutralizeEvaluationConfirmationOutcomeCopy::OLD_BODIES.fetch('en'))
 
     body = decoded_text_part(EvaluatorMailer.with(evaluation: evaluation).evaluation_submission_confirmation.message)
     assert_includes body, 'No suitable product was recommended.'

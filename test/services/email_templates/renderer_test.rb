@@ -4,6 +4,10 @@ require 'test_helper'
 
 module EmailTemplates
   class RendererTest < ActiveSupport::TestCase
+    test 'new templates default to Liquid syntax' do
+      assert_equal 'liquid', build(:email_template).syntax
+    end
+
     test 'legacy percent rendering preserves existing placeholder behavior' do
       # rubocop:disable Style/FormatStringToken
       template = create(
@@ -180,19 +184,19 @@ module EmailTemplates
       assert_includes error.message, 'optional_code'
     end
 
-    test 'liquid save rejects optional variables in the template' do
+    test 'liquid allows optional variables and renders missing values as blank' do
       template = build(
         :email_template,
         :text,
-        subject: 'Hello {{ name }}',
+        subject: 'Hello {{ name }} {{ optional_code }}',
         body: 'Body {{ optional_code }}',
         variables: { 'required' => ['name'], 'optional' => ['optional_code'] },
         syntax: :liquid
       )
 
-      assert_not template.valid?
-      assert_includes template.errors[:body].join, 'Liquid templates can only use Required Variables'
-      assert_includes template.errors[:body].join, 'optional_code'
+      assert_predicate template, :valid?
+      assert_equal ['Hello Alex ', 'Body '], template.render(name: 'Alex')
+      assert_equal 'Hello Alex ', template.render_subject(name: 'Alex')
     end
 
     test 'existing liquid templates remain savable for operational updates' do
@@ -212,7 +216,7 @@ module EmailTemplates
       assert_equal 'Updated description', template.description
     end
 
-    test 'liquid render rejects optional variables even when a row bypassed save validation' do
+    test 'liquid renders supplied optional variables' do
       template = build(
         :email_template,
         :text,
@@ -222,15 +226,10 @@ module EmailTemplates
         syntax: :liquid
       )
 
-      error = assert_raises(ArgumentError) do
-        template.render(name: 'Alex', optional_code: 'ABC123')
-      end
-
-      assert_includes error.message, 'optional_code'
-      assert_includes error.message, 'not available'
+      assert_equal ['Hello Alex', 'Body ABC123'], template.render(name: 'Alex', optional_code: 'ABC123')
     end
 
-    test 'liquid validation explains standard placeholders left behind' do
+    test 'liquid validation explains legacy placeholders left behind' do
       template = build(
         :email_template,
         :text,
@@ -241,11 +240,11 @@ module EmailTemplates
       )
 
       assert_not template.valid?
-      assert_includes template.errors[:base].join, 'still has standard placeholders'
+      assert_includes template.errors[:base].join, 'still has legacy placeholders'
       assert_not_includes template.errors[:body].join, 'Must include the required variable'
     end
 
-    test 'liquid save is blocked for html templates' do
+    test 'liquid rendering supports html templates' do
       template = build(
         :email_template,
         :html,
@@ -255,13 +254,8 @@ module EmailTemplates
         syntax: :liquid
       )
 
-      assert_not template.valid?
-      assert_includes template.errors[:syntax].join, 'only available for text templates'
-
-      error = assert_raises(ArgumentError) do
-        template.render(name: 'Alex')
-      end
-      assert_includes error.message, 'only available for text templates'
+      assert_predicate template, :valid?
+      assert_equal ['Hello Alex', '<p>Body Alex</p>'], template.render(name: 'Alex')
     end
 
     test 'liquid does not fall back to percent interpolation' do

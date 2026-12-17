@@ -5,15 +5,15 @@ template.assign_attributes(
   subject: 'Training Session Cancelled',
   description: 'Sent to the user when their scheduled training session or trainer assignment has been cancelled.',
   body: <<~TEXT,
-    %<header_text>s
+    {{ header_text }}
 
-    Hello %<constituent_full_name>s,
+    Hello {{ constituent_full_name }},
 
-    %<cancellation_message>s
+    {{ cancellation_message }}
 
-    If you have questions, please contact our team at %<support_email>s or call (410) 767-6960.
+    If you have questions, please contact our team at {{ support_email }} or call (410) 767-6960.
 
-    %<footer_text>s
+    {{ footer_text }}
   TEXT
   variables: {
     'required' => %w[header_text constituent_full_name cancellation_message support_email footer_text],

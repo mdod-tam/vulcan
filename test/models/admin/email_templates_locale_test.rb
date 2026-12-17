@@ -10,7 +10,7 @@ module Admin
         :email_template, :text,
         name: "locale_template_text_#{unique_id}",
         subject: 'Text Subject',
-        body: 'Text Body %<name>s'
+        body: 'Text Body {{ name }}'
       )
     end
 
@@ -19,14 +19,14 @@ module Admin
     end
 
     test 'locale lookup prefers the requested locale in the requested format' do
-      spanish = create(:email_template, :text, name: @template_text.name, locale: 'es', body: 'Hola %<name>s')
-      create(:email_template, :html, name: @template_text.name, locale: 'es', body: '<p>Hola %<name>s</p>')
+      spanish = create(:email_template, :text, name: @template_text.name, locale: 'es', body: 'Hola {{ name }}')
+      create(:email_template, :html, name: @template_text.name, locale: 'es', body: '<p>Hola {{ name }}</p>')
 
       assert_equal spanish, EmailTemplate.find_with_locale(name: @template_text.name, format: :text, locale: :es)
     end
 
     test 'locale lookup uses the configured default rather than another format or ambient locale' do
-      create(:email_template, :html, name: @template_text.name, locale: 'es', body: '<p>Hola %<name>s</p>')
+      create(:email_template, :html, name: @template_text.name, locale: 'es', body: '<p>Hola {{ name }}</p>')
 
       I18n.with_locale(:es) do
         assert_equal @template_text, EmailTemplate.find_with_locale(name: @template_text.name, format: :text, locale: 'es')
@@ -69,7 +69,7 @@ module Admin
         locale: 'es'
       )
 
-      @template_text.update!(body: 'Updated body %<name>s.')
+      @template_text.update!(body: 'Updated body {{ name }}.')
       es_template.reload
 
       assert es_template.locale_needs_sync?
@@ -80,12 +80,12 @@ module Admin
       es_template = create(
         :email_template, :text,
         name: en_template.name,
-        body: 'Spanish body %<name>s',
+        body: 'Spanish body {{ name }}',
         locale: 'es',
         locale_needs_sync: true
       )
 
-      es_template.update!(body: 'Updated Spanish body %<name>s.')
+      es_template.update!(body: 'Updated Spanish body {{ name }}.')
       en_template.reload
       es_template.reload
 
@@ -120,7 +120,7 @@ module Admin
       @template_text.update_columns(locale_needs_sync: true, subject: 'Plain subject', body: 'Plain body',
                                     variables: { 'required' => [], 'optional' => [] })
       @template_text.reload
-      @template_text.syntax = :liquid
+      @template_text.syntax = :legacy_percent
 
       assert_not @template_text.valid?
       assert_includes @template_text.errors[:base].join, 'out of sync'

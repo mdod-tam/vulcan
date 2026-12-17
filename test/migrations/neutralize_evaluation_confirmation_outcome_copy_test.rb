@@ -42,7 +42,8 @@ class NeutralizeEvaluationConfirmationOutcomeCopyTest < ActiveSupport::TestCase
     )
     other_format.update!(
       body: NeutralizeEvaluationConfirmationOutcomeCopy::OLD_BODIES.fetch('en'), subject: 'HTML confirmation',
-      description: 'Unrelated format', variables: edited.variables, version: 3, created_at: Time.current, updated_at: Time.current
+      description: 'Unrelated format', variables: edited.variables, version: 3, syntax: :legacy_percent,
+      created_at: Time.current, updated_at: Time.current
     )
     templates = [edited.reload, empty, other_format]
     original_attributes = templates.map(&:attributes)
@@ -96,11 +97,16 @@ class NeutralizeEvaluationConfirmationOutcomeCopyTest < ActiveSupport::TestCase
 
   test 'current stock seeds match the neutral replacement bodies' do
     %w[en es].each do |locale|
-      assert_equal NeutralizeEvaluationConfirmationOutcomeCopy::NEW_BODIES.fetch(locale), confirmation_template(locale).body
+      assert_equal liquid_body(NeutralizeEvaluationConfirmationOutcomeCopy::NEW_BODIES.fetch(locale)),
+                   confirmation_template(locale).body
     end
   end
 
   private
+
+  def liquid_body(body)
+    body.gsub(/%<([a-zA-Z_]\w*)>s?/) { "{{ #{Regexp.last_match(1)} }}" }
+  end
 
   def confirmation_template(locale)
     EmailTemplate.find_by!(name: NeutralizeEvaluationConfirmationOutcomeCopy::TEMPLATE_NAME, format: :text, locale: locale)

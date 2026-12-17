@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module EmailTemplateMockHelper
-  # Builds a mock template whose render interpolates variables with gsub, as EmailTemplate#render does.
+  # Builds a mock template whose render interpolates the placeholders used in email templates.
   def mock_template(subject_format, body_format)
     template = mock('email_template')
 
@@ -12,9 +12,11 @@ module EmailTemplateMockHelper
       vars.each do |key, value|
         rendered_body = rendered_body.gsub("%{#{key}}", value.to_s)
         rendered_body = rendered_body.gsub("%<#{key}>s", value.to_s)
+        rendered_body = rendered_body.gsub("{{ #{key} }}", value.to_s)
 
         rendered_subject = rendered_subject.gsub("%{#{key}}", value.to_s)
         rendered_subject = rendered_subject.gsub("%<#{key}>s", value.to_s)
+        rendered_subject = rendered_subject.gsub("{{ #{key} }}", value.to_s)
       end
 
       [rendered_subject, rendered_body]

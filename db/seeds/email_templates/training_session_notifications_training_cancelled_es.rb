@@ -5,15 +5,15 @@ template.assign_attributes(
   subject: 'Sesión de capacitación cancelada',
   description: 'Enviado al usuario cuando se cancela su sesión de capacitación programada o asignación de capacitador.',
   body: <<~TEXT,
-    %<header_text>s
+    {{ header_text }}
 
-    Hola %<constituent_full_name>s,
+    Hola {{ constituent_full_name }},
 
-    %<cancellation_message>s
+    {{ cancellation_message }}
 
-    Si tiene preguntas, comuníquese con nuestro equipo a %<support_email>s o llame al (410) 767-6960.
+    Si tiene preguntas, comuníquese con nuestro equipo a {{ support_email }} o llame al (410) 767-6960.
 
-    %<footer_text>s
+    {{ footer_text }}
   TEXT
   variables: {
     'required' => %w[header_text constituent_full_name cancellation_message support_email footer_text],

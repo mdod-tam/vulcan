@@ -472,7 +472,7 @@ module Admin
     end
 
     def email_template_params
-      params.expect(email_template: %i[subject body description syntax])
+      params.expect(email_template: %i[subject body description])
     end
 
     def test_email_params

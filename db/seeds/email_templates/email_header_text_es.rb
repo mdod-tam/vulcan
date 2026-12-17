@@ -4,9 +4,9 @@ EmailTemplate.create_or_find_by!(name: 'email_header_text', format: :text, local
   template.subject = 'Texto de Encabezado de Correo Electrónico'
   template.description = 'Encabezado de texto estándar utilizado en todas las plantillas de correo electrónico'
   template.body = <<~TEXT
-    %<title>s
+    {{ title }}
 
-    %<subtitle>s
+    {{ subtitle }}
   TEXT
   template.variables = {
     'required' => %w[title],

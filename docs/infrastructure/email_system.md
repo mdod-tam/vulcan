@@ -8,14 +8,13 @@ Which workflow owns a given communication is decided in [notifications](../featu
 
 ## Templates
 
-Staff edit, preview, and test-send at `/admin/email_templates`. An [`EmailTemplate`](../../app/models/email_template.rb) is identified by name, format, and locale; [`EmailTemplates::Renderer`](../../app/services/email_templates/renderer.rb) renders subject and body in one of two syntaxes:
+Staff edit, preview, and test-send at `/admin/email_templates`. An [`EmailTemplate`](../../app/models/email_template.rb) is identified by name, format, and locale; [`EmailTemplates::Renderer`](../../app/services/email_templates/renderer.rb) uses Liquid placeholders for both HTML and text templates:
 
-| Syntax | What authors get |
+| Placeholder | Behavior |
 | --- | --- |
-| `legacy_percent` | Declared required and optional placeholders — `%{first_name}`, `%<first_name>s`. |
-| `liquid` | Exact required-variable paths such as `{{ application.id }}`. No optional variables, filters, or control tags. |
+| `{{ first_name }}` or `{{ application.id }}` | Exact declared variable paths; required variables must be supplied, while missing optional variables render blank. |
 
-A variable has to be both declared and supplied by the sending workflow: editing template text never adds data the mailer does not pass. Subject, body, and syntax edits bump the version; subject and body edits keep the prior content for the Previous Version panel. These content changes flag counterpart locales for review, except when updating an already out-of-sync translation. Description-only edits do not flag other locales.
+A variable has to be declared, and required variables must be supplied by the sending workflow: editing template text never adds data the mailer does not pass. Liquid filters and control tags are not supported. The admin editor does not offer a syntax selector; stored percent-style placeholders are converted to Liquid when the migration runs. Subject and body edits bump the version and keep the prior content for the Previous Version panel. These content changes flag counterpart locales for review, except when updating an already out-of-sync translation. Description-only edits do not flag other locales.
 
 ### Seed and audit tasks
 

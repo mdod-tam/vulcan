@@ -9,9 +9,9 @@ class VendorNotificationsMailerTest < ActionMailer::TestCase
     template_instance.stubs(:render).with(any_parameters).returns do |**vars|
       rendered_subject = subject_format
       rendered_body = if vars[:invoice_number]
-                        body_format.gsub('%<invoice_number>s', vars[:invoice_number])
+                        body_format.gsub('{{ invoice_number }}', vars[:invoice_number])
                       elsif vars[:rejection_reason]
-                        body_format.gsub('%<rejection_reason>s', vars[:rejection_reason])
+                        body_format.gsub('{{ rejection_reason }}', vars[:rejection_reason])
                       else
                         body_format
                       end
@@ -32,7 +32,7 @@ class VendorNotificationsMailerTest < ActionMailer::TestCase
 
     rejected_template = mock_template(
       'Mock W9 Rejected Subject',
-      'Mock W9 Rejected Body %<rejection_reason>s'
+      'Mock W9 Rejected Body {{ rejection_reason }}'
     )
 
     approved_template = mock_template(
@@ -42,7 +42,7 @@ class VendorNotificationsMailerTest < ActionMailer::TestCase
 
     payment_template = mock_template(
       'Mock Payment Issued Subject',
-      'Mock Payment Issued Body %<invoice_number>s'
+      'Mock Payment Issued Body {{ invoice_number }}'
     )
 
     VendorNotificationsMailer.any_instance.stubs(:find_text_template)
@@ -358,7 +358,7 @@ class VendorNotificationsMailerTest < ActionMailer::TestCase
     assert_includes body, expiration_date.strftime('%B %d, %Y')
     assert_includes body, 'https://example.test/vendor_portal'
     assert_includes body, 'Vendor portal link:'
-    assert_not_includes body, '%<status_box_warning_text>'
+    assert_not_includes body, '{{ status_box_warning_text }}'
   end
 
   test 'w9_expired renders stored template with required variables' do
@@ -383,7 +383,7 @@ class VendorNotificationsMailerTest < ActionMailer::TestCase
     assert_includes body, 'https://example.test/vendor_portal'
     assert_includes body, 'Vendor portal link:'
     assert_includes body, 'Association Requirement'
-    assert_not_includes body, '%<status_box_error_text>'
-    assert_not_includes body, '%<status_box_warning_text>'
+    assert_not_includes body, '{{ status_box_error_text }}'
+    assert_not_includes body, '{{ status_box_warning_text }}'
   end
 end
