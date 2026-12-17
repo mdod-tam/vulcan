@@ -64,6 +64,20 @@ module PaperApplicationsTestHelper
     end
   end
 
+  def paper_upload_control(field)
+    find("[data-document-upload-slot-value='#{field}']")
+  end
+
+  def remove_paper_upload(field)
+    within paper_upload_control(field) do
+      assert_no_selector 'input[type="file"]'
+      click_button I18n.t('documents.upload.remove')
+      assert_selector 'input[type="file"][required]:focus'
+      assert_no_selector '[data-document-upload-target="retained"]', visible: :all
+      assert_no_button I18n.t('documents.upload.remove')
+    end
+  end
+
   def complete_paper_application_attestations
     check 'application[terms_accepted]' if page.has_unchecked_field?('application[terms_accepted]', wait: 1)
     check 'application[disability_information_release_authorized]' if page.has_unchecked_field?('application[disability_information_release_authorized]', wait: 1)

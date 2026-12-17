@@ -57,7 +57,7 @@ module Applications
 
     def process_accept_proof(type)
       upload = submitted_document(type)
-      return add_error("Please upload a file for #{type} proof before approving") if upload.blank?
+      return add_error("Please upload a file for #{proof_upload_label(type)} before approving") if upload.blank?
 
       attach_document(type, upload, status: :approved)
     end

@@ -1,4 +1,4 @@
-<%# locals: (form:, field:, model:, blob: nil, described_by: nil, input_id: field.to_s, input_data: {}, input_aria: {}, input_class: nil, retained_reference: nil, accept: proof_upload_accept_attribute, purpose: nil, slot: field, secure_form_type: nil, required: false) %>
+<%# locals: (form:, field:, model:, blob: nil, described_by: nil, input_id: field.to_s, input_data: {}, input_aria: {}, input_class: nil, retained_reference: nil, accept: proof_upload_accept_attribute, purpose: nil, slot: field, secure_form_type: nil, required: false, wrap_picker: false) %>
 <%= tag.div data: document_upload_data(model, field, purpose: purpose, slot: slot, secure_form_type: secure_form_type).merge(
       document_upload_choose_again_text_value: t('documents.upload.choose_again'),
       document_upload_retry_text_value: t('documents.upload.retry'),
@@ -20,7 +20,7 @@
           input_class, 'border-danger-500': input_aria[:invalid] == 'true'
         ),
         data: { document_upload_target: 'input', action: 'change->document-upload#select' }.merge(input_data)
-      ) %>
+      ).then { |input| wrap_picker ? yield(input, blob.present?) : input } %>
   <% if blob %>
     <%= form.hidden_field "#{field}_signed_id", value: retained_reference || blob.signed_id, id: nil, data: { document_upload_target: 'retained' } %>
   <% end %>
@@ -31,7 +31,7 @@
   <progress hidden max="100" class="mt-2 w-full" aria-label="<%= t('documents.upload.progress') %>" data-document-upload-target="progress"></progress>
   <div class="mt-2 flex gap-4">
     <button type="button" <%= 'hidden' unless blob %> class="text-sm text-primary-700 underline"
-            data-action="document-upload#remove" data-document-upload-target="remove">
+            aria-describedby="<%= input_id %>_status" data-action="document-upload#remove" data-document-upload-target="remove">
       <%= t('documents.upload.remove') %>
     </button>
     <button type="button" hidden class="text-sm text-primary-700 underline"

@@ -103,12 +103,10 @@ module Admin
       assert_equal original, uploaded_ids
       capture('stale-review-retains-uploads')
 
-      attach_cleared_document 'income_proof', Rails.root.join('test/fixtures/files/residency_proof.pdf')
-      within find_by_id('id_proof').ancestor('[data-controller="document-proof-handler"]') do
-        click_button 'Remove document'
+      %w[income_proof id_proof].each do |field|
+        remove_paper_upload(field)
+        attach_cleared_document field, file_fixture('residency_proof.pdf')
       end
-      assert_no_selector 'input[type=hidden][name=id_proof_signed_id]', visible: :all
-      attach_cleared_document 'id_proof', Rails.root.join('test/fixtures/files/residency_proof.pdf')
       fill_in 'identity_rationale', with: 'Paper documents identify a different person.'
       assert_difference ['User.count', 'Application.count', 'DuplicateReviewCase.count'], 1 do
         click_button 'These are different people — create a new person'
@@ -281,8 +279,8 @@ module Admin
 
     def uploaded_ids
       PROOFS.to_h do |key|
-        assert_equal '', find_by_id(key).value
-        within find_by_id(key).ancestor('[data-controller="document-upload"]') do
+        within paper_upload_control(key) do
+          assert_equal '', find_by_id(key, visible: :hidden).value
           assert_text(/Ready:/)
           reference = find("input[type=hidden][name='#{key}'], input[type=hidden][name='#{key}_signed_id']", visible: :all).value
           [key, ActiveStorage::Blob.find_signed!(reference).id]

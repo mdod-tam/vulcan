@@ -55,7 +55,7 @@ module Admin
 
       # Replace files without the shared accept-all helper, which would overwrite the restored ID rejection.
       ProofAttachmentService.unstub(:attach_proof)
-      reattach_files_required_by_restored_dispositions
+      replace_retained_proofs(PROOFS.except('id_proof'))
       sync_paper_submit_gate
 
       assert_button 'Submit Paper Application', disabled: false, wait: 10
@@ -121,8 +121,7 @@ module Admin
       take_evidence_screenshot('paper-application-rollback-dependent', full: true, html: true)
 
       ProofAttachmentService.unstub(:attach_proof)
-      reattach_files_required_by_restored_dispositions
-      attach_cleared_document 'id_proof', Rails.root.join('test/fixtures/files/residency_proof.pdf')
+      replace_retained_proofs
       sync_paper_submit_gate
       assert_button 'Submit Paper Application', disabled: false, wait: 10
 
@@ -187,8 +186,7 @@ module Admin
 
       ProofAttachmentService.unstub(:attach_proof)
       verify_existing_adult_contact
-      reattach_files_required_by_restored_dispositions
-      attach_cleared_document 'id_proof', Rails.root.join('test/fixtures/files/residency_proof.pdf')
+      replace_retained_proofs
       sync_paper_submit_gate
       assert_button 'Submit Paper Application', disabled: false, wait: 10
 
@@ -420,8 +418,7 @@ module Admin
       assert_file_inputs_empty
 
       ProofAttachmentService.unstub(:attach_proof)
-      reattach_files_required_by_restored_dispositions
-      attach_cleared_document 'id_proof', Rails.root.join('test/fixtures/files/residency_proof.pdf')
+      replace_retained_proofs
       sync_paper_submit_gate
       assert_button 'Submit Paper Application', disabled: false, wait: 10
 
@@ -606,12 +603,10 @@ module Admin
                    'the rejection reason was not restored'
     end
 
-    # The restored ID rejection specifies None Provided. An ID attachment would contradict it.
-    def reattach_files_required_by_restored_dispositions
-      { 'disability_certification' => 'disability_certification_valid.pdf',
-        'income_proof' => 'income_proof.pdf',
-        'residency_proof' => 'residency_proof.pdf' }.each do |field, fixture|
-        attach_cleared_document field, Rails.root.join("test/fixtures/files/#{fixture}")
+    def replace_retained_proofs(proofs = PROOFS)
+      proofs.each do |field, fixture|
+        remove_paper_upload(field)
+        attach_cleared_document field, file_fixture(fixture)
       end
     end
 
@@ -657,10 +652,7 @@ module Admin
     # Native controls remain empty while signed uploads display their saved filenames.
     def assert_file_inputs_empty
       PROOFS.each_key do |field|
-        selected = page.evaluate_script(
-          "(document.querySelector('input[type=file][name=\"#{field}\"]')?.files?.[0] || {}).name || ''"
-        )
-        assert_equal '', selected, "#{field} unexpectedly still holds a file"
+        assert_equal '', find_by_id(field, visible: :hidden).value, "#{field} unexpectedly still holds a file"
       end
     end
 

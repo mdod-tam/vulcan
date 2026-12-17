@@ -191,18 +191,22 @@ module Applications
       assert_includes service.errors, 'Please upload a file for income proof before sending it for review'
     end
 
-    test 'upload only requires an uploaded disability certification file' do
-      service_params = {
-        constituent: @constituent_params.merge(email: generate(:email), phone: unique_paper_phone),
-        application: @application_params,
-        disability_certification_action: 'upload_only'
-      }
+    { 'approved' => 'approving', 'upload_only' => 'sending it for review' }.each do |action, purpose|
+      test "#{action} requires a disability certification file" do
+        service_params = {
+          constituent: @constituent_params.merge(email: generate(:email), phone: unique_paper_phone),
+          application: @application_params,
+          disability_certification_action: action
+        }
 
-      DisabilityCertificationAttachmentService.expects(:attach_certification).never
+        DisabilityCertificationAttachmentService.expects(:attach_certification).never
 
-      service = confirmed_paper_service(service_params)
-      assert_not service.create
-      assert_includes service.errors, 'Please upload a file for disability certification before sending it for review'
+        service = confirmed_paper_service(service_params)
+        assert_no_difference ['User.count', 'Application.count'] do
+          assert_not service.create
+        end
+        assert_includes service.errors, "Please upload a file for disability certification before #{purpose}"
+      end
     end
 
     test 'paper intake cannot replace or clear existing account contacts using verified intake flags' do

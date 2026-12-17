@@ -8,7 +8,7 @@ const EXTENSION_TO_MIME = {
 
 // One upload control stages a private file, waits for its scan, and submits only the cleared reference.
 export default class extends Controller {
-  static targets = ["input", "retained", "status", "progress", "remove", "cancel", "retry"]
+  static targets = ["input", "picker", "retained", "status", "progress", "remove", "cancel", "retry"]
   static values = {
     allowedTypes: Array, retainedName: String, retainedFilename: String, maxBytes: Number,
     maxInclusive: Boolean, invalidTypeMessage: String, tooLargeMessage: String,
@@ -37,10 +37,7 @@ export default class extends Controller {
       url.searchParams.set("document_scan_context", this.contextValue)
       window.history.replaceState(window.history.state, "", url)
     }
-    if (this.hasRetainedTarget && this.originalRequired) {
-      this.inputTarget.required = false
-      this.inputTarget.setAttribute("aria-required", "false")
-    }
+    if (this.hasRetainedTarget) this.updatePicker(true)
     this.restore()
   }
 
@@ -178,8 +175,6 @@ export default class extends Controller {
     const waiting = ["uploading", "pending"].includes(state)
     const blocked = !["idle", "clean"].includes(state)
     this.inputTarget.setCustomValidity(blocked ? (waiting ? this.waitTextValue : message || this.waitTextValue) : "")
-    this.inputTarget.required = this.originalRequired && state !== "clean"
-    this.inputTarget.setAttribute("aria-required", this.inputTarget.required ? "true" : "false")
     this.inputTarget.setAttribute("aria-invalid", blocked && !waiting ? "true" : "false")
     this.inputTarget.classList.toggle("border-danger-500", blocked && !waiting)
     this.progressTarget.hidden = !waiting
@@ -187,12 +182,23 @@ export default class extends Controller {
     this.cancelTarget.hidden = state !== "uploading"
     this.removeTarget.hidden = state === "idle"
     this.removeTarget.disabled = false
+    this.updatePicker(state === "clean")
     if (this.hasRetryTarget) {
       this.retryTarget.hidden = state !== "unavailable"
       const label = this.scanUrl ? this.retryTextValue : this.chooseAgainTextValue
       if (label && this.retryTarget.textContent !== label) this.retryTarget.textContent = label
     }
     if (changed) this.element.dispatchEvent(new CustomEvent("document-upload:status", { bubbles: true, detail: { state } }))
+  }
+
+  updatePicker(ready) {
+    this.inputTarget.required = this.originalRequired && !ready
+    this.inputTarget.setAttribute("aria-required", this.inputTarget.required ? "true" : "false")
+    if (!this.hasPickerTarget) return
+
+    const moveFocus = ready && document.activeElement === this.inputTarget
+    this.pickerTarget.hidden = ready
+    if (moveFocus) this.removeTarget.focus()
   }
 
   showStatus(message) {
