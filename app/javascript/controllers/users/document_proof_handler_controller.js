@@ -14,7 +14,7 @@ class DocumentProofHandlerController extends Controller {
     "acceptRadio",
     "uploadOnlyRadio",
     "rejectRadio",
-    "noneButton",
+    "noneProvidedCheckbox",
     "uploadSection",
     "rejectionSection",
     "fileInput",
@@ -27,8 +27,8 @@ class DocumentProofHandlerController extends Controller {
 
   connect() {
     this.restoreStateFromFormData();
-    
     this.updateVisibility();
+    this.syncNoneProvidedCheckbox();
     
     if (this.hasRejectRadioTarget && this.rejectRadioTarget.checked) {
       this.previewRejectionReason();
@@ -59,25 +59,30 @@ class DocumentProofHandlerController extends Controller {
    */
   toggleProofAction(event) {
     this.updateVisibility();
+    this.syncNoneProvidedCheckbox();
   }
 
   /**
    * Selects rejection with the none_provided reason.
-   * @param {Event} event The click event from the none button
+   * @param {Event} event The change event from the none-provided checkbox
    */
   handleNoneProvided(event) {
     if (!this.hasRejectRadioTarget || !this.hasRejectionReasonSelectTarget) {
       return;
     }
 
-    this.rejectRadioTarget.checked = true;
+    if (event.currentTarget.checked) {
+      this.rejectRadioTarget.checked = true;
+      this.rejectionReasonSelectTarget.value = 'none_provided';
 
-    this.rejectionReasonSelectTarget.value = 'none_provided';
-
-    this.updateVisibility();
-    this.previewRejectionReason();
-    this.updateReasonInputMode();
-    this.rejectRadioTarget.dispatchEvent(new Event('change', { bubbles: true }));
+      this.updateVisibility();
+      this.previewRejectionReason();
+      this.updateReasonInputMode();
+      this.rejectRadioTarget.dispatchEvent(new Event('change', { bubbles: true }));
+    } else if (this.rejectionReasonSelectTarget.value === 'none_provided') {
+      this.rejectionReasonSelectTarget.value = '';
+      this.updateVisibility();
+    }
   }
 
   /**
@@ -154,8 +159,18 @@ class DocumentProofHandlerController extends Controller {
   }
 
   handleReasonSelectionChanged() {
+    this.syncNoneProvidedCheckbox();
     this.previewRejectionReason();
     this.updateReasonInputMode();
+  }
+
+  syncNoneProvidedCheckbox() {
+    if (!this.hasNoneProvidedCheckboxTarget || !this.hasRejectionReasonSelectTarget) return;
+
+    this.noneProvidedCheckboxTarget.checked =
+      this.hasRejectRadioTarget &&
+      this.rejectRadioTarget.checked &&
+      this.rejectionReasonSelectTarget.value === 'none_provided';
   }
 
   /**
