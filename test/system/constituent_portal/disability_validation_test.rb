@@ -132,7 +132,8 @@ module ConstituentPortal
 
     test 'keyboard removal returns focus to the proof that can be replaced' do
       attach_online_application_documents(:residency_proof)
-      remove = find_by_id('application_residency_proof').ancestor('[data-controller="document-upload"]').find_button('Remove document')
+      assert_no_selector '#application_residency_proof'
+      remove = find('[data-document-upload-slot-value="residency_proof"]').find_button('Remove document')
       remove.send_keys(:enter)
       assert_equal 'application_residency_proof', page.evaluate_script('document.activeElement.id')
       assert_selector '#application_residency_proof_status', text: 'Removed: residency_proof.pdf'
@@ -146,10 +147,10 @@ module ConstituentPortal
 
     def replace_retained_proof(field)
       input = "#application_#{field}"
-      upload = find(input).ancestor('[data-controller="document-upload"]')
+      upload = find("[data-document-upload-slot-value='#{field}']")
       reference = 'input[data-document-upload-target="retained"]'
       requirement = "[data-final-submit-gate-target='requirements'] a[href='#{input}']"
-      assert_selector "#{input}[aria-required='false']:not([required])"
+      assert_selector "#{input}[aria-required='false']:not([required]):disabled", visible: :hidden
       retained_reference = upload.find(reference, visible: :all).value
 
       upload.find_button('Remove document').send_keys(:enter)
@@ -161,7 +162,7 @@ module ConstituentPortal
       take_screenshot("portal-retained-#{field.to_s.tr('_', '-')}-removed", full: true, html: true)
 
       attach_online_application_documents(field)
-      assert_selector "#{input}[aria-required='false']:not([required])"
+      assert_selector "#{input}[aria-required='false']:not([required]):disabled", visible: :hidden
       assert_no_selector requirement
       assert_not_equal retained_reference, upload.find(reference, visible: :all).value
     end

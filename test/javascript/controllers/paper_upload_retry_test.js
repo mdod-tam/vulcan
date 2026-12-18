@@ -37,9 +37,9 @@ describe("paper document decisions and shared virus-check control", () => {
                  data-document-upload-uploaded-text-value="Ready: %{filename}"
                  data-document-upload-scanning-text-value="Checking %{filename} for viruses"
                  data-document-upload-canceled-text-value="Upload canceled.">
-              <div data-document-upload-target="picker">
+              <fieldset data-document-upload-target="picker">
                 <input type="file" required name="income_proof" data-document-upload-target="input" data-document-proof-handler-target="fileInput">
-              </div>
+              </fieldset>
               <input type="hidden" name="income_proof_signed_id" value="restored" data-document-upload-target="retained">
               <p data-document-upload-target="status">Ready: original.pdf</p>
               <progress hidden data-document-upload-target="progress"></progress>

@@ -30,8 +30,17 @@ class ApplicationLifecycleTest < ApplicationSystemTestCase
     assert_equal 'The income document is unreadable.', application.proof_reviews.recent.first.rejection_reason
 
     system_test_switch_user(applicant)
-    visit constituent_portal_application_path(application)
-    click_on 'Resubmit Income Proof'
+    visit constituent_portal_dashboard_path
+    upload_path = constituent_portal_application_new_proof_path(application, proof_type: 'income')
+    assert_link 'Upload New Income Proof', href: upload_path
+    take_screenshot('proof-dashboard-rejected', full: true, html: true)
+    click_link 'View Application Details'
+    within '[aria-labelledby="documents-heading"]' do
+      assert_text 'Reason: The income document is unreadable.'
+      assert_link 'Upload New Income Proof', href: upload_path
+    end
+    take_screenshot('proof-details-rejected', full: true, html: true)
+    click_link 'Upload New Income Proof'
     assert_selector 'h1', text: 'Upload New Income Proof'
     assert_selector '#file-description', text: 'Maximum size: 5MB.'
     attach_cleared_document 'income_proof', file_fixture('income_proof.pdf')
@@ -39,6 +48,9 @@ class ApplicationLifecycleTest < ApplicationSystemTestCase
     assert_success_message('Proof submitted successfully')
     assert_current_path constituent_portal_application_path(application)
     assert_equal 'not_reviewed', application.reload.income_proof_status
+    assert_no_link href: upload_path
+    assert_text 'income_proof.pdf'
+    take_screenshot('proof-details-submitted', full: true, html: true)
 
     system_test_switch_user(admin, bypass_mfa_enrollment: true)
     visit admin_application_path(application)

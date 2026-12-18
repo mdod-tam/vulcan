@@ -1,14 +1,5 @@
 <%# locals: (form:, field:, label:, uploads:) %>
 <%= render 'shared/document_upload',
-           form: form, field: field, model: Application, required: true, wrap_picker: true,
-           blob: uploads&.dig(field), described_by: "#{field}_help",
-           input_data: { document_proof_handler_target: 'fileInput' } do |input, retained| %>
-  <%= tag.div hidden: retained, data: { document_upload_target: 'picker' } do %>
-    <label for="<%= field %>" class="form-label mb-1 required-label"><%= label %></label>
-    <%= input %>
-    <p id="<%= field %>_help" class="mt-1 text-xs text-gray-500">
-      <%= yield %>
-      Accepted formats: <%= proof_upload_formats_label %>.
-    </p>
-  <% end %>
-<% end %>
+           form: form, field: field, model: Application, required: true, blob: uploads&.dig(field),
+           label: label, hint: safe_join([yield, "Accepted formats: #{proof_upload_formats_label}."], ' '),
+           input_data: { document_proof_handler_target: 'fileInput' } %>

@@ -232,8 +232,56 @@ module MemorySafeTestHelpers
     scan
   end
 
+  # The browser accepts the extension and size. Server inspection refuses the PDF.
+  def attach_refused_document(field)
+    Tempfile.create(['scripted', '.pdf']) do |file|
+      file.binmode
+      file.write("%PDF-1.4\n/OpenAction << /S /JavaScript >>\n#{'x' * 2048}")
+      file.flush
+      assert_no_difference 'DocumentScan.count' do
+        attach_file field, file.path
+        assert_text I18n.t('documents.refused.suspicious_content'), wait: 20
+      end
+    end
+  end
+
+  def cancel_document_upload(field, path, user:)
+    scans = DocumentScan.where(user: user, slot: field)
+    previous_id = scans.maximum(:id) || 0
+    with_paused_document_upload(field, path) do
+      within("[data-document-upload-slot-value='#{field}']") do
+        assert_text I18n.t('documents.upload.uploading', filename: File.basename(path))
+        click_button I18n.t('documents.upload.cancel')
+        assert_text I18n.t('documents.upload.canceled')
+        assert_no_button I18n.t('documents.upload.cancel')
+        assert_no_selector '[data-document-upload-target="progress"]'
+      end
+    end
+    wait_until { scans.where('id > ?', previous_id).where.not(dismissed_at: nil).exists? }
+  end
+
   def debug_puts(msg)
     puts msg if TestOutput.verbose?
+  end
+
+  private
+
+  # Ferrum automatically continues unhandled :request callbacks. Hold the raw pause until Cancel is clicked.
+  def with_paused_document_upload(field, path)
+    tab = page.driver.browser.page
+    held = Queue.new
+    listener = tab.on('Fetch.requestPaused') { |event| held << event.fetch('requestId') }
+    tab.network.intercept(pattern: '*/document_scans')
+    attach_file field, path
+    request_id = held.pop(timeout: 10)
+    assert request_id, "the #{field} staging request should be held"
+    yield
+    tab.command('Fetch.continueRequest', requestId: request_id)
+  ensure
+    if listener
+      tab.command('Fetch.disable')
+      tab.off('Fetch.requestPaused', listener)
+    end
   end
 end
 

@@ -1,6 +1,14 @@
 # frozen_string_literal: true
 
 module DocumentScansHelper
+  # Remove can be clicked before the browser finishes looking up the upload.
+  def retained_scan_path(blob, slot)
+    return unless current_user
+
+    scan = DocumentScan.recoverable.find_by(blob: blob, user: current_user, slot: slot)
+    document_scan_path(scan) if scan
+  end
+
   def document_scan_for(document)
     preload_document_scans([document])[document_scan_blob_id(document)]
   end

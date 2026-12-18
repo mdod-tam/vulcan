@@ -78,6 +78,17 @@ module PaperApplicationsTestHelper
     end
   end
 
+  def submit_with_storage_failure
+    message = 'Income proof was rejected by storage'
+    ProofAttachmentService.stubs(:attach_proof).returns({ success: false, error: StandardError.new(message) })
+    assert_no_difference ['User.count', 'Application.count'] do
+      click_button 'Submit Paper Application'
+      assert_text message, wait: 20
+    end
+  ensure
+    ProofAttachmentService.unstub(:attach_proof)
+  end
+
   def complete_paper_application_attestations
     check 'application[terms_accepted]' if page.has_unchecked_field?('application[terms_accepted]', wait: 1)
     check 'application[disability_information_release_authorized]' if page.has_unchecked_field?('application[disability_information_release_authorized]', wait: 1)

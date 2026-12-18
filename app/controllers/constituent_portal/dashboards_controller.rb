@@ -12,7 +12,6 @@ module ConstituentPortal
     before_action :authenticate_user!
     before_action :require_constituent!
     before_action :load_applications, only: [:show]
-    helper_method :get_latest_rejection_reason, :get_latest_rejection_date
 
     def show
       @equipment_history = Applications::ProductHistory.new(applications: Application.accessible_by(current_user), mode: :portal_visible)
@@ -22,21 +21,6 @@ module ConstituentPortal
       load_relationship_and_proof_summaries
       load_recent_activities
       @recent_purchases = VoucherTransaction.purchases_visible_to(current_user).limit(5)
-    end
-
-    protected
-
-    def get_latest_rejection_reason(application, proof_type)
-      latest_review = latest_rejected_review(application, proof_type)
-      latest_review&.notes || latest_review&.rejection_reason
-    end
-
-    def get_latest_rejection_date(application, proof_type)
-      latest_rejected_review(application, proof_type)&.reviewed_at
-    end
-
-    def latest_rejected_review(application, proof_type)
-      @latest_rejected_reviews[[application.id, proof_type.to_s]]
     end
 
     private
@@ -117,9 +101,11 @@ module ConstituentPortal
       @guardians = @guardian_relationships.values.map(&:guardian_user)
       @managed_by_applicant = @managed_applications.to_a.group_by(&:user_id).transform_values(&:first)
       @drafts_by_applicant = @managed_drafts.to_a.group_by(&:user_id).transform_values(&:first)
-      ids = [@active_application&.id, *@managed_applications.map(&:id)].compact.uniq
-      @latest_rejected_reviews = ProofReview.where(application_id: ids, status: :rejected)
-                                            .chronological.index_by { |review| [review.application_id, review.proof_type] }
+      @proof_applications = [@active_application, *@managed_applications].compact
+      ActiveRecord::Associations::Preloader.new(
+        records: @proof_applications, associations: %i[income_proof_attachment residency_proof_attachment id_proof_attachment]
+      ).call
+      @latest_rejected_reviews = ProofReview.latest_rejections_by_proof(@proof_applications.map(&:id))
     end
 
     def get_recent_activities(application)

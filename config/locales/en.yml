@@ -391,6 +391,13 @@ en:
       residency_proof: "Proof of Residency"
       id_proof: "ID Verification"
     proof_card:
+      status: "Document Status - My Application"
+      documents_for_self: "Documents for your application"
+      dependent_status: "Document Status - %{name}"
+      dependent_documents: "Documents for %{name}'s application"
+      documents: "Uploaded Documents"
+      filename: "Filename:"
+      no_document_provided: "No document provided"
       heading: "%{proof} Proof"
       approved: "Approved"
       rejected: "Rejected"

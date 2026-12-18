@@ -37,6 +37,25 @@ module ConstituentPortal
       target ? link_to(message, "##{target}", class: 'underline', data: { action: 'error-summary#focus' }) : message
     end
 
+    def portal_proof_cards(application, rejections:, show_documents: false)
+      cards = ProofManageable::REVIEW_PROOF_TYPES.filter_map do |type|
+        next if type == 'income' && !application.income_proof_review_applicable?
+
+        proof = t("applications.proof_card.types.#{type}")
+        document = application.document_attachment_for(type)
+        status = application.public_send("#{type}_proof_status")
+        status = 'missing' if status == 'not_reviewed' && !document.attached?
+        upload_path = new_proof_constituent_portal_application_path(application, proof_type: type) if application.proof_resubmittable_via_portal?(type)
+
+        render 'constituent_portal/applications/proof_status_card',
+               heading: t('applications.proof_card.heading', proof: proof), status: status,
+               review: rejections[[application.id, type]], document: (document if show_documents),
+               income_update: type == 'income' && application.income_proof_update_offered?,
+               upload_path: upload_path, upload_label: t('applications.proof_card.upload', proof: proof)
+      end
+      safe_join(cards)
+    end
+
     private
 
     def application_error_message(error)

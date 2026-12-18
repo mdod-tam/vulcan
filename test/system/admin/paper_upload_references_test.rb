@@ -12,20 +12,18 @@ module Admin
       system_test_sign_in(@admin, bypass_mfa_enrollment: true)
     end
 
-    teardown do
-      @active_content_pdf&.close!
-    end
-
     test 'a removed upload stays out of the next submission after another upload is canceled' do
       fill_complete_paper_application('Separate', 'Selections')
       remove_paper_upload('income_proof')
-      cancel_staging('income_proof')
+      cancel_document_upload 'income_proof', file_fixture('income_proof.pdf'), user: @admin
+      certification = 'input[type="hidden"][name="disability_certification"]'
+      assert_selector certification, visible: :all
       remove_paper_upload('disability_certification')
       attach_cleared_document 'income_proof', file_fixture('income_proof.pdf')
 
       assert_missing_upload 'disability_certification', 'Upload Disability Certification'
-      assert_no_selector 'input[type="hidden"][name="disability_certification_signed_id"]', visible: :all
-      assert_selector 'input[type="hidden"][name="income_proof"], input[type="hidden"][name="income_proof_signed_id"]', visible: :all
+      assert_no_selector certification, visible: :all
+      assert_selector 'input[type="hidden"][name="income_proof"]', visible: :all
 
       click_button 'no_disability_certification_provided'
       application = submit_paper_application
@@ -49,7 +47,7 @@ module Admin
         assert_no_selector "#application_#{field}[required], #application_#{field}[aria-required=true]", visible: :all
       end
 
-      submit_with_storage_failure
+      submit_and_assert_uploads_restored
       assert_checked_field 'no_income_information'
       assert_selector 'input[name=applicant_type][value=self]:checked', visible: :all
       assert_field 'constituent[first_name]', with: 'Benefits', disabled: false
@@ -115,9 +113,8 @@ module Admin
       siblings = %w[income_proof residency_proof id_proof].index_with { |key| selected_blob(key) }
       remove_paper_upload('disability_certification')
 
-      attach_file 'disability_certification', active_content_pdf.path
+      attach_refused_document 'disability_certification'
       within paper_upload_control('disability_certification') do
-        assert_text I18n.t('documents.refused.suspicious_content'), wait: 20
         assert_selector 'input[type="file"][required]'
         assert_no_selector '[data-document-upload-target="retained"]', visible: :all
       end
@@ -182,25 +179,17 @@ module Admin
       Application.order(:id).last
     end
 
-    def submit_with_storage_failure
-      ProofAttachmentService.stubs(:attach_proof).returns(
-        { success: false, error: StandardError.new('Income proof was rejected by storage') }
-      )
-      assert_no_difference ['User.count', 'Application.count'] do
-        click_button 'Submit Paper Application'
-        assert_text 'Income proof was rejected by storage', wait: 20
-        assert_text 'Your entries were restored'
-      end
+    def submit_and_assert_uploads_restored
+      submit_with_storage_failure
+      assert_text 'Your entries were restored'
       assert_checked_field 'application_maryland_resident'
       assert_button 'Submit Paper Application', disabled: false
-    ensure
-      ProofAttachmentService.unstub(:attach_proof)
     end
 
     def retained_certification_after_storage_failure(next_action)
       fill_complete_paper_application('Retained', next_action)
       original = certification_blob
-      submit_with_storage_failure
+      submit_and_assert_uploads_restored
       assert_equal original, certification_blob
       assert_empty original.attachments
       assert_equal 0, page.evaluate_script("document.getElementById('disability_certification').files.length")
@@ -219,15 +208,6 @@ module Admin
       take_screenshot(label, full: true, html: true)
     end
 
-    # The browser accepts the extension and size; server byte inspection refuses the script.
-    def active_content_pdf
-      @active_content_pdf ||= Tempfile.new(['scripted_certification', '.pdf']).tap do |file|
-        file.binmode
-        file.write("%PDF-1.4\n/OpenAction << /S /JavaScript >>\n#{'x' * 2048}")
-        file.flush
-      end
-    end
-
     def fill_complete_paper_application(first_name, last_name)
       visit new_admin_paper_application_path
       click_button 'Create New Applicant'
@@ -238,31 +218,6 @@ module Admin
       fill_in_disability_information
       fill_in_certifying_professional_information
       complete_paper_application_attestations
-    end
-
-    def cancel_staging(field)
-      previous_scan_id = DocumentScan.maximum(:id) || 0
-      held = Queue.new
-      tab = page.driver.browser.page
-      # Ferrum automatically continues unhandled :request callbacks. Hold the raw pause until staff cancel.
-      listener = tab.on('Fetch.requestPaused') { |event| held << event.fetch('requestId') }
-      tab.network.intercept(pattern: '*/document_scans')
-      attach_file field, file_fixture('income_proof.pdf')
-      request_id = held.pop(timeout: 10)
-      assert request_id, "the #{field} staging request should be held"
-      within(paper_upload_control(field)) do
-        click_button I18n.t('documents.upload.cancel')
-        assert_text I18n.t('documents.upload.canceled')
-      end
-      tab.command('Fetch.continueRequest', requestId: request_id)
-      wait_until do
-        DocumentScan.where(user: @admin, slot: field).where('id > ?', previous_scan_id).where.not(dismissed_at: nil).exists?
-      end
-    ensure
-      if listener
-        tab.command('Fetch.disable')
-        tab.off('Fetch.requestPaused', listener)
-      end
     end
 
     def certification_blob

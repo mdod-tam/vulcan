@@ -50,11 +50,11 @@ export default class extends Controller {
 
   async select() {
     const file = this.inputTarget.files[0]
-    if (!file) return
+    if (!file || this.pickerTarget.hidden) return
     const refusal = this.refusalFor(file)
     if (refusal) {
       this.inputTarget.value = ""
-      this.showStatus([refusal, this.keptName ? this.fill(this.uploadedTextValue, this.keptName) : ""].filter(Boolean).join(" "))
+      this.showStatus(refusal)
       return
     }
 
@@ -63,10 +63,7 @@ export default class extends Controller {
     const generation = this.generation
     clearTimeout(this.pollTimer)
     this.pollAttempts = 0
-    this.previousSelection ||= ["idle", "clean"].includes(this.state) && this.hasRetainedTarget ? {
-      signedId: this.retainedTarget.value, filename: this.keptName, scanUrl: this.scanUrl
-    } : null
-    if (this.scanUrl && this.scanUrl !== this.previousSelection?.scanUrl) this.dismiss(this.scanUrl)
+    if (this.scanUrl) this.dismiss(this.scanUrl)
     this.scanUrl = null
     this.clearReferences()
     this.inputTarget.removeAttribute("name")
@@ -86,16 +83,7 @@ export default class extends Controller {
     } catch (error) {
       if (generation !== this.generation || error.name === "AbortError") return
       this.inputTarget.value = ""
-      if ([422, 429].includes(error.status) && this.previousSelection) {
-        const previous = this.previousSelection
-        this.previousSelection = null
-        this.scanUrl = previous.scanUrl
-        this.keptName = previous.filename
-        this.retain(previous.signedId)
-        this.setState("clean", [error.userMessage, this.fill(this.uploadedTextValue, this.keptName)].filter(Boolean).join(" "))
-      } else {
-        this.setState("unavailable", error.userMessage || this.failedTextValue)
-      }
+      this.setState("unavailable", error.userMessage || this.failedTextValue)
     }
   }
 
@@ -146,7 +134,6 @@ export default class extends Controller {
   }
 
   applyStatus(data) {
-    this.dismissPreviousSelection(data.status_url)
     this.inputTarget.removeAttribute("name")
     this.scanUrl = data.status_url || this.scanUrl
     this.keptName = data.filename || this.keptName
@@ -194,10 +181,10 @@ export default class extends Controller {
   updatePicker(ready) {
     this.inputTarget.required = this.originalRequired && !ready
     this.inputTarget.setAttribute("aria-required", this.inputTarget.required ? "true" : "false")
-    if (!this.hasPickerTarget) return
 
     const moveFocus = ready && document.activeElement === this.inputTarget
     this.pickerTarget.hidden = ready
+    this.pickerTarget.disabled = ready
     if (moveFocus) this.removeTarget.focus()
   }
 
@@ -217,8 +204,8 @@ export default class extends Controller {
     this.discardedGenerations.add(this.generation)
     this.generation += 1
     clearTimeout(this.pollTimer)
-    if (this.scanUrl) this.dismiss(this.scanUrl)
-    this.dismissPreviousSelection()
+    const scanUrl = this.retainedTargets[0]?.dataset.scanUrl || this.scanUrl
+    if (scanUrl) this.dismiss(scanUrl)
     this.clearReferences()
     this.inputTarget.value = ""
     this.inputTarget.name = this.originalName
@@ -252,29 +239,24 @@ export default class extends Controller {
     const input = document.createElement("input")
     Object.assign(input, { type: "hidden", name: this.originalName, value: signedId })
     input.dataset.documentUploadTarget = "retained"
+    if (this.scanUrl) input.dataset.scanUrl = this.scanUrl
     this.element.append(input)
   }
 
   async dismiss(url) {
-    try { await this.fetchJSON(url, { method: "DELETE" }) } catch (_) { /* Expired uploads stay private and are cleaned up. */ }
-  }
-
-  dismissPreviousSelection(currentUrl = null) {
-    const previous = this.previousSelection
-    this.previousSelection = null
-    if (previous?.scanUrl && previous.scanUrl !== currentUrl) this.dismiss(previous.scanUrl)
+    try { await this.fetchJSON(url, { method: "DELETE", keepalive: true }) } catch (_) { /* Expired uploads stay private and are cleaned up. */ }
   }
 
   async fetchJSON(url, options = {}) {
-    this.request = new AbortController()
+    const request = new AbortController()
+    if (!options.keepalive) this.request = request
     const csrf = document.querySelector('meta[name="csrf-token"]')?.content
     const headers = { Accept: "application/json" }
     if (csrf) headers["X-CSRF-Token"] = csrf
-    const response = await fetch(url, { ...options, headers, credentials: "same-origin", signal: this.request.signal })
+    const response = await fetch(url, { ...options, headers, credentials: "same-origin", signal: request.signal })
     const data = response.status === 204 ? null : await response.json().catch(() => null)
     if (!response.ok) {
       const error = new Error("Document scan request failed")
-      error.status = response.status
       error.userMessage = data?.message
       if (response.status === 401) error.userMessage = this.sessionExpiredTextValue
       if (response.status === 404 && this.secureFormTypeValue) error.userMessage = this.linkUnavailableTextValue

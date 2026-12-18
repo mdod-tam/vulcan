@@ -207,6 +207,7 @@ module VendorPortal
       retained = css_select("input[name='users_vendor[w9_form_signed_id]']").first
       assert retained, 'the cleared snapshot remains available for a corrected submission'
       assert_equal staged.id, Vendors::W9Document.restorable(retained['value'], vendor: @vendor_user).id
+      assert_equal document_scan_path(DocumentScan.find_by!(blob: staged)), retained['data-scan-url']
     end
 
     test 'invalid profile replacement keeps the accepted current W9 archive and status unchanged' do
@@ -298,7 +299,10 @@ module VendorPortal
 
       assert_response :unprocessable_content
       assert_select 'p', text: 'Current W9 form: w9.pdf'
-      assert_select "[data-document-upload-retained-name-value='users_vendor[w9_form_signed_id]']"
+      assert_select "[data-document-upload-retained-name-value='users_vendor[w9_form_signed_id]']" do
+        assert_select 'fieldset[hidden][disabled] input[type=file]'
+        assert_select 'button[data-document-upload-target="remove"]:not([hidden])'
+      end
       retained = css_select("input[name='users_vendor[w9_form_signed_id]']").first
       assert retained, 'the new W-9 should be kept for the next attempt'
       assert_equal previous_w9, @vendor_user.reload.w9_form.blob

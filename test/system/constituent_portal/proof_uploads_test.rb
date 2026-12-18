@@ -32,7 +32,7 @@ class ProofUploadsTest < ApplicationSystemTestCase
     @application.update!(income_proof_status: :not_reviewed)
     visit "/constituent_portal/applications/#{@application.id}"
     assert_text 'Application Details'
-    assert_no_text 'Resubmit Income Proof'
+    assert_no_link href: constituent_portal_application_new_proof_path(@application, proof_type: 'income')
   end
 
   test 'requires authentication for proof submission' do
@@ -45,50 +45,33 @@ class ProofUploadsTest < ApplicationSystemTestCase
     visit constituent_portal_application_new_proof_path(@application, proof_type: 'income')
     wait_for_turbo
     previous_blob = @application.income_proof.blob
-    previous_scan_id = DocumentScan.maximum(:id) || 0
+    assert_field 'income_proof', type: 'file'
+    assert_button 'Submit Document', disabled: true
+    assert_no_button I18n.t('documents.upload.remove')
+    take_screenshot('rejected-income-proof-ready-for-resubmission', html: true, full: true)
 
-    # Hold selection-time staging so Cancel arrives before the server stores the file.
-    browser = page.driver.browser
-    held_requests = Queue.new
-    hold_next = true
-    browser.network.intercept(pattern: '*/document_scans')
-    browser.on(:request) do |request|
-      if hold_next
-        hold_next = false
-        held_requests << request
-      else
-        request.continue
-      end
-    end
-
-    attach_file 'income_proof', @valid_pdf
-    held_request = held_requests.pop(timeout: 10)
-    assert held_request, 'the staging request should be held'
-    assert_text I18n.t('documents.upload.uploading', filename: 'income_proof.pdf')
-
-    click_button I18n.t('documents.upload.cancel')
-    assert_text I18n.t('documents.upload.canceled')
-    assert_no_button I18n.t('documents.upload.cancel')
-    assert_no_selector "[data-document-upload-target='progress']", visible: true
-
-    begin
-      held_request.continue
-    rescue Ferrum::Error
-      # The browser already dropped the aborted request
-    end
-    wait_until do
-      DocumentScan.where(user: @user, slot: 'income_proof').where('id > ?', previous_scan_id).where.not(dismissed_at: nil).exists?
-    end
+    cancel_document_upload 'income_proof', @valid_pdf, user: @user
     assert_current_path constituent_portal_application_new_proof_path(@application, proof_type: 'income')
     assert_predicate @application.reload, :income_proof_status_rejected?
     assert_equal previous_blob, @application.income_proof.blob
 
-    attach_cleared_document 'income_proof', @valid_pdf
+    removed = attach_cleared_document 'income_proof', @valid_pdf
+    assert_button 'Submit Document', disabled: false
+    click_button I18n.t('documents.upload.remove')
+    assert_selector '#income_proof:focus:required:invalid'
+    assert_button 'Submit Document', disabled: true
+    wait_until { removed.reload.dismissed_at.present? }
+
+    replacement = attach_cleared_document 'income_proof', @valid_pdf
+    assert_no_selector '#income_proof'
+    assert_button I18n.t('documents.upload.remove')
+    take_screenshot('replacement-income-proof-ready', html: true, full: true)
     click_button 'Submit Document'
     wait_for_turbo
 
     assert_success_message('Proof submitted successfully')
-    assert @application.reload.income_proof.attached?
+    assert_equal replacement.blob, @application.reload.income_proof.blob
+    assert_predicate @application, :income_proof_status_not_reviewed?
   end
 
   test 'shows error for invalid file type' do

@@ -47,6 +47,15 @@ class ProofReview < ApplicationRecord
   scope :rejections, -> { where(status: :rejected) }
   scope :last_3_days, -> { where('reviewed_at > ?', 3.days.ago) }
 
+  def self.latest_rejections_by_proof(application_ids)
+    rejections.where(application_id: application_ids).chronological.index_by { |review| [review.application_id, review.proof_type] }
+  end
+
+  # A literal reason can contain the form code. Only the recorded code determines the decision.
+  def display_rejection_reason
+    rejection_reason == 'none_provided' ? I18n.t('applications.proof_card.no_document_provided') : rejection_reason
+  end
+
   # A rejection recorded because no document came with the application, not because a document was found wanting.
   def none_provided?
     status_rejected? && rejection_reason_code == 'none_provided'
