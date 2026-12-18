@@ -15,7 +15,7 @@
   <% if pending %>
     <button type="button" data-action="click->modal#open" data-modal-id="disabilityCertificationReviewModal"
             class="btn btn-primary" aria-haspopup="dialog">
-      <%= render 'document_action_icon', action: :review %>
+      <%= render 'shared/document_action_icon', action: :review %>
       Review Disability Certification
     </button>
   <% else %>
@@ -58,7 +58,7 @@
                             class: 'btn btn-secondary border-primary-600 bg-primary-100 text-primary-900',
                             form: { data: { turbo_confirm: actions.docuseal_confirm, turbo_frame: '_top' } },
                             data: { disable_with: 'Sending...' } do %>
-                <%= render 'document_action_icon', action: :request %>
+                <%= render 'shared/document_action_icon', action: :request %>
                 <%= actions.docuseal_text %>
               <% end %>
             <% else %>
@@ -74,7 +74,7 @@
                             class: 'btn btn-secondary border-primary-600',
                             form: { data: { turbo_confirm: actions.secure_cert_upload_confirm, turbo_frame: '_top' } },
                             data: { disable_with: 'Sending...' } do %>
-                <%= render 'document_action_icon', action: :request %>
+                <%= render 'shared/document_action_icon', action: :request %>
                 Email a secure upload link
               <% end %>
             <% else %>
@@ -101,7 +101,7 @@
           <% if @application.staff_certification_upload_allowed? %>
             <button type="button" class="btn btn-outline border-gray-500" aria-haspopup="dialog"
                     data-action="click->modal#open" data-modal-id="disability-certification-upload-form">
-              <%= render 'document_action_icon', action: :upload %>
+              <%= render 'shared/document_action_icon', action: :upload %>
               Upload mailed certification
             </button>
           <% end %>

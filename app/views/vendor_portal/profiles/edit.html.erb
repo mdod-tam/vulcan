@@ -162,15 +162,11 @@
           <% end %>
 
           <div class="mt-2">
-            <%= f.label :w9_form, "Upload New W9", class: 'form-label' %>
-            <p id="w9_form_help" class="form-hint">
-              Accepted formats: <%= proof_upload_formats_label %>. Files must be smaller than <%= ProofUploadFormats.max_megabytes(:w9) %>MB.
-            </p>
-            <div class="mt-2">
-              <%= render 'shared/document_upload',
-                         form: f, field: 'w9_form', model: Users::Vendor, input_id: 'users_vendor_w9_form',
-                         blob: @retained_w9, described_by: 'w9_form_help', retained_reference: @retained_w9_reference %>
-            </div>
+            <%= render 'shared/document_upload',
+                       form: f, field: 'w9_form', model: Users::Vendor, input_id: 'users_vendor_w9_form',
+                       label: 'Upload New W9',
+                       hint: "Accepted formats: #{proof_upload_formats_label}. Files must be smaller than #{ProofUploadFormats.max_megabytes(:w9)}MB.",
+                       blob: @retained_w9, retained_reference: @retained_w9_reference %>
           </div>
         </div>
       </div>

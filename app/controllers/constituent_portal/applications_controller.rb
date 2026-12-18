@@ -28,6 +28,7 @@ module ConstituentPortal
     end
 
     def show
+      @latest_rejected_reviews = ProofReview.latest_rejections_by_proof(@application.id)
       @shared_notes = @application.application_notes.public_notes.includes(:admin).recent_first.to_a
       @equipment_history = Applications::ProductHistory.new(applications: Application.accessible_by(current_user).where(id: @application.id), mode: :portal_visible)
       @certification_requests = Notification.where(

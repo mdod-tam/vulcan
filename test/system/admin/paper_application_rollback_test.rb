@@ -34,15 +34,8 @@ module Admin
       # This scenario uses the force-reveal helper. Other scenarios use real controls because direct visibility changes
       # can mask Stimulus failures.
       reveal_adult_application_sections
-      ProofAttachmentService.stubs(:attach_proof).returns(
-        { success: false, error: StandardError.new('Income proof was rejected by storage') }
-      )
-
       fill_paper_form
-      assert_no_difference ['User.count', 'Application.count'] do
-        click_button 'Submit Paper Application'
-        assert_text(/rejected by storage/i, wait: 15)
-      end
+      submit_with_storage_failure
 
       assert_no_text(/not found/i)
       assert_no_match(%r{/admin/applications}, page.current_path)
@@ -54,8 +47,7 @@ module Admin
       take_evidence_screenshot('paper-application-rollback-retry', full: true, html: true)
 
       # Replace files without the shared accept-all helper, which would overwrite the restored ID rejection.
-      ProofAttachmentService.unstub(:attach_proof)
-      reattach_files_required_by_restored_dispositions
+      replace_retained_proofs(PROOFS.except('id_proof'))
       sync_paper_submit_gate
 
       assert_button 'Submit Paper Application', disabled: false, wait: 10
@@ -96,9 +88,6 @@ module Admin
     # Hidden companions submit 0 for unchecked guardian-contact choices.
     test 'a failed dependent submission restores its branch, guardian, and contact choices' do
       guardian = create(:constituent, first_name: 'Dependent', last_name: 'Guardian')
-      ProofAttachmentService.stubs(:attach_proof).returns(
-        { success: false, error: StandardError.new('Income proof was rejected by storage') }
-      )
 
       select_guardian_through_the_ui(guardian)
       fill_dependent_details
@@ -109,10 +98,7 @@ module Admin
       choose_no_information_flags
       complete_paper_application_attestations
 
-      assert_no_difference ['User.count', 'Application.count'] do
-        click_button 'Submit Paper Application'
-        assert_text(/rejected by storage/i, wait: 20)
-      end
+      submit_with_storage_failure
 
       assert_dependent_branch_restored(guardian)
       assert_file_inputs_empty
@@ -120,9 +106,7 @@ module Admin
       # decisions.
       take_evidence_screenshot('paper-application-rollback-dependent', full: true, html: true)
 
-      ProofAttachmentService.unstub(:attach_proof)
-      reattach_files_required_by_restored_dispositions
-      attach_cleared_document 'id_proof', Rails.root.join('test/fixtures/files/residency_proof.pdf')
+      replace_retained_proofs
       sync_paper_submit_gate
       assert_button 'Submit Paper Application', disabled: false, wait: 10
 
@@ -143,9 +127,6 @@ module Admin
     test 'a retry keeps corrections to a selected existing adult rather than the on-file values' do
       existing = create(:constituent, first_name: 'OnFile', last_name: 'Applicant',
                                       phone: '202-555-0101', phone_type: 'voice')
-      ProofAttachmentService.stubs(:attach_proof).returns(
-        { success: false, error: StandardError.new('Income proof was rejected by storage') }
-      )
 
       select_existing_adult_through_the_ui(existing)
       assert_protected_adult_contacts(existing)
@@ -163,10 +144,7 @@ module Admin
       attach_and_accept_proofs
       complete_paper_application_attestations
 
-      assert_no_difference ['User.count', 'Application.count'] do
-        click_button 'Submit Paper Application'
-        assert_text(/rejected by storage/i, wait: 20)
-      end
+      submit_with_storage_failure
 
       # Wait for the context fetch before asserting that the submitted correction survived.
       assert_selector '[data-adult-picker-target="onFileSummary"]', visible: true, wait: 15
@@ -185,10 +163,8 @@ module Admin
 
       take_evidence_screenshot('paper-application-rollback-existing-adult', full: true, html: true)
 
-      ProofAttachmentService.unstub(:attach_proof)
       verify_existing_adult_contact
-      reattach_files_required_by_restored_dispositions
-      attach_cleared_document 'id_proof', Rails.root.join('test/fixtures/files/residency_proof.pdf')
+      replace_retained_proofs
       sync_paper_submit_gate
       assert_button 'Submit Paper Application', disabled: false, wait: 10
 
@@ -209,9 +185,6 @@ module Admin
       original = create(:constituent, first_name: 'OnFile', last_name: 'Applicant', phone: '202-555-0101')
       replacement = create(:constituent, first_name: 'Replacement', last_name: 'Adult',
                                          phone: '202-555-0123')
-      ProofAttachmentService.stubs(:attach_proof).returns(
-        { success: false, error: StandardError.new('Income proof was rejected by storage') }
-      )
 
       select_existing_adult_through_the_ui(original)
       verify_existing_adult_contact
@@ -221,10 +194,7 @@ module Admin
       attach_and_accept_proofs
       complete_paper_application_attestations
 
-      assert_no_difference ['User.count', 'Application.count'] do
-        click_button 'Submit Paper Application'
-        assert_text(/rejected by storage/i, wait: 20)
-      end
+      submit_with_storage_failure
       assert_selector '[data-adult-picker-target="onFileSummary"]', visible: true, wait: 15
 
       click_button 'Change Selection'
@@ -358,9 +328,6 @@ module Admin
                                        date_of_birth: Date.new(2011, 4, 3))
       GuardianRelationship.create!(guardian_user: guardian, dependent_user: dependent,
                                    relationship_type: 'Parent')
-      ProofAttachmentService.stubs(:attach_proof).returns(
-        { success: false, error: StandardError.new('Income proof was rejected by storage') }
-      )
 
       select_guardian_through_the_ui(guardian)
       select_existing_dependent_through_the_ui(dependent)
@@ -371,10 +338,7 @@ module Admin
       complete_paper_application_attestations
 
       sync_paper_submit_gate
-      assert_no_difference ['User.count', 'Application.count'] do
-        click_button 'Submit Paper Application'
-        assert_text(/rejected by storage/i, wait: 20)
-      end
+      submit_with_storage_failure
 
       assert_text(/Existing dependent selected/i)
       assert_text(/Jonathan Smith/)
@@ -419,9 +383,7 @@ module Admin
       assert_selector '[data-applicant-type-target="commonSections"]', visible: true, wait: 10
       assert_file_inputs_empty
 
-      ProofAttachmentService.unstub(:attach_proof)
-      reattach_files_required_by_restored_dispositions
-      attach_cleared_document 'id_proof', Rails.root.join('test/fixtures/files/residency_proof.pdf')
+      replace_retained_proofs
       sync_paper_submit_gate
       assert_button 'Submit Paper Application', disabled: false, wait: 10
 
@@ -522,7 +484,6 @@ module Admin
     end
 
     def assert_dependent_branch_restored(guardian)
-      assert_text(/rejected by storage/i)
       # Locked applicant-type radios remain checked but disabled. An enabled-only selector would miss the restored
       # choice.
       assert first("input[name='applicant_type'][value='dependent']", visible: :all).checked?,
@@ -606,12 +567,10 @@ module Admin
                    'the rejection reason was not restored'
     end
 
-    # The restored ID rejection specifies None Provided. An ID attachment would contradict it.
-    def reattach_files_required_by_restored_dispositions
-      { 'disability_certification' => 'disability_certification_valid.pdf',
-        'income_proof' => 'income_proof.pdf',
-        'residency_proof' => 'residency_proof.pdf' }.each do |field, fixture|
-        attach_cleared_document field, Rails.root.join("test/fixtures/files/#{fixture}")
+    def replace_retained_proofs(proofs = PROOFS)
+      proofs.each do |field, fixture|
+        remove_paper_upload(field)
+        attach_cleared_document field, file_fixture(fixture)
       end
     end
 
@@ -657,10 +616,7 @@ module Admin
     # Native controls remain empty while signed uploads display their saved filenames.
     def assert_file_inputs_empty
       PROOFS.each_key do |field|
-        selected = page.evaluate_script(
-          "(document.querySelector('input[type=file][name=\"#{field}\"]')?.files?.[0] || {}).name || ''"
-        )
-        assert_equal '', selected, "#{field} unexpectedly still holds a file"
+        assert_equal '', find_by_id(field, visible: :hidden).value, "#{field} unexpectedly still holds a file"
       end
     end
 

@@ -38,11 +38,13 @@ describe("document upload quarantine and scan control", () => {
            data-document-upload-choose-again-text-value="Choose file again"
            data-document-upload-retry-text-value="Check again"
            data-document-upload-wait-text-value="Wait for the virus check.">
-        <input type="file" required name="proof_${i}" data-document-upload-target="input" data-action="change->document-upload#select">
-        ${retained ? `<input type="hidden" name="proof_${i}_signed_id" value="${retained.signedId}" data-document-upload-target="retained">` : ""}
+        <fieldset data-document-upload-target="picker">
+          <input type="file" required name="proof_${i}" data-document-upload-target="input" data-action="change->document-upload#select">
+        </fieldset>
+        ${retained ? `<input type="hidden" name="proof_${i}_signed_id" value="${retained.signedId}" data-document-upload-target="retained" data-scan-url="/document_scans/8">` : ""}
         <p role="status" data-document-upload-target="status"></p>
         <progress hidden data-document-upload-target="progress"></progress>
-        <button type="button" hidden data-document-upload-target="remove">Remove</button>
+        <button type="button" hidden data-document-upload-target="remove" data-action="document-upload#remove">Remove</button>
         <button type="button" hidden data-document-upload-target="cancel">Cancel</button>
         <button type="button" hidden data-document-upload-target="retry">Check again</button>
       </div>`).join("")}<button type="submit">Submit</button></form>`
@@ -109,6 +111,9 @@ describe("document upload quarantine and scan control", () => {
     expect(upload.statusTarget.textContent).toBe("Ready: proof.pdf")
     expect(input.required).toBe(false)
     expect(input.validationMessage).toBe("")
+    expect(upload.pickerTarget.hidden).toBe(true)
+    expect(upload.pickerTarget.disabled).toBe(true)
+    expect(new FormData(input.form).getAll("proof_0")).toEqual(["clean-receipt"])
     expect(upload.retainedTarget.name).toBe("proof_0")
     expect(upload.retainedTarget.value).toBe("clean-receipt")
     expect(document.querySelector("form").dispatchEvent(new Event("submit", { cancelable: true }))).toBe(true)
@@ -281,107 +286,69 @@ describe("document upload quarantine and scan control", () => {
     expect(fetch.mock.calls.filter(([_url, options]) => options.method === "DELETE")).toHaveLength(0)
   })
 
-  test("disallowed selections keep an earlier cleared receipt", async () => {
-    await render({ initial: clean })
-    await choose(input, { name: "notes.txt", type: "text/plain" })
-    expect(upload.statusTarget.textContent).toBe("Upload a PDF file. Ready: proof.pdf")
-    expect(upload.retainedTarget.value).toBe("clean-receipt")
-  })
-
-  test.each([422, 429])("a definitive %s replacement refusal preserves the original clean selection across retries", async status => {
-    await render({ initial: clean })
-    for (const name of ["first-replacement.pdf", "second-replacement.pdf"]) {
-      fetch.mockResolvedValueOnce(refusal(status))
-      await choose(input, { name })
-      expect(upload.state).toBe("clean")
-      expect(upload.statusTarget.textContent).toBe("The replacement was refused. Ready: proof.pdf")
-      expect(upload.retainedTarget.value).toBe("clean-receipt")
-      expect(upload.scanUrl).toBe("/document_scans/7")
-      expect(input.validationMessage).toBe("")
-      expect(document.querySelector("form").dispatchEvent(new Event("submit", { cancelable: true }))).toBe(true)
-    }
-    expect(fetch.mock.calls.filter(([_url, options]) => options.method === "DELETE")).toHaveLength(0)
-  })
-
-  test("a quick replacement refusal preserves the server-retained receipt before recovery finishes", async () => {
+  test("a retained file stays ready until removal, even before recovery finishes", async () => {
     let finishRestore
     const restoring = new Promise(resolve => { finishRestore = resolve })
     await render({ retained: { signedId: "server-receipt", filename: "server.pdf" }, restoreResponse: restoring })
-    expect(upload.state).toBe("idle")
+    expect(upload.pickerTarget.hidden).toBe(true)
+    expect(upload.pickerTarget.disabled).toBe(true)
     expect(input.required).toBe(false)
     expect(input.getAttribute("aria-required")).toBe("false")
-    fetch.mockResolvedValueOnce(refusal(422))
-    await choose(input, { name: "replacement.pdf" })
-    expect(upload.state).toBe("clean")
-    expect(upload.statusTarget.textContent).toBe("The replacement was refused. Ready: server.pdf")
-    expect(upload.retainedTarget.value).toBe("server-receipt")
+    expect(new FormData(input.form).get("proof_0_signed_id")).toBe("server-receipt")
+
+    fetch.mockResolvedValueOnce({ ok: true, status: 204 })
+    upload.removeTarget.click()
+    expect(fetch).toHaveBeenCalledWith("/document_scans/8", expect.objectContaining({ method: "DELETE", keepalive: true }))
+    expect(upload.pickerTarget.hidden).toBe(false)
+    expect(upload.pickerTarget.disabled).toBe(false)
+    expect(input.required).toBe(true)
+    expect(document.activeElement).toBe(input)
     finishRestore(response(clean))
     await flush()
-    expect(upload.retainedTarget.value).toBe("server-receipt")
-    expect(fetch.mock.calls.filter(([_url, options]) => options.method === "DELETE")).toHaveLength(0)
+    expect(fetch).not.toHaveBeenCalledWith(clean.status_url, expect.objectContaining({ method: "DELETE" }))
+    expect(upload.hasRetainedTarget).toBe(false)
+    expect(upload.pickerTarget.hidden).toBe(false)
   })
 
-  test("accepting the new pending scan dismisses the prior clean choice and never falls back after a blocked verdict", async () => {
+  test("a delayed selection cannot replace a cleared document without removal", async () => {
     await render({ initial: clean })
-    let finish
-    fetch.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
-    await choose(input, { name: "replacement.pdf" })
-    expect(widget.querySelector('input[type="hidden"]')).toBeNull()
-    expect(fetch.mock.calls.filter(([_url, options]) => options.method === "DELETE")).toHaveLength(0)
-    fetch.mockResolvedValue({ ok: true, status: 204 })
-    const replacement = { ...pending, id: 8, filename: "replacement.pdf", status_url: "/document_scans/8" }
-    finish(response(replacement))
-    await flush()
+    fetch.mockClear()
+    await choose(input, { name: "accidental.pdf" })
+    expect(fetch).not.toHaveBeenCalled()
+    expect(upload.retainedTarget.value).toBe("clean-receipt")
+    expect(upload.statusTarget.textContent).toBe("Ready: proof.pdf")
+  })
+
+  test.each([401, 404, 422, 429, 500, "network"])("a %s refusal after removal cannot restore the discarded document", async status => {
+    await render({ initial: clean })
+    fetch.mockResolvedValueOnce({ ok: true, status: 204 })
+    upload.removeTarget.click()
     expect(fetch).toHaveBeenCalledWith("/document_scans/7", expect.objectContaining({ method: "DELETE" }))
-    expect(upload.state).toBe("pending")
-    upload.applyStatus({ ...replacement, status: "blocked", message: "File blocked" })
-    expect(upload.state).toBe("blocked")
-    expect(widget.querySelector('input[type="hidden"]')).toBeNull()
-    expect(document.querySelector("form").dispatchEvent(new Event("submit", { cancelable: true }))).toBe(false)
-  })
-
-  test.each([401, 404, 500, "network"])("a %s staging failure cannot restore an earlier receipt without an authorized status result", async status => {
-    await render({ initial: clean })
     upload.secureFormTypeValue = "proof"
     if (status === "network") fetch.mockRejectedValueOnce(new Error("network"))
     else fetch.mockResolvedValueOnce(refusal(status))
     await choose(input, { name: "replacement.pdf" })
     expect(upload.state).toBe("unavailable")
-    expect(widget.querySelector('input[type="hidden"]')).toBeNull()
-    expect(document.querySelector("form").dispatchEvent(new Event("submit", { cancelable: true }))).toBe(false)
-    expect(fetch.mock.calls.filter(([_url, options]) => options.method === "DELETE")).toHaveLength(0)
+    expect(upload.pickerTarget.hidden).toBe(false)
+    expect(upload.hasRetainedTarget).toBe(false)
+    expect(input.required).toBe(true)
+    expect(input.form.dispatchEvent(new Event("submit", { cancelable: true }))).toBe(false)
   })
 
-  test("canceling a replacement dismisses both the earlier selection and the late new scan", async () => {
-    await render({ initial: clean })
-    let finish
-    fetch.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
-    await choose(input, { name: "replacement.pdf" })
-    fetch.mockResolvedValue({ ok: true, status: 204 })
-    upload.cancel()
-    finish(response({ ...pending, id: 8, status_url: "/document_scans/8" }))
-    await flush()
-    expect(fetch).toHaveBeenCalledWith("/document_scans/7", expect.objectContaining({ method: "DELETE" }))
-    expect(fetch).toHaveBeenCalledWith("/document_scans/8", expect.objectContaining({ method: "DELETE" }))
-    expect(upload.state).toBe("idle")
-    expect(widget.querySelector('input[type="hidden"]')).toBeNull()
-  })
-
-  test("a superseded response cannot discard the clean selection needed by the current replacement", async () => {
-    await render({ initial: clean })
-    let finishFirst, finishSecond
+  test("a late response for a superseded selection dismisses only that scan", async () => {
+    await render()
+    let finishFirst
     fetch.mockReturnValueOnce(new Promise(resolve => { finishFirst = resolve }))
     await choose(input, { name: "first.pdf" })
-    fetch.mockReturnValueOnce(new Promise(resolve => { finishSecond = resolve }))
-    await choose(input, { name: "second.pdf" })
-    fetch.mockResolvedValue({ ok: true, status: 204 })
+    fetch.mockResolvedValueOnce(response(clean))
+    await choose()
+    fetch.mockResolvedValueOnce({ ok: true, status: 204 })
     finishFirst(response({ ...pending, id: 8, status_url: "/document_scans/8" }))
-    await flush()
-    finishSecond(refusal(422))
     await flush()
     expect(fetch).toHaveBeenCalledWith("/document_scans/8", expect.objectContaining({ method: "DELETE" }))
     expect(fetch).not.toHaveBeenCalledWith("/document_scans/7", expect.objectContaining({ method: "DELETE" }))
     expect(upload.state).toBe("clean")
+    expect(upload.pickerTarget.hidden).toBe(true)
     expect(upload.retainedTarget.value).toBe("clean-receipt")
   })
 
@@ -394,6 +361,7 @@ describe("document upload quarantine and scan control", () => {
     await flush()
     upload = application.getControllerForElementAndIdentifier(widget, "document-upload")
     expect(upload.retainedTarget.name).toBe("proof_0")
+    expect(upload.retainedTarget.dataset.scanUrl).toBe(clean.status_url)
     fetch.mockResolvedValueOnce({ ok: true, status: 204 })
     upload.remove()
     expect(input.name).toBe("proof_0")

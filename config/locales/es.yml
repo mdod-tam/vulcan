@@ -420,6 +420,13 @@ es:
       residency_proof: "Comprobante de residencia"
       id_proof: "Comprobante de identidad"
     proof_card:
+      status: "Estado de los documentos - Mi solicitud"
+      documents_for_self: "Documentos de su solicitud"
+      dependent_status: "Estado de los documentos - %{name}"
+      dependent_documents: "Documentos de la solicitud de %{name}"
+      documents: "Documentos subidos"
+      filename: "Nombre del archivo:"
+      no_document_provided: "No se presentó ningún documento"
       heading: "Comprobante de %{proof}"
       approved: "Aprobado"
       rejected: "Rechazado"

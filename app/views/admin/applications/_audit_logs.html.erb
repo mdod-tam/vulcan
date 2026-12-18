@@ -137,7 +137,7 @@
                     if log.none_provided?
                       ProofNotificationCopy.not_provided_text(log.proof_type)
                     elsif log.status_rejected?
-                      ProofNotificationCopy.rejected_text(log.proof_type, log.rejection_reason)
+                      ProofNotificationCopy.rejected_text(log.proof_type, log.display_rejection_reason)
                     else
                       ProofNotificationCopy.approved_text(log.proof_type)
                     end

@@ -315,57 +315,25 @@
           </div>
         <% end %>
 
-        <% if @active_application %>
+        <% @proof_applications.each do |application| %>
           <div class="mt-6 card overflow-hidden rounded-none sm:rounded-lg">
             <div class="px-4 py-5 border-b border-gray-200 sm:px-6">
-              <h3 class="text-lg leading-6 font-medium text-gray-900">
-                Document Status
-                <% if @active_application.for_dependent? %>
-                  - <%= @active_application.user.full_name %>
-                <% else %>
-                  - My Application
-                <% end %>
-              </h3>
-              <% if @active_application.for_dependent? %>
+              <% if application.for_dependent? %>
+                <h3 class="text-lg leading-6 font-medium text-gray-900">
+                  <%= t('applications.proof_card.dependent_status', name: application.user.full_name) %>
+                </h3>
                 <p class="mt-1 text-sm text-gray-600">
-                  Documents for <%= @active_application.user.full_name %>'s application
+                  <%= t('applications.proof_card.dependent_documents', name: application.user.full_name) %>
                 </p>
               <% else %>
-                <p class="mt-1 text-sm text-gray-600">
-                  Documents for your application
-                </p>
+                <h3 class="text-lg leading-6 font-medium text-gray-900"><%= t('applications.proof_card.status') %></h3>
+                <p class="mt-1 text-sm text-gray-600"><%= t('applications.proof_card.documents_for_self') %></p>
               <% end %>
             </div>
             <div class="px-4 py-5 sm:p-6 space-y-6">
-              <% if @active_application&.income_proof_review_applicable? %>
-                <%= render 'proof_status_card', application: @active_application, proof_type: 'income' %>
-              <% end %>
-              <%= render 'proof_status_card', application: @active_application, proof_type: 'residency' %>
-              <%= render 'proof_status_card', application: @active_application, proof_type: 'id' %>
+              <%= portal_proof_cards(application, rejections: @latest_rejected_reviews) %>
             </div>
           </div>
-        <% end %>
-
-        <% if @managed_applications&.any? %>
-          <% @managed_applications.each do |managed_app| %>
-            <div class="mt-6 card overflow-hidden rounded-none sm:rounded-lg">
-              <div class="px-4 py-5 border-b border-gray-200 sm:px-6">
-                <h3 class="text-lg leading-6 font-medium text-gray-900">
-                  Document Status - <%= managed_app.user.full_name %>
-                </h3>
-                <p class="mt-1 text-sm text-gray-600">
-                  Documents for <%= managed_app.user.full_name %>'s application
-                </p>
-              </div>
-              <div class="px-4 py-5 sm:p-6 space-y-6">
-                <% if managed_app.income_proof_review_applicable? %>
-                  <%= render 'proof_status_card', application: managed_app, proof_type: 'income' %>
-                <% end %>
-                <%= render 'proof_status_card', application: managed_app, proof_type: 'residency' %>
-                <%= render 'proof_status_card', application: managed_app, proof_type: 'id' %>
-              </div>
-            </div>
-          <% end %>
         <% end %>
 
         <% if @active_application && @active_application.status_approved? %>

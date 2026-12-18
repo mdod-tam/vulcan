@@ -37,11 +37,13 @@ describe("paper document decisions and shared virus-check control", () => {
                  data-document-upload-uploaded-text-value="Ready: %{filename}"
                  data-document-upload-scanning-text-value="Checking %{filename} for viruses"
                  data-document-upload-canceled-text-value="Upload canceled.">
-              <input type="file" name="income_proof" data-document-upload-target="input" data-document-proof-handler-target="fileInput">
+              <fieldset data-document-upload-target="picker">
+                <input type="file" required name="income_proof" data-document-upload-target="input" data-document-proof-handler-target="fileInput">
+              </fieldset>
               <input type="hidden" name="income_proof_signed_id" value="restored" data-document-upload-target="retained">
               <p data-document-upload-target="status">Ready: original.pdf</p>
               <progress hidden data-document-upload-target="progress"></progress>
-              <button type="button" data-document-upload-target="remove">Remove</button>
+              <button type="button" data-document-upload-target="remove" data-action="document-upload#remove">Remove</button>
               <button type="button" hidden data-document-upload-target="cancel">Cancel</button>
               <button type="button" hidden data-document-upload-target="retry">Check again</button>
             </div>
@@ -60,7 +62,7 @@ describe("paper document decisions and shared virus-check control", () => {
     form = document.querySelector("form")
     widget = form.querySelector('[data-controller="document-upload"]')
     input = widget.querySelector('input[type="file"]')
-    input.getClientRects = () => [{ width: 200, height: 30 }]
+    input.getClientRects = () => input.closest("[hidden]") ? [] : [{ width: 200, height: 30 }]
     upload = application.getControllerForElementAndIdentifier(widget, "document-upload")
   })
 
@@ -72,6 +74,8 @@ describe("paper document decisions and shared virus-check control", () => {
   })
 
   test("an unchanged retry keeps the server-retained upload and staff decision", () => {
+    expect(upload.pickerTarget.hidden).toBe(true)
+    expect(input.required).toBe(false)
     expect(new FormData(form).get("income_proof_signed_id")).toBe("restored")
     expect(new FormData(form).get("income_proof_action")).toBe("upload_only")
     expect(form.querySelector('button[type="submit"]').disabled).toBe(false)
@@ -79,6 +83,7 @@ describe("paper document decisions and shared virus-check control", () => {
 
   test("pending scan blocks submit while preserving the staff decision and sibling file", () => {
     upload.applyStatus(pending)
+    expect(upload.pickerTarget.hidden).toBe(false)
     const data = new FormData(form)
     expect(data.get("income_proof_action")).toBe("upload_only")
     expect(data.get("residency_proof")).toBe("other-cleared-file")
@@ -86,9 +91,20 @@ describe("paper document decisions and shared virus-check control", () => {
     expect(form.querySelector('button[type="submit"]').disabled).toBe(true)
   })
 
-  test("a clean replacement provides one receipt and releases submit", () => {
+  test("removing a retained file shows and focuses the required picker until the new file clears", () => {
+    const openDialog = jest.spyOn(input, "click")
+    upload.removeTarget.click()
+    expect(upload.pickerTarget.hidden).toBe(false)
+    expect(input.required).toBe(true)
+    expect(document.activeElement).toBe(input)
+    expect(openDialog).not.toHaveBeenCalled()
+    expect(new FormData(form).has("income_proof_signed_id")).toBe(false)
+    expect(form.querySelector('button[type="submit"]').disabled).toBe(true)
+
     upload.applyStatus(pending)
     upload.applyStatus(clean)
+    expect(upload.pickerTarget.hidden).toBe(true)
+    expect(document.activeElement).toBe(upload.removeTarget)
     expect(new FormData(form).getAll("income_proof")).toEqual(["cleared-replacement"])
     expect(new FormData(form).has("income_proof_signed_id")).toBe(false)
     expect(new FormData(form).get("income_proof_action")).toBe("upload_only")
@@ -102,7 +118,10 @@ describe("paper document decisions and shared virus-check control", () => {
     expect(new FormData(form).get("income_proof_action")).toBe("accept")
     expect(input.disabled).toBe(false)
     expect(form.querySelector('button[type="submit"]').disabled).toBe(true)
+    const decision = form.querySelector('input[value="accept"]')
+    decision.focus()
     upload.applyStatus(clean)
+    expect(document.activeElement).toBe(decision)
     expect(new FormData(form).get("income_proof_action")).toBe("accept")
     expect(form.querySelector('button[type="submit"]').disabled).toBe(false)
   })
@@ -121,12 +140,11 @@ describe("paper document decisions and shared virus-check control", () => {
     expect(form.querySelector('button[type="submit"]').disabled).toBe(false)
   })
 
-  test("an invalid new selection keeps the cleared file and the decision", async () => {
-    upload.applyStatus(clean)
-    Object.defineProperty(input, "files", { value: [new File(["x"], "notes.txt", { type: "text/plain" })], configurable: true })
-    await upload.select()
-    expect(upload.statusTarget.textContent).toBe("Upload a PDF file. Ready: replacement.pdf")
-    expect(new FormData(form).get("income_proof")).toBe("cleared-replacement")
-    expect(new FormData(form).get("income_proof_action")).toBe("upload_only")
+  test("a failed scan leaves the picker available and prevents submission", () => {
+    upload.applyStatus({ ...pending, status: "blocked", message: "File blocked" })
+    expect(upload.pickerTarget.hidden).toBe(false)
+    expect(input.required).toBe(true)
+    expect(upload.hasRetainedTarget).toBe(false)
+    expect(form.querySelector('button[type="submit"]').disabled).toBe(true)
   })
 })

@@ -3,8 +3,6 @@
 require 'test_helper'
 
 module ConstituentPortal
-  # The proof cards appear for the constituent's own application and for each managed application, and both read
-  # through the same partial.
   class DashboardProofCardsTest < ActionDispatch::IntegrationTest
     include AuthenticationTestHelper
 
@@ -14,7 +12,7 @@ module ConstituentPortal
     end
 
     test 'a rejected proof shows its reason, date and replacement link; other proofs show their own state' do
-      application = create(:application, :in_progress, user: @user)
+      application = create(:application, :in_progress, :with_id_proof, user: @user)
       application.update_columns(income_proof_required: true, income_proof_status: Application.income_proof_statuses[:rejected],
                                  residency_proof_status: Application.residency_proof_statuses[:approved],
                                  id_proof_status: Application.id_proof_statuses[:not_reviewed])
@@ -23,31 +21,40 @@ module ConstituentPortal
       create(:proof_review, :rejected, application: application, proof_type: 'income', notes: 'Earlier decision',
                                        created_at: 2.days.ago, reviewed_at: 3.days.ago)
 
-      get constituent_portal_dashboard_path
+      application.income_proof.detach
+      each_proof_page(application) do |heading|
+        assert_select heading, text: 'Income Proof'
+        assert_select '.badge-danger', text: 'Rejected'
+        assert_select 'span', text: 'Reason: Scan was blurry'
+        assert_select 'time', text: "Rejected on: #{I18n.l(review.reviewed_at.to_date, format: :long)}"
+        assert_select 'span', text: /Earlier decision/, count: 0
+        assert_no_match(/No income proof document uploaded/, response.body)
+        assert_upload_action application, 'income', 'Upload New Income Proof'
+        assert_select heading, text: 'Residency Proof'
+        assert_select '.badge-success', text: 'Approved'
+        assert_select heading, text: 'ID Proof'
+        assert_select '.badge-info', text: 'Pending Review'
+      end
+    end
 
-      assert_response :success
-      assert_select 'h4', text: 'Income Proof'
-      assert_select '.badge-danger', text: /Rejected/
-      assert_select 'span', text: /Reason: Scan was blurry/
-      assert_select 'div', text: /Rejected on: #{Regexp.escape(review.reviewed_at.strftime('%B %d, %Y'))}/
-      assert_select 'span', text: /Earlier decision/, count: 0
-      assert_select 'a[href=?]', constituent_portal_application_new_proof_path(application, proof_type: 'income'), text: 'Upload New Income Proof'
-      assert_select 'h4', text: 'Residency Proof'
-      assert_select '.badge-success', text: /Approved/
-      assert_select 'h4', text: 'ID Proof'
-      assert_select '.badge-info', text: /Pending Review/
+    test 'missing uploads are distinct from both declined and pending proofs' do
+      application = create(:application, :in_progress, user: @user, skip_proofs: true)
+      each_proof_page(application) do
+        assert_select 'p', text: 'No document provided', count: 3
+        assert_select '.badge-info', text: 'Pending Review', count: 0
+        assert_select 'a[href*="/proofs/new/"]', count: 0
+      end
     end
 
     test 'income proof is omitted when the application does not require it' do
       application = create(:application, :in_progress, user: @user)
       application.update_columns(income_proof_required: false)
 
-      get constituent_portal_dashboard_path
-
-      assert_response :success
-      assert_select 'h4', text: 'Income Proof', count: 0
-      assert_select 'h4', text: 'Residency Proof'
-      assert_select 'h4', text: 'ID Proof'
+      each_proof_page(application) do |heading|
+        assert_select heading, text: 'Income Proof', count: 0
+        assert_select heading, text: 'Residency Proof'
+        assert_select heading, text: 'ID Proof'
+      end
     end
 
     test 'dashboard and direct upload allow the final correction regardless of submission event metadata' do
@@ -75,10 +82,9 @@ module ConstituentPortal
       approved = create(:application, :completed, :with_all_proofs, user: @user)
 
       [archived, approved].each do |application|
-        get constituent_portal_dashboard_path
-
-        assert_response :success
-        assert_select 'a[href=?]', constituent_portal_application_new_proof_path(application, proof_type: 'residency'), count: 0
+        each_proof_page(application) do
+          assert_select 'a[href=?]', constituent_portal_application_new_proof_path(application, proof_type: 'residency'), count: 0
+        end
 
         get constituent_portal_application_new_proof_path(application, proof_type: 'residency')
 
@@ -93,12 +99,42 @@ module ConstituentPortal
       managed.update_columns(income_proof_required: false, residency_proof_status: Application.residency_proof_statuses[:rejected])
       create(:proof_review, :rejected, application: managed, proof_type: 'residency', notes: 'Wrong state')
 
-      get constituent_portal_dashboard_path
+      each_proof_page(managed) do |heading|
+        assert_select 'h3', text: /Document Status - #{Regexp.escape(dependent.full_name)}/ if heading == 'h4'
+        assert_select 'span', text: 'Reason: Wrong state'
+        assert_upload_action managed, 'residency', 'Upload New Residency Proof'
+      end
+    end
 
-      assert_response :success
-      assert_select 'h3', text: /Document Status - #{Regexp.escape(dependent.full_name)}/
-      assert_select 'span', text: /Reason: Wrong state/
-      assert_select 'a[href=?]', constituent_portal_application_new_proof_path(managed, proof_type: 'residency'), text: 'Upload New Residency Proof'
+    test 'a missing ID reason and replacement action use the viewer language on both pages' do
+      @user.update!(locale: :es)
+      application = create(:application, :in_progress, user: @user, id_proof_status: :rejected)
+      create(:proof_review, :rejected, application: application, proof_type: 'id', rejection_reason: 'none_provided')
+      application.id_proof.detach
+
+      each_proof_page(application) do |heading|
+        assert_select 'h3', text: 'Estado de los documentos - Mi solicitud' if heading == 'h4'
+        assert_select 'span', text: 'Motivo: No se presentó ningún documento'
+        assert_no_match(/none_provided/, response.body)
+        assert_upload_action application, 'id', 'Subir nuevo comprobante de identidad'
+      end
+    end
+
+    private
+
+    def each_proof_page(application)
+      { constituent_portal_dashboard_path => 'h4', constituent_portal_application_path(application) => 'h3' }.each do |path, heading|
+        get path
+        assert_response :success
+        yield heading
+      end
+    end
+
+    def assert_upload_action(application, type, label)
+      path = constituent_portal_application_new_proof_path(application, proof_type: type)
+      assert_select 'a.btn.btn-primary[href=?]', path, text: label, count: 1 do
+        assert_select 'svg[aria-hidden=true]'
+      end
     end
   end
 end

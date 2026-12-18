@@ -260,7 +260,8 @@ class ApplicationsSystemTest < ApplicationSystemTestCase
                       "input[name='application[#{type}_proof_signed_id]']", visible: :all
     end
     take_evidence_screenshot('guardian-income-retry-restores-dependent', html: true)
-    find_by_id('application_income_proof').scroll_to(:top)
+    assert_no_selector '#application_income_proof'
+    find_by_id('application_income_proof_status').scroll_to(:top)
     take_evidence_screenshot('guardian-income-retry-retains-proofs', html: true)
 
     guardian_disabilities = @user.reload.attributes.slice(*Users::Constituent::DISABILITY_FLAGS.map(&:to_s))

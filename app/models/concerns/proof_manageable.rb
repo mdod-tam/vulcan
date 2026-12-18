@@ -128,6 +128,8 @@ module ProofManageable
     return unless attachment.attached?
 
     Rails.logger.info "[ProofManageable] Purging #{attachment.name} for App ##{id}."
+    # purge_later detaches immediately. Keep the rejected scan out of form recovery until the job deletes it.
+    DocumentScan.find_by(blob_id: attachment.blob_id)&.dismiss!
     attachment.purge_later
   end
 

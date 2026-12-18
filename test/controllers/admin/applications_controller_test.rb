@@ -378,7 +378,10 @@ module Admin
       assert_response :success
       items = css_select('section[aria-labelledby="income-proof-history-heading"] .history-item').map { |item| item.text.squish }
       assert_equal 2, items.length
-      assert_match(/\ARejected on .* none_provided\z/, items.first)
+      assert_match(/\ARejected on .* No document provided\z/, items.first)
+      assert_select '#income-proof p', text: /Rejection 1 .*No document provided/
+      assert_select 'td', text: 'Income proof rejected - No document provided'
+      assert_no_match(/none_provided/, css_select('#income-proof').first.text)
       assert_match(/\AMarked not provided on .* No income proof arrived\.\z/, items.last)
     end
 
