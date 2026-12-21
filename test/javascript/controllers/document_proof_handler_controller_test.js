@@ -12,6 +12,7 @@ describe("DocumentProofHandlerController", () => {
         <input type="radio" name="income_proof_action" value="upload_only">
         <input type="radio" name="income_proof_action" value="accept">
         <input type="radio" name="income_proof_action" value="reject">
+        <input type="checkbox" data-document-proof-handler-target="noneProvidedCheckbox">
         <div data-document-proof-handler-target="uploadSection"></div>
         <div data-document-proof-handler-target="rejectionSection"></div>
         <input type="file" name="income_proof">
@@ -32,6 +33,16 @@ describe("DocumentProofHandlerController", () => {
     Object.defineProperty(controller, "hasSavedUploadTarget", { value: false, configurable: true })
     fileInput = document.querySelector('input[type="file"]')
     rejectionReasonSelect = document.querySelector("select")
+    Object.defineProperty(controller, "hasNoneProvidedCheckboxTarget", {
+      value: true,
+      writable: false,
+      configurable: true
+    })
+    Object.defineProperty(controller, "noneProvidedCheckboxTarget", {
+      value: document.querySelector('input[type="checkbox"]'),
+      writable: false,
+      configurable: true
+    })
 
     Object.defineProperty(controller, "hasAcceptRadioTarget", {
       value: true,
@@ -135,7 +146,7 @@ describe("DocumentProofHandlerController", () => {
     document.body.innerHTML = ""
   })
 
-  test("none provided satisfies the standard reason without notes and updates the submit gate", () => {
+  test("checking none provided selects its reason and updates the submit gate", () => {
     const changeHandler = jest.fn()
     form.addEventListener("change", changeHandler)
     rejectionReasonSelect.value = "other"
@@ -143,9 +154,11 @@ describe("DocumentProofHandlerController", () => {
     expect(controller.customReasonFieldTarget.required).toBe(true)
     controller.customReasonFieldTarget.value = "An earlier custom explanation"
 
-    controller.handleNoneProvided()
+    controller.noneProvidedCheckboxTarget.checked = true
+    controller.handleNoneProvided({ currentTarget: controller.noneProvidedCheckboxTarget })
 
     expect(controller.rejectRadioTarget.checked).toBe(true)
+    expect(controller.noneProvidedCheckboxTarget.checked).toBe(true)
     expect(rejectionReasonSelect.value).toBe("none_provided")
     expect(fileInput.disabled).toBe(true)
     expect(rejectionReasonSelect.checkValidity()).toBe(true)
@@ -161,5 +174,28 @@ describe("DocumentProofHandlerController", () => {
     expect(controller.customReasonFieldTarget.required).toBe(true)
     expect(controller.customReasonFieldTarget.disabled).toBe(false)
     expect(controller.customReasonFieldTarget.checkValidity()).toBe(false)
+  })
+
+  test("unchecking none provided clears that reason while preserving rejection", () => {
+    controller.rejectRadioTarget.checked = true
+    rejectionReasonSelect.value = "none_provided"
+    controller.noneProvidedCheckboxTarget.checked = false
+
+    controller.handleNoneProvided({ currentTarget: controller.noneProvidedCheckboxTarget })
+
+    expect(controller.rejectRadioTarget.checked).toBe(true)
+    expect(rejectionReasonSelect.value).toBe("")
+    expect(rejectionReasonSelect.required).toBe(true)
+  })
+
+  test("changing the rejection reason keeps the checkbox in sync", () => {
+    controller.rejectRadioTarget.checked = true
+    rejectionReasonSelect.value = "none_provided"
+    controller.handleReasonSelectionChanged()
+    expect(controller.noneProvidedCheckboxTarget.checked).toBe(true)
+
+    rejectionReasonSelect.value = "other"
+    controller.handleReasonSelectionChanged()
+    expect(controller.noneProvidedCheckboxTarget.checked).toBe(false)
   })
 })

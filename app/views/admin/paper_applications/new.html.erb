@@ -606,13 +606,16 @@
                              data-document-proof-handler-target="rejectRadio">
                       <span class="ml-2 text-sm font-medium text-danger-800">Reject</span>
                     </label>
-                    <button type="button"
-                            id="no_disability_certification_provided"
-                            class="flex items-center p-3 bg-gray-50 border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-100"
-                            data-action="click->document-proof-handler#handleNoneProvided"
-                            data-document-proof-handler-target="noneButton">
-                      <span class="text-sm font-medium text-gray-800">None Provided</span>
-                    </button>
+                    <label for="no_disability_certification_provided"
+                           class="flex items-center p-3 bg-gray-50 border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-100 has-[:checked]:ring-2 has-[:checked]:ring-gray-500">
+                      <input type="checkbox"
+                             id="no_disability_certification_provided"
+                             <%= 'checked' if submitted_params[:disability_certification_rejection_reason] == 'none_provided' %>
+                             class="h-4 w-4 rounded border-gray-300 text-gray-600"
+                             data-action="change->document-proof-handler#handleNoneProvided"
+                             data-document-proof-handler-target="noneProvidedCheckbox">
+                      <span class="ml-2 text-sm font-medium text-gray-800">None Provided</span>
+                    </label>
                   </div>
                 </fieldset>
 
@@ -777,13 +780,16 @@
                            data-document-proof-handler-target="rejectRadio">
                     <span class="ml-2 text-sm font-medium text-danger-800">Reject</span>
                   </label>
-                  <button type="button"
-                          id="no_income_proof_provided"
-                          class="flex items-center p-3 bg-gray-50 border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-100"
-                          data-action="click->document-proof-handler#handleNoneProvided"
-                          data-document-proof-handler-target="noneButton">
-                    <span class="text-sm font-medium text-gray-800">None Provided</span>
-                  </button>
+                  <label for="no_income_proof_provided"
+                         class="flex items-center p-3 bg-gray-50 border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-100 has-[:checked]:ring-2 has-[:checked]:ring-gray-500">
+                    <input type="checkbox"
+                           id="no_income_proof_provided"
+                           <%= 'checked' if submitted_params[:income_proof_rejection_reason] == 'none_provided' %>
+                           class="h-4 w-4 rounded border-gray-300 text-gray-600"
+                           data-action="change->document-proof-handler#handleNoneProvided"
+                           data-document-proof-handler-target="noneProvidedCheckbox">
+                    <span class="ml-2 text-sm font-medium text-gray-800">None Provided</span>
+                  </label>
                 </div>
               </fieldset>
 
@@ -898,11 +904,8 @@
                     <%= a.check_box :maryland_resident,
                                     class: 'mt-0.5 h-5 w-5 shrink-0 rounded border-gray-500 text-primary-600',
                                     required: true, aria: { required: true, describedby: 'maryland_resident_hint' } %>
-                    <span class="required-label text-base font-semibold text-gray-900">Confirm the applicant marked Maryland residency on the paper form.</span>
+                    <span class="required-label text-base font-semibold text-gray-900">I confirm the applicant marked Maryland residency on the paper form.</span>
                   </label>
-                  <p id="maryland_resident_hint" class="mt-2 text-sm text-gray-700">
-                    <strong>Required.</strong> Uploading proof of residency does not check this box.
-                  </p>
                 </div>
               <% end %>
 
@@ -945,13 +948,16 @@
                            data-document-proof-handler-target="rejectRadio">
                     <span class="ml-2 text-sm font-medium text-danger-800">Reject</span>
                   </label>
-                  <button type="button"
-                          id="no_residency_proof_provided"
-                          class="flex items-center p-3 bg-gray-50 border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-100"
-                          data-action="click->document-proof-handler#handleNoneProvided"
-                          data-document-proof-handler-target="noneButton">
-                    <span class="text-sm font-medium text-gray-800">None Provided</span>
-                  </button>
+                  <label for="no_residency_proof_provided"
+                         class="flex items-center p-3 bg-gray-50 border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-100 has-[:checked]:ring-2 has-[:checked]:ring-gray-500">
+                    <input type="checkbox"
+                           id="no_residency_proof_provided"
+                           <%= 'checked' if submitted_params[:residency_proof_rejection_reason] == 'none_provided' %>
+                           class="h-4 w-4 rounded border-gray-300 text-gray-600"
+                           data-action="change->document-proof-handler#handleNoneProvided"
+                           data-document-proof-handler-target="noneProvidedCheckbox">
+                    <span class="ml-2 text-sm font-medium text-gray-800">None Provided</span>
+                  </label>
                 </div>
               </fieldset>
 
@@ -1050,13 +1056,16 @@
                          data-document-proof-handler-target="rejectRadio">
                   <span class="ml-2 text-sm font-medium text-danger-800">Reject</span>
                 </label>
-                <button type="button"
-                        id="no_id_proof_provided"
-                        class="flex items-center p-3 bg-gray-50 border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-100"
-                        data-action="click->document-proof-handler#handleNoneProvided"
-                        data-document-proof-handler-target="noneButton">
-                  <span class="text-sm font-medium text-gray-800">None Provided</span>
-                </button>
+                <label for="no_id_proof_provided"
+                       class="flex items-center p-3 bg-gray-50 border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-100 has-[:checked]:ring-2 has-[:checked]:ring-gray-500">
+                  <input type="checkbox"
+                         id="no_id_proof_provided"
+                         <%= 'checked' if submitted_params[:id_proof_rejection_reason] == 'none_provided' %>
+                         class="h-4 w-4 rounded border-gray-300 text-gray-600"
+                         data-action="change->document-proof-handler#handleNoneProvided"
+                         data-document-proof-handler-target="noneProvidedCheckbox">
+                  <span class="ml-2 text-sm font-medium text-gray-800">None Provided</span>
+                </label>
               </div>
             </fieldset>
 
@@ -1110,11 +1119,14 @@
         <%= fields_for :application, @paper_application[:application] do |a| %>
           <p class="mb-3 text-sm text-gray-700">The signed paper application must include this iCanConnect disclosure:</p>
           <p class="mb-3 text-sm text-gray-700"><%= t('applications.form_labels.icc_disclosure', locale: :en) %></p>
-          <div class="mb-6 flex items-start">
-            <%= a.check_box :information_verified,
-                { required: true, class: "mt-1 h-4 w-4 text-primary-600 border-gray-300 rounded" } %>
-            <label for="application_information_verified" class="ml-3">
-              <span class="form-label required-label">I verified the signed application includes the required program consent and entered its information accurately</span>
+          <div class="mb-4">
+            <label for="application_information_verified"
+                   class="flex cursor-pointer items-start gap-3 rounded-lg border-2 border-warning-400 bg-warning-50 p-4
+                          focus-within:ring-2 focus-within:ring-primary-600 focus-within:ring-offset-2
+                          has-[:checked]:border-primary-300 has-[:checked]:bg-primary-50">
+              <%= a.check_box :information_verified,
+                              { required: true, class: "mt-0.5 h-5 w-5 shrink-0 rounded border-gray-500 text-primary-600" } %>
+              <span class="required-label text-base font-semibold text-gray-900">I verified the application includes the signed program consent.</span>
             </label>
           </div>
         <% end %>
