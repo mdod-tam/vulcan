@@ -4,11 +4,11 @@ EmailTemplate.create_or_find_by!(name: 'application_notifications_max_rejections
   template.subject = 'Actualización Importante del Estado de su Solicitud'
   template.description = 'Enviado cuando se archiva una solicitud porque se ha alcanzado el número máximo de intentos de revisión de documentos.'
   template.body = <<~TEXT
-    %<header_text>s
+    {{ header_text }}
 
-    Estimado/a %<user_first_name>s,
+    Estimado/a {{ user_first_name }},
 
-    Lamentamos informarle que su solicitud (ID: %<application_id>s) ha sido archivada debido a que alcanzó el número máximo de intentos de revisión de documentos.
+    Lamentamos informarle que su solicitud (ID: {{ application_id }}) ha sido archivada debido a que alcanzó el número máximo de intentos de revisión de documentos.
 
     Su solicitud actual no puede avanzar más en el proceso de revisión.
 
@@ -22,9 +22,9 @@ EmailTemplate.create_or_find_by!(name: 'application_notifications_max_rejections
     * Comprobante de residencia actual en Maryland
     * Cualquier documentación de discapacidad requerida para el programa
 
-    Si tiene alguna pregunta sobre esta decisión o necesita ayuda con una futura solicitud, comuníquese con nuestro equipo a %<support_email>s o llame al (410) 767-6960.
+    Si tiene alguna pregunta sobre esta decisión o necesita ayuda con una futura solicitud, comuníquese con nuestro equipo a {{ support_email }} o llame al (410) 767-6960.
 
-    %<footer_text>s
+    {{ footer_text }}
   TEXT
   template.variables = {
     'required' => %w[header_text user_first_name application_id footer_text support_email],

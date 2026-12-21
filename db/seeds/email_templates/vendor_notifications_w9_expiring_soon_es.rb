@@ -4,13 +4,13 @@ EmailTemplate.create_or_find_by!(name: 'vendor_notifications_w9_expiring_soon', 
   template.subject = 'Acción Requerida: Su Formulario W9 Caduca Pronto'
   template.description = 'Enviado a un proveedor como advertencia de que su formulario W9 archivado se acerca a su fecha de vencimiento.'
   template.body = <<~TEXT
-    %<header_text>s
+    {{ header_text }}
 
-    Estimado/a %<vendor_business_name>s,
+    Estimado/a {{ vendor_business_name }},
 
-    %<status_box_warning_text>s
+    {{ status_box_warning_text }}
 
-    Su formulario W9 caducará en %<days_until_expiry>s días el %<expiration_date_formatted>s.
+    Su formulario W9 caducará en {{ days_until_expiry }} días el {{ expiration_date_formatted }}.
 
     Para garantizar un servicio ininterrumpido y el procesamiento de pagos, envíe un formulario W9 actualizado antes de la fecha de vencimiento.
 
@@ -19,16 +19,16 @@ EmailTemplate.create_or_find_by!(name: 'vendor_notifications_w9_expiring_soon', 
        https://www.irs.gov/pub/irs-pdf/fw9.pdf
     2. Complete y firme el formulario
     3. Enlace al portal de proveedor:
-       %<vendor_portal_url>s
+       {{ vendor_portal_url }}
     4. Vaya a "Perfil" y cargue su nuevo formulario W9
 
     Si ya ha enviado un formulario W9 actualizado, ignore este mensaje.
 
-    %<status_box_info_text>s
+    {{ status_box_info_text }}
 
-    Si tiene alguna pregunta o necesita ayuda, comuníquese con nuestro equipo al %<support_email>s o llame al (410) 767-6960.
+    Si tiene alguna pregunta o necesita ayuda, comuníquese con nuestro equipo al {{ support_email }} o llame al (410) 767-6960.
 
-    %<footer_text>s
+    {{ footer_text }}
   TEXT
   template.variables = {
     'required' => %w[header_text vendor_business_name status_box_warning_text days_until_expiry expiration_date_formatted vendor_portal_url status_box_info_text

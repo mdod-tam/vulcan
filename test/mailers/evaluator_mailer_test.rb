@@ -10,12 +10,12 @@ class EvaluatorMailerTest < ActionMailer::TestCase
     # Stored templates are text-only, so only the text format is stubbed.
     new_evaluation_assigned_mock = mock_template(
       'New Evaluation Assigned',
-      'Text body for evaluation assigned to %<evaluator_full_name>s for %<constituent_full_name>s. Contact: %<constituent_contact_method>s. Language: %<constituent_preferred_language>s. Modality: %<constituent_communication_modality>s. Delivery: %<constituent_delivery_preference>s. %<status_box_text>s %<footer_text>s'
+      'Text body for evaluation assigned to {{ evaluator_full_name }} for {{ constituent_full_name }}. Contact: {{ constituent_contact_method }}. Language: {{ constituent_preferred_language }}. Modality: {{ constituent_communication_modality }}. Delivery: {{ constituent_delivery_preference }}. {{ status_box_text }} {{ footer_text }}'
     )
 
     evaluation_submission_mock = mock_template(
       'Evaluation has been Submitted',
-      'Recommended products: %<recommended_products_text_list>s. %<footer_text>s'
+      'Recommended products: {{ recommended_products_text_list }}. {{ footer_text }}'
     )
 
     EvaluatorMailer.any_instance.stubs(:find_text_template)

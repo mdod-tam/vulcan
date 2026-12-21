@@ -12,8 +12,8 @@ EmailTemplate.create_or_find_by!(name: 'certifying_professional_certification_ap
 
     Esto es para confirmar que su copia firmada de la certificación de discapacidad ha sido recibida y aprobada.
 
-    Nombre: %<constituent_full_name>s
-    ID de Solicitud: %<application_id>s
+    Nombre: {{ constituent_full_name }}
+    ID de Solicitud: {{ application_id }}
 
     No se necesita ninguna otra acción en este momento.
 

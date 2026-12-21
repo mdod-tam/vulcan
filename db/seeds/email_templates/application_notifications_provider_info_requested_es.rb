@@ -4,19 +4,19 @@ EmailTemplate.create_or_find_by!(name: 'application_notifications_provider_info_
   template.subject = 'Se Necesita Información del Profesional Certificador'
   template.description = 'Enviado cuando MAT solicita información de contacto del profesional certificador mediante un formulario seguro.'
   template.body = <<~TEXT
-    %<header_text>s
+    {{ header_text }}
 
-    Estimado/a %<user_first_name>s,
+    Estimado/a {{ user_first_name }},
 
-    El Programa de Telecomunicaciones Accesibles de Maryland necesita información de contacto del profesional certificador relacionado con la solicitud de %<constituent_name>s.
+    El Programa de Telecomunicaciones Accesibles de Maryland necesita información de contacto del profesional certificador relacionado con la solicitud de {{ constituent_name }}.
 
-    %<provider_info_instructions>s
+    {{ provider_info_instructions }}
 
     Necesitamos el nombre, número de teléfono, correo electrónico y número de fax del profesional, si está disponible. No responda con registros médicos u otros documentos sensibles.
 
-    Si tiene preguntas, comuníquese con nuestro equipo de soporte en %<support_email>s.
+    Si tiene preguntas, comuníquese con nuestro equipo de soporte en {{ support_email }}.
 
-    %<footer_text>s
+    {{ footer_text }}
   TEXT
   template.variables = {
     'required' => %w[header_text user_first_name constituent_name provider_info_instructions support_email footer_text],

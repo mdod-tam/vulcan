@@ -4,30 +4,30 @@ EmailTemplate.create_or_find_by!(name: 'voucher_notifications_voucher_redeemed',
   template.subject = 'Vale Canjeado Exitosamente en Su Negocio'
   template.description = 'Enviado al proveedor cuando un constituyente canjea un vale en su negocio.'
   template.body = <<~TEXT
-    %<header_text>s
+    {{ header_text }}
 
-    Estimado/a %<vendor_business_name>s,
+    Estimado/a {{ vendor_business_name }},
 
-    Confirmamos que un vale ha sido canjeado exitosamente en su negocio por %<user_first_name>s.
+    Confirmamos que un vale ha sido canjeado exitosamente en su negocio por {{ user_first_name }}.
 
     Detalles de la Transacción:
-    - Código de Vale: %<voucher_code>s
-    - Fecha de Transacción: %<transaction_date_formatted>s
-    - Monto de Transacción: %<transaction_amount_formatted>s
-    - Referencia de Transacción: %<transaction_reference_number>s
-    - Fecha de Vencimiento: %<expiration_date_formatted>s
+    - Código de Vale: {{ voucher_code }}
+    - Fecha de Transacción: {{ transaction_date_formatted }}
+    - Monto de Transacción: {{ transaction_amount_formatted }}
+    - Referencia de Transacción: {{ transaction_reference_number }}
+    - Fecha de Vencimiento: {{ expiration_date_formatted }}
 
     Estado del Vale:
-    - Valor Canjeado: %<redeemed_value_formatted>s
-    - Saldo Restante: %<remaining_balance_formatted>s
-    %<remaining_value_message_text>s
-    %<fully_redeemed_message_text>s
+    - Valor Canjeado: {{ redeemed_value_formatted }}
+    - Saldo Restante: {{ remaining_balance_formatted }}
+    {{ remaining_value_message_text }}
+    {{ fully_redeemed_message_text }}
 
     El pago de esta transacción se procesará de acuerdo con su acuerdo de proveedor. Puede ver todo su historial de transacciones en su portal de proveedor.
 
-    Si tiene alguna pregunta sobre esta transacción, comuníquese con nuestro equipo al %<support_email>s o llame al (410) 767-6960.
+    Si tiene alguna pregunta sobre esta transacción, comuníquese con nuestro equipo al {{ support_email }} o llame al (410) 767-6960.
 
-    %<footer_text>s
+    {{ footer_text }}
   TEXT
   template.variables = {
     'required' => %w[

@@ -5,7 +5,7 @@ class EmailTemplate < ApplicationRecord
   before_validation :set_default_syntax
 
   enum :format, { html: 0, text: 1 }
-  enum :syntax, { legacy_percent: 0, liquid: 1 }
+  enum :syntax, { legacy_percent: 0, liquid: 1 }, default: :liquid
 
   belongs_to :updated_by, class_name: 'User', optional: true
 
@@ -41,10 +41,8 @@ class EmailTemplate < ApplicationRecord
   validates :version, presence: true, numericality: { only_integer: true, greater_than_or_equal_to: 1 }
   validate :validate_template_syntax, if: :syntax_column_available?
   validate :validate_liquid_does_not_include_legacy_placeholders, if: :syntax_column_available?
-  validate :validate_liquid_uses_required_variables_only, if: :syntax_column_available?
   validate :validate_template_uses_only_allowed_variables
   validate :validate_variables_in_template
-  validate :validate_liquid_template_configuration, if: :syntax_column_available?
   validate :counterpart_locales_are_synced, on: :update
 
   before_update :store_previous_content
@@ -150,7 +148,7 @@ class EmailTemplate < ApplicationRecord
   def set_default_syntax
     return unless syntax_column_available?
 
-    self.syntax ||= EmailTemplates::Renderer::LEGACY_SYNTAX
+    self.syntax ||= EmailTemplates::Renderer::LIQUID_SYNTAX
   end
 
   def validate_template_syntax
@@ -164,22 +162,8 @@ class EmailTemplate < ApplicationRecord
     return if legacy_placeholders_in_template.empty?
 
     errors.add(:base,
-               'This template uses Liquid syntax but still has standard placeholders. ' \
-               'Re-insert variables from the dropdown, or switch back to Standard.')
-  end
-
-  def validate_liquid_uses_required_variables_only
-    return unless liquid?
-    return if legacy_placeholders_in_template.any?
-
-    optional_used = extract_variables & optional_variables
-    return if optional_used.empty?
-
-    errors.add(:body,
-               'Liquid templates can only use Required Variables. ' \
-               "Move #{optional_used.join(', ')} to Required Variables before using it, or remove it from the template.")
-  rescue ArgumentError
-    nil
+               'This template uses Liquid syntax but still has legacy placeholders. ' \
+               'Replace them with Liquid placeholders.')
   end
 
   def validate_variables_in_template
@@ -220,12 +204,6 @@ class EmailTemplate < ApplicationRecord
     names = variable_names.join(', ')
     verb = variable_names.one? ? 'is' : 'are'
     "Use variables from Insert Variable only. #{names} #{verb} not available for this template."
-  end
-
-  def validate_liquid_template_configuration
-    return unless liquid?
-
-    errors.add(:syntax, 'Liquid email templates are only available for text templates') unless text?
   end
 
   def store_previous_content

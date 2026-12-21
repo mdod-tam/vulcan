@@ -2,6 +2,7 @@
 
 require 'test_helper'
 require_relative '../../../db/migrate/20261020121000_install_training_completed_email_templates'
+require_relative '../../../db/migrate/20261209120000_convert_email_templates_to_liquid'
 
 module TrainingSessions
   class CompletionTemplateInstallationTest < ActiveSupport::TestCase
@@ -46,6 +47,7 @@ module TrainingSessions
     test 'migration snapshots match the seeded public completion guidance contract in each locale' do
       EmailTemplate.where(name: NAME).destroy_all
       InstallTrainingCompletedEmailTemplates.new.up
+      ConvertEmailTemplatesToLiquid.new.up
       fields = %w[subject description body variables version syntax enabled]
       installed = EmailTemplate.where(name: NAME, format: :text).order(:locale).map { |template| template.attributes.slice('locale', *fields) }
 

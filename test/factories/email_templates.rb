@@ -3,8 +3,8 @@
 FactoryBot.define do
   factory :email_template do
     sequence(:name) { |n| "template_#{n}" }
-    subject { 'Default Subject for %<name>s' }
-    body { 'Default body for %<name>s.' }
+    subject { 'Default Subject for {{ name }}' }
+    body { 'Default body for {{ name }}.' }
     variables do
       {
         'required' => ['name'],
@@ -20,14 +20,14 @@ FactoryBot.define do
 
     trait :html do
       format { :html }
-      subject { 'HTML Subject for %<name>s' }
-      body { '<p>HTML body for %<name>s.</p>' }
+      subject { 'HTML Subject for {{ name }}' }
+      body { '<p>HTML body for {{ name }}.</p>' }
     end
 
     trait :text do
       format { :text }
-      subject { 'Text Subject for %<name>s' }
-      body { 'Text body for %<name>s.' }
+      subject { 'Text Subject for {{ name }}' }
+      body { 'Text body for {{ name }}.' }
     end
   end
 end

@@ -4,25 +4,25 @@ template = EmailTemplate.find_or_initialize_by(name: 'application_notifications_
 template.subject = 'Action Needed: Please Submit a Corrected Document'
 template.description = 'Sent when a specific piece of documentation submitted by the applicant has been rejected.'
 template.body = <<~TEXT
-  %<header_text>s
+  {{ header_text }}
 
-  Dear %<constituent_full_name>s,
+  Dear {{ constituent_full_name }},
 
-  We reviewed your %<proof_type_formatted>s.
+  We reviewed your {{ proof_type_formatted }}.
 
-  %<request_explanation>s
+  {{ request_explanation }}
 
   Reason we could not accept this document:
-  %<rejection_reason>s
-  %<additional_instructions>s
+  {{ rejection_reason }}
+  {{ additional_instructions }}
 
-  %<remaining_attempts_message_text>s
+  {{ remaining_attempts_message_text }}
 
-  %<default_options_text>s
+  {{ default_options_text }}
 
-  %<archived_message_text>s
+  {{ archived_message_text }}
 
-  %<footer_text>s
+  {{ footer_text }}
 TEXT
 template.variables = {
   'required' => %w[header_text constituent_full_name proof_type_formatted rejection_reason footer_text request_explanation],

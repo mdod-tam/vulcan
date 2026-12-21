@@ -278,7 +278,7 @@ module Admin
       take_screenshot('default-csp-unsaved-html-draft', full: true, html: true)
 
       within(find_by_id('body-editor-en').ancestor('form')) do
-        find_by_id('body-editor-en').set('<p>%<not_allowed>s</p>')
+        find_by_id('body-editor-en').set('<p>{{ not_allowed }}</p>')
         click_button 'Preview Draft'
       end
       within_frame('template-preview-en-document') do
@@ -287,7 +287,7 @@ module Admin
       end
       assert_selector '#template-preview-en [role="alert"][aria-atomic="true"]', text: /Preview unavailable.*correct the draft/
       assert_preview_results [false, true]
-      assert_selector '#body-editor-en', text: '%<not_allowed>s'
+      assert_selector '#body-editor-en', text: '{{ not_allowed }}'
       assert_selector '#email-template-subject-en', text: 'Unsaved subject'
       within(find_by_id('body-editor-en').ancestor('form')) { click_button 'Preview Draft' }
       within_frame('template-preview-en-document') { assert_selector '[role="alert"]', text: /Insert a detail|inserted details/ }
@@ -339,7 +339,7 @@ module Admin
       within(find_by_id('body-editor-en').ancestor('form')) do
         select 'Applicant first name', from: 'Insert a detail in the subject'
         assert_selector '#email-template-subject-en:focus .protected-variable', text: 'Applicant first name'
-        assert_field 'email-template-subject-en-value', with: 'Hello%<constituent_first_name>s', type: 'hidden'
+        assert_field 'email-template-subject-en-value', with: 'Hello{{ constituent_first_name }}', type: 'hidden'
 
         assert page.evaluate_script('document.queryCommandEnabled("undo")'), 'The edit should enter browser history'
         page.driver.browser.page.command('Input.dispatchKeyEvent', type: 'rawKeyDown', key: 'z', code: 'KeyZ', commands: ['Undo'])
@@ -360,13 +360,13 @@ module Admin
 
       within(find_by_id('body-editor-en').ancestor('form')) { click_button 'Save EN' }
       assert_text 'EN template updated.'
-      assert_equal 'Hello, %<constituent_first_name>s', template.reload.subject
-      assert_includes template.body, '%<constituent_first_name>s'
+      assert_equal 'Hello, {{ constituent_first_name }}', template.reload.subject
+      assert_includes template.body, '{{ constituent_first_name }}'
     end
 
     test 'an initial HTML srcdoc error can retry through the routed draft document' do
       template = html_template
-      template.update_column(:body, '<p>%<not_allowed>s</p>')
+      template.update_column(:body, '<p>{{ not_allowed }}</p>')
 
       visit edit_admin_email_template_path(template)
       parent_origin = page.evaluate_script('window.location.origin')
@@ -389,7 +389,7 @@ module Admin
       end
       assert_preview_results [false]
       assert_no_selector '#template-preview-en [role="alert"]'
-      assert_equal '<p>%<not_allowed>s</p>', template.reload.body
+      assert_equal '<p>{{ not_allowed }}</p>', template.reload.body
       assert_no_parent_violations
       take_screenshot('default-csp-initial-html-draft-retry', full: true, html: true)
     end

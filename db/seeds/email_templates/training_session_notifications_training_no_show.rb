@@ -4,14 +4,14 @@ EmailTemplate.create_or_find_by!(name: 'training_session_notifications_training_
   template.subject = 'Training Session No Show'
   template.description = 'Sent to the user when they have not shown up for their scheduled training session.'
   template.body = <<~TEXT
-    %<header_text>s
+    {{ header_text }}
 
-    Hello %<constituent_full_name>s,
+    Hello {{ constituent_full_name }},
 
-    We noticed you did not attend your training session scheduled for %<scheduled_date_time_formatted>s. If you need to reschedule, please contact your trainer at %<trainer_email>s or our support team at %<support_email>s.
+    We noticed you did not attend your training session scheduled for {{ scheduled_date_time_formatted }}. If you need to reschedule, please contact your trainer at {{ trainer_email }} or our support team at {{ support_email }}.
 
     Thank you,
-    %<footer_text>s
+    {{ footer_text }}
   TEXT
   template.variables = {
     'required' => %w[header_text constituent_full_name scheduled_date_time_formatted trainer_email

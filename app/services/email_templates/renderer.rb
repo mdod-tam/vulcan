@@ -91,7 +91,6 @@ module EmailTemplates
     end
 
     def render
-      validate_format!
       validate_template_syntax!
       validate_allowed_variables!
       validate_required_variables!
@@ -105,11 +104,10 @@ module EmailTemplates
     end
 
     def render_text(text)
-      validate_format!
       validate_template_syntax!(subject: text, body: nil)
       used_variables = extracted_variables_for(subject: text, body: nil)
       validate_allowed_variables!(used_variables)
-      validate_present_variables!(used_variables) if syntax == LIQUID_SYNTAX
+      validate_present_variables!(used_variables & template.required_variables) if syntax == LIQUID_SYNTAX
 
       case syntax
       when LIQUID_SYNTAX
@@ -123,13 +121,6 @@ module EmailTemplates
 
     def syntax
       template.respond_to?(:render_syntax) ? template.render_syntax : template.syntax.to_s
-    end
-
-    def validate_format!
-      return unless syntax == LIQUID_SYNTAX
-      return if template.respond_to?(:text?) && template.text?
-
-      raise ArgumentError, 'Liquid email template rendering is only available for text templates'
     end
 
     def validate_template_syntax!(subject: template.subject, body: template.body)
@@ -206,14 +197,18 @@ module EmailTemplates
     def liquid_assigns(paths: allowed_paths)
       paths.each_with_object({}) do |path, assigns|
         value = value_at_path(path)
-        next if value.equal?(MISSING)
+        if value.equal?(MISSING)
+          next unless template.optional_variables.include?(path)
+
+          value = nil
+        end
 
         assign_liquid_path(assigns, path, value)
       end
     end
 
     def allowed_paths
-      syntax == LIQUID_SYNTAX ? template.required_variables : template.allowed_variables
+      template.allowed_variables
     end
 
     def value_available?(path)

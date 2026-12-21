@@ -12,21 +12,22 @@ module Mailers
     end
 
     test 'a later render on the same thread sees an edited shared header' do
-      header = header_template('First header %<title>s')
+      header = header_template('First header {{ title }}')
 
       assert_equal 'First header Welcome', render_header(EvaluatorMailer.new)
 
-      header.update!(body: 'Second header %<title>s')
+      header.update!(body: 'Second header {{ title }}')
 
       assert_equal 'Second header Welcome', render_header(EvaluatorMailer.new)
     end
 
     test 'shared header uses the requested locale and falls back to the default template' do
-      header_template('English header %<title>s')
+      header_template('English header {{ title }}')
       EmailTemplate.where(name: 'email_header_text', format: :text, locale: 'es').destroy_all
       spanish = create(:email_template, :text, name: 'email_header_text', locale: 'es',
-                                               subject: 'Header', body: 'Cabecera %<title>s',
-                                               variables: { 'required' => ['title'], 'optional' => [] })
+                                               subject: 'Header', body: 'Cabecera {{ title }}',
+                                               variables: { 'required' => ['title'], 'optional' => [] },
+                                               syntax: :liquid)
 
       assert_equal 'Cabecera Welcome', EvaluatorMailer.new.send(:header_text, title: 'Welcome', locale: 'es')
 
@@ -36,7 +37,7 @@ module Mailers
     end
 
     test 'a failed shared header lookup does not stick to the thread' do
-      header_template('Header %<title>s')
+      header_template('Header {{ title }}')
       EmailTemplate.stubs(:find_by).raises(ActiveRecord::ConnectionNotEstablished)
 
       assert_match(/\AError rendering template/, render_header(EvaluatorMailer.new))
@@ -51,10 +52,10 @@ module Mailers
       template = create(
         :email_template,
         :text,
-        subject: 'Application %<application_id>s',
-        body: 'Body %<application_id>s',
+        subject: 'Application {{ application_id }}',
+        body: 'Body {{ application_id }}',
         variables: { 'required' => ['application_id'], 'optional' => [] },
-        syntax: :legacy_percent
+        syntax: :liquid
       )
 
       title = EvaluatorMailer.new.send(
@@ -76,7 +77,7 @@ module Mailers
         body: body,
         description: 'Shared header',
         variables: { 'required' => ['title'], 'optional' => [] },
-        syntax: :legacy_percent
+        syntax: :liquid
       )
       template.save!
       template

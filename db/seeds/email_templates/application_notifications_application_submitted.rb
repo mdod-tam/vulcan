@@ -4,20 +4,20 @@ EmailTemplate.create_or_find_by!(name: 'application_notifications_application_su
   template.subject = 'Your Application Has Been Submitted'
   template.description = 'Sent when an application is submitted.'
   template.body = <<~TEXT
-    %<header_text>s
+    {{ header_text }}
 
-    Dear %<user_first_name>s,
+    Dear {{ user_first_name }},
 
     Thank you for submitting your application. We will review it as soon as possible.
 
-    Application ID: %<application_id>s
-    Submission Date: %<submission_date_formatted>s
+    Application ID: {{ application_id }}
+    Submission Date: {{ submission_date_formatted }}
 
     We will notify you of any status updates or if we need additional documentation.
 
-    If you have any questions about your application, please contact our team at %<support_email>s or call (410) 767-6960.
+    If you have any questions about your application, please contact our team at {{ support_email }} or call (410) 767-6960.
 
-    %<footer_text>s
+    {{ footer_text }}
   TEXT
   template.variables = {
     'required' => %w[header_text user_first_name application_id submission_date_formatted footer_text support_email],

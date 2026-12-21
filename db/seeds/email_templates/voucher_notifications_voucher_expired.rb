@@ -4,19 +4,19 @@ EmailTemplate.create_or_find_by!(name: 'voucher_notifications_voucher_expired', 
   template.subject = 'Your Voucher Has Expired'
   template.description = 'Sent to the constituent when their assigned voucher has expired.'
   template.body = <<~TEXT
-    %<header_text>s
+    {{ header_text }}
 
-    Dear %<user_first_name>s,
+    Dear {{ user_first_name }},
 
     We regret to inform you that your voucher has expired.
 
     Expired Voucher Details:
-    - Voucher Code: %<voucher_code>s
-    - Initial Value: %<initial_value_formatted>s
-    - Unused Value: %<unused_value_formatted>s
-    - Expiration Date: %<expiration_date_formatted>s
+    - Voucher Code: {{ voucher_code }}
+    - Initial Value: {{ initial_value_formatted }}
+    - Unused Value: {{ unused_value_formatted }}
+    - Expiration Date: {{ expiration_date_formatted }}
 
-    %<transaction_history_text>s
+    {{ transaction_history_text }}
 
     What This Means:
     * The voucher can no longer be used for purchases
@@ -28,7 +28,7 @@ EmailTemplate.create_or_find_by!(name: 'voucher_notifications_voucher_expired', 
     Best regards,
     The MAT Program Team
 
-    %<footer_text>s
+    {{ footer_text }}
   TEXT
   template.variables = {
     'required' => %w[header_text user_first_name voucher_code initial_value_formatted unused_value_formatted

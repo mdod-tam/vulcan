@@ -8,23 +8,23 @@ template.body = <<~TEXT
 
   Hello,
 
-  %<constituent_full_name>s recently applied to the Maryland Accessible Telecommunications Program for equipment that supports independent telephone use. They listed you as a professional who can certify that they have a disability.
+  {{ constituent_full_name }} recently applied to the Maryland Accessible Telecommunications Program for equipment that supports independent telephone use. They listed you as a professional who can certify that they have a disability.
 
-  %<request_count_message>s
+  {{ request_count_message }}
 
   APPLICANT INFORMATION:
-  - Name: %<constituent_full_name>s
-  - Date of Birth: %<constituent_dob_formatted>s
-  - Phone: %<constituent_phone_formatted>s
-  - Email: %<constituent_email>s
-  - Address: %<constituent_address_formatted>s
-  - Application ID: %<application_id>s
+  - Name: {{ constituent_full_name }}
+  - Date of Birth: {{ constituent_dob_formatted }}
+  - Phone: {{ constituent_phone_formatted }}
+  - Email: {{ constituent_email }}
+  - Address: {{ constituent_address_formatted }}
+  - Application ID: {{ application_id }}
 
   To qualify for assistance through MAT, this applicant requires documentation that they have a disability that makes it difficult for them to use a standard telephone. The certification form is essential for this applicant to qualify for accessible telecommunications devices they need. To complete this form:
 
-  %<certification_submission_instructions>s
+  {{ certification_submission_instructions }}
 
-  If you have questions or need assistance, please contact our team at %<support_email>s or call (410) 767-6960.
+  If you have questions or need assistance, please contact our team at {{ support_email }} or call (410) 767-6960.
 
   Thank you for your prompt attention to this important matter.
 
@@ -33,7 +33,7 @@ template.body = <<~TEXT
 
   ---
 
-  This email was sent regarding Application #%<application_id>s on behalf of %<constituent_full_name>s.
+  This email was sent regarding Application \#{{ application_id }} on behalf of {{ constituent_full_name }}.
   CONFIDENTIALITY NOTICE: This email may contain confidential health information protected by state and federal privacy laws.
 TEXT
 template.variables = {

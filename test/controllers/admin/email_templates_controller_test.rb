@@ -14,7 +14,7 @@ module Admin
                            name: 'dual_locale_update_en_test',
                            locale: 'en',
                            subject: 'EN Subject',
-                           body: 'English body %<name>s',
+                           body: 'English body {{ name }}',
                            description: 'English description',
                            locale_needs_sync: false)
       es_template = create(:email_template, :text,
@@ -22,7 +22,7 @@ module Admin
                            format: en_template.format,
                            locale: 'es',
                            subject: 'ES Subject',
-                           body: 'Spanish body %<name>s',
+                           body: 'Spanish body {{ name }}',
                            description: 'Spanish description',
                            locale_needs_sync: false)
 
@@ -30,7 +30,7 @@ module Admin
         locale: 'en',
         email_template: {
           subject: 'Updated EN Subject',
-          body: 'Updated EN body %<name>s',
+          body: 'Updated EN body {{ name }}',
           description: 'Updated EN description'
         }
       }
@@ -49,7 +49,7 @@ module Admin
                         name: "save_and_mark_synced_#{SecureRandom.hex(4)}",
                         locale: 'en',
                         subject: 'Original subject',
-                        body: 'Original body %<name>s',
+                        body: 'Original body {{ name }}',
                         description: 'Original description',
                         locale_needs_sync: true)
 
@@ -65,7 +65,7 @@ module Admin
         mark_synced: 'true',
         email_template: {
           subject: 'Updated subject',
-          body: 'Updated body %<name>s',
+          body: 'Updated body {{ name }}',
           description: 'Updated description'
         }
       }
@@ -74,7 +74,7 @@ module Admin
       assert_match 'template updated and marked as synced', flash[:notice]
       template.reload
       assert_equal 'Updated subject', template.subject
-      assert_equal 'Updated body %<name>s', template.body
+      assert_equal 'Updated body {{ name }}', template.body
       assert_equal 'Updated description', template.description
       assert_not template.locale_needs_sync?
     end
@@ -121,7 +121,7 @@ module Admin
                            name: 'dual_locale_update_es_test',
                            locale: 'en',
                            subject: 'EN Subject',
-                           body: 'English body %<name>s',
+                           body: 'English body {{ name }}',
                            description: 'English description',
                            locale_needs_sync: false)
       es_template = create(:email_template, :text,
@@ -129,7 +129,7 @@ module Admin
                            format: en_template.format,
                            locale: 'es',
                            subject: 'ES Subject',
-                           body: 'Spanish body %<name>s',
+                           body: 'Spanish body {{ name }}',
                            description: 'Spanish description',
                            locale_needs_sync: false)
 
@@ -137,7 +137,7 @@ module Admin
         locale: 'es',
         email_template: {
           subject: 'Updated ES Subject',
-          body: 'Updated ES body %<name>s',
+          body: 'Updated ES body {{ name }}',
           description: 'Updated ES description'
         }
       }
@@ -156,7 +156,7 @@ module Admin
                            name: 'create_counterpart_test',
                            locale: 'en',
                            subject: 'EN Subject',
-                           body: 'English body %<name>s',
+                           body: 'English body {{ name }}',
                            description: 'English description')
 
       assert_difference -> { EmailTemplate.where(name: en_template.name, format: en_template.format, locale: 'es').count }, +1 do
@@ -193,13 +193,13 @@ module Admin
                            name: 'create_counterpart_exists_test',
                            locale: 'en',
                            subject: 'EN Subject',
-                           body: 'English body %<name>s')
+                           body: 'English body {{ name }}')
       create(:email_template, :text,
              name: en_template.name,
              format: en_template.format,
              locale: 'es',
              subject: 'ES Subject',
-             body: 'Spanish body %<name>s')
+             body: 'Spanish body {{ name }}')
 
       assert_no_difference -> { EmailTemplate.where(name: en_template.name, format: en_template.format, locale: 'es').count } do
         post create_counterpart_admin_email_template_path(en_template), headers: default_headers
@@ -329,7 +329,7 @@ module Admin
     end
 
     test 'HTML draft preview renders unsaved content in its document without changing the template' do
-      template = create(:email_template, :html, subject: 'Saved', body: '<p>Saved body %<name>s</p>')
+      template = create(:email_template, :html, subject: 'Saved', body: '<p>Saved body {{ name }}</p>')
       saved_body = template.body
 
       get edit_admin_email_template_path(template), headers: default_headers
@@ -338,7 +338,7 @@ module Admin
 
       assert_no_difference 'Event.count' do
         patch preview_admin_email_template_path(template), headers: default_headers, params: {
-          locale: 'en', email_template: { subject: 'Unsaved', body: '<p style="color: #123456;">Draft %<name>s</p><script>window.previewScriptRan = true</script>' }
+          locale: 'en', email_template: { subject: 'Unsaved', body: '<p style="color: #123456;">Draft {{ name }}</p><script>window.previewScriptRan = true</script>' }
         }
       end
 
@@ -354,10 +354,10 @@ module Admin
       assert_equal 'Saved', template.subject
 
       patch preview_admin_email_template_path(template), headers: default_headers, params: {
-        locale: 'en', email_template: { syntax: 'liquid', subject: 'Unsaved', body: '<p>{{ name }}</p>' }
+        locale: 'en', email_template: { subject: 'Unsaved', body: '<p>{{ name }}</p>' }
       }
-      assert_response :unprocessable_content
-      assert_select '[role="alert"]', text: /Liquid email templates are only available for text templates/
+      assert_response :success
+      assert_select 'p', text: 'Subject Preview: Unsaved'
       assert_private_preview_policy(draft: true)
       assert_not_equal first_nonce, response.headers.fetch('Content-Security-Policy')[/script-src 'nonce-([^']+)'/, 1]
       assert_equal saved_body, template.reload.body
@@ -528,11 +528,11 @@ module Admin
     end
 
     test 'rapid distinct edits each record an audit event and an unchanged resubmit records none' do
-      template = create(:email_template, :text, subject: 'Original', body: 'Body %<name>s')
+      template = create(:email_template, :text, subject: 'Original', body: 'Body {{ name }}')
       edit = lambda do |subject|
         patch admin_email_template_path(template), headers: default_headers, params: {
           locale: template.locale,
-          email_template: { subject: subject, body: 'Body %<name>s', description: template.description }
+          email_template: { subject: subject, body: 'Body {{ name }}', description: template.description }
         }
       end
 
@@ -609,7 +609,7 @@ module Admin
                            name: 'out_of_sync_previous_version_test',
                            locale: 'en',
                            subject: 'EN Subject',
-                           body: 'English body %<name>s',
+                           body: 'English body {{ name }}',
                            description: 'English description',
                            locale_needs_sync: false)
       es_template = create(:email_template, :text,
@@ -617,7 +617,7 @@ module Admin
                            format: en_template.format,
                            locale: 'es',
                            subject: 'ES Subject',
-                           body: 'Spanish body %<name>s',
+                           body: 'Spanish body {{ name }}',
                            description: 'Spanish description',
                            locale_needs_sync: true)
 
@@ -625,16 +625,16 @@ module Admin
         locale: 'es',
         email_template: {
           subject: 'Updated ES Subject',
-          body: 'Updated ES body %<name>s',
+          body: 'Updated ES body {{ name }}',
           description: 'Updated ES description'
         }
       }
 
       es_template.reload
       assert_equal 'ES Subject', es_template.previous_subject
-      assert_equal 'Spanish body %<name>s', es_template.previous_body
+      assert_equal 'Spanish body {{ name }}', es_template.previous_body
       assert_equal 'Updated ES Subject', es_template.subject
-      assert_equal 'Updated ES body %<name>s', es_template.body
+      assert_equal 'Updated ES body {{ name }}', es_template.body
       assert_not es_template.locale_needs_sync?
     end
 
@@ -642,8 +642,8 @@ module Admin
       template = create(:email_template, :text,
                         name: 'previous_version_show_test',
                         subject: 'Original subject',
-                        body: 'Original body %<name>s')
-      template.update!(subject: 'Updated subject', body: 'Updated body %<name>s')
+                        body: 'Original body {{ name }}')
+      template.update!(subject: 'Updated subject', body: 'Updated body {{ name }}')
 
       get admin_email_template_path(template), headers: default_headers
 
@@ -654,12 +654,12 @@ module Admin
       assert_not_includes response.body, 'Restore'
     end
 
-    test 'update permits syntax changes to Liquid for text templates' do
+    test 'update ignores submitted syntax because templates are always Liquid' do
       template = create(:email_template, :text,
                         name: 'syntax_update_test',
                         locale: 'en',
-                        subject: 'Legacy %<name>s',
-                        body: 'Legacy body %<name>s',
+                        subject: 'Legacy {{ name }}',
+                        body: 'Legacy body {{ name }}',
                         description: 'Legacy description')
 
       patch admin_email_template_path(template), headers: default_headers, params: {
@@ -668,7 +668,7 @@ module Admin
           subject: 'Updated {{ name }}',
           body: 'Updated body {{ name }}',
           description: 'Updated description',
-          syntax: 'liquid'
+          syntax: 'legacy_percent'
         }
       }
 
@@ -676,12 +676,12 @@ module Admin
       assert_equal 'liquid', template.reload.syntax
     end
 
-    test 'preview renders unsaved draft with selected Liquid syntax without persisting changes' do
+    test 'preview renders Liquid draft without persisting changes' do
       template = create(:email_template, :text,
                         name: 'draft_preview_liquid_test',
                         locale: 'en',
-                        subject: 'Saved %<name>s',
-                        body: 'Saved body %<name>s',
+                        subject: 'Saved {{ name }}',
+                        body: 'Saved body {{ name }}',
                         description: 'Saved description',
                         variables: { 'required' => ['name'], 'optional' => [] })
 
@@ -692,7 +692,6 @@ module Admin
             subject: 'Draft {{ name }}',
             body: 'Draft body {{ name }}',
             description: 'Draft description',
-            syntax: 'liquid'
           }
         }
       end
@@ -708,7 +707,7 @@ module Admin
       original = template.reload.attributes
       assert_no_difference ['EmailTemplate.count', 'Event.count'] do
         patch preview_admin_email_template_path(template), headers: default_headers.merge('Turbo-Frame' => 'template-preview-en'), params: {
-          locale: 'es', email_template: { subject: 'Draft {{ name }}', body: 'Draft body {{ name }}', syntax: 'liquid' }
+          locale: 'es', email_template: { subject: 'Draft {{ name }}', body: 'Draft body {{ name }}' }
         }
         assert_response :unprocessable_content
         assert_select 'turbo-frame#template-preview-en [role="alert"]', text: 'Could not find this locale template for preview.'
@@ -717,7 +716,7 @@ module Admin
         sentinel = 'private diagnostic person@example.test token=secret'
         EmailTemplates::SampleData.expects(:for_template).once.raises(StandardError, sentinel)
         patch preview_admin_email_template_path(template), headers: default_headers.merge('Turbo-Frame' => 'template-preview-en'), params: {
-          locale: 'en', email_template: { subject: 'Draft {{ name }}', body: 'Draft body {{ name }}', syntax: 'liquid' }
+          locale: 'en', email_template: { subject: 'Draft {{ name }}', body: 'Draft body {{ name }}' }
         }
         assert_response :unprocessable_content
         assert_select 'turbo-frame#template-preview-en [role="alert"]',
@@ -732,8 +731,8 @@ module Admin
       template = create(:email_template, :text,
                         name: 'draft_preview_invalid_liquid_test',
                         locale: 'en',
-                        subject: 'Saved %<name>s',
-                        body: 'Saved body %<name>s',
+                        subject: 'Saved {{ name }}',
+                        body: 'Saved body {{ name }}',
                         variables: { 'required' => ['name'], 'optional' => [] })
 
       assert_no_changes -> { template.reload.attributes.slice('subject', 'body', 'syntax') } do
@@ -743,7 +742,6 @@ module Admin
             subject: 'Draft {{ name }}',
             body: 'Draft body {{ bad-path }}',
             description: template.description,
-            syntax: 'liquid'
           }
         }
       end
@@ -794,8 +792,8 @@ module Admin
       template = create(:email_template, :text,
                         name: 'update_invalid_liquid_copy_test',
                         locale: 'en',
-                        subject: 'Saved %<name>s',
-                        body: 'Saved body %<name>s',
+                        subject: 'Saved {{ name }}',
+                        body: 'Saved body {{ name }}',
                         variables: { 'required' => ['name'], 'optional' => [] })
 
       patch admin_email_template_path(template), headers: default_headers, params: {
@@ -804,41 +802,40 @@ module Admin
           subject: 'Draft {{ name }}',
           body: 'Draft body {{ unclosed',
           description: template.description,
-          syntax: 'liquid'
         }
       }
 
       assert_response :unprocessable_content
-      assert_equal 'legacy_percent', template.reload.syntax
+      assert_equal 'liquid', template.reload.syntax
       assert_includes response.body, 'Check the inserted variables, then save again.'
       assert_no_match(/Invalid Liquid syntax|Liquid syntax error/i, response.body)
     end
 
-    test 'update rejects invalid syntax param without raising' do
+    test 'update ignores invalid syntax params' do
       template = create(:email_template, :text,
                         name: 'update_invalid_syntax_param_test',
                         locale: 'en',
-                        subject: 'Saved %<name>s',
-                        body: 'Saved body %<name>s',
+                        subject: 'Saved {{ name }}',
+                        body: 'Saved body {{ name }}',
                         variables: { 'required' => ['name'], 'optional' => [] })
 
       patch admin_email_template_path(template), headers: default_headers, params: {
         locale: 'en',
         email_template: {
-          subject: 'Draft %<name>s',
-          body: 'Draft body %<name>s',
+          subject: 'Draft {{ name }}',
+          body: 'Draft body {{ name }}',
           description: template.description,
           syntax: 'made_up'
         }
       }
 
-      assert_response :unprocessable_content
-      assert_equal 'legacy_percent', template.reload.syntax
-      assert_includes response.body, 'Choose a valid placeholder style.'
+      assert_redirected_to edit_admin_email_template_path(template)
+      assert_equal 'liquid', template.reload.syntax
+      assert_equal 'Draft body {{ name }}', template.body
       assert_no_match(/made_up.*valid syntax|ArgumentError/i, response.body)
     end
 
-    test 'syntax-only update increments version and flags counterpart locale' do
+    test 'syntax params cannot change the template format or flag its counterpart locale' do
       en_template = create(:email_template, :text,
                            name: 'syntax_only_update_test',
                            locale: 'en',
@@ -866,39 +863,36 @@ module Admin
           subject: en_template.subject,
           body: en_template.body,
           description: en_template.description,
-          syntax: 'liquid'
+          syntax: 'legacy_percent'
         }
       }
 
       assert_redirected_to edit_admin_email_template_path(en_template)
       assert_equal 'liquid', en_template.reload.syntax
-      assert_equal original_version + 1, en_template.version
+      assert_equal original_version, en_template.version
       assert_equal original_previous_subject, en_template.previous_subject
       assert_equal original_previous_body, en_template.previous_body
-      assert es_template.reload.locale_needs_sync?
+      assert_not es_template.reload.locale_needs_sync?
     end
 
-    test 'edit shows liquid option for text templates' do
+    test 'edit always uses Liquid placeholders and has no syntax selector' do
       template = create(:email_template, :text, name: "syntax_hidden_#{SecureRandom.hex(4)}")
+      html_template = create(:email_template, :html, name: "syntax_html_hidden_#{SecureRandom.hex(4)}")
 
-      get edit_admin_email_template_path(template), headers: default_headers
+      [template, html_template].each do |email_template|
+        get edit_admin_email_template_path(email_template), headers: default_headers
 
-      assert_response :success
-      assert_select 'option[value="legacy_percent"]'
-      assert_select 'option[value="liquid"]'
+        assert_response :success
+        assert_select 'select[name="email_template[syntax]"]', count: 0
+        assert_select 'input[name="email_template[syntax]"]', count: 0
+        assert_select 'option[data-variable-name="name"]' do |options|
+          assert_equal '{{ name }}', options.first['value']
+        end
+        assert_select 'details summary', text: 'Advanced template settings', count: 0
+      end
     end
 
-    test 'edit hides liquid option for html templates' do
-      template = create(:email_template, :html, name: "syntax_html_hidden_#{SecureRandom.hex(4)}")
-
-      get edit_admin_email_template_path(template), headers: default_headers
-
-      assert_response :success
-      assert_select 'input[type="hidden"][name="email_template[syntax]"][value="legacy_percent"]'
-      assert_select 'select[name="email_template[syntax]"]', count: 0
-    end
-
-    test 'edit renders locale-scoped field ids and syntax help descriptions' do
+    test 'edit renders locale-scoped fields and supports optional Liquid variables' do
       template_name = "dual_locale_ids_#{SecureRandom.hex(4)}"
       en_template = create(:email_template, :text,
                            name: template_name,
@@ -928,21 +922,17 @@ module Admin
         assert_select "#email-template-subject-#{locale}[role=\"textbox\"][aria-labelledby=\"email-template-subject-#{locale}-label\"]", count: 1
         assert_select "#email-template-body-#{locale}", count: 1
         assert_select "#email-template-description-#{locale}", count: 1
-        assert_select "#email-template-syntax-#{locale}", count: 1
+        assert_select "#email-template-syntax-#{locale}", count: 0
         assert_select "#email-template-locale-#{locale}", count: 1
         assert_select "label[for=\"email-template-subject-#{locale}-value\"]", count: 1
         assert_select "label[for=\"email-template-description-#{locale}\"]", count: 1
-        assert_select "label[for=\"email-template-syntax-#{locale}\"]", count: 1
-        assert_select "select#email-template-syntax-#{locale}[aria-describedby]" do |elements|
-          describedby = elements.first['aria-describedby']
-          assert_includes describedby, "syntax-help-#{locale}"
-        end
-        assert_select 'details summary', text: 'Advanced template settings', count: 2
-        assert_select "details:not([open]) select#email-template-syntax-#{locale}", count: 1
         assert_select "#insert-detail-help-#{locale}", text: 'Choose a variable to fill in when the email is sent.'
         assert_select "#subject-variable-insert-#{locale} option[data-variable-name='name']", text: 'Name'
         assert_select "#variable-insert-#{locale} option[data-variable-name='name']", text: 'Name'
-        assert_select "#syntax-liquid-help-#{locale}", count: 1
+        assert_select "#variable-insert-#{locale} option[data-variable-name='support_email']" do |options|
+          assert_equal '{{ support_email }}', options.first['value']
+          assert_not options.first['disabled']
+        end
       end
     end
 
@@ -984,12 +974,12 @@ module Admin
       assert_select '#template-title[style], #template-title [style]', count: 0
     end
 
-    test 'update rejects liquid syntax for html templates' do
+    test 'update saves Liquid templates in HTML format' do
       template = create(:email_template, :html,
                         name: 'syntax_update_html_test',
                         locale: 'en',
-                        subject: 'Legacy %<name>s',
-                        body: '<p>Legacy body %<name>s</p>',
+                        subject: 'Legacy {{ name }}',
+                        body: '<p>Legacy body {{ name }}</p>',
                         description: 'Legacy description')
 
       patch admin_email_template_path(template), headers: default_headers, params: {
@@ -997,14 +987,13 @@ module Admin
         email_template: {
           subject: 'Updated {{ name }}',
           body: '<p>Updated body {{ name }}</p>',
-          description: 'Updated description',
-          syntax: 'liquid'
+          description: 'Updated description'
         }
       }
 
-      assert_response :unprocessable_content
-      assert_equal 'legacy_percent', template.reload.syntax
-      assert_includes response.body, 'Liquid email templates are only available for text templates'
+      assert_redirected_to edit_admin_email_template_path(template)
+      assert_equal 'liquid', template.reload.syntax
+      assert_equal '<p>Updated body {{ name }}</p>', template.body
     end
 
     test 'show labels layout placeholder lines and keeps normal placeholder lines visible' do
@@ -1021,8 +1010,8 @@ module Admin
       assert_select 'section[aria-labelledby="template-body-title"] pre', text: /Layout placeholder: \{\{ header_text \}\}/
       assert_select 'section[aria-labelledby="template-body-title"] pre', text: /\{\{ confirmation_url \}\}/
       assert_select 'section[aria-labelledby="template-body-title"] pre', text: /Visible content/
-      assert_includes response.body, 'Liquid templates can only use Required Variables during send'
-      assert_includes response.body, 'cannot be inserted into Liquid templates because sends may omit them'
+      assert_includes response.body, 'Liquid templates can use required and optional variables'
+      assert_includes response.body, 'Optional variables render as blank when no value is provided'
     end
 
     test 'preview sample data covers Liquid paths in subject and body' do
@@ -1044,12 +1033,12 @@ module Admin
       assert_includes response.body, 'Application Sample Application Id'
     end
 
-    test 'preview rejects optional variables in Liquid drafts' do
+    test 'preview supports optional variables in Liquid drafts' do
       template = create(:email_template, :text,
-                        name: 'liquid_preview_optional_rejected_test',
+                        name: 'liquid_preview_optional_test',
                         locale: 'en',
-                        subject: 'Saved %<name>s',
-                        body: 'Saved body %<name>s',
+                        subject: 'Saved {{ name }}',
+                        body: 'Saved body {{ name }}',
                         variables: { 'required' => ['name'], 'optional' => ['optional_code'] })
 
       assert_no_changes -> { template.reload.attributes.slice('subject', 'body', 'syntax') } do
@@ -1058,15 +1047,14 @@ module Admin
           email_template: {
             subject: 'Draft {{ name }}',
             body: 'Draft body {{ optional_code }}',
-            description: template.description,
-            syntax: 'liquid'
+            description: template.description
           }
         }
       end
 
-      assert_response :unprocessable_content
-      assert_includes response.body, 'Liquid templates can only use Required Variables'
-      assert_includes response.body, 'optional_code'
+      assert_response :success
+      assert_includes response.body, 'Draft body'
+      assert_not_includes response.body, 'Sample Optional Code'
     end
 
     test 'existing liquid template operational updates work' do

@@ -4,20 +4,20 @@ EmailTemplate.create_or_find_by!(name: 'voucher_notifications_voucher_assigned',
   template.subject = 'Your Voucher Has Been Assigned'
   template.description = 'Sent to the constituent when a voucher has been generated and assigned to their approved application.'
   template.body = <<~TEXT
-    %<header_text>s
+    {{ header_text }}
 
-    Dear %<user_first_name>s,
+    Dear {{ user_first_name }},
 
     Great news! Your Maryland Accessible Telecommunications voucher is ready to use.
 
     YOUR VOUCHER DETAILS:
-    Voucher Code: %<voucher_code>s
-    Value: %<initial_value_formatted>s
-    Expiration Date: %<expiration_date_formatted>s
+    Voucher Code: {{ voucher_code }}
+    Value: {{ initial_value_formatted }}
+    Expiration Date: {{ expiration_date_formatted }}
 
     IMPORTANT RULES:
-    * Your voucher is valid for %<validity_period_months>s months from today.
-    * The minimum purchase amount is %<minimum_redemption_amount_formatted>s.
+    * Your voucher is valid for {{ validity_period_months }} months from today.
+    * The minimum purchase amount is {{ minimum_redemption_amount_formatted }}.
     * Please keep your voucher code safe and do not share it.
 
     WHAT CAN I BUY?
@@ -32,9 +32,9 @@ EmailTemplate.create_or_find_by!(name: 'voucher_notifications_voucher_assigned',
     HOW TO USE YOUR VOUCHER:
     You can use your voucher at any of our authorized vendors. Simply give them your voucher code and they will ask to verify your date of birth to process the purchase.
 
-    If you have any questions, please reply to this email or contact our team at %<support_email>s or call (410) 767-6960.
+    If you have any questions, please reply to this email or contact our team at {{ support_email }} or call (410) 767-6960.
 
-    %<footer_text>s
+    {{ footer_text }}
   TEXT
   template.variables = {
     'required' => %w[header_text user_first_name voucher_code initial_value_formatted expiration_date_formatted validity_period_months minimum_redemption_amount_formatted footer_text support_email],

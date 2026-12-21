@@ -6,9 +6,9 @@ EmailTemplate.create_or_find_by!(name: 'application_notifications_disability_cer
                          'certification or provider contact information, or when a submitted certification ' \
                          'has been rejected.'
   template.body = <<~TEXT
-    %<header_text>s
+    {{ header_text }}
 
-    Dear %<user_first_name>s,
+    Dear {{ user_first_name }},
 
     Thank you for submitting your application to the Maryland Accessible Telecommunications Program. We have received your submission and are beginning our review process.
 
@@ -27,13 +27,13 @@ EmailTemplate.create_or_find_by!(name: 'application_notifications_disability_cer
 
     We require a disability certification form completed by a qualified professional (physician, psychiatrist, psychologist, social worker, or other qualified provider) who can confirm that you have a disability that makes it difficult for you to use a standard telephone.
 
-    %<rejection_reason_message>s
+    {{ rejection_reason_message }}
 
     If you have questions about what documentation is needed or need assistance, please contact our support team.
 
-    Application ID: %<application_id>s
+    Application ID: {{ application_id }}
 
-    %<footer_text>s
+    {{ footer_text }}
   TEXT
   template.variables = {
     'required' => %w[header_text user_first_name application_id footer_text],

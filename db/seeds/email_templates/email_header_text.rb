@@ -4,9 +4,9 @@ EmailTemplate.create_or_find_by!(name: 'email_header_text', format: :text, local
   template.subject = 'Email Header Text'
   template.description = 'Standard text header used in all email templates'
   template.body = <<~TEXT
-    %<title>
+    {{ title }}
 
-    %<subtitle>
+    {{ subtitle }}
   TEXT
   template.variables = {
     'required' => %w[title],

@@ -4,17 +4,17 @@ EmailTemplate.create_or_find_by!(name: 'application_notifications_proof_approved
   template.subject = 'Document Review Update'
   template.description = 'Sent when a specific piece of documentation submitted by the applicant has been approved.'
   template.body = <<~TEXT
-    %<header_text>s
+    {{ header_text }}
 
-    Dear %<user_first_name>s,
+    Dear {{ user_first_name }},
 
-    We have reviewed and approved your %<proof_type_formatted>s documentation.
+    We have reviewed and approved your {{ proof_type_formatted }} documentation.
 
     No further action is required at this time.
 
-    %<all_proofs_approved_message_text>s
+    {{ all_proofs_approved_message_text }}
 
-    %<footer_text>s
+    {{ footer_text }}
   TEXT
   template.variables = {
     'required' => %w[header_text user_first_name proof_type_formatted footer_text],

@@ -7,9 +7,6 @@
 <% locale_field_id = "email-template-locale-#{locale_suffix}" %>
 <% description_field_id = "email-template-description-#{locale_suffix}" %>
 <% subject_field_id = "email-template-subject-#{locale_suffix}" %>
-<% syntax_field_id = "email-template-syntax-#{locale_suffix}" %>
-<% syntax_help_id = "syntax-help-#{locale_suffix}" %>
-<% liquid_help_id = "syntax-liquid-help-#{locale_suffix}" %>
 <% body_textarea_id = "email-template-body-#{locale_suffix}" %>
 <% editor_field_id = "body-editor-#{locale_suffix}" %>
 <% editor_label_id = "body-label-#{locale_suffix}" %>
@@ -72,7 +69,7 @@
         class: "form-input mt-1",
         placeholder: "Brief description of when this email is sent" %>
     <p class="form-hint">
-      Explain when and why this email is sent (e.g., "Sent when a constituent registers a new account").
+      (e.g., "Sent when a constituent registers a new account").
     </p>
   </div>
 
@@ -100,9 +97,7 @@
             <% required_vars.each do |var| %>
               <option value="<%= variable_placeholder_for(email_template, var) %>"
                       data-variable-name="<%= var %>"
-                      data-variable-kind="required"
-                      data-legacy-placeholder="<%= variable_placeholder_for(email_template, var, syntax: :legacy_percent) %>"
-                      data-liquid-placeholder="<%= variable_placeholder_for(email_template, var, syntax: :liquid) %>"><%= variable_display_label(var) %></option>
+                      data-variable-kind="required"><%= variable_display_label(var) %></option>
             <% end %>
           </optgroup>
         <% end %>
@@ -111,14 +106,11 @@
             <% optional_vars.each do |var| %>
               <option value="<%= variable_placeholder_for(email_template, var) %>"
                       data-variable-name="<%= var %>"
-                      data-variable-kind="optional"
-                      data-legacy-placeholder="<%= variable_placeholder_for(email_template, var, syntax: :legacy_percent) %>"
-                      data-liquid-placeholder="<%= variable_placeholder_for(email_template, var, syntax: :liquid) %>"><%= variable_display_label(var) %></option>
+                      data-variable-kind="optional"><%= variable_display_label(var) %></option>
             <% end %>
           </optgroup>
         <% end %>
       </select>
-      <p id="<%= insert_help_id %>" class="form-hint mt-1">Choose a variable to fill in when the email is sent.</p>
     </div>
   </div>
 
@@ -148,16 +140,14 @@
         <label for="<%= variable_select_id %>" class="form-label mb-2">
           Insert a variable in the message
         </label>
-        <select id="<%= variable_select_id %>" class="form-input text-sm" aria-describedby="<%= insert_help_id %> <%= liquid_help_id %>" data-protected-variables-target="variableSelect">
+        <select id="<%= variable_select_id %>" class="form-input text-sm" aria-describedby="<%= insert_help_id %>" data-protected-variables-target="variableSelect">
         <option value="">Choose a variable</option>
         <% if required_vars.any? %>
           <optgroup label="Required variabled">
             <% required_vars.each do |var| %>
               <option value="<%= variable_placeholder_for(email_template, var) %>"
                       data-variable-name="<%= var %>"
-                      data-variable-kind="required"
-                      data-legacy-placeholder="<%= variable_placeholder_for(email_template, var, syntax: :legacy_percent) %>"
-                      data-liquid-placeholder="<%= variable_placeholder_for(email_template, var, syntax: :liquid) %>"><%= variable_display_label(var) %></option>
+                      data-variable-kind="required"><%= variable_display_label(var) %></option>
             <% end %>
           </optgroup>
         <% end %>
@@ -166,17 +156,15 @@
             <% optional_vars.each do |var| %>
               <option value="<%= variable_placeholder_for(email_template, var) %>"
                       data-variable-name="<%= var %>"
-                      data-variable-kind="optional"
-                      data-legacy-placeholder="<%= variable_placeholder_for(email_template, var, syntax: :legacy_percent) %>"
-                      data-liquid-placeholder="<%= variable_placeholder_for(email_template, var, syntax: :liquid) %>"><%= variable_display_label(var) %></option>
+                      data-variable-kind="optional"><%= variable_display_label(var) %></option>
             <% end %>
           </optgroup>
         <% end %>
       </select>
+        <p id="<%= insert_help_id %>" class="form-hint mt-1">Choose a variable to fill in when the email is sent.</p>
       </div>
       <div id="<%= variable_help_id %>" class="rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-600">
         <p>Inserted variables are highlighted. Edit the text around them.</p>
-        <p id="<%= liquid_help_id %>" class="<%= liquid_placeholder_style_help_classes(email_template) %>" data-protected-variables-target="liquidHelp">This template uses required variables only.</p>
         <% if email_template.text? && email_template.name == 'evaluator_mailer_evaluation_submission_confirmation' %>
           <p id="confirmation-outcome-help-<%= locale_suffix %>" class="mt-2">
             Evaluation confirmations can report catalog products, recommendations outside the catalog, or no suitable product.
@@ -192,29 +180,6 @@
       </p>
     <% end %>
   </div>
-
-  <% if email_template.text? %>
-    <details class="rounded-md border border-gray-200 p-3">
-      <summary class="cursor-pointer font-medium">Advanced template settings</summary>
-      <div class="mt-3">
-        <%= form.label :syntax, "Template format (#{locale_code})", for: syntax_field_id, class: 'form-label' %>
-        <p id="<%= syntax_help_id %>" class="form-hint">Change the format only when converting the variables in this template.</p>
-        <%= form.select :syntax,
-                        options_for_select(email_template_syntax_options(email_template), email_template.render_syntax),
-                        {},
-                        id: syntax_field_id,
-                        class: 'form-input mt-1',
-                        aria: { describedby: syntax_help_id },
-                        data: { 'protected-variables-target': 'syntaxSelect' } %>
-        <div class="mt-3 hidden" data-protected-variables-target="convertPanel">
-          <button type="button" class="btn btn-outline"
-                  data-action="protected-variables#convertStandardPlaceholders">Convert details to Liquid</button>
-        </div>
-      </div>
-    </details>
-  <% else %>
-    <%= form.hidden_field :syntax, value: email_template.render_syntax, id: syntax_field_id %>
-  <% end %>
 
   <%= render partial: 'admin/email_templates/draft_preview', locals: draft_preview_locals %>
 

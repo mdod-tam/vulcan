@@ -4,30 +4,30 @@ EmailTemplate.find_or_create_by!(name: 'training_session_notifications_trainer_a
   template.subject = 'Nueva asignación de capacitación'
   template.description = 'Enviado a un capacitador cuando se le ha asignado una sesión de capacitación.'
   template.body = <<~TEXT
-    %<header_text>s
+    {{ header_text }}
 
     Abrir la asignación de capacitación:
-    %<training_assignment_url>s
+    {{ training_assignment_url }}
 
-    Hola %<trainer_full_name>s,
+    Hola {{ trainer_full_name }},
 
-    Se le ha asignado como capacitador de %<constituent_full_name>s. Comuníquese con la persona para programar la primera sesión. Hay más información a continuación.
+    Se le ha asignado como capacitador de {{ constituent_full_name }}. Comuníquese con la persona para programar la primera sesión. Hay más información a continuación.
 
     Detalles de la persona:
-    - Nombre: %<constituent_full_name>s
-    - Correo electrónico: %<constituent_email>s
-    - Teléfono: %<constituent_phone_formatted>s
-    - Dirección: %<constituent_address_formatted>s
-    - Discapacidades: %<constituent_disabilities_text_list>s
+    - Nombre: {{ constituent_full_name }}
+    - Correo electrónico: {{ constituent_email }}
+    - Teléfono: {{ constituent_phone_formatted }}
+    - Dirección: {{ constituent_address_formatted }}
+    - Discapacidades: {{ constituent_disabilities_text_list }}
 
     Preferencias de comunicación:
-    - Idioma preferido: %<constituent_language>s
-    - Método de contacto preferido: %<constituent_contact_method>s
-    - Modalidad de comunicación: %<constituent_communication_modality>s
+    - Idioma preferido: {{ constituent_language }}
+    - Método de contacto preferido: {{ constituent_contact_method }}
+    - Modalidad de comunicación: {{ constituent_communication_modality }}
 
-    ID de solicitud: %<application_id>s
+    ID de solicitud: {{ application_id }}
 
-    %<footer_text>s
+    {{ footer_text }}
   TEXT
   template.variables = {
     'required' => %w[header_text trainer_full_name constituent_full_name constituent_email constituent_phone_formatted

@@ -4,9 +4,9 @@ EmailTemplate.create_or_find_by!(name: 'contact_change_notice', format: :text, l
   template.subject = 'Account contact security notice'
   template.description = 'Account-owner notice sent to an immutable email snapshot.'
   template.body = <<~TEXT
-    %<message>s
+    {{ message }}
 
-    If you did not request this change, contact %<support_email>s immediately.
+    If you did not request this change, contact {{ support_email }} immediately.
   TEXT
   template.variables = { 'required' => %w[message support_email], 'optional' => [] }
   template.version = 1

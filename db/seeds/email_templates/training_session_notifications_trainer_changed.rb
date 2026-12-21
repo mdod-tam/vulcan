@@ -4,23 +4,23 @@ EmailTemplate.create_or_find_by!(name: 'training_session_notifications_trainer_c
   template.subject = 'Your Trainer Has Changed'
   template.description = 'Sent to the constituent when open training is transferred to another trainer.'
   template.body = <<~TEXT
-    %<header_text>s
+    {{ header_text }}
 
-    Hello %<constituent_full_name>s,
+    Hello {{ constituent_full_name }},
 
     Your training is now with a different trainer. Any appointment already scheduled has not changed.
 
     Your trainer:
-    - Name: %<trainer_full_name>s
-    - Email: %<trainer_email>s
-    - Phone: %<trainer_phone_formatted>s
+    - Name: {{ trainer_full_name }}
+    - Email: {{ trainer_email }}
+    - Phone: {{ trainer_phone_formatted }}
 
-    Appointment: %<training_session_schedule_text>s
-    Location: %<scheduled_location>s
+    Appointment: {{ training_session_schedule_text }}
+    Location: {{ scheduled_location }}
 
-    If you have questions, contact our team at %<support_email>s or call (410) 767-6960.
+    If you have questions, contact our team at {{ support_email }} or call (410) 767-6960.
 
-    %<footer_text>s
+    {{ footer_text }}
   TEXT
   template.variables = {
     'required' => %w[header_text constituent_full_name trainer_full_name trainer_email trainer_phone_formatted

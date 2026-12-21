@@ -4,17 +4,17 @@ EmailTemplate.create_or_find_by!(name: 'application_notifications_proof_approved
   template.subject = 'Actualización de Revisión de Documentos'
   template.description = 'Enviado cuando se ha aprobado un documento específico enviado por el solicitante.'
   template.body = <<~TEXT
-    %<header_text>s
+    {{ header_text }}
 
-    Estimado/a %<user_first_name>s,
+    Estimado/a {{ user_first_name }},
 
-    Hemos revisado y aprobado su documentación de %<proof_type_formatted>s.
+    Hemos revisado y aprobado su documentación de {{ proof_type_formatted }}.
 
     No se requiere ninguna otra acción en este momento.
 
-    %<all_proofs_approved_message_text>s
+    {{ all_proofs_approved_message_text }}
 
-    %<footer_text>s
+    {{ footer_text }}
   TEXT
   template.variables = {
     'required' => %w[header_text user_first_name proof_type_formatted footer_text],

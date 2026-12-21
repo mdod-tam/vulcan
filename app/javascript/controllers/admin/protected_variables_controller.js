@@ -9,8 +9,7 @@ const PLACEHOLDER = /(%<[\w.]+>s|%{[\w.]+}|{{-?\s*[\w.]+\s*-?}})/g
 
 export default class extends Controller {
   static targets = [
-    "textarea", "editor", "variableSelect", "syntaxSelect", "subjectInput", "subjectEditor",
-    "subjectVariableSelect", "liquidHelp", "convertPanel"
+    "textarea", "editor", "variableSelect", "subjectInput", "subjectEditor", "subjectVariableSelect"
   ]
 
   connect() {
@@ -26,11 +25,6 @@ export default class extends Controller {
     this.subjectEditorTarget.classList.remove("hidden")
     this.listen(this.element, "submit", () => this.fields.forEach(field => this.syncField(field)), true)
 
-    if (this.hasSyntaxSelectTarget) {
-      this.previousSyntax = this.syntaxSelectTarget.value
-      this.listen(this.syntaxSelectTarget, "change", () => this.handleSyntaxChange())
-      this.updateSyntaxControls()
-    }
   }
 
   disconnect() {
@@ -213,53 +207,4 @@ export default class extends Controller {
     return BLOCK_ELEMENTS.has(node.localName) && !content.endsWith("\n") ? content + "\n" : content
   }
 
-  handleSyntaxChange() {
-    if (this.syntaxSelectTarget.value === "liquid" && this.previousSyntax !== "liquid" && this.hasStandardPlaceholders()) {
-      const confirmed = window.confirm("Changing the format leaves the existing details as written. Review them before saving.")
-      if (!confirmed) {
-        this.syntaxSelectTarget.value = this.previousSyntax
-        return
-      }
-    }
-    this.previousSyntax = this.syntaxSelectTarget.value
-    this.updateSyntaxControls()
-  }
-
-  updateSyntaxControls() {
-    const liquid = this.syntaxSelectTarget.value === "liquid"
-    for (const { picker } of this.fields) {
-      for (const option of picker.options) {
-        if (!option.dataset.legacyPlaceholder) continue
-        option.disabled = liquid && option.dataset.variableKind === "optional"
-        option.value = liquid && !option.disabled ? option.dataset.liquidPlaceholder : option.dataset.legacyPlaceholder
-      }
-    }
-    for (const panel of [...this.liquidHelpTargets, ...this.convertPanelTargets]) {
-      panel.classList.toggle("hidden", !liquid)
-    }
-  }
-
-  convertStandardPlaceholders() {
-    const conversions = new Map()
-    for (const option of this.variableSelectTarget.options) {
-      const { variableName, variableKind, liquidPlaceholder } = option.dataset
-      if (variableName && variableKind !== "optional") conversions.set(variableName, liquidPlaceholder)
-    }
-
-    let replacements = 0
-    for (const field of this.fields) {
-      field.input.value = field.input.value.replace(/%<([\w.]+)>s|%{([\w.]+)}/g, (match, named, bare) => {
-        const replacement = conversions.get(named || bare)
-        if (!replacement) return match
-        replacements++
-        return replacement
-      })
-      this.renderField(field)
-    }
-    if (replacements === 0) window.alert("There are no matching details to convert.")
-  }
-
-  hasStandardPlaceholders() {
-    return this.fields.some(({ input }) => /%<[\w.]+>s|%{[\w.]+}/.test(input.value))
-  }
 }

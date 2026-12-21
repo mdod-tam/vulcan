@@ -4,9 +4,9 @@ EmailTemplate.create_or_find_by!(name: 'application_notifications_income_thresho
   template.subject = 'Important Information About Your MAT Application'
   template.description = 'Sent when an application is rejected because income exceeds the eligibility threshold.'
   template.body = <<~TEXT
-    %<header_text>s
+    {{ header_text }}
 
-    Dear %<constituent_first_name>s,
+    Dear {{ constituent_first_name }},
 
     We have reviewed your application for the Maryland Accessible Telecommunications program.
 
@@ -14,17 +14,17 @@ EmailTemplate.create_or_find_by!(name: 'application_notifications_income_thresho
 
     Unfortunately, we are unable to approve your application at this time because your reported annual income exceeds our program's eligibility threshold.
 
-    Your household size: %<household_size>s
-    Your reported annual income: %<annual_income_formatted>s
-    Maximum income threshold for your household size: %<threshold_formatted>s
+    Your household size: {{ household_size }}
+    Your reported annual income: {{ annual_income_formatted }}
+    Maximum income threshold for your household size: {{ threshold_formatted }}
 
-    %<additional_notes>s
+    {{ additional_notes }}
 
     If your financial situation changes, or if you believe this determination was made in error, you may submit a new application with updated information.
 
-    If you have any questions or need assistance, please contact our team at %<support_email>s or call (410) 767-6960.
+    If you have any questions or need assistance, please contact our team at {{ support_email }} or call (410) 767-6960.
 
-    %<footer_text>s
+    {{ footer_text }}
   TEXT
   template.variables = {
     'required' => %w[header_text constituent_first_name annual_income_formatted household_size threshold_formatted footer_text support_email],
