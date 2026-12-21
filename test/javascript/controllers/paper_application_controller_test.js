@@ -264,8 +264,8 @@ describe("PaperApplicationController", () => {
         </fieldset>
         <div>
           <input type="checkbox" id="application_maryland_resident" name="application[maryland_resident]" required aria-describedby="maryland_resident_hint">
-          <label for="application_maryland_resident">The applicant has marked that they are a resident of Maryland</label>
-          <p id="maryland_resident_hint">This will be verified through the residency proof process</p>
+          <label for="application_maryland_resident">Confirm the applicant marked Maryland residency on the paper form.</label>
+          <p id="maryland_resident_hint">Required. Uploading proof of residency does not check this box.</p>
         </div>
         <label><input type="checkbox" name="application[information_verified]" required> I verify that the information entered from the paper application is accurate and complete</label>
         <label>First Name <input type="text" name="constituent[first_name]" required></label>
@@ -338,7 +338,7 @@ describe("PaperApplicationController", () => {
     directController.syncFormState()
     expect(submitButton.disabled).toBe(true)
     expect(missingLabels()).toEqual([
-      "The applicant has marked that they are a resident of Maryland",
+      "Confirm the applicant marked Maryland residency on the paper form.",
       "I verify that the information entered from the paper application is accurate and complete",
       "First Name", "Income proof file", "No certifying professional information provided", "Income proof", "Disability type"
     ])

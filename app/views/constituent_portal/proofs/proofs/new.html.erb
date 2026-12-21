@@ -19,12 +19,14 @@
     <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
       <div class="card overflow-hidden rounded-none sm:rounded-lg">
         <div class="px-4 py-5 sm:p-6">
-          <%= form_with url: constituent_portal_application_proofs_resubmit_path(@application), method: :post, class: 'space-y-6' do |form| %>
+          <%= form_with url: constituent_portal_application_proofs_resubmit_path(@application), method: :post,
+                        class: 'space-y-6', data: { controller: 'final-submit-gate' } do |form| %>
             <%= hidden_field_tag :proof_type, @proof_type %>
 
             <div>
               <label for="<%= "#{@proof_type}_proof" %>" class="form-label">
                 <%= t('constituent_portal.proofs.upload.label', proof: t("applications.proof_card.types.#{@proof_type}")) %>
+                <%= t('constituent_portal.workflow.required') %>
               </label>
               <% if @proof_type.to_s == 'income' && !@application.income_proof_required? %>
                 <p id="income-hint" class="form-hint"><%= t('applications.proof_upload.icanconnect_income') %></p>
@@ -37,7 +39,7 @@
 
               <div class="mt-2">
                 <%= render 'shared/document_upload',
-                           form: form, field: "#{@proof_type}_proof", model: Application, blob: @retained_upload,
+                           form: form, field: "#{@proof_type}_proof", model: Application, blob: @retained_upload, required: true,
                            described_by: "#{@proof_type}-hint file-description" %>
               </div>
             </div>
@@ -46,7 +48,7 @@
               <%= link_to t('constituent_portal.workflow.cancel'), constituent_portal_application_path(@application),
                           class: 'btn btn-outline mr-3' %>
               <%= form.submit t('constituent_portal.proofs.upload.submit'),
-                              class: 'btn btn-primary' %>
+                              class: 'btn btn-primary', disabled: true, data: { final_submit_gate_target: 'submitButton' } %>
             </div>
           <% end %>
         </div>

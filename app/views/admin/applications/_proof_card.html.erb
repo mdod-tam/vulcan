@@ -20,7 +20,7 @@
     <% elsif requestable %>
       <button type="button" class="btn btn-secondary border-primary-600 bg-primary-100 text-primary-900" aria-haspopup="dialog"
               data-action="click->modal#open" data-modal-id="proof_<%= proof_type %>_request_chooser">
-        <%= render 'document_action_icon', action: :request %>
+        <%= render 'shared/document_action_icon', action: :request %>
         Request <%= label %>
       </button>
     <% else %>
@@ -68,14 +68,14 @@
     <% if active.any? && requestable %>
       <button type="button" class="btn btn-secondary border-primary-600" aria-haspopup="dialog"
               data-action="click->modal#open" data-modal-id="proof_<%= proof_type %>_request_chooser">
-        <%= render 'document_action_icon', action: :request %>
+        <%= render 'shared/document_action_icon', action: :request %>
         Request <%= label %> from another recipient
       </button>
     <% end %>
     <% if can_upload && secure_request_forms.any?(&:recipient_channel_letter?) %>
       <button type="button" class="btn btn-outline border-gray-500" aria-haspopup="dialog"
               data-action="click->modal#open" data-modal-id="mailed-<%= proof_type %>-modal">
-        <%= render 'document_action_icon', action: :upload %>
+        <%= render 'shared/document_action_icon', action: :upload %>
         Upload mailed <%= label %>
       </button>
       <%= render 'document_dialog', id: "mailed-#{proof_type}-modal", title: "Upload mailed #{label}" do %>

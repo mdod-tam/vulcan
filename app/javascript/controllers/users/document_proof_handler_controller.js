@@ -97,14 +97,13 @@ class DocumentProofHandlerController extends Controller {
       this.rejectActionsTarget.querySelector('[type="submit"]').disabled = !isRejected
       this.rejectionReasonSelectTarget.disabled = !isRejected
     }
-  
-    setVisible(this.uploadSectionTarget, isAccepted || isUploadOnly);
-    setVisible(this.rejectionSectionTarget, isRejected);
-    
-    // The server reports missing files. Native required validation would prevent that response.
+
+    const needsUpload = isAccepted || isUploadOnly
+    setVisible(this.uploadSectionTarget, needsUpload)
+    setVisible(this.rejectionSectionTarget, isRejected)
+
     if (this.hasFileInputTarget) {
-      const target = this.fileInputTarget;
-      target.disabled = !(isAccepted || isUploadOnly);
+      this.fileInputTarget.disabled = !needsUpload
 
       // Rejection must submit no file, including a pending upload reference.
       if (isRejected) {

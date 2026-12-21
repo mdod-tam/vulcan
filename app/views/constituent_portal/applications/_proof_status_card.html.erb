@@ -1,0 +1,47 @@
+<%# locals: (heading:, status:, review:, document:, income_update:, upload_path:, upload_label:) -%>
+<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+  <div class="min-w-0 space-y-2 [overflow-wrap:anywhere]">
+    <%= content_tag(document ? :h3 : :h4, heading, class: 'text-base font-medium text-gray-900') %>
+    <% if status == 'rejected' %>
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="badge badge-danger"><%= t('applications.proof_card.rejected') %></span>
+        <% if review %>
+          <span class="text-sm text-gray-600">
+            <%= t('applications.proof_card.reason', reason: review.notes.presence || review.display_rejection_reason) %>
+          </span>
+        <% end %>
+      </div>
+      <% if review %>
+        <time class="block text-sm text-gray-600" datetime="<%= review.reviewed_at.iso8601 %>">
+          <%= t('applications.proof_card.rejected_on', date: l(review.reviewed_at.to_date, format: :long)) %>
+        </time>
+      <% end %>
+    <% elsif !income_update %>
+      <% if status == 'approved' %>
+        <span class="badge badge-success"><%= t('applications.proof_card.approved') %></span>
+      <% elsif status == 'missing' %>
+        <p class="text-sm italic text-gray-700"><%= t('applications.proof_card.no_document_provided') %></p>
+      <% else %>
+        <span class="badge badge-info"><%= t('applications.proof_card.pending') %></span>
+      <% end %>
+    <% end %>
+    <% if income_update %>
+      <p class="text-sm text-warning-800"><%= t('applications.proof_card.income_update_needed') %></p>
+    <% end %>
+    <% if document&.attached? %>
+      <p class="text-sm text-gray-900">
+        <span class="font-medium text-gray-700"><%= t('applications.proof_card.filename') %></span>
+        <%= document.filename %>
+      </p>
+      <% if document.image? %>
+        <%= image_tag document_download_path(document), class: 'max-w-xs w-full rounded border border-gray-200', alt: heading %>
+      <% end %>
+    <% end %>
+  </div>
+  <% if upload_path %>
+    <%= link_to upload_path, class: 'btn btn-primary max-w-full shrink-0 self-start sm:self-center' do %>
+      <%= render 'shared/document_action_icon', action: :upload %>
+      <%= upload_label %>
+    <% end %>
+  <% end %>
+</div>

@@ -188,8 +188,10 @@ module Admin
         proof_scans[:id_proof] = attach_cleared_document 'id_proof', Rails.root.join('test/fixtures/files/residency_proof.pdf')
       end
 
-      # This test inspects the completed form without submitting it.
       complete_paper_application_attestations
+      assert_button 'Submit Paper Application', disabled: true
+      assert_selector '#paper-submit-gate-status a[href="#disability_certification"]', text: 'Upload Disability Certification'
+      proof_scans[:disability_certification] = attach_cleared_document 'disability_certification', file_fixture('disability_certification_valid.pdf')
       assert_button 'Submit Paper Application', disabled: false, wait: 10
 
       wait_for_stimulus_controller('paper-application', timeout: 10)
@@ -267,72 +269,57 @@ module Admin
       end
     end
 
-    test 'form validation prevents submission without required proof selections' do
-      safe_visit new_admin_paper_application_path
-      wait_for_page_load
-
-      choose 'An Adult (applying for themselves)'
-      reveal_adult_application_sections
-      assert_selector '#self-info-section', text: "Applicant's Information", wait: 5
-
-      within '#self-info-section' do
-        fill_in 'constituent[first_name]', with: 'John'
-        fill_in 'constituent[last_name]', with: 'Doe'
-        fill_in 'constituent[date_of_birth]', with: '01/15/1980'
-        fill_in 'constituent[email]', with: "john.doe.#{Time.now.to_i}@example.com"
-        fill_in 'constituent[phone]', with: '555-123-4567'
-        fill_in 'constituent[physical_address_1]', with: '123 Test St'
-        fill_in 'constituent[city]', with: 'Baltimore'
-        fill_in 'constituent[zip_code]', with: '21201'
-      end
-
-      within 'fieldset', text: 'Disability Information' do
-        check 'applicant_attributes[self_certify_disability]'
-        check 'applicant_attributes[hearing_disability]'
-      end
-
-      within 'fieldset', text: 'Certifying Professional Information' do
-        fill_in 'application[certifying_professional_name]', with: 'Dr. Test'
-        fill_in 'application[certifying_professional_phone]', with: '555-999-8888'
-        fill_in 'application[certifying_professional_email]', with: 'dr.test@example.com'
-      end
-
-      # Valid income alone does not satisfy the final submit gate.
+    test 'the checklist links to missing uploads and requires separate confirmation of Maryland residency' do
+      start_new_adult_paper_application
+      fill_in_applicant_information
+      fill_in_disability_information
+      fill_in_certifying_professional_information
       assert_button 'Submit Paper Application', disabled: true
+      assert_selector '#paper-submit-gate-status', text: /I authorize the release and sharing of my disability-related information/
+      complete_paper_application_attestations
 
-      # The visible gate status names the outstanding authorization rather than only disabling the button.
-      assert_selector '#paper-submit-gate-status', text: /I authorize the release and sharing of my disability-related information/, wait: 5
+      %w[income_proof residency_proof id_proof].each do |field|
+        choose "upload_only_#{field}"
+        assert_selector %(#paper-submit-gate-status a[href="##{field}"])
+        attach_cleared_document field, file_fixture("#{field}.pdf")
+      end
 
-      check 'application[maryland_resident]'
-      check 'application[disability_information_release_authorized]'
-      check 'application[terms_accepted]'
-      check 'application[information_verified]'
+      assert_unchecked_field 'application_maryland_resident'
+      check 'application_maryland_resident'
+      assert_checked_field 'accept_disability_certification'
+      assert_button 'Submit Paper Application', disabled: true
+      assert_selector '#paper-submit-gate-status a', count: 1
+      assert_selector '#paper-submit-gate-status a[href="#disability_certification"]', text: 'Upload Disability Certification'
+      assert_no_text 'Paper application is ready to submit.'
+      page.scroll_to(:top)
+      take_screenshot('paper-gate-missing-certification', html: true, full: true)
 
-      choose 'upload_only_income_proof'
-      attach_cleared_document 'income_proof', Rails.root.join('test/fixtures/files/disability_certification_valid.pdf')
+      choose 'upload_only_disability_certification'
+      assert_button 'Submit Paper Application', disabled: true
+      assert_selector '#paper-submit-gate-status a[href="#disability_certification"]'
+      click_button 'no_disability_certification_provided'
+      assert_no_selector '#disability_certification'
+      assert_button 'Submit Paper Application', disabled: false
+      assert_selector '#paper-submit-gate-status', text: 'Paper application is ready to submit.'
 
-      choose 'upload_only_residency_proof'
-      attach_cleared_document 'residency_proof', Rails.root.join('test/fixtures/files/disability_certification_valid.pdf')
+      uncheck 'application_maryland_resident'
+      assert_button 'Submit Paper Application', disabled: true
+      assert_selector '#paper-submit-gate-status a', count: 1
+      confirmation = 'Confirm the applicant marked Maryland residency on the paper form.'
+      within '#paper-submit-gate-status' do
+        click_link confirmation, exact: true
+      end
+      assert_selector '#application_maryland_resident:focus[required][aria-describedby="maryland_resident_hint"]'
+      assert_selector '#maryland_resident_hint', text: 'Required. Uploading proof of residency does not check this box.'
+      page.scroll_to(:top)
+      take_screenshot('paper-gate-residency-focused', html: true, full: true)
+      find('label[for="application_maryland_resident"]', text: confirmation).click
+      assert_checked_field 'application_maryland_resident'
+      assert_no_selector '#paper-submit-gate-status a'
+      assert_button 'Submit Paper Application', disabled: false
 
-      choose 'upload_only_id_proof'
-      attach_cleared_document 'id_proof', Rails.root.join('test/fixtures/files/disability_certification_valid.pdf')
-
-      page.execute_script(<<~JS)
-        const form = document.querySelector('form[data-controller~="paper-application"]');
-        form?.dispatchEvent(new CustomEvent('income-validation:validated', {
-          bubbles: true,
-          detail: { exceedsThreshold: false }
-        }));
-        form?.dispatchEvent(new Event('change', { bubbles: true }));
-      JS
-
-      assert_button 'Submit Paper Application', disabled: false, wait: 10
-
-      # Re-establish the blocked gate so the named-status state is captured as the test's last
-      # interaction; a mid-test full-page capture degrades this Cuprite session until later
-      # scan polls miss their assert window.
       uncheck 'application[disability_information_release_authorized]'
-      assert_selector '#paper-submit-gate-status', text: /I authorize the release and sharing of my disability-related information/, wait: 5
+      assert_selector '#paper-submit-gate-status', text: /I authorize the release and sharing of my disability-related information/
       assert_button 'Submit Paper Application', disabled: true
       page.scroll_to(:top)
       take_screenshot('paper-gate-names-missing-release-authorization', html: true, full: true)

@@ -118,6 +118,32 @@ class ProofReviewServiceTest < ActiveSupport::TestCase
     end
   end
 
+  test 'a rejected proof cannot return to the picker while its purge is queued' do
+    blob = @application.income_proof.blob
+    result = reject_income
+
+    assert result.success?, result.message
+    assert_not_predicate @application.reload.income_proof, :attached?
+    assert @application.proof_resubmittable_via_portal?('income')
+    assert_not DocumentScan.recoverable.exists?(blob: blob)
+    assert_raises(UploadedDocument::Refused) do
+      UploadedDocument.resolve!(blob.signed_id, record: @application, name: 'income_proof', scan_owner: @application.user)
+    end
+  end
+
+  test 'a failed proof purge rolls back the review and scan dismissal together' do
+    blob = @application.income_proof.blob
+    ActiveStorage::Attachment.any_instance.expects(:purge_later).raises(StandardError, 'purge failed')
+
+    assert_no_difference 'ProofReview.count' do
+      assert_predicate reject_income, :failure?
+    end
+
+    assert_predicate @application.reload, :income_proof_status_not_reviewed?
+    assert_equal blob, @application.income_proof.blob
+    assert_nil DocumentScan.find_by!(blob: blob).dismissed_at
+  end
+
   test 'a rejected review accepts a resolved reason code without submitted reason text' do
     reason = create(:rejection_reason)
 
@@ -348,6 +374,11 @@ class ProofReviewServiceTest < ActiveSupport::TestCase
   end
 
   private
+
+  def reject_income
+    params = proof_decision_params(@application, 'income').merge(proof_type: 'income', status: 'rejected', rejection_reason: 'Unreadable')
+    ProofReviewService.new(@application, @admin, params).call
+  end
 
   def review_income
     ProofReviewService.new(@application, @admin, proof_decision_params(@application, 'income').merge({ proof_type: 'income', status: 'approved' })).call

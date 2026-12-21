@@ -1,4 +1,4 @@
-<%# locals: (form:, field:, model:, blob: nil, described_by: nil, input_id: field.to_s, input_data: {}, input_aria: {}, input_class: nil, retained_reference: nil, accept: proof_upload_accept_attribute, purpose: nil, slot: field, secure_form_type: nil, required: false) %>
+<%# locals: (form:, field:, model:, blob: nil, described_by: nil, input_id: field.to_s, input_data: {}, input_aria: {}, input_class: nil, retained_reference: nil, accept: proof_upload_accept_attribute, purpose: nil, slot: field, secure_form_type: nil, required: false, label: nil, hint: nil) %>
 <%= tag.div data: document_upload_data(model, field, purpose: purpose, slot: slot, secure_form_type: secure_form_type).merge(
       document_upload_choose_again_text_value: t('documents.upload.choose_again'),
       document_upload_retry_text_value: t('documents.upload.retry'),
@@ -8,21 +8,33 @@
   <% if document_scan_new_context?(model) %>
     <%= hidden_field_tag :document_scan_context, document_scan_context(model), id: nil %>
   <% end %>
-  <%= form.file_field(
-        field,
-        id: input_id, accept: accept, required: required,
-        aria: input_aria.merge(describedby: [described_by, input_aria[:describedby], "#{input_id}_status"].compact.flat_map(&:split).uniq.join(' ')),
-        class: class_names(
-          'form-input border bg-white text-sm text-gray-700',
-          'file:mr-4 file:rounded-l-md file:border-0 file:bg-primary-50 file:px-4 file:py-2',
-          'file:text-sm file:font-semibold file:text-primary-700 hover:file:bg-primary-100',
-          (error_field_class(form, field) if form.object),
-          input_class, 'border-danger-500': input_aria[:invalid] == 'true'
-        ),
-        data: { document_upload_target: 'input', action: 'change->document-upload#select' }.merge(input_data)
-      ) %>
+  <%= tag.fieldset class: 'min-w-0', hidden: blob.present?, disabled: blob.present?, data: { document_upload_target: 'picker' } do %>
+    <% if label %>
+      <%= form.label field, label, for: input_id, class: class_names('form-label mb-1', 'required-label': required) %>
+    <% end %>
+    <%= form.file_field(
+          field,
+          id: input_id, accept: accept, required: required,
+          aria: input_aria.merge(
+            describedby: [described_by, ("#{input_id}_help" if hint), input_aria[:describedby], "#{input_id}_status"].compact.flat_map(&:split).uniq.join(' ')
+          ),
+          class: class_names(
+            'form-input border bg-white text-sm text-gray-700',
+            'file:mr-4 file:rounded-l-md file:border-0 file:bg-primary-50 file:px-4 file:py-2',
+            'file:text-sm file:font-semibold file:text-primary-700 hover:file:bg-primary-100',
+            (error_field_class(form, field) if form.object),
+            input_class, 'border-danger-500': input_aria[:invalid] == 'true'
+          ),
+          data: { document_upload_target: 'input', action: 'change->document-upload#select' }.merge(input_data)
+        ) %>
+    <% if hint %>
+      <p id="<%= input_id %>_help" class="form-hint"><%= hint %></p>
+    <% end %>
+  <% end %>
   <% if blob %>
-    <%= form.hidden_field "#{field}_signed_id", value: retained_reference || blob.signed_id, id: nil, data: { document_upload_target: 'retained' } %>
+    <%= form.hidden_field "#{field}_signed_id",
+                          value: retained_reference || blob.signed_id, id: nil,
+                          data: { document_upload_target: 'retained', scan_url: retained_scan_path(blob, slot) } %>
   <% end %>
   <p id="<%= input_id %>_status" role="status" aria-live="polite" class="mt-2 text-sm" data-document-upload-target="status">
     <%= t('documents.upload.uploaded', filename: blob.filename) if blob %>
@@ -31,7 +43,7 @@
   <progress hidden max="100" class="mt-2 w-full" aria-label="<%= t('documents.upload.progress') %>" data-document-upload-target="progress"></progress>
   <div class="mt-2 flex gap-4">
     <button type="button" <%= 'hidden' unless blob %> class="text-sm text-primary-700 underline"
-            data-action="document-upload#remove" data-document-upload-target="remove">
+            aria-describedby="<%= input_id %>_status" data-action="document-upload#remove" data-document-upload-target="remove">
       <%= t('documents.upload.remove') %>
     </button>
     <button type="button" hidden class="text-sm text-primary-700 underline"

@@ -12,30 +12,26 @@ module Admin
       system_test_sign_in(@admin, bypass_mfa_enrollment: true)
     end
 
-    teardown do
-      @active_content_pdf&.close!
-    end
-
     test 'a removed upload stays out of the next submission after another upload is canceled' do
       fill_complete_paper_application('Separate', 'Selections')
-      cancel_staging('income_proof')
-
-      within(upload_control('disability_certification')) do
-        assert_selector 'input[type="hidden"][name="disability_certification"]', visible: :all
-        click_button I18n.t('documents.upload.remove')
-        assert_no_selector 'input[type="hidden"][name="disability_certification"]', visible: :all
-      end
+      remove_paper_upload('income_proof')
+      cancel_document_upload 'income_proof', file_fixture('income_proof.pdf'), user: @admin
+      certification = 'input[type="hidden"][name="disability_certification"]'
+      assert_selector certification, visible: :all
+      remove_paper_upload('disability_certification')
       attach_cleared_document 'income_proof', file_fixture('income_proof.pdf')
 
-      assert_no_difference 'Application.count' do
-        click_button 'Submit Paper Application'
-        assert_text 'Please upload a file for disability_certification proof before approving', wait: 20
-      end
-      assert_no_selector 'input[type="hidden"][name="disability_certification_signed_id"]', visible: :all
-      assert_selector 'input[type="hidden"][name="income_proof"], input[type="hidden"][name="income_proof_signed_id"]', visible: :all
+      assert_missing_upload 'disability_certification', 'Upload Disability Certification'
+      assert_no_selector certification, visible: :all
+      assert_selector 'input[type="hidden"][name="income_proof"]', visible: :all
+
+      click_button 'no_disability_certification_provided'
+      application = submit_paper_application
+      assert_predicate application, :disability_certification_status_rejected?
+      assert_not application.disability_certification.attached?
     end
 
-    test 'benefits proof removes numeric income requirements and survives a missing proof retry' do
+    test 'benefits proof removes numeric income requirements and survives an attachment failure' do
       fill_complete_paper_application('Benefits', 'Retry')
       choose 'upload_only_disability_certification', allow_label_click: true
       fill_in 'application[household_size]', with: '9'
@@ -50,13 +46,8 @@ module Admin
       %w[household_size annual_income].each do |field|
         assert_no_selector "#application_#{field}[required], #application_#{field}[aria-required=true]", visible: :all
       end
-      within(upload_control('income_proof')) { click_button I18n.t('documents.upload.remove') }
-      capture_upload_state('paper-benefits-income-proof-still-needed')
 
-      assert_no_difference ['User.count', 'Application.count'] do
-        click_button 'Submit Paper Application'
-        assert_text 'Please upload a file for income proof before approving', wait: 20
-      end
+      submit_and_assert_uploads_restored
       assert_checked_field 'no_income_information'
       assert_selector 'input[name=applicant_type][value=self]:checked', visible: :all
       assert_field 'constituent[first_name]', with: 'Benefits', disabled: false
@@ -70,6 +61,10 @@ module Admin
         assert_no_selector "#application_#{field}[required], #application_#{field}[aria-required=true]", visible: :all
       end
       capture_upload_state('paper-benefits-income-422-restored')
+
+      remove_paper_upload('income_proof')
+      assert_missing_upload 'income_proof', 'Upload Income Proof Document'
+      capture_upload_state('paper-benefits-income-proof-still-needed')
 
       uncheck 'no_income_information', allow_label_click: true
       assert_selector '[data-income-validation-target=incomeFieldsContainer]'
@@ -89,11 +84,7 @@ module Admin
       attach_cleared_document 'income_proof', file_fixture('income_proof.pdf')
       assert_button 'Submit Paper Application', disabled: false
       capture_upload_state('paper-benefits-income-proof-ready-after-change')
-      assert_difference 'Application.count', 1 do
-        click_button 'Submit Paper Application'
-        assert_selector 'h1', text: 'Application #', wait: 20
-      end
-      application = Application.order(:id).last
+      application = submit_paper_application
       assert_equal %w[Benefits Retry], [application.user.first_name, application.user.last_name]
       assert_nil application.household_size
       assert_nil application.annual_income
@@ -103,130 +94,118 @@ module Admin
       capture_upload_state('paper-benefits-income-recorded-without-guessed-numbers')
     end
 
-    test 'an invalid replacement keeps the cleared upload removable and named' do
+    test 'an invalid file after removal leaves the picker available and the certification required' do
       fill_complete_paper_application('Cleared', 'Selection')
-      original = certification_blob
+      remove_paper_upload('disability_certification')
 
       attach_file 'disability_certification', file_fixture('invalid.exe')
-      within(upload_control('disability_certification')) do
+      within paper_upload_control('disability_certification') do
         assert_text I18n.t('documents.refused.invalid_type', locale: :en)
-        assert_text I18n.t('documents.upload.uploaded', filename: 'disability_certification_valid.pdf')
-      end
-      assert_equal original, certification_blob
-      within(upload_control('disability_certification')) do
-        click_button I18n.t('documents.upload.remove')
-        assert_no_selector 'input[type="hidden"][name="disability_certification"]', visible: :all
+        assert_selector 'input[type="file"][required]'
         assert_no_button I18n.t('documents.upload.remove')
       end
+      assert_missing_upload 'disability_certification', 'Upload Disability Certification'
     end
 
-    test 'a server-refused replacement keeps the cleared documents ready for an unchanged submission' do
+    test 'a refused upload after removal preserves only the other cleared documents' do
       fill_complete_paper_application('Server', 'Refusal')
       original = certification_blob
       siblings = %w[income_proof residency_proof id_proof].index_with { |key| selected_blob(key) }
+      remove_paper_upload('disability_certification')
 
-      attach_file 'disability_certification', active_content_pdf.path
-      within(upload_control('disability_certification')) do
-        assert_text I18n.t('documents.refused.suspicious_content'), wait: 20
-        assert_text I18n.t('documents.upload.uploaded', filename: original.filename.to_s)
+      attach_refused_document 'disability_certification'
+      within paper_upload_control('disability_certification') do
+        assert_selector 'input[type="file"][required]'
+        assert_no_selector '[data-document-upload-target="retained"]', visible: :all
       end
-      assert_button 'Submit Paper Application', disabled: false
-      assert_equal original, certification_blob
+      assert_button 'Submit Paper Application', disabled: true
       siblings.each { |key, blob| assert_equal blob, selected_blob(key) }
       assert_empty original.attachments
       capture_upload_state('certification-staging-refused')
 
-      assert_difference 'Application.count', 1 do
-        click_button 'Submit Paper Application'
-        assert_selector 'h1', text: 'Application #', wait: 20
-      end
-      application = Application.order(:id).last
-      assert_equal original, application.disability_certification.blob
+      attach_cleared_document 'disability_certification', file_fixture('disability_certification_valid.pdf')
+      application = submit_paper_application
+      assert_not_equal original, application.disability_certification.blob
       siblings.each { |key, blob| assert_equal blob, application.public_send(key).blob }
     end
 
     test 'a server-retained certification survives an unchanged retry' do
-      original = retained_certification_after_missing_proof('Retry')
+      original = retained_certification_after_storage_failure('Retry')
 
-      assert_difference 'Application.count', 1 do
-        click_button 'Submit Paper Application'
-        assert_selector 'h1', text: 'Application #', wait: 20
-      end
-      assert_equal original.id, Application.order(:id).last.disability_certification.blob.id
+      application = submit_paper_application
+      assert_equal original, application.disability_certification.blob
       capture_upload_state('retained-certification-unchanged-retry-saved')
     end
 
-    test 'a restored certification can be replaced after a form error' do
-      original = retained_certification_after_missing_proof('Replace')
-      attach_cleared_document 'disability_certification', file_fixture('income_proof.pdf')
+    test 'changing a restored certification to none provided clears it before switching back to approval' do
+      retained_certification_after_storage_failure('Decision')
+      click_button 'no_disability_certification_provided'
+      assert_button 'Submit Paper Application', disabled: false
+      assert_no_selector '#disability_certification_upload [data-document-upload-target="retained"]', visible: :all
 
-      assert_difference 'Application.count', 1 do
-        click_button 'Submit Paper Application'
-        assert_selector 'h1', text: 'Application #', wait: 20
-      end
-      certification = Application.order(:id).last.disability_certification
-      assert_not_equal original.id, certification.blob.id
-      assert_equal 'income_proof.pdf', certification.filename.to_s
-      capture_upload_state('retained-certification-replacement-saved')
+      choose 'accept_disability_certification'
+      assert_selector '#disability_certification[required]'
+      assert_missing_upload 'disability_certification', 'Upload Disability Certification'
     end
 
-    test 'a restored certification can be removed after a form error' do
-      retained_certification_after_missing_proof('Remove')
-      within(upload_control('disability_certification')) do
-        click_button I18n.t('documents.upload.remove')
-        assert_no_selector 'input[type="hidden"][name="disability_certification"], input[type="hidden"][name="disability_certification_signed_id"]', visible: :all
-        assert_no_button I18n.t('documents.upload.remove')
-      end
-
-      assert_no_difference 'Application.count' do
-        click_button 'Submit Paper Application'
-        assert_text 'Please upload a file for disability_certification proof before approving', wait: 20
-      end
+    test 'a restored certification can be removed and a new one uploaded after a form error' do
+      original = retained_certification_after_storage_failure('Remove')
+      remove_paper_upload('disability_certification')
+      assert_missing_upload 'disability_certification', 'Upload Disability Certification'
       capture_upload_state('retained-certification-removed')
 
       attach_cleared_document 'disability_certification', file_fixture('income_proof.pdf')
-      assert_difference 'Application.count', 1 do
-        click_button 'Submit Paper Application'
-        assert_selector 'h1', text: 'Application #', wait: 20
-      end
-      assert_equal 'income_proof.pdf', Application.order(:id).last.disability_certification.filename.to_s
+      assert_no_selector '#disability_certification'
+      assert_button 'Submit Paper Application', disabled: false
+      certification = submit_paper_application.disability_certification
+      assert_not_equal original.id, certification.blob.id
+      assert_equal 'income_proof.pdf', certification.filename.to_s
       capture_upload_state('retained-certification-after-remove-saved')
     end
 
     private
 
-    def retained_certification_after_missing_proof(next_action)
+    def assert_missing_upload(field, label)
+      assert_button 'Submit Paper Application', disabled: true
+      assert_selector %(#paper-submit-gate-status a[href="##{field}"]), text: label
+      assert_no_text 'Paper application is ready to submit.'
+    end
+
+    def submit_paper_application
+      assert_difference 'Application.count', 1 do
+        click_button 'Submit Paper Application'
+        assert_selector 'h1', text: 'Application #', wait: 20
+      end
+      Application.order(:id).last
+    end
+
+    def submit_and_assert_uploads_restored
+      submit_with_storage_failure
+      assert_text 'Your entries were restored'
+      assert_checked_field 'application_maryland_resident'
+      assert_button 'Submit Paper Application', disabled: false
+    end
+
+    def retained_certification_after_storage_failure(next_action)
       fill_complete_paper_application('Retained', next_action)
       original = certification_blob
-      within(upload_control('income_proof')) { click_button I18n.t('documents.upload.remove') }
-
-      assert_no_difference 'Application.count' do
-        click_button 'Submit Paper Application'
-        assert_text 'Please upload a file for income proof before approving', wait: 20
-      end
+      submit_and_assert_uploads_restored
       assert_equal original, certification_blob
       assert_empty original.attachments
       assert_equal 0, page.evaluate_script("document.getElementById('disability_certification').files.length")
-      within(upload_control('disability_certification')) do
+      within paper_upload_control('disability_certification') do
+        assert_no_selector 'input[type="file"]'
+        assert_no_selector 'label[for="disability_certification"]'
+        assert_no_selector '#disability_certification_help'
         assert_text I18n.t('documents.upload.uploaded', filename: original.filename.to_s)
+        assert_button I18n.t('documents.upload.remove')
       end
       capture_upload_state("retained-certification-restored-#{next_action.downcase}")
-      attach_cleared_document 'income_proof', file_fixture('income_proof.pdf')
-      assert_button 'Submit Paper Application', disabled: false
       original
     end
 
     def capture_upload_state(label)
       take_screenshot(label, full: true, html: true)
-    end
-
-    # The browser accepts the extension and size; server byte inspection refuses the script.
-    def active_content_pdf
-      @active_content_pdf ||= Tempfile.new(['scripted_certification', '.pdf']).tap do |file|
-        file.binmode
-        file.write("%PDF-1.4\n/OpenAction << /S /JavaScript >>\n#{'x' * 2048}")
-        file.flush
-      end
     end
 
     def fill_complete_paper_application(first_name, last_name)
@@ -241,46 +220,15 @@ module Admin
       complete_paper_application_attestations
     end
 
-    def cancel_staging(field)
-      previous_scan_id = DocumentScan.maximum(:id) || 0
-      held = Queue.new
-      hold_next = true
-      browser = page.driver.browser
-      browser.network.intercept(pattern: '*/document_scans')
-      browser.on(:request) do |request|
-        if hold_next
-          hold_next = false
-          held << request
-        else
-          request.continue
-        end
-      end
-      attach_file field, file_fixture('income_proof.pdf')
-      request = held.pop(timeout: 10)
-      assert request, "the #{field} staging request should be held"
-      within(upload_control(field)) do
-        click_button I18n.t('documents.upload.cancel')
-        assert_text I18n.t('documents.upload.canceled')
-      end
-      request.continue
-      wait_until do
-        DocumentScan.where(user: @admin, slot: field).where('id > ?', previous_scan_id).where.not(dismissed_at: nil).exists?
-      end
-    end
-
     def certification_blob
       selected_blob('disability_certification')
     end
 
     def selected_blob(field)
-      within(upload_control(field)) do
+      within(paper_upload_control(field)) do
         reference = find("input[type=hidden][name='#{field}'], input[type=hidden][name='#{field}_signed_id']", visible: :all).value
         ActiveStorage::Blob.find_signed!(reference)
       end
-    end
-
-    def upload_control(field)
-      find_by_id(field).ancestor('[data-controller="document-upload"]')
     end
   end
 end

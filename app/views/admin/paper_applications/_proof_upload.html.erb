@@ -1,0 +1,5 @@
+<%# locals: (form:, field:, label:, uploads:) %>
+<%= render 'shared/document_upload',
+           form: form, field: field, model: Application, required: true, blob: uploads&.dig(field),
+           label: label, hint: safe_join([yield, "Accepted formats: #{proof_upload_formats_label}."], ' '),
+           input_data: { document_proof_handler_target: 'fileInput' } %>

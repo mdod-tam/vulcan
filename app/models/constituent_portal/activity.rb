@@ -48,7 +48,7 @@ module ConstituentPortal
     def self.from_proof_review(review)
       activity_type = review.status_approved? ? :approval : :rejection
 
-      details = (review.rejection_reason.presence || review.notes if review.status_rejected? && (review.rejection_reason.present? || review.notes.present?))
+      details = review.display_rejection_reason.presence || review.notes if review.status_rejected?
 
       new(
         source: review,

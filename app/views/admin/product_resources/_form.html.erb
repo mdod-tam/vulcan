@@ -41,7 +41,7 @@
   </div>
   <fieldset class="min-w-0" data-product-resource-target="pdfFields">
     <%= form.label :document, 'PDF document', class: 'form-label' %>
-    <p id="pdf-help" class="form-hint mb-2">PDF only, up to and including 10 MB. Select a replacement or remove the selected upload before choosing another.</p>
+    <p id="pdf-help" class="form-hint mb-2">PDF only, up to and including 10 MB. Remove the selected upload to choose another file.</p>
     <%= render 'shared/document_upload', form: form, model: @resource, field: :document, input_id: 'product_resource_document',
                                          input_aria: action_form_field_aria(:save_resource, :document, form_errors: form_errors, describedby: 'pdf-help'),
                                          blob: @retained_document, accept: '.pdf,application/pdf' %>
