@@ -208,6 +208,24 @@ class TwoFactorAuthenticationCredentialTest < ActionDispatch::IntegrationTest
     assert_select 'a[href=?]', new_credential_two_factor_authentication_path(type: 'sms'), count: 0
   end
 
+  test 'adding a key after an app only suggests text messages until a phone is verified' do
+    @user.totp_credentials.create!(secret: ROTP::Base32.random, nickname: 'Authenticator')
+    create(:webauthn_credential, user: @user)
+    phone = @user.sms_credentials.create!(phone_number: '410-555-0147')
+
+    get credential_success_two_factor_authentication_path(type: 'webauthn')
+    assert_response :success
+    assert_select 'a[href=?]', new_credential_two_factor_authentication_path(type: 'totp'), count: 0
+    assert_select 'a[href=?]', new_credential_two_factor_authentication_path(type: 'webauthn'), count: 0
+    assert_select 'a[href=?]', new_credential_two_factor_authentication_path(type: 'sms')
+
+    phone.update!(verified_at: Time.current)
+    get credential_success_two_factor_authentication_path(type: 'sms')
+    assert_response :success
+    assert_select 'h2', text: I18n.t('credential_setup.backup'), count: 0
+    assert_select '.card a', count: 1, text: I18n.t('credential_setup.continue')
+  end
+
   test 'successful SMS setup and confirmation redirect Turbo requests to verification and success' do
     post create_credential_two_factor_authentication_path(type: 'sms'), params: {
       phone_number: '555-123-4567'

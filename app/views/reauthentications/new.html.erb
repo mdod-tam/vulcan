@@ -28,7 +28,7 @@
 
       <% if @factor_choices.any? %>
         <div class="space-y-3" role="group" aria-labelledby="reauthentication-methods">
-          <h2 id="reauthentication-methods" class="font-medium text-gray-900"><%= t('reauthentication.methods') %></h2>
+          <h2 id="reauthentication-methods" class="font-medium text-gray-900"><%= t('reauthentication.methods', count: @factor_choices.size) %></h2>
           <% @factor_choices.each do |method| %>
             <section class="rounded-lg border border-gray-500 p-3" aria-labelledby="reauthentication-<%= method %>-label">
               <h3 id="reauthentication-<%= method %>-label" class="font-medium text-gray-900"><%= t("reauthentication.#{method}") %></h3>

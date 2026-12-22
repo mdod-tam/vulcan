@@ -4,7 +4,9 @@ en:
     explanation: Enter your current password to continue.
     expires: "After you confirm, you can make security changes for up to 5 minutes."
     password: Current password
-    methods: Verification methods
+    methods:
+      one: Verification method
+      other: Verification methods (choose one)
     with_factor: "Enter your current password, then verify it’s you using a method below."
     totp_action: "Enter an app code"
     webauthn_action: "Open device or key prompt"
@@ -132,7 +134,7 @@ en:
     back: "Choose another method"
     backup: "Add another way to sign in?"
     sms_instruction: "Enter the 6-digit code we texted to %{number} to add this number for sign-in."
-    backup_help: "A backup lets you sign in if you lose access to this method. Choose one you can use on a different device."
+    backup_help: "A backup lets you sign in if you lose access to your usual method. Use a different device for your backup if you can."
     step: "Step %{number} of 3"
     phone_title: "Set up text message verification"
     phone: "Mobile phone number"

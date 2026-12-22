@@ -6,11 +6,11 @@
     <% end %>
     <h1 class="text-2xl font-bold text-success-800"><%= t("credential_setup.added.#{auth_method}") %></h1>
 
-    <% if setup_another %>
+    <% suggestions = setup_another ? backup_sign_in_methods(current_user, added: auth_method) : [] # rubocop:disable Lint/UselessAssignment -- Used by later ERB fragments. %>
+    <% if suggestions.any? %>
       <h2 class="mt-6 text-lg font-semibold text-gray-900"><%= t('credential_setup.backup') %></h2>
       <p class="mt-2 text-gray-700"><%= t('credential_setup.backup_help') %></p>
-      <% { webauthn: %i[device security_key], totp: [:app], sms: [:text] }.each do |method, added| %>
-        <% next if added.include?(auth_method) %>
+      <% suggestions.each do |method| %>
         <%= link_to new_credential_two_factor_authentication_path(type: method),
                     class: 'mt-3 block rounded-lg border border-primary-200 p-4 hover:bg-primary-50' do %>
           <span class="font-medium text-primary-700 underline"><%= t("credential_setup.add_#{method}") %></span>

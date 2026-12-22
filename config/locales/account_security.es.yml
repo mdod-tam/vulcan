@@ -4,7 +4,9 @@ es:
     explanation: Ingrese su contraseña actual para continuar.
     expires: "Después de confirmar, podrá hacer cambios de seguridad durante un máximo de 5 minutos."
     password: Contraseña actual
-    methods: Métodos de verificación
+    methods:
+      one: Método de verificación
+      other: Métodos de verificación (elija uno)
     with_factor: "Ingrese su contraseña actual y luego confirme su identidad con uno de los métodos que aparecen abajo."
     totp_action: "Ingresar un código de la aplicación"
     webauthn_action: "Abrir la solicitud del dispositivo o la llave"
@@ -132,7 +134,7 @@ es:
     back: "Elegir otro método"
     backup: "¿Desea agregar otra forma de iniciar sesión?"
     sms_instruction: "Ingrese el código de 6 dígitos que enviamos por mensaje de texto al %{number} para agregar este número a sus métodos de inicio de sesión."
-    backup_help: "Un método de respaldo le permite iniciar sesión si pierde acceso a este método. Elija uno que pueda usar en otro dispositivo."
+    backup_help: "Un método de respaldo le permite iniciar sesión si pierde el acceso a su método habitual. Si puede, use otro dispositivo para el respaldo."
     step: "Paso %{number} de 3"
     phone_title: "Configure la verificación por mensaje de texto"
     phone: "Número de teléfono móvil"

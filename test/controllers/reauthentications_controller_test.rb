@@ -22,6 +22,7 @@ class ReauthenticationsControllerTest < ActionDispatch::IntegrationTest
       assert_select 'input[type=password][autocomplete=current-password]'
       assert_select 'input[type=hidden][name=factor_type][value=password]'
       assert_select '[data-reauthentication-target=methodButton]', count: 0
+      assert_select '#reauthentication-methods', count: 0
 
       post reauthentication_path, params: { password: 'password1234', factor_type: 'password', return_to: edit_profile_path }
       assert_redirected_to edit_profile_path
@@ -63,6 +64,19 @@ class ReauthenticationsControllerTest < ActionDispatch::IntegrationTest
   test 'external return destinations are discarded' do
     post reauthentication_path, params: { password: 'password1234', factor_type: 'password', return_to: '//example.net/collect' }
     assert_redirected_to edit_profile_path
+  end
+
+  test 'identity confirmation asks users to choose one method only when there is a choice' do
+    @user.totp_credentials.create!(secret: ROTP::Base32.random, nickname: 'Authenticator')
+    get new_reauthentication_path
+    assert_select '#reauthentication-methods', 'Verification method'
+
+    create(:webauthn_credential, user: @user)
+    get new_reauthentication_path
+    assert_select '#reauthentication-methods', 'Verification methods (choose one)'
+
+    get new_reauthentication_path(locale: :es)
+    assert_select '#reauthentication-methods', 'Métodos de verificación (elija uno)'
   end
 
   test 'SMS reauthentication proves an enrolled number and rotates the same signed session' do

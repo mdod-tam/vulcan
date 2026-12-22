@@ -1,19 +1,29 @@
 <div class="mx-auto max-w-2xl px-4 py-8">
   <section class="card p-5 sm:p-8" aria-labelledby="choose-2fa-heading">
-    <% if current_user && (@has_webauthn || @has_totp || @has_sms) %>
+    <% adding_backup = current_user && (@has_webauthn || @has_totp || @has_sms) # rubocop:disable Lint/UselessAssignment -- Used below. %>
+    <% methods_to_add = unconfigured_sign_in_methods( # rubocop:disable Lint/UselessAssignment -- Used below.
+         webauthn: adding_backup && @has_webauthn,
+         totp: adding_backup && @has_totp,
+         sms: adding_backup && @has_sms
+       ) %>
+    <% if methods_to_add.empty? %>
+      <h1 id="choose-2fa-heading" class="text-2xl font-bold text-gray-900"><%= t('credential_setup.enabled') %></h1>
+    <% elsif adding_backup %>
       <h1 class="text-2xl font-bold text-gray-900"><%= t('credential_setup.backup') %></h1>
       <p class="mt-3 text-gray-700"><%= t('credential_setup.backup_help') %></p>
     <% else %>
       <h1 class="text-2xl font-bold text-gray-900"><%= t('credential_setup.title') %></h1>
       <p class="mt-3 text-gray-700"><%= t(@mfa_required_for_setup_user ? 'credential_setup.required' : 'credential_setup.intro') %></p>
     <% end %>
-    <h2 id="choose-2fa-heading" class="sr-only"><%= t('credential_setup.options') %></h2>
+    <% if methods_to_add.any? %>
+      <h2 id="choose-2fa-heading" class="sr-only"><%= t('credential_setup.options') %></h2>
+    <% end %>
 
-    <% %w[webauthn totp sms].each do |method| %>
+    <% methods_to_add.each do |method| %>
       <article class="mt-5 rounded-lg border border-gray-300 p-4">
         <h3 class="text-lg font-semibold text-gray-900">
           <%= t("reauthentication.#{method}") %>
-          <% if method == 'webauthn' %>
+          <% if method == :webauthn %>
             <span class="inline-block rounded bg-success-100 px-2 py-1 text-sm text-success-800"><%= t('credential_setup.recommended') %></span>
           <% end %>
         </h3>
@@ -23,7 +33,7 @@
       </article>
     <% end %>
 
-    <% if current_user && (@has_webauthn || @has_totp || @has_sms) %>
+    <% if adding_backup %>
       <%= link_to t('credential_setup.manage'), edit_profile_path(anchor: 'sign-in-methods'), class: 'mt-5 inline-block py-2 text-primary-700 underline' %>
     <% elsif !@mfa_required_for_setup_user %>
       <%= link_to t('credential_setup.later'), @setup_dashboard_path, class: 'mt-5 inline-block py-2 text-primary-700 underline' %>
