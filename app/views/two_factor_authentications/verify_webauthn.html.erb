@@ -1,8 +1,6 @@
 <div class="max-w-md mx-auto px-4 py-8">
-  <div class="card p-6 sm:p-8">
-    <h1 class="text-2xl font-bold text-gray-800"><%= t('security_key_verification.page.heading') %></h1>
-
-    <p id="security-key-instructions" class="mt-4 text-gray-700"><%= t('security_key_verification.page.follow_prompt') %></p>
+  <div class="card p-5 sm:p-7">
+    <h1 class="text-2xl font-bold text-gray-900"><%= t('security_key_verification.page.heading') %></h1>
 
     <div data-controller="credential-authenticator"
          data-credential-authenticator-retry-value="<%= t('security_key_verification.page.retry') %>"
@@ -10,23 +8,55 @@
          data-credential-authenticator-messages-value="<%= t('security_key_verification.feedback').merge(
                                                              user_session: t('two_factor_verification.errors.user_session')
                                                            ).to_json %>">
+      <div id="security-key-feedback" role="status" aria-live="polite" aria-atomic="true"
+           class="mt-3 text-gray-700 has-[.error]:border-l-4 has-[.error]:border-warning-700 has-[.error]:bg-warning-50 has-[.error]:px-3 has-[.error]:py-2 has-[.error]:text-warning-900">
+        <strong data-credential-authenticator-target="incomplete" hidden><%= t('security_key_verification.page.incomplete') %></strong>
+        <span class="block" data-credential-authenticator-target="feedback"></span>
+      </div>
+      <div id="security-key-instructions" class="text-gray-700">
+        <p data-credential-authenticator-target="intro">
+          <%= t('security_key_verification.page.instructions_html', action: tag.strong(t('security_key_verification.page.submit'))) %>
+        </p>
+        <dl class="mt-4 space-y-4">
+          <div class="relative pl-9">
+            <dt class="font-semibold text-gray-900">
+              <svg aria-hidden="true" class="absolute left-0 top-0 h-6 w-6 text-primary-700" viewBox="0 0 24 24"
+                   fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                <rect x="7" y="2" width="11" height="20" rx="2" />
+                <path d="M12 18.5h1" />
+              </svg>
+              <%= t('security_key_verification.page.device') %>
+            </dt>
+            <dd class="mt-1"><%= t('security_key_verification.page.device_instructions') %></dd>
+          </div>
+          <div class="relative pl-9">
+            <dt class="font-semibold text-gray-900">
+              <svg aria-hidden="true" class="absolute left-0 top-0 h-6 w-6 text-primary-700" viewBox="0 0 24 24"
+                   fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M9 8V2h6v6" />
+                <rect x="6" y="8" width="12" height="14" rx="3" />
+                <circle cx="12" cy="15" r="2.1" />
+              </svg>
+              <%= t('security_key_verification.page.key') %>
+            </dt>
+            <dd class="mt-1"><%= t('security_key_verification.page.key_instructions') %></dd>
+          </div>
+        </dl>
+      </div>
+
       <%= form_with url: verification_options_two_factor_authentication_path(type: 'webauthn'),
                     method: :get,
                     local: true,
-                    class: 'mt-4',
+                    class: 'mt-5',
                     data: { credential_authenticator_target: 'webauthnForm' } do %>
         <button type="button"
                 data-credential-authenticator-target="verificationButton"
                 data-action="click->credential-authenticator#startVerification"
-                aria-describedby="security-key-instructions security-key-feedback"
+                aria-describedby="security-key-feedback security-key-instructions"
                 aria-disabled="false"
-                class="btn btn-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-700">
+                class="btn btn-primary w-full py-3 text-base font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-700">
           <%= t('security_key_verification.page.submit') %>
         </button>
-        <p id="security-key-feedback"
-           data-credential-authenticator-target="feedback"
-           role="status" aria-live="polite" aria-atomic="true"
-           class="mt-2 text-sm text-gray-700 empty:mt-0"></p>
       <% end %>
     </div>
 

@@ -36,7 +36,13 @@ class SecurityKeyFeedbackTest < ApplicationSystemTestCase
       assert_selector 'h1', text: I18n.t('security_key_verification.page.heading', locale: locale)
       assert_selector '#security-key-feedback[role="status"][aria-live="polite"][aria-atomic="true"]', visible: :all
       assert_selector 'button[aria-describedby~="security-key-feedback"][aria-describedby~="security-key-instructions"]'
+      assert_selector '#security-key-instructions strong', text: verification_button
+      assert_selector 'h2', text: I18n.t('security_key_verification.page.alternatives', locale: locale)
+      assert_selector 'details:not([open]) summary', text: I18n.t('security_key_verification.page.help', locale: locale)
       capture('security-key-ready')
+      page.current_window.resize_to(390, 844)
+      capture('security-key-ready-mobile')
+      page.current_window.resize_to(1200, 900)
 
       page.execute_script(<<~JS)
         const originalFetch = window.fetch;
@@ -59,13 +65,26 @@ class SecurityKeyFeedbackTest < ApplicationSystemTestCase
       page.execute_script("window.keyPrompt.reject(new DOMException('User cancelled', 'NotAllowedError'))")
       @retry = true
       assert_feedback(:NotAllowedError)
+      assert_selector '#security-key-feedback strong', text: I18n.t('security_key_verification.page.incomplete', locale: locale)
+      assert_no_selector '#security-key-instructions strong'
       capture('security-key-cancelled')
+      page.current_window.resize_to(390, 844)
+      capture('security-key-retry-mobile')
+      page.current_window.resize_to(320, 850)
+      find('details summary').click
+      assert_link I18n.t('portal_self_service.account_recovery.title', locale: locale)
+      assert_selector 'details', text: I18n.t('security_key_verification.page.review', locale: locale)
+      assert page.evaluate_script('document.documentElement.scrollWidth <= window.innerWidth')
+      capture('security-key-retry-help')
+      find('details summary').click
+      page.current_window.resize_to(1200, 900)
 
       click_button verification_button
       assertion = sign_assertion(client, origin.host)
       assertion['id'] = assertion['rawId'] = Base64.urlsafe_encode64('unknown-key', padding: false)
       finish_prompt(assertion)
       assert_feedback(:failed)
+      assert_no_selector '#security-key-feedback strong'
       assert_no_text 'Credential not found'
       assert_button verification_button, disabled: false
       assert_current_path verify_method_two_factor_authentication_path(type: 'webauthn', locale: locale)

@@ -5,6 +5,8 @@ class CredentialAuthenticatorController extends Controller {
   static targets = [
     "webauthnForm",
     "verificationButton",
+    "intro",
+    "incomplete",
     "feedback"
   ]
   static values = { messages: Object, verificationUrl: String, retry: String }
@@ -20,6 +22,8 @@ class CredentialAuthenticatorController extends Controller {
     try {
       button.disabled = true
       button.setAttribute("aria-disabled", "true")
+      this.introTarget.hidden = true
+      this.incompleteTarget.hidden = true
       this.feedbackTarget.textContent = this.messagesValue.preparing
       this.feedbackTarget.classList.remove("error")
 
@@ -43,6 +47,7 @@ class CredentialAuthenticatorController extends Controller {
         })
         if (!response.ok) {
           console.error(`Security-key options request failed with status ${response.status}`)
+          this.feedbackTarget.classList.add("error")
           this.feedbackTarget.textContent = response.status === 401
             ? (this.messagesValue.user_session || this.messagesValue.optionsError)
             : this.messagesValue.optionsError
@@ -57,6 +62,7 @@ class CredentialAuthenticatorController extends Controller {
       }
 
       if (!challenge) {
+        this.feedbackTarget.classList.add("error")
         this.feedbackTarget.textContent = this.messagesValue.optionsError
         return
       }
@@ -67,12 +73,18 @@ class CredentialAuthenticatorController extends Controller {
         this.verificationUrlValue,
         this.feedbackTarget,
         this.messagesValue,
-        () => { if (this.hasRetryValue) button.textContent = this.retryValue }
+        () => {
+          this.incompleteTarget.hidden = false
+          button.textContent = this.retryValue
+        }
       )
       if (result.success) this.feedbackTarget.textContent = this.messagesValue.verified
     } catch (error) {
       console.error("Security-key verification could not be completed:", error.name)
-      if (this.hasFeedbackTarget) this.feedbackTarget.textContent = failureMessage
+      if (this.hasFeedbackTarget) {
+        this.feedbackTarget.classList.add("error")
+        this.feedbackTarget.textContent = failureMessage
+      }
     } finally {
       button.disabled = false
       button.setAttribute("aria-disabled", "false")

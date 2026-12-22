@@ -1,24 +1,31 @@
 en:
   security_key_verification:
     feedback:
-      preparing: "Preparing verification. Follow your device or security key prompt."
-      verified: "Security key verified. Signing you in…"
+      preparing: "Follow the instructions on your screen."
+      verified: "Verification complete. Signing you in…"
       optionsError: "Could not start verification. Try again or contact MAT for help."
       failed: &verification_failed "Verification failed. Try again or contact MAT for help."
       timedOut: "Verification timed out. Please try again."
       networkError: "Could not connect. Check your connection and try again."
-      NotAllowedError: "The prompt closed before you finished. You can open it again."
+      NotAllowedError: &retry_guidance "Try again with the device or key you set up for this account."
       NotSupportedError: "Your browser or device does not support this security key. Try a different device or contact MAT."
       SecurityError: "Your browser blocked verification. Try a different device or contact MAT."
-      AbortError: "Verification was interrupted. Please try again."
+      AbortError: *retry_guidance
+      TimeoutError: *retry_guidance
       InvalidStateError: "Your security key is not ready. Reconnect it and try again."
       # These keys match server error_code values consumed by Auth.handleResponse.
       verification_failed: *verification_failed
       session_failed: "Verification succeeded, but sign-in could not be completed. Please sign in again."
     page:
-      heading: "Use your device or security key"
-      follow_prompt: "Open the prompt. When your browser asks, unlock the device you set up or connect and touch your security key."
-      submit: "Open verification prompt"
-      retry: "Open prompt again"
-      lost_key: "I can’t use my device or security key"
-      review: "MAT staff can review a request to reset your registered devices and keys."
+      heading: "Confirm your sign-in"
+      instructions_html: "Select %{action}, then follow the instructions on your screen. Use the device or key you set up for this account."
+      device: "Phone, tablet, or computer"
+      device_instructions: "When asked, use your fingerprint, Face ID, or the code you use to unlock your device."
+      key: "Physical security key"
+      key_instructions: "Connect your key when asked. You may need to touch it or enter its PIN."
+      submit: "Verify sign-in"
+      incomplete: "Verification didn’t finish."
+      retry: "Try again"
+      alternatives: "Other ways to sign in"
+      help: "Need help signing in?"
+      review: "MAT staff must confirm your identity first. A reset request won’t sign you in."

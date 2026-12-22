@@ -1,5 +1,8 @@
 <%# locals: (method:) -%>
 <div class="mt-5 border-t border-gray-200 pt-4">
+  <% if method == :webauthn && (@totp_enabled || @sms_enabled) %>
+    <h2 class="font-semibold text-gray-900"><%= t('security_key_verification.page.alternatives') %></h2>
+  <% end %>
   <% unless method == :choice %>
     <% if @webauthn_enabled && method != :webauthn %>
       <%= link_to t('two_factor_verification.common.use_key'), verify_method_two_factor_authentication_path(type: 'webauthn'),
@@ -14,19 +17,23 @@
                     method: :post, class: 'py-2 text-left text-primary-700 underline' %>
     <% end %>
   <% end %>
-  <% if method == :webauthn %>
-    <%= link_to t('security_key_verification.page.lost_key'), lost_security_key_path, class: 'block py-2 text-primary-700 underline' %>
-    <p class="text-sm text-gray-700"><%= t('security_key_verification.page.review') %></p>
-  <% end %>
   <% if method == :totp %>
     <p class="mt-2 text-sm text-gray-700"><%= t('two_factor_verification.totp.help') %></p>
   <% end %>
-  <details class="mt-2">
-    <summary class="py-2 cursor-pointer font-medium text-primary-700 underline"><%= t('two_factor_verification.common.contact') %></summary>
+  <%= tag.details open: method == :webauthn && !@totp_enabled && !@sms_enabled,
+                  class: method == :webauthn && (@totp_enabled || @sms_enabled) ? 'mt-2 border-t border-gray-200 pt-1' : 'mt-2' do %>
+    <summary class="py-2 cursor-pointer font-medium text-primary-700 underline">
+      <%= t(method == :webauthn ? 'security_key_verification.page.help' : 'two_factor_verification.common.contact') %>
+    </summary>
+    <% if method == :webauthn %>
+      <%= link_to t('portal_self_service.account_recovery.title'), lost_security_key_path, class: 'block py-2 text-primary-700 underline' %>
+      <p class="text-sm text-gray-700"><%= t('security_key_verification.page.review') %></p>
+      <h2 class="mb-2 mt-4 font-semibold text-gray-900"><%= t('two_factor_verification.common.contact') %></h2>
+    <% end %>
     <ul class="space-y-2 break-words text-gray-800">
       <li><%= mail_to ProgramContact.support_email, nil, class: 'underline' %></li>
       <li><%= t('two_factor_verification.common.phone') %> <%= phone_to ProgramContact.support_phone, class: 'underline' %></li>
       <li><%= t('two_factor_verification.common.video') %> <%= phone_to ProgramContact.support_videophone, class: 'underline' %></li>
     </ul>
-  </details>
+  <% end %>
 </div>

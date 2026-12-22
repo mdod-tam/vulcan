@@ -64,10 +64,15 @@ class WebauthnSignInTest < ApplicationSystemTestCase
     expected_path = verify_method_two_factor_authentication_path(type: 'webauthn')
     assert_current_path expected_path
 
-    assert_selector 'h1', text: 'Use your device or security key'
+    assert_selector 'h1', text: 'Confirm your sign-in'
     assert_no_link 'Use an authenticator app'
     assert_no_button 'Text me a code'
-    take_screenshot('webauthn-verification-without-backups', html: true)
+    assert_no_selector 'h2', text: 'Other ways to sign in'
+    assert_selector 'details[open] summary', text: 'Need help signing in?'
+    assert_link 'Request a device or security key reset', href: lost_security_key_path
+    assert_selector 'details a[href^="mailto:"]'
+    assert_selector 'details a[href^="tel:"]', count: 2
+    take_screenshot('webauthn-verification-without-backups', html: true, full: true)
   end
 
   test 'welcome page links to security key enrollment' do
@@ -139,25 +144,38 @@ class WebauthnSignInTest < ApplicationSystemTestCase
     find_link(href: verify_method_two_factor_authentication_path(type: 'webauthn')).click
 
     assert_current_path verify_method_two_factor_authentication_path(type: 'webauthn')
-    assert_selector 'h1', text: 'Use your device or security key'
-    assert_selector '#security-key-instructions', text: I18n.t('security_key_verification.page.follow_prompt')
-    assert_no_text 'Other ways to verify:'
-    assert_button 'Open verification prompt', exact: true, disabled: false
+    assert_selector 'h1', text: 'Confirm your sign-in'
+    assert_selector '#security-key-instructions strong', text: 'Verify sign-in'
+    assert_selector 'dt', text: 'Phone, tablet, or computer'
+    assert_selector 'dd', text: 'fingerprint, Face ID'
+    assert_selector 'dt', text: 'Physical security key'
+    assert_selector 'dd', text: 'enter its PIN'
+    assert_selector 'h2', text: 'Other ways to sign in'
+    assert_button 'Verify sign-in', exact: true, disabled: false
     assert_link 'Use an authenticator app', href: verify_method_two_factor_authentication_path(type: 'totp')
     within "form[action='#{select_sms_verification_two_factor_authentication_path}'][method='post']" do
       assert_button 'Text me a code'
     end
-    assert_link I18n.t('security_key_verification.page.lost_key'), href: lost_security_key_path
-    take_screenshot('webauthn-verification-page', html: true)
+    assert_selector 'details:not([open]) summary', text: 'Need help signing in?'
+    assert_no_link 'Request a device or security key reset'
+    take_screenshot('webauthn-verification-page', html: true, full: true)
 
     page.current_window.resize_to(320, 800)
     find_link('Use an authenticator app').send_keys(%i[shift tab])
     assert_selector 'button[data-credential-authenticator-target="verificationButton"]:focus-visible'
     assert_operator page.evaluate_script('parseFloat(getComputedStyle(document.activeElement).outlineWidth)'), :>=, 2
     assert page.evaluate_script('document.documentElement.scrollWidth <= window.innerWidth')
-    find_button('Open verification prompt', exact: true).send_keys(:tab)
+    find_button('Verify sign-in', exact: true).send_keys(:tab)
     assert_selector 'a:focus-visible', text: 'Use an authenticator app'
-    take_screenshot('webauthn-verification-keyboard-narrow', html: true)
+    take_screenshot('webauthn-verification-keyboard-narrow', html: true, full: true)
+    find_link('Use an authenticator app').send_keys(:tab)
+    assert_selector 'button:focus-visible', text: 'Text me a code'
+    find_button('Text me a code').send_keys(:tab)
+    assert_selector 'summary:focus-visible', text: 'Need help signing in?'
+    find('details summary').send_keys(:enter)
+    assert_link 'Request a device or security key reset', href: lost_security_key_path
+    click_link 'Request a device or security key reset'
+    assert_current_path lost_security_key_path
   end
 
   test 'security key verification links to the recovery request form' do
@@ -170,14 +188,14 @@ class WebauthnSignInTest < ApplicationSystemTestCase
     system_test_sign_in(user)
 
     assert_current_path verify_method_two_factor_authentication_path(type: 'webauthn')
-    assert_selector 'h1', text: 'Use your device or security key'
+    assert_selector 'h1', text: 'Confirm your sign-in'
     take_screenshot('webauthn-recovery-link-prompt')
 
-    assert_button 'Open verification prompt', exact: true
+    assert_button 'Verify sign-in', exact: true
 
-    assert_text I18n.t('security_key_verification.page.lost_key')
+    assert_text I18n.t('portal_self_service.account_recovery.title')
 
-    click_link I18n.t('security_key_verification.page.lost_key')
+    click_link I18n.t('portal_self_service.account_recovery.title')
     assert_current_path lost_security_key_path
     assert_selector 'form[action="/request_security_key_reset"]'
     assert_selector '#account-recovery-contact'

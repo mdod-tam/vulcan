@@ -18,9 +18,10 @@ class WebauthnRecoveryFlowTest < ApplicationSystemTestCase
     fill_in 'password-input', with: 'password1234'
     click_button 'Sign In'
 
-    assert_text I18n.t('security_key_verification.page.follow_prompt')
+    assert_button I18n.t('security_key_verification.page.submit')
+    assert_selector 'details[open] summary', text: I18n.t('security_key_verification.page.help')
 
-    assert_link I18n.t('security_key_verification.page.lost_key')
+    assert_link I18n.t('portal_self_service.account_recovery.title')
     assert_selector "a[href='#{lost_security_key_path}']"
   end
 
