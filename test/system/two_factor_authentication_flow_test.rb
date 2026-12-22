@@ -31,6 +31,18 @@ class TwoFactorAuthenticationFlowTest < ApplicationSystemTestCase
     )
   end
 
+  test 'staff must choose a sign-in method before continuing' do
+    admin = create(:admin)
+    visit sign_in_path
+    fill_in 'contact-input', with: admin.email
+    fill_in 'password-input', with: 'password1234'
+    click_button 'Sign In'
+    assert_current_path setup_two_factor_authentication_path
+    assert_text I18n.t('credential_setup.required')
+    assert_no_link I18n.t('credential_setup.later')
+    take_screenshot('mfa-required', html: true, full: true)
+  end
+
   test 'user navigates through all 2FA setup options with screenshotting' do
     system_test_sign_in(@user)
 
@@ -39,26 +51,27 @@ class TwoFactorAuthenticationFlowTest < ApplicationSystemTestCase
     visit edit_profile_path
     assert_text 'Edit Profile'
 
-    click_link 'Register Security Key'
+    click_link 'Set up a device or security key'
 
-    assert_text 'Set up Device or Security Key'
+    assert_text 'Add a device or security key'
     take_screenshot('2fa-2-setup-options')
 
     assert_current_path new_credential_two_factor_authentication_path(type: 'webauthn')
-    assert_text 'Set up Device or Security Key'
+    assert_text 'Add a device or security key'
     take_screenshot('2fa-3-webauthn-setup')
 
+    ROTP::Base32.stubs(:random).returns('JBSWY3DPEHPK3PXP')
     visit new_credential_two_factor_authentication_path(type: 'totp')
-    assert_text 'Set up Authenticator App'
+    assert_text 'Set up your authenticator app'
 
-    assert(
-      page.has_selector?('svg') ||
-      page.has_selector?('[data-qrcode]') ||
-      page.has_selector?('.qr-code') ||
-      page.has_text?(/scan.*code|qr.*code/i),
-      'No QR code or related element found'
-    )
-    take_screenshot('2fa-4-totp-setup')
+    assert_selector 'img[src^="data:image/svg+xml;base64,"]'
+    page.current_window.resize_to(320, 850)
+    assert page.evaluate_script('document.documentElement.scrollWidth <= window.innerWidth')
+    assert_selector 'img + details'
+    assert page.evaluate_script('document.querySelector("img + details").previousElementSibling.naturalWidth > 0')
+    find('summary', text: I18n.t('credential_setup.manual')).click
+    assert_text I18n.t('credential_setup.manual_help')
+    take_screenshot('2fa-4-totp-setup', html: true, full: true)
 
     visit new_credential_two_factor_authentication_path(type: 'sms')
     assert page.has_text?(/Text Message|SMS|Phone|Verification|Authentication/i), 'SMS setup page text not found'
@@ -73,15 +86,15 @@ class TwoFactorAuthenticationFlowTest < ApplicationSystemTestCase
     system_test_sign_in(@user)
     visit new_credential_two_factor_authentication_path(type: 'totp')
 
-    assert_text 'Set up Authenticator App'
-    assert_selector 'svg'
+    assert_text 'Set up your authenticator app'
+    assert_selector 'img[src^="data:image/svg+xml;base64,"]'
 
     totp = ROTP::TOTP.new(known_secret)
     valid_code = totp.now
 
-    find_field('Verification Code').set(valid_code)
+    find_field('6-digit code from your app').set(valid_code)
     find_field('Nickname').set('My Auth App')
-    click_button 'Verify & Complete Setup'
+    click_button 'Finish setup'
 
     assert_current_path credential_success_two_factor_authentication_path(type: 'totp')
     assert_text 'Authenticator app registered successfully'
@@ -95,11 +108,11 @@ class TwoFactorAuthenticationFlowTest < ApplicationSystemTestCase
     known_secret = begin_totp_enrollment
 
     with_slow_totp_enrollment do |requests|
-      find_field('Verification Code').set(ROTP::TOTP.new(known_secret).now)
+      find_field('6-digit code from your app').set(ROTP::TOTP.new(known_secret).now)
       find_field('Nickname').set('My Resilient Auth App')
-      find_button('Verify & Complete Setup').double_click
+      find_button('Finish setup').double_click
 
-      assert_button 'Verify & Complete Setup', disabled: true
+      assert_button 'Finish setup', disabled: true
       assert_current_path credential_success_two_factor_authentication_path(type: 'totp')
       assert_text 'Authenticator app registered successfully'
       assert_equal 1, requests.value
@@ -111,11 +124,11 @@ class TwoFactorAuthenticationFlowTest < ApplicationSystemTestCase
     known_secret = begin_totp_enrollment
 
     with_slow_totp_enrollment do |requests|
-      code_field = find_field('Verification Code')
+      code_field = find_field('6-digit code from your app')
       code_field.set(ROTP::TOTP.new(known_secret).now)
       code_field.send_keys(:enter, :enter)
 
-      assert_button 'Verify & Complete Setup', disabled: true
+      assert_button 'Finish setup', disabled: true
       assert_text 'Authenticator app registered successfully'
       assert_equal 1, requests.value
     end
@@ -125,22 +138,22 @@ class TwoFactorAuthenticationFlowTest < ApplicationSystemTestCase
   test 'an invalid TOTP enrollment code keeps the form, values, and focus, and the corrected code succeeds' do
     known_secret = begin_totp_enrollment
 
-    code_field = find_field('Verification Code')
+    code_field = find_field('6-digit code from your app')
     code_field.set('000000')
     find_field('Nickname').set('Retry Auth App')
     code_field.send_keys(:enter)
 
     assert_selector '[role="alert"]', text: I18n.t('two_factor_verification.errors.invalid_code')
     assert_current_path new_credential_two_factor_authentication_path(type: 'totp'), ignore_query: true
-    assert_field 'Verification Code', with: '000000'
+    assert_field '6-digit code from your app', with: '000000'
     assert_field 'Nickname', with: 'Retry Auth App'
     assert_equal 'code', page.evaluate_script('document.activeElement.id')
-    assert_button 'Verify & Complete Setup', disabled: false
+    assert_button 'Finish setup', disabled: false
     assert_empty @user.reload.totp_credentials
     take_screenshot('totp-enrollment-retry', html: true, full: true)
 
-    find_field('Verification Code').set(ROTP::TOTP.new(known_secret).now)
-    click_button 'Verify & Complete Setup'
+    find_field('6-digit code from your app').set(ROTP::TOTP.new(known_secret).now)
+    click_button 'Finish setup'
 
     assert_text 'Authenticator app registered successfully'
     assert_equal ['Retry Auth App'], @user.reload.totp_credentials.pluck(:nickname)
@@ -150,19 +163,24 @@ class TwoFactorAuthenticationFlowTest < ApplicationSystemTestCase
     freeze_time do
       known_secret = begin_totp_enrollment
       travel TwoFactorAuth::TOTP_SETUP_EXPIRY
-      find_field('Verification Code').set(ROTP::TOTP.new(known_secret).now)
-      click_button 'Verify & Complete Setup'
+      find_field('6-digit code from your app').set(ROTP::TOTP.new(known_secret).now)
+      click_button 'Finish setup'
 
-      assert_text I18n.t('two_factor_verification.errors.expired_totp_setup')
-      assert_text 'Set up Authenticator App'
+      assert_selector '#reauthentication-title'
       assert_empty @user.reload.totp_credentials
-      assert_button 'Verify & Complete Setup', disabled: false
+      new_secret = 'GEZDGNBVGY3TQOJQ'
+      ROTP::Base32.stubs(:random).returns(new_secret)
+      fill_in 'Current password', with: 'password1234'
+      click_button 'Confirm and continue'
+      assert_text 'Set up your authenticator app'
+      assert_empty @user.reload.totp_credentials
+      assert_button 'Finish setup', disabled: false
       take_screenshot('totp-enrollment-expired', html: true, full: true)
 
-      find_field('Verification Code').set(ROTP::TOTP.new(known_secret).now)
-      click_button 'Verify & Complete Setup'
+      find_field('6-digit code from your app').set(ROTP::TOTP.new(new_secret).now)
+      click_button 'Finish setup'
       assert_text 'Authenticator app registered successfully'
-      assert_equal 1, @user.reload.totp_credentials.count
+      assert_equal new_secret, @user.reload.totp_credentials.sole.secret
     end
   end
 
@@ -173,7 +191,7 @@ class TwoFactorAuthenticationFlowTest < ApplicationSystemTestCase
     system_test_sign_in(@user, verify_path: verify_method_two_factor_authentication_path(type: 'totp'))
 
     assert_current_path verify_method_two_factor_authentication_path(type: 'totp')
-    assert_text 'Enter the code from your authenticator app'
+    assert_text 'Open your authenticator app and look for MatVulcan'
     take_screenshot('2fa-7-totp-login-prompt')
 
     totp = ROTP::TOTP.new(secret)
@@ -193,14 +211,15 @@ class TwoFactorAuthenticationFlowTest < ApplicationSystemTestCase
 
   test 'user fails login with invalid TOTP code' do
     secret = ROTP::Base32.random
-    @user.totp_credentials.create!(secret: secret, nickname: 'Test TOTP', last_used_at: Time.current)
+    @user.totp_credentials.create!(secret: secret, nickname: 'Test TOTP', last_used_at: 1.minute.ago)
 
     system_test_sign_in(@user, verify_path: verify_method_two_factor_authentication_path(type: 'totp'))
 
     assert_current_path verify_method_two_factor_authentication_path(type: 'totp')
-    assert_text 'Enter the code from your authenticator app'
+    assert_text 'Open your authenticator app and look for MatVulcan'
 
-    invalid_code = '000000'
+    totp = ROTP::TOTP.new(secret)
+    invalid_code = (0..9).map { |n| format('%06d', n) }.find { |code| !totp.verify(code, drift_behind: 30, drift_ahead: 30) }
     assert_selector 'input[name="code"]', wait: 5
     find_field('code').set(invalid_code)
     click_button 'Verify'
@@ -209,6 +228,11 @@ class TwoFactorAuthenticationFlowTest < ApplicationSystemTestCase
     assert_selector '[role="alert"]', text: /Invalid verification code/i, wait: 5
 
     assert_current_path verify_method_two_factor_authentication_path(type: 'totp')
+    assert_selector '#code[aria-invalid=true]:focus'
+    fill_in 'code', with: totp.now
+    assert_no_selector '#app-retry'
+    click_button I18n.t('two_factor_verification.common.submit')
+    assert_current_path constituent_portal_dashboard_path
   end
 
   test 'user logs in successfully using SMS' do
@@ -219,7 +243,11 @@ class TwoFactorAuthenticationFlowTest < ApplicationSystemTestCase
 
     assert_match(%r{/two_factor_authentication/verify/sms}, current_path,
                  'Expected to land on SMS verification page')
-    take_screenshot('2fa-12-sms-login-prompt')
+    assert_no_link I18n.t('two_factor_verification.common.use_totp')
+    find('summary', text: I18n.t('two_factor_verification.common.contact')).click
+    assert_link ProgramContact.support_email
+    assert_text ProgramContact.support_videophone
+    take_screenshot('2fa-12-sms-login-prompt', html: true, full: true)
 
     # TwilioVerifyService accepts this code in test mode.
     known_code = '123456'
@@ -274,12 +302,16 @@ class TwoFactorAuthenticationFlowTest < ApplicationSystemTestCase
     credential = create(:webauthn_credential, user: @user, nickname: 'KeyToDelete')
     assert @user.reload.webauthn_credentials.exists?(nickname: 'KeyToDelete')
 
-    system_test_sign_in(@user)
-
-    if current_path.include?('two_factor_authentication')
-      # Skip when sign-in requires WebAuthn browser simulation.
-      skip('WebAuthn system test requires complex browser simulation')
-    end
+    app = @user.totp_credentials.create!(secret: ROTP::Base32.random, nickname: 'Backup', last_used_at: 1.minute.ago)
+    visit sign_in_path
+    fill_in 'contact-input', with: @user.email
+    fill_in 'password-input', with: 'password1234'
+    click_button 'Sign In'
+    assert_current_path verify_two_factor_authentication_path
+    click_link I18n.t('two_factor_verification.choice.totp')
+    fill_in 'code', with: ROTP::TOTP.new(app.secret).now
+    click_button I18n.t('two_factor_verification.common.submit')
+    assert_current_path constituent_portal_dashboard_path
 
     visit edit_profile_path
     assert_text 'Edit Profile'
@@ -293,6 +325,8 @@ class TwoFactorAuthenticationFlowTest < ApplicationSystemTestCase
 
     assert_current_path edit_profile_path
     assert_text 'Security key removed successfully'
+    assert_text I18n.t('credential_setup.enabled')
+    assert_text app.nickname
     take_screenshot('2fa-17-delete-webauthn-success')
 
     @user.reload
@@ -359,15 +393,16 @@ class TwoFactorAuthenticationFlowTest < ApplicationSystemTestCase
 
     assert_current_path edit_profile_path
     assert_text 'SMS verification removed successfully'
-    take_screenshot('2fa-21-delete-sms-success')
+    assert_text I18n.t('credential_setup.disabled')
+    assert_link I18n.t('credential_setup.title'), href: setup_two_factor_authentication_path
+    assert_no_link I18n.t('credential_setup.manage')
+    take_screenshot('2fa-21-delete-sms-success', full: true, html: true)
 
     @user.reload
     assert_not @user.sms_credentials.exists?(phone_number: test_phone)
   end
 
   test 'multi-method user sees all available verification options during sign in' do
-    skip('Skipping multi-method test until the actual UI is finalized')
-
     @user.totp_credentials.create!(
       secret: ROTP::Base32.random,
       nickname: 'Test TOTP App',
@@ -380,22 +415,18 @@ class TwoFactorAuthenticationFlowTest < ApplicationSystemTestCase
       verified_at: Time.current
     )
 
-    visit root_path
-    click_button 'Sign Out' if page.has_button?('Sign Out')
-
-    visit sign_in_path
-    find_by_id('contact-input').send_keys(@user.email)
-    find_by_id('password-input').send_keys('password1234')
-    click_button 'Sign In'
-
-    wait_for_turbo
-
-    take_screenshot('2fa-verification-options-actual')
-
-    assert page.has_text?(/security|verification|authentication|key|code/i),
-           'Not on a verification page'
-
-    assert page.has_selector?('form'), 'No verification form found'
+    system_test_sign_in(@user, verify_path: verify_two_factor_authentication_path)
+    assert_selector 'h1', text: I18n.t('two_factor_verification.choice.heading')
+    assert_link I18n.t('two_factor_verification.choice.totp')
+    assert_no_link I18n.t('two_factor_verification.choice.key')
+    assert_button I18n.t('two_factor_verification.choice.sms')
+    assert_text '4567'
+    assert_no_text '555-123-4567'
+    take_screenshot('2fa-verification-options-actual', html: true)
+    click_button I18n.t('two_factor_verification.choice.sms')
+    assert_field 'code'
+    visit verify_two_factor_authentication_path
+    assert_button I18n.t('two_factor_verification.choice.sms_active')
   end
 
   test 'user is properly redirected when trying to bypass 2FA setup' do
@@ -412,7 +443,7 @@ class TwoFactorAuthenticationFlowTest < ApplicationSystemTestCase
 
     wait_for_turbo
 
-    assert page.has_text?(/security key|verification|authenticate/i), 'Not on verification page'
+    assert_selector 'h1', text: I18n.t('two_factor_verification.totp.heading')
 
     verification_path = current_path
 
@@ -438,7 +469,7 @@ class TwoFactorAuthenticationFlowTest < ApplicationSystemTestCase
     ROTP::Base32.stubs(:random).returns(known_secret)
     system_test_sign_in(@user)
     visit new_credential_two_factor_authentication_path(type: 'totp')
-    assert_text 'Set up Authenticator App'
+    assert_text 'Set up your authenticator app'
     known_secret
   end
 

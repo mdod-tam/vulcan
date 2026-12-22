@@ -1,10 +1,10 @@
 import { Controller } from "@hotwired/stimulus"
 import { railsRequest } from "../../services/rails_request"
-import { registerWebAuthn } from "../../auth.js"
+import { registerWebAuthn, requiresReauthentication } from "../../auth.js"
 
 class AddCredentialController extends Controller {
-  static values = { callbackUrl: String }
-  static targets = ["nicknameInput", "submitButton", "statusMessage"]
+  static values = { callbackUrl: String, messages: Object }
+  static targets = ["nicknameInput", "submitButton", "statusMessage", "reauthenticate"]
 
   connect() {
     if (process.env.NODE_ENV !== 'production') {
@@ -27,6 +27,7 @@ class AddCredentialController extends Controller {
 
   async register(event) {
     event.preventDefault();
+    if (this.hasSubmitButtonTarget && this.submitButtonTarget.disabled) return
     this.clearNicknameError();
 
     if (process.env.NODE_ENV !== 'production') {
@@ -38,7 +39,7 @@ class AddCredentialController extends Controller {
 
     const nickname = this.hasNicknameInputTarget ? this.nicknameInputTarget.value : null;
     if (!nickname) {
-      this.showNicknameError("Please enter a name so you can recognize this device later.")
+      this.showNicknameError(this.messagesValue.name)
       if (this.hasSubmitButtonTarget) {
         this.submitButtonTarget.disabled = false;
       }
@@ -53,6 +54,7 @@ class AddCredentialController extends Controller {
       const result = await railsRequest.perform({
         method: 'post',
         url: this.form.action,
+        headers: { Accept: 'application/json' },
         body: {}, // Empty JSON body (server gets type from URL)
         key: this.requestKey
       })
@@ -69,7 +71,7 @@ class AddCredentialController extends Controller {
         if (!this.hasCallbackUrlValue) {
           console.error("Missing callback URL value. Check the data attribute in the view.");
           console.error("Configuration error. Please try again or contact support.");
-          this.showRegistrationError("Configuration error. Please try again or contact support.");
+          this.showRegistrationError(this.messagesValue.failed);
           if (this.hasSubmitButtonTarget) {
             this.submitButtonTarget.disabled = false;
           }
@@ -82,7 +84,9 @@ class AddCredentialController extends Controller {
         }
 
         // This controller displays registration errors returned by auth.js.
-        const webauthnResult = await registerWebAuthn(callbackUrl, credentialOptions, nickname, null);
+        const webauthnResult = await registerWebAuthn(callbackUrl, credentialOptions, nickname, null, this.messagesValue);
+
+        if (webauthnResult.reauthenticationRequired) return this.showReauthentication()
 
         if (!webauthnResult.success) {
           console.error("Security key registration failed:", webauthnResult.message || "Unknown error");
@@ -95,21 +99,30 @@ class AddCredentialController extends Controller {
         }
         // A successful registration redirects from auth.js.
       } else {
-        this.showRegistrationError(result.message || "Could not prepare your device or security key. Please try again.")
+        this.showRegistrationError(this.messagesValue.failed || result.message)
         if (this.hasSubmitButtonTarget) {
           this.submitButtonTarget.disabled = false;
         }
       }
 
     } catch (error) {
-      console.error("Error in WebAuthn flow:", error);
-      console.error(`Error: ${error.message || "Something went wrong. Please try again."}`);
-      this.showRegistrationError(error.message || "Something went wrong. Please try again.");
+      if (requiresReauthentication(error.status, error.data)) return this.showReauthentication()
+
+      console.error("Error in WebAuthn flow:", error.name);
+      this.showRegistrationError(this.messagesValue.failed || error.message);
 
       if (this.hasSubmitButtonTarget) {
         this.submitButtonTarget.disabled = false;
       }
     }
+  }
+
+  showReauthentication() {
+    this.showRegistrationError(this.messagesValue.reauthenticate)
+    this.nicknameInputTarget.readOnly = true
+    this.submitButtonTarget.classList.add("hidden")
+    this.reauthenticateTarget.classList.remove("hidden")
+    this.reauthenticateTarget.focus()
   }
 
   clearNicknameError() {

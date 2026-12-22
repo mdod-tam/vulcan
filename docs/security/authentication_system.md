@@ -90,7 +90,9 @@ WebAuthn enrollment uses **Maryland Accessible Telecommunications** as its displ
 
 TOTP provisioning URIs retain `MatVulcan` as the issuer, a deliberate exception to the public program name. A provisioning URI is the code an authenticator app scans. The issuer labels new enrollments. Changing it does not rename existing authenticator entries or alter TOTP codes.
 
-The request-locale wrapper covers public sign-in and MFA verification, not setup or credential enrollment. Those screens keep their existing English and default-locale behavior. Enrollment and verification share invalid-code, expired-code, attempt-limit, and provider-error translations in `two_factor_verification`. The pending SMS enrollment service still owns its English duplicate-send message. Authenticated dashboards do not use the public request locale.
+Public sign-in and MFA verification use the request language. Setup during a pending sign-in also uses the request language. Once signed in, setup and credential management use the account’s `effective_message_locale` and fall back to the application default. The identity confirmation page prefers an explicit request language, then the account’s effective language, then the default. Authenticated dashboards do not use the public request locale.
+
+Enrollment and verification share the `two_factor_verification` translations for code errors, attempt limits and provider feedback. The credential controller uses `two_factor_verification.sms.sending` when a setup text is already being sent. The resend countdown describes the ordinary cooldown. After attempts are exhausted, the destination may remain reserved beyond that wait.
 
 ## Password reset and account access
 

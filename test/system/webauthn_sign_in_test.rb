@@ -43,7 +43,7 @@ class WebauthnSignInTest < ApplicationSystemTestCase
     click_link 'Skip and Continue to Dashboard'
     assert_current_path constituent_portal_dashboard_path
 
-    assert_selector '.bg-warning-100', text: /Secure Account/i
+    assert_selector '.bg-warning-100', text: I18n.t('credential_setup.title')
   end
 
   test 'user with WebAuthn gets redirected to verification page' do
@@ -65,9 +65,14 @@ class WebauthnSignInTest < ApplicationSystemTestCase
     assert_current_path expected_path
 
     assert_selector 'h1', text: 'Confirm your sign-in'
-    assert_no_link 'Use Authenticator App Instead'
-    assert_no_button 'Use Text Message Instead'
-    take_screenshot('webauthn-verification-without-backups', html: true)
+    assert_no_link 'Use an authenticator app'
+    assert_no_button 'Text me a code'
+    assert_no_selector 'h2', text: 'Other ways to sign in'
+    assert_selector 'details[open] summary', text: 'Need help signing in?'
+    assert_link 'Request a device or security key reset', href: lost_security_key_path
+    assert_selector 'details a[href^="mailto:"]'
+    assert_selector 'details a[href^="tel:"]', count: 2
+    take_screenshot('webauthn-verification-without-backups', html: true, full: true)
   end
 
   test 'welcome page links to security key enrollment' do
@@ -107,7 +112,7 @@ class WebauthnSignInTest < ApplicationSystemTestCase
 
     system_test_sign_in(user)
     visit new_credential_two_factor_authentication_path(type: 'webauthn')
-    assert_text 'Set up Device or Security Key'
+    assert_text 'Add a device or security key'
 
     # The fixture establishes enrollment; SecurityKeyFeedbackTest submits a real attestation.
     create(:webauthn_credential, user: user, nickname: 'My UI Key')
@@ -123,7 +128,7 @@ class WebauthnSignInTest < ApplicationSystemTestCase
 
     visit welcome_path
     assert_current_path constituent_portal_dashboard_path
-    assert_selector '.bg-warning-100', text: /Secure Account/i
+    assert_selector '.bg-warning-100', text: I18n.t('credential_setup.manage')
   end
 
   test 'WebAuthn verification page displays correctly with proper UI elements' do
@@ -140,27 +145,37 @@ class WebauthnSignInTest < ApplicationSystemTestCase
 
     assert_current_path verify_method_two_factor_authentication_path(type: 'webauthn')
     assert_selector 'h1', text: 'Confirm your sign-in'
-    assert_text 'Use either of these.'
-    assert_selector 'ul > li', text: I18n.t('security_key_verification.page.device_option')
-    assert_selector 'ul > li', text: 'Your security key'
-    assert_text 'Follow the on-screen prompt.'
-    assert_no_text 'Other ways to verify:'
-    assert_button 'Verify', exact: true, disabled: false
-    assert_link 'Use Authenticator App Instead', href: verify_method_two_factor_authentication_path(type: 'totp')
+    assert_selector '#security-key-instructions strong', text: 'Verify sign-in'
+    assert_selector 'dt', text: 'Phone, tablet, or computer'
+    assert_selector 'dd', text: 'fingerprint, Face ID'
+    assert_selector 'dt', text: 'Physical security key'
+    assert_selector 'dd', text: 'enter its PIN'
+    assert_selector 'h2', text: 'Other ways to sign in'
+    assert_button 'Verify sign-in', exact: true, disabled: false
+    assert_link 'Use an authenticator app', href: verify_method_two_factor_authentication_path(type: 'totp')
     within "form[action='#{select_sms_verification_two_factor_authentication_path}'][method='post']" do
-      assert_button 'Use Text Message Instead'
+      assert_button 'Text me a code'
     end
-    assert_link "I've lost my security key", href: lost_security_key_path
-    take_screenshot('webauthn-verification-page', html: true)
+    assert_selector 'details:not([open]) summary', text: 'Need help signing in?'
+    assert_no_link 'Request a device or security key reset'
+    take_screenshot('webauthn-verification-page', html: true, full: true)
 
     page.current_window.resize_to(320, 800)
-    find_link('Use Authenticator App Instead').send_keys(%i[shift tab])
+    find_link('Use an authenticator app').send_keys(%i[shift tab])
     assert_selector 'button[data-credential-authenticator-target="verificationButton"]:focus-visible'
     assert_operator page.evaluate_script('parseFloat(getComputedStyle(document.activeElement).outlineWidth)'), :>=, 2
     assert page.evaluate_script('document.documentElement.scrollWidth <= window.innerWidth')
-    find_button('Verify', exact: true).send_keys(:tab)
-    assert_selector 'a:focus-visible', text: 'Use Authenticator App Instead'
-    take_screenshot('webauthn-verification-keyboard-narrow', html: true)
+    find_button('Verify sign-in', exact: true).send_keys(:tab)
+    assert_selector 'a:focus-visible', text: 'Use an authenticator app'
+    take_screenshot('webauthn-verification-keyboard-narrow', html: true, full: true)
+    find_link('Use an authenticator app').send_keys(:tab)
+    assert_selector 'button:focus-visible', text: 'Text me a code'
+    find_button('Text me a code').send_keys(:tab)
+    assert_selector 'summary:focus-visible', text: 'Need help signing in?'
+    find('details summary').send_keys(:enter)
+    assert_link 'Request a device or security key reset', href: lost_security_key_path
+    click_link 'Request a device or security key reset'
+    assert_current_path lost_security_key_path
   end
 
   test 'security key verification links to the recovery request form' do
@@ -176,11 +191,11 @@ class WebauthnSignInTest < ApplicationSystemTestCase
     assert_selector 'h1', text: 'Confirm your sign-in'
     take_screenshot('webauthn-recovery-link-prompt')
 
-    assert_button 'Verify', exact: true
+    assert_button 'Verify sign-in', exact: true
 
-    assert_text 'I\'ve lost my security key'
+    assert_text I18n.t('portal_self_service.account_recovery.title')
 
-    click_link 'I\'ve lost my security key'
+    click_link I18n.t('portal_self_service.account_recovery.title')
     assert_current_path lost_security_key_path
     assert_selector 'form[action="/request_security_key_reset"]'
     assert_selector '#account-recovery-contact'

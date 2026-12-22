@@ -28,6 +28,12 @@ class WebauthnPublicFeedbackTest < ActionDispatch::IntegrationTest
       follow_redirect!
       assert_select 'html[lang=?]', locale.to_s
       assert_select 'h1', I18n.t('security_key_verification.page.heading', locale: locale)
+      assert_select '#security-key-instructions strong', I18n.t('security_key_verification.page.submit', locale: locale)
+      assert_select '#security-key-instructions dd', I18n.t('security_key_verification.page.device_instructions', locale: locale)
+      assert_select '#security-key-instructions dd', I18n.t('security_key_verification.page.key_instructions', locale: locale)
+      assert_select 'h2', text: I18n.t('security_key_verification.page.alternatives', locale: locale), count: 0
+      assert_select 'details[open] summary', I18n.t('security_key_verification.page.help', locale: locale)
+      assert_select 'details[open] a', I18n.t('portal_self_service.account_recovery.title', locale: locale)
       assert_select 'form[action=?]', verification_options_two_factor_authentication_path(type: 'webauthn', locale: locale)
       assert_select '[data-credential-authenticator-verification-url-value=?]',
                     process_verification_two_factor_authentication_path(type: 'webauthn', locale: locale)

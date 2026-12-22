@@ -47,7 +47,7 @@ class TwoFactorAuthenticationSmsSelectionTest < ActionDispatch::IntegrationTest
     get verify_method_two_factor_authentication_path(type: 'totp')
 
     assert_response :success
-    assert_select 'h1', text: 'Authenticator App Verification'
+    assert_select 'h1', text: I18n.t('two_factor_verification.totp.heading')
   end
 
   test 'viewing SMS verification page does not send SMS code' do
@@ -57,10 +57,10 @@ class TwoFactorAuthenticationSmsSelectionTest < ActionDispatch::IntegrationTest
     get verify_method_two_factor_authentication_path(type: 'sms')
 
     assert_response :success
-    assert_select 'p', text: /Send a 6-digit code by text/
-    assert_select 'button', text: 'Send verification code'
-    assert_select 'input[type="submit"][value="Verify"]', count: 0
-    assert_select 'a', text: "Didn't receive the code? Resend", count: 0
+    assert_select 'p', text: I18n.t('two_factor_verification.sms.instructions_unsent', phone: '4567')
+    assert_select 'button', text: I18n.t('two_factor_verification.sms.send')
+    assert_select 'input[type="submit"][value="Verify and sign in"]', count: 0
+    assert_select 'button', text: I18n.t('two_factor_verification.sms.resend'), count: 0
   end
 
   test 'SMS-only sign in remains available with All off and records the exception' do
@@ -90,8 +90,9 @@ class TwoFactorAuthenticationSmsSelectionTest < ActionDispatch::IntegrationTest
     assert_response :see_other
     follow_redirect!
     assert_response :success
-    assert_select 'p', text: /We've sent a 6-digit code by text/
-    assert_select 'input[type="submit"][value="Verify"]'
+    assert_select '#sms-help', text: /phone ending in 4567/
+    assert_not_includes response.body, '555-123-4567'
+    assert_select 'input[type="submit"][value="Verify and sign in"]'
 
     travel 31.seconds
     TwilioVerifyService.expects(:send_verification).once.returns(
@@ -146,8 +147,8 @@ class TwoFactorAuthenticationSmsSelectionTest < ActionDispatch::IntegrationTest
 
     follow_redirect!
     assert_response :success
-    assert_select 'button', text: 'Send verification code'
-    assert_select 'input[type="submit"][value="Verify"]', count: 0
+    assert_select 'button', text: I18n.t('two_factor_verification.sms.send')
+    assert_select 'input[type="submit"][value="Verify and sign in"]', count: 0
   end
 
   test 'SMS-only sign in sends one SMS code before showing verification page' do
@@ -172,7 +173,8 @@ class TwoFactorAuthenticationSmsSelectionTest < ActionDispatch::IntegrationTest
     assert_redirected_to verify_method_two_factor_authentication_path(type: 'sms')
     follow_redirect!
     assert_response :success
-    assert_select 'p', text: /We've sent a 6-digit code by text/
+    assert_select '#sms-help', text: /phone ending in 6543/
+    assert_not_includes response.body, '555-987-6543'
   end
 
   %i[en es].each do |locale|
@@ -215,10 +217,11 @@ class TwoFactorAuthenticationSmsSelectionTest < ActionDispatch::IntegrationTest
       follow_redirect!
       assert_select 'h1', I18n.t('two_factor_verification.sms.heading', locale: locale)
       assert_select 'form[action=?]', process_verification_two_factor_authentication_path(type: 'sms', locale: locale)
-      assert_select 'a[href=?]', resend_sms_verification_two_factor_authentication_path(locale: locale)
+      assert_select 'form[action=?] button[disabled]', resend_sms_verification_two_factor_authentication_path(locale: locale)
       post resend_sms_verification_two_factor_authentication_path(locale: locale), headers: { 'Accept' => Mime[:turbo_stream].to_s }
       assert_response :success
-      assert_includes response.body, I18n.t('two_factor_verification.sms.resend_hint', locale: locale)
+      assert_select 'turbo-stream[target=sms_resend] #sms-wait[role=timer]'
+      assert_select 'button[disabled]', I18n.t('two_factor_verification.sms.resend', locale: locale)
 
       travel 31.seconds
       TwilioVerifyService.expects(:send_verification).once.returns(success: false)

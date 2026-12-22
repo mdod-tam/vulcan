@@ -9,7 +9,7 @@ jest.mock('@github/webauthn-json', () => ({ get: jest.fn(), create: jest.fn() })
 const messages = {
   preparing: 'Preparing verification', verified: 'Verified', optionsError: 'Could not start verification. Try again.',
   failed: 'Verification failed. Try again.', networkError: 'Check your connection.', timedOut: 'Please try again.',
-  NotAllowedError: 'Verification cancelled. Try again.'
+  NotAllowedError: 'Try again with your device or key.'
 }
 const response = (status, body) => ({ ok: status < 400, status, json: jest.fn().mockResolvedValue(body) })
 const options = { challenge: 'challenge', allowCredentials: [] }
@@ -17,10 +17,12 @@ let application, button, feedback
 const originalFetch = global.fetch
 
 beforeEach(async () => {
-  document.body.innerHTML = `<div data-controller="credential-authenticator" data-credential-authenticator-verification-url-value="/verify?locale=es">
+  document.body.innerHTML = `<div data-controller="credential-authenticator" data-credential-authenticator-retry-value="Try again" data-credential-authenticator-verification-url-value="/verify?locale=es">
+    <p data-credential-authenticator-target="intro">Select Verify sign-in.</p>
+    <strong data-credential-authenticator-target="incomplete" hidden>Verification didn’t finish.</strong>
     <form action="/options" data-credential-authenticator-target="webauthnForm">
       <button type="button" data-credential-authenticator-target="verificationButton"
-        data-action="click->credential-authenticator#startVerification" aria-describedby="feedback">Verify</button>
+        data-action="click->credential-authenticator#startVerification" aria-describedby="feedback">Verify sign-in</button>
       <p id="feedback" data-credential-authenticator-target="feedback" role="status" aria-live="polite"></p>
     </form></div>`
   document.querySelector('div').dataset.credentialAuthenticatorMessagesValue = JSON.stringify(messages)
@@ -102,6 +104,10 @@ test('shows pending state, prevents overlapping attempts, and permits retry afte
   expect(fetch).toHaveBeenCalledTimes(1)
   cancel(new DOMException('Device detail', 'NotAllowedError'))
   await waitFor(() => expect(feedback).toHaveTextContent(messages.NotAllowedError))
+  expect(button).toHaveTextContent('Try again')
+  expect(document.querySelector('[data-credential-authenticator-target="intro"]')).not.toBeVisible()
+  expect(document.querySelector('strong')).toBeVisible()
+  expect(feedback).toHaveClass('error')
   expect(button).toBeEnabled()
   expect(button).toHaveAttribute('aria-disabled', 'false')
 
@@ -109,6 +115,8 @@ test('shows pending state, prevents overlapping attempts, and permits retry afte
     .mockResolvedValueOnce(response(200, {}))
   button.click()
   await waitFor(() => expect(feedback).toHaveTextContent(messages.verified))
+  expect(document.querySelector('strong')).not.toBeVisible()
+  expect(feedback).not.toHaveClass('error')
   expect(WebAuthnJSON.get.mock.calls[1][0].publicKey.challenge).toBe('new-challenge')
   expect(fetch).toHaveBeenLastCalledWith('/verify?locale=es', expect.objectContaining({ method: 'POST' }))
 })
@@ -146,13 +154,15 @@ test.each(['network', 'timeout', 'HTML'])('verification %s failure uses safe loc
   expect(button).toBeEnabled()
 })
 
-test('uses the rendered locale for browser failures', async () => {
+test.each(['NotAllowedError', 'AbortError', 'TimeoutError'])('uses localized retry guidance for %s', async name => {
   document.querySelector('div').dataset.credentialAuthenticatorMessagesValue = JSON.stringify({
-    ...messages, NotAllowedError: 'La verificación se canceló. Inténtelo de nuevo.'
+    ...messages, [name]: 'Inténtelo de nuevo con su dispositivo o llave.'
   })
-  WebAuthnJSON.get.mockRejectedValueOnce(new DOMException('Cancelled', 'NotAllowedError'))
+  WebAuthnJSON.get.mockRejectedValueOnce(new DOMException('Private browser detail', name))
   button.click()
-  await waitFor(() => expect(feedback).toHaveTextContent('La verificación se canceló. Inténtelo de nuevo.'))
+  await waitFor(() => expect(feedback).toHaveTextContent('Inténtelo de nuevo con su dispositivo o llave.'))
+  expect(document.querySelector('strong')).toBeVisible()
+  expect(button).toHaveTextContent('Try again')
 })
 
 test.each(['verification_failed', 'unknown_code'])('maps server code %s without showing verifier details', async (error_code) => {

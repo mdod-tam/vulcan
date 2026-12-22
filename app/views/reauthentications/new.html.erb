@@ -1,7 +1,8 @@
+<% selected_method = @factor_choices == ['sms'] ? 'sms' : @factor_type # rubocop:disable Lint/UselessAssignment -- Used below. %>
 <section class="max-w-lg mx-auto px-4 py-8" aria-labelledby="reauthentication-title">
   <div class="card p-6 sm:p-8">
     <h1 id="reauthentication-title" class="text-2xl font-bold text-gray-900"><%= t('reauthentication.title') %></h1>
-    <p class="mt-3 mb-6 text-gray-700"><%= t('reauthentication.explanation') %></p>
+    <p class="mt-3 mb-6 text-gray-700"><%= t(@factor_choices.any? ? 'reauthentication.with_factor' : 'reauthentication.explanation') %></p>
 
     <%= form_with url: reauthentication_path, method: :post, local: true,
                   class: 'space-y-5', data: { controller: 'reauthentication', action: 'submit->reauthentication#submit',
@@ -13,7 +14,7 @@
                                               reauthentication_error_value: t('reauthentication.invalid') } do |form| %>
       <%= hidden_field_tag :return_to, @return_to %>
       <%= hidden_field_tag :credential, nil, data: { reauthentication_target: 'credential' } %>
-      <%= hidden_field_tag :factor_type, @factor_type, data: { reauthentication_target: 'method' } %>
+      <%= hidden_field_tag :factor_type, selected_method, data: { reauthentication_target: 'method' } %>
 
       <div>
         <%= form.label :password, t('reauthentication.password'), class: 'block font-medium mb-1' %>
@@ -27,28 +28,27 @@
 
       <% if @factor_choices.any? %>
         <div class="space-y-3" role="group" aria-labelledby="reauthentication-methods">
-          <h2 id="reauthentication-methods" class="font-medium text-gray-900"><%= t('reauthentication.methods') %></h2>
+          <h2 id="reauthentication-methods" class="font-medium text-gray-900"><%= t('reauthentication.methods', count: @factor_choices.size) %></h2>
           <% @factor_choices.each do |method| %>
             <section class="rounded-lg border border-gray-500 p-3" aria-labelledby="reauthentication-<%= method %>-label">
               <h3 id="reauthentication-<%= method %>-label" class="font-medium text-gray-900"><%= t("reauthentication.#{method}") %></h3>
-              <p class="mt-1 text-sm text-gray-700"><%= t("reauthentication.#{method}_help") %></p>
-              <%= button_tag type: 'button', hidden: method != 'webauthn' && method == @factor_type,
-                             aria: { labelledby: "reauthentication-#{method}-action reauthentication-#{method}-label",
-                                     controls: ("reauthentication-#{method}-fields" unless method == 'webauthn') },
+              <p class="mt-1 text-sm text-gray-700"><%= t(method == 'sms' && @sms_credentials.many? ? 'reauthentication.choose_help' : "reauthentication.#{method}_help") %></p>
+              <%= button_tag type: 'button', hidden: method != 'webauthn' && method == selected_method,
+                             aria: { controls: ("reauthentication-#{method}-fields" unless method == 'webauthn') },
                              data: { reauthentication_target: 'methodButton', action: 'reauthentication#useMethod', verification_method: method },
                              class: 'mt-3 btn btn-secondary [&[hidden]]:hidden focus-visible:outline focus-visible:outline-2 ' \
                                     'focus-visible:outline-offset-2 focus-visible:outline-primary-700' do %>
-                <span id="reauthentication-<%= method %>-action"><%= t('reauthentication.use_method') %></span>
+                <%= t(method == 'sms' && @sms_credentials.many? ? 'reauthentication.choose_phone' : "reauthentication.#{method}_action") %>
               <% end %>
 
               <% if method != 'webauthn' %>
-                <fieldset id="reauthentication-<%= method %>-fields" class="mt-3 space-y-3" data-reauthentication-target="codePanel"
-                          data-verification-method="<%= method %>" <%= 'hidden disabled' unless method == @factor_type %>>
+                <fieldset id="reauthentication-<%= method %>-fields" class="mt-3 min-w-0 space-y-3" data-reauthentication-target="codePanel"
+                          data-verification-method="<%= method %>" <%= 'hidden disabled' unless method == selected_method %>>
                   <legend class="sr-only"><%= t("reauthentication.#{method}") %></legend>
                   <% if method == 'sms' %>
                     <div>
                       <%= form.label :credential_id, t('reauthentication.sms_number'), class: 'block font-medium mb-1' %>
-                      <%= form.select :credential_id, @sms_credentials.map { |credential| ["•••• #{credential.phone_number.last(4)}", credential.id] },
+                      <%= form.select :credential_id, @sms_credentials.map { |credential| [sms_credential_label(credential, @sms_credentials), credential.id] },
                                       { selected: params[:credential_id] },
                                       { class: 'form-input w-full border-gray-500', data: { action: 'change->reauthentication#clearProof' } } %>
                       <button type="button" class="btn btn-secondary mt-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-700"

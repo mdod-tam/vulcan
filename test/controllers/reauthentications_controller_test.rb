@@ -22,6 +22,7 @@ class ReauthenticationsControllerTest < ActionDispatch::IntegrationTest
       assert_select 'input[type=password][autocomplete=current-password]'
       assert_select 'input[type=hidden][name=factor_type][value=password]'
       assert_select '[data-reauthentication-target=methodButton]', count: 0
+      assert_select '#reauthentication-methods', count: 0
 
       post reauthentication_path, params: { password: 'password1234', factor_type: 'password', return_to: edit_profile_path }
       assert_redirected_to edit_profile_path
@@ -65,13 +66,28 @@ class ReauthenticationsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to edit_profile_path
   end
 
+  test 'identity confirmation asks users to choose one method only when there is a choice' do
+    @user.totp_credentials.create!(secret: ROTP::Base32.random, nickname: 'Authenticator')
+    get new_reauthentication_path
+    assert_select '#reauthentication-methods', 'Verification method'
+
+    create(:webauthn_credential, user: @user)
+    get new_reauthentication_path
+    assert_select '#reauthentication-methods', 'Verification methods (choose one)'
+
+    get new_reauthentication_path(locale: :es)
+    assert_select '#reauthentication-methods', 'Métodos de verificación (elija uno)'
+  end
+
   test 'SMS reauthentication proves an enrolled number and rotates the same signed session' do
     credential = @user.sms_credentials.create!(phone_number: '410-555-0191', verified_at: Time.current)
     @record.update!(reauthenticated_at: 6.minutes.ago)
     digest = @record.session_token_digest
     get new_reauthentication_path
     assert_select 'select[name=factor_type]', count: 0
-    assert_select 'button[data-verification-method=sms]', 'Use this'
+    assert_select 'input[name=factor_type][value=sms]'
+    assert_select 'fieldset:not([hidden]) button', I18n.t('reauthentication.send_sms')
+    assert_select 'option[value=?]', credential.id, text: /0191/
     assert_select 'button[data-verification-method=totp], button[data-verification-method=webauthn]', count: 0
 
     post sms_code_reauthentication_path, params: { password: 'password1234', credential_id: credential.id }, as: :json
@@ -112,7 +128,7 @@ class ReauthenticationsControllerTest < ActionDispatch::IntegrationTest
     assert_no_difference -> { @user.totp_credentials.count } do
       delete destroy_credential_two_factor_authentication_path(type: 'totp', id: credential.id)
     end
-    assert_redirected_to new_reauthentication_path(return_to: new_credential_two_factor_authentication_path(type: 'totp'))
+    assert_redirected_to new_reauthentication_path(return_to: edit_profile_path(review_method: "totp_credential_#{credential.id}"))
   end
 
   test 'a security generation change invalidates a pending WebAuthn challenge' do

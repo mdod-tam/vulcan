@@ -36,7 +36,13 @@ class SecurityKeyFeedbackTest < ApplicationSystemTestCase
       assert_selector 'h1', text: I18n.t('security_key_verification.page.heading', locale: locale)
       assert_selector '#security-key-feedback[role="status"][aria-live="polite"][aria-atomic="true"]', visible: :all
       assert_selector 'button[aria-describedby~="security-key-feedback"][aria-describedby~="security-key-instructions"]'
+      assert_selector '#security-key-instructions strong', text: verification_button
+      assert_selector 'h2', text: I18n.t('security_key_verification.page.alternatives', locale: locale)
+      assert_selector 'details:not([open]) summary', text: I18n.t('security_key_verification.page.help', locale: locale)
       capture('security-key-ready')
+      page.current_window.resize_to(390, 844)
+      capture('security-key-ready-mobile')
+      page.current_window.resize_to(1200, 900)
 
       page.execute_script(<<~JS)
         const originalFetch = window.fetch;
@@ -57,14 +63,28 @@ class SecurityKeyFeedbackTest < ApplicationSystemTestCase
       assert_selector 'html[data-key-prompt="ready"]', visible: :all
       capture('security-key-pending')
       page.execute_script("window.keyPrompt.reject(new DOMException('User cancelled', 'NotAllowedError'))")
+      @retry = true
       assert_feedback(:NotAllowedError)
+      assert_selector '#security-key-feedback strong', text: I18n.t('security_key_verification.page.incomplete', locale: locale)
+      assert_no_selector '#security-key-instructions strong'
       capture('security-key-cancelled')
+      page.current_window.resize_to(390, 844)
+      capture('security-key-retry-mobile')
+      page.current_window.resize_to(320, 850)
+      find('details summary').click
+      assert_link I18n.t('portal_self_service.account_recovery.title', locale: locale)
+      assert_selector 'details', text: I18n.t('security_key_verification.page.review', locale: locale)
+      assert page.evaluate_script('document.documentElement.scrollWidth <= window.innerWidth')
+      capture('security-key-retry-help')
+      find('details summary').click
+      page.current_window.resize_to(1200, 900)
 
       click_button verification_button
       assertion = sign_assertion(client, origin.host)
       assertion['id'] = assertion['rawId'] = Base64.urlsafe_encode64('unknown-key', padding: false)
       finish_prompt(assertion)
       assert_feedback(:failed)
+      assert_no_selector '#security-key-feedback strong'
       assert_no_text 'Credential not found'
       assert_button verification_button, disabled: false
       assert_current_path verify_method_two_factor_authentication_path(type: 'webauthn', locale: locale)
@@ -88,6 +108,7 @@ class SecurityKeyFeedbackTest < ApplicationSystemTestCase
       assert_no_selector 'html[data-key-prompt="ready"]', visible: :all
       capture('security-key-cleared-session-narrow')
 
+      @retry = false
       visit sign_in_path(locale: locale)
       fill_in 'contact-input', with: user.email
       fill_in 'password-input', with: 'password1234'
@@ -131,7 +152,7 @@ class SecurityKeyFeedbackTest < ApplicationSystemTestCase
     assert_current_path constituent_portal_dashboard_path(locale: :es)
     visit setup_two_factor_authentication_path(locale: :es)
     assert_selector 'html[lang=en]', visible: :all
-    assert_selector 'h1', text: 'Secure Your Account'
+    assert_selector 'h1', text: I18n.t('credential_setup.title')
     capture('mfa-setup-default-language')
 
     user.totp_credentials.create!(secret: ROTP::Base32.random_base32, nickname: 'Authenticator')
@@ -176,9 +197,9 @@ class SecurityKeyFeedbackTest < ApplicationSystemTestCase
       });
     JS
     fill_in 'webauthn_credential_nickname', with: 'Office key'
-    click_button 'Continue to Key Activation'
+    click_button 'Continue to device or key setup'
     assert_selector 'html[data-enrollment-prompt="ready"]', visible: :all
-    assert_button 'Continue to Key Activation', disabled: true
+    assert_button 'Continue to device or key setup', disabled: true
     capture('security-key-enrollment-pending')
     registration = client.create(challenge: page.evaluate_script('window.enrollmentPrompt.challenge'), rp_id: origin.host)
     assert_difference 'user.webauthn_credentials.count', 1 do
@@ -201,7 +222,54 @@ class SecurityKeyFeedbackTest < ApplicationSystemTestCase
     WebAuthn.configuration.rp_id = original_rp_id
   end
 
+  test 'exhausted SMS checks block another text beyond the usual wait and a later sign-in succeeds' do
+    @locale = :en
+    user = create(:constituent, :active)
+    user.sms_credentials.create!(phone_number: '410-555-0164', verified_at: Time.current)
+    system_test_sign_in(user, verify_path: verify_method_two_factor_authentication_path(type: 'sms'))
+    assert_field code_copy('common.code_label')
+    attempt = exhaust_sms_checks('+14105550164')
+    assert_no_link code_copy('common.use_totp')
+    assert_no_link code_copy('common.use_key')
+    assert_selector 'summary', text: code_copy('common.contact')
+    capture('mfa-sms-exhausted-only')
+    travel 35.seconds
+    click_button code_copy('sms.send')
+    assert_text code_copy('sms.send_failed')
+    assert_no_field code_copy('common.code_label')
+    assert_nil attempt.reload.finished_at
+
+    travel_to attempt.ownership_expires_at + 1.second
+    click_button code_copy('sms.send')
+    assert_current_path sign_in_path
+    fill_in 'contact-input', with: user.email
+    fill_in 'password-input', with: 'password1234'
+    click_button 'Sign In'
+    assert_field code_copy('common.code_label')
+    assert_text code_copy('sms.sent')
+    assert_not_nil attempt.reload.finished_at
+    page.current_window.resize_to(390, 844)
+    capture('mfa-sms-retry-narrow')
+    fill_in code_copy('common.code_label'), with: '123456'
+    click_button code_copy('common.submit')
+    assert_current_path user_dashboard_path(user)
+  end
+
   private
+
+  def exhaust_sms_checks(destination)
+    attempt = SmsVerificationAttempt.find_by!(purpose: 'login', finished_at: nil)
+    response = { sid: attempt.verification_sid, service_sid: attempt.service_sid, to: destination, channel: 'sms', status: 'max_attempts_reached' }
+    TwilioVerifyService.stubs(:provider_check).returns(response)
+    fill_in code_copy('common.code_label'), with: '000000'
+    click_button code_copy('common.submit')
+    assert_text code_copy('errors.max_attempts_reached')
+    TwilioVerifyService.unstub(:provider_check)
+    assert_no_field code_copy('common.code_label')
+    assert_equal SmsVerificationAttempt::MAX_CHECKS, attempt.reload.checks_count
+    assert_nil attempt.finished_at
+    attempt
+  end
 
   def exercise_code_methods(credential)
     click_link I18n.t('two_factor_verification.choice.totp', locale: @locale)
@@ -213,32 +281,39 @@ class SecurityKeyFeedbackTest < ApplicationSystemTestCase
     fill_in code_copy('common.code_label'), with: invalid_code
     click_button code_copy('common.submit')
     assert_text code_copy('errors.invalid_code')
+    assert_selector '#code[aria-invalid=true]:focus'
+    assert_selector '#app-retry', text: code_copy('totp.retry')
+    assert_equal [0, 6], page.evaluate_script('[document.activeElement.selectionStart, document.activeElement.selectionEnd]')
     assert_field code_copy('common.code_label')
     page.current_window.resize_to(390, 844)
     capture('mfa-totp-invalid-narrow')
     page.current_window.resize_to(1200, 900)
 
-    TwilioVerifyService.stubs(:send_verification).returns(success: true, verification_sid: 'TEST_LOCALE_SMS', status: 'pending', code_expires_at: 10.minutes.from_now.to_i)
     click_button code_copy('common.use_sms')
     assert_current_path verify_method_two_factor_authentication_path(type: 'sms', locale: @locale)
     assert_text code_copy('sms.sent')
     assert_selector 'h1', text: code_copy('sms.heading')
     capture('mfa-sms-sent')
-    click_link code_copy('sms.resend')
-    assert_selector '#sms_resend', text: /#{@locale == :es ? 'Espere' : 'Please wait'} \d+/
+    assert_selector '#sms-wait[role=timer]', text: /0:\d{2}/
+    assert_no_button code_copy('sms.resend'), visible: :visible
+    assert_no_text '410-555-1234'
+    assert_text '1234'
     capture('mfa-sms-resend-wait')
-
-    TwilioVerifyService.stubs(:check_verification).returns(success: true, status: 'max_attempts_reached', valid: false)
-    fill_in code_copy('common.code_label'), with: '123456'
-    click_button code_copy('common.submit')
-    assert_text code_copy('errors.max_attempts_reached')
-    assert_button code_copy('sms.send')
-    page.current_window.resize_to(390, 844)
-    capture('mfa-sms-expired-narrow')
-    click_button code_copy('sms.send')
-    assert_field code_copy('common.code_label')
-    assert_button code_copy('common.submit')
-    capture('mfa-sms-retry-narrow')
+    click_link code_copy('common.use_totp')
+    assert_selector '#app-help'
+    travel 31.seconds do
+      page.go_back
+      assert_button code_copy('sms.resend')
+      click_button code_copy('sms.resend')
+      assert_selector '#sms_resend', text: code_copy('sms.resent')
+      assert_selector '#sms-wait[role=timer]'
+      capture('mfa-sms-resent')
+      exhaust_sms_checks('+14105551234')
+      assert_link code_copy('common.use_totp')
+      assert_link code_copy('common.use_key')
+      page.current_window.resize_to(390, 844)
+      capture('mfa-sms-expired-narrow')
+    end
     page.current_window.resize_to(1200, 900)
   end
 
@@ -247,7 +322,7 @@ class SecurityKeyFeedbackTest < ApplicationSystemTestCase
   end
 
   def verification_button
-    I18n.t('security_key_verification.page.submit', locale: @locale)
+    I18n.t(@retry ? 'security_key_verification.page.retry' : 'security_key_verification.page.submit', locale: @locale)
   end
 
   def feedback(key, locale: @locale)

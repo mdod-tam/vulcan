@@ -22,6 +22,11 @@ const Logger = {
   error: (...args) => console.error(...args)
 };
 
+export function requiresReauthentication(status, data) {
+  return status === 403 && typeof data?.redirect_url === "string" &&
+    data.redirect_url.startsWith("/reauthentication/new?")
+}
+
 const Auth = {
   debug: DEBUG,
 
@@ -94,6 +99,9 @@ const Auth = {
     } else {
       try {
         const errorData = await response.json();
+        if (messages.reauthenticate && requiresReauthentication(response.status, errorData)) {
+          return { ...this.formatError(messages.reauthenticate), reauthenticationRequired: true };
+        }
         Logger.error(`Operation failed with status ${response.status}`);
         return {
           success: false,
@@ -134,8 +142,8 @@ const Auth = {
     return map[error.name] || "Failed to complete operation.";
   },
 
-  async registerWebAuthnCredential(callbackUrl, credentialOptions, nickname, feedback) {
-    this.updateFeedback(feedback, "Preparing to register security key...", false);
+  async registerWebAuthnCredential(callbackUrl, credentialOptions, nickname, feedback, messages = {}) {
+    this.updateFeedback(feedback, messages.preparing || "Preparing to register security key...", false);
     try {
       Logger.log("Requesting credential creation with options:", credentialOptions);
       const credential = await WebAuthnJSON.create({ publicKey: credentialOptions });
@@ -147,18 +155,18 @@ const Auth = {
       else Logger.warn("No nickname provided");
 
       const postData = { ...credential, credential_nickname: nickname };
-      const result = await this.sendRequest(postUrl, 'POST', postData);
+      const result = await this.sendRequest(postUrl, 'POST', postData, messages);
       if (!result.success) this.updateFeedback(feedback, result.message);
       return result;
     } catch (error) {
       Logger.error("Registration failed:", error.name);
-      const msg = this.getErrorMessage(error);
+      const msg = messages[error.name] || messages.failed || this.getErrorMessage(error);
       this.updateFeedback(feedback, msg);
       return this.formatError(msg);
     }
   },
 
-  async verifyWebAuthnCredential(credentialOptions, callbackUrl, feedback, messages = {}) {
+  async verifyWebAuthnCredential(credentialOptions, callbackUrl, feedback, messages = {}, onPromptClosed) {
     this.updateFeedback(feedback, messages.preparing || "Preparing to verify security key...", false);
     try {
       Logger.log("Requesting credential assertion with options:", credentialOptions);
@@ -172,6 +180,7 @@ const Auth = {
       return result;
     } catch (error) {
       Logger.error("Verification failed:", error.name);
+      if (["NotAllowedError", "AbortError", "TimeoutError"].includes(error.name)) onPromptClosed?.();
       const msg = messages[error.name] || messages.failed || this.getErrorMessage(error);
       this.updateFeedback(feedback, msg);
       return this.formatError(msg);
@@ -179,11 +188,11 @@ const Auth = {
   }
 };
 
-const registerWebAuthn = (callbackUrl, credentialOptions, nickname, feedback) =>
-  Auth.registerWebAuthnCredential(callbackUrl, credentialOptions, nickname, feedback);
+const registerWebAuthn = (callbackUrl, credentialOptions, nickname, feedback, messages) =>
+  Auth.registerWebAuthnCredential(callbackUrl, credentialOptions, nickname, feedback, messages);
 
-const verifyWebAuthn = (credentialOptions, callbackUrl, feedback, messages) =>
-  Auth.verifyWebAuthnCredential(credentialOptions, callbackUrl, feedback, messages);
+const verifyWebAuthn = (credentialOptions, callbackUrl, feedback, messages, onPromptClosed) =>
+  Auth.verifyWebAuthnCredential(credentialOptions, callbackUrl, feedback, messages, onPromptClosed);
 
 export {
   Auth as default,

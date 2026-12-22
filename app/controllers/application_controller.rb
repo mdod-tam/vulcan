@@ -47,7 +47,7 @@ class ApplicationController < ActionController::Base
       require_mfa_reauthentication
     else
       redirect_to setup_two_factor_authentication_path,
-                  alert: 'Please set up two-factor authentication to continue.'
+                  alert: t('credential_setup.enrollment_needed', locale: current_user.effective_message_locale || I18n.default_locale)
     end
   end
 

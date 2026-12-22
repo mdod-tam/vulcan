@@ -7,7 +7,10 @@ import { registerWebAuthn } from '../../../app/javascript/auth'
 jest.mock('../../../app/javascript/services/rails_request', () => ({
   railsRequest: { perform: jest.fn(), cancel: jest.fn() }
 }))
-jest.mock('../../../app/javascript/auth', () => ({ registerWebAuthn: jest.fn() }))
+jest.mock('../../../app/javascript/auth', () => ({
+  ...jest.requireActual('../../../app/javascript/auth'),
+  registerWebAuthn: jest.fn()
+}))
 
 let application, controller, form, nickname, button, feedback
 
@@ -18,6 +21,7 @@ beforeEach(async () => {
     <input data-add-credential-target="nicknameInput" value="My Laptop">
     <button data-add-credential-target="submitButton">Continue</button>
     <div role="alert" class="hidden" data-add-credential-target="statusMessage"></div>
+    <a class="hidden" href="/reauthentication/new?return_to=setup" data-add-credential-target="reauthenticate">Confirm identity</a>
   </form>`
   application = Application.start()
   application.register('add-credential', AddCredentialController)
@@ -65,4 +69,26 @@ test('shows an options request failure and restores the form', async () => {
   expect(button).toBeEnabled()
   expect(nickname).toHaveValue('My Laptop')
   expect(registerWebAuthn).not.toHaveBeenCalled()
+})
+
+test.each(['options', 'registration'])('offers identity confirmation after expiry during %s', async stage => {
+  controller.messagesValue = { reauthenticate: 'Confirm again.' }
+  if (stage === 'options') {
+    railsRequest.perform.mockRejectedValue(Object.assign(new Error('Forbidden'), {
+      status: 403, data: { redirect_url: '/reauthentication/new?return_to=profile' }
+    }))
+  } else {
+    registerWebAuthn.mockResolvedValue({ success: false, reauthenticationRequired: true })
+  }
+  await controller.register({ preventDefault: jest.fn() })
+
+  expect(feedback).toHaveTextContent('Confirm again.')
+  expect(button).toBeDisabled()
+  expect(button).toHaveClass('hidden')
+  expect(nickname.readOnly).toBe(true)
+  expect(form.querySelector('a')).toHaveFocus()
+  expect(form.querySelector('a')).toHaveAttribute('href', '/reauthentication/new?return_to=setup')
+  await controller.register({ preventDefault: jest.fn() })
+  expect(railsRequest.perform).toHaveBeenCalledTimes(1)
+  expect(registerWebAuthn).toHaveBeenCalledTimes(stage === 'options' ? 0 : 1)
 })

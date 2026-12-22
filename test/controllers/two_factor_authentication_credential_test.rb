@@ -42,9 +42,9 @@ class TwoFactorAuthenticationCredentialTest < ActionDispatch::IntegrationTest
     get setup_two_factor_authentication_path(locale: :es)
     assert_response :success
     assert_select 'html[lang=en]'
-    assert_select 'h1', 'Secure Your Account'
+    assert_select 'h1', I18n.t('credential_setup.title')
     assert_select 'section[aria-labelledby="choose-2fa-heading"] article', count: 3
-    assert_select 'p', text: 'Choose how you’ll verify it’s you when you sign in.', count: 1
+    assert_select 'p', text: I18n.t('credential_setup.intro'), count: 1
   end
 
   test 'TOTP enrollment uses the shared invalid-code feedback' do
@@ -162,7 +162,7 @@ class TwoFactorAuthenticationCredentialTest < ActionDispatch::IntegrationTest
     end
 
     assert_response :unprocessable_content
-    assert_select 'h1', text: 'Set up Text Message Verification'
+    assert_select 'h1', text: I18n.t('credential_setup.phone_title')
   end
 
   test 'SMS enrollment renders its challenge, respects resend cooldown, and persists only after approval' do
@@ -187,7 +187,7 @@ class TwoFactorAuthenticationCredentialTest < ActionDispatch::IntegrationTest
     travel 31.seconds
     post resend_pending_sms_code_two_factor_authentication_path
     assert_redirected_to verify_pending_sms_credential_two_factor_authentication_path
-    assert_equal 'A new verification code has been sent', flash[:notice]
+    assert_equal I18n.t('two_factor_verification.sms.resent'), flash[:notice]
 
     assert_difference('SmsCredential.count', 1) do
       assert_difference -> { @user.reload.security_version }, 1 do
@@ -201,7 +201,29 @@ class TwoFactorAuthenticationCredentialTest < ActionDispatch::IntegrationTest
     follow_redirect!
     assert_response :success
     assert_select 'h1', 'Text message verification added'
-    assert_select 'a', 'Add a backup sign-in method'
+    assert_select 'h2', I18n.t('credential_setup.backup')
+    %w[webauthn totp].each do |method|
+      assert_select 'a[href=?]', new_credential_two_factor_authentication_path(type: method)
+    end
+    assert_select 'a[href=?]', new_credential_two_factor_authentication_path(type: 'sms'), count: 0
+  end
+
+  test 'adding a key after an app only suggests text messages until a phone is verified' do
+    @user.totp_credentials.create!(secret: ROTP::Base32.random, nickname: 'Authenticator')
+    create(:webauthn_credential, user: @user)
+    phone = @user.sms_credentials.create!(phone_number: '410-555-0147')
+
+    get credential_success_two_factor_authentication_path(type: 'webauthn')
+    assert_response :success
+    assert_select 'a[href=?]', new_credential_two_factor_authentication_path(type: 'totp'), count: 0
+    assert_select 'a[href=?]', new_credential_two_factor_authentication_path(type: 'webauthn'), count: 0
+    assert_select 'a[href=?]', new_credential_two_factor_authentication_path(type: 'sms')
+
+    phone.update!(verified_at: Time.current)
+    get credential_success_two_factor_authentication_path(type: 'sms')
+    assert_response :success
+    assert_select 'h2', text: I18n.t('credential_setup.backup'), count: 0
+    assert_select '.card a', count: 1, text: I18n.t('credential_setup.continue')
   end
 
   test 'successful SMS setup and confirmation redirect Turbo requests to verification and success' do
@@ -227,7 +249,7 @@ class TwoFactorAuthenticationCredentialTest < ActionDispatch::IntegrationTest
       post confirm_pending_sms_credential_two_factor_authentication_path, params: { code: '000000' }
     end
     assert_response :unprocessable_content
-    assert_select 'h1', text: 'Text Message Verification'
+    assert_select 'h1', text: I18n.t('credential_setup.phone_confirm')
     assert_includes response.body, I18n.t('two_factor_verification.errors.invalid_code')
 
     TwilioVerifyService.expects(:check_verification).once.returns(success: true, status: 'expired', valid: false)

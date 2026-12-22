@@ -1,151 +1,18 @@
-<%= link_to 'Skip to main content', '#main-content', class: 'skip-link' %>
+<div class="mx-auto max-w-lg px-4 py-8">
+  <div class="card p-5 sm:p-8">
+    <p class="text-sm font-semibold text-primary-700"><%= t('credential_setup.step', number: 1) %></p>
+    <h1 class="mt-2 text-2xl font-bold text-gray-900"><%= t('credential_setup.phone_title') %></h1>
 
-<div class="max-w-4xl mx-auto px-4 py-8">
-  <main id="main-content" role="main" tabindex="-1">
-    <section aria-labelledby="setup-heading" class="card p-8">
-      <header id="setup-heading" class="text-center mb-8">
-        <h1 class="text-3xl font-bold text-gray-800">Set up Text Message Verification</h1>
-        <p class="mt-3 text-gray-600">Get a code by text when you sign in. Choose this if texting is easiest.</p>
-      </header>
-
-      <!-- Step Indicator -->
-      <nav aria-label="Progress" class="flex justify-center mb-8">
-        <ol role="list" class="flex items-center space-x-4">
-          <li aria-current="step">
-            <div class="flex flex-col items-center">
-              <div class="w-8 h-8 rounded-full bg-primary-600 flex items-center justify-center text-white font-semibold">1</div>
-              <span class="mt-2 text-sm text-primary-600 font-medium">Phone</span>
-            </div>
-          </li>
-          <li class="w-16 h-1 bg-gray-200" aria-hidden="true"></li>
-          <li>
-            <div class="flex flex-col items-center">
-              <div class="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center text-gray-700 font-semibold">2</div>
-              <span class="mt-2 text-sm text-gray-600 font-medium">Verify</span>
-            </div>
-          </li>
-          <li class="w-16 h-1 bg-gray-200" aria-hidden="true"></li>
-          <li>
-            <div class="flex flex-col items-center">
-              <div class="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center text-gray-700 font-semibold">3</div>
-              <span class="mt-2 text-sm text-gray-600 font-medium">Complete</span>
-            </div>
-          </li>
-        </ol>
-      </nav>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-        <div>
-          <section aria-labelledby="how-it-works-heading" class="bg-info-50 p-6 rounded-lg mb-6">
-            <h2 id="how-it-works-heading" class="text-xl font-semibold text-gray-800 mb-4">What to expect</h2>
-            <ul class="space-y-3 text-gray-700" role="list">
-              <li class="flex items-start">
-                <svg aria-hidden="true" class="h-5 w-5 text-info-500 mr-2 mt-0.5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                  <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
-                </svg>
-                <span>When you sign in with your password, we'll send a code by text.</span>
-              </li>
-              <li class="flex items-start">
-                <svg aria-hidden="true" class="h-5 w-5 text-info-500 mr-2 mt-0.5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                  <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
-                </svg>
-                <span>Enter the code to complete your sign-in.</span>
-              </li>
-              <li class="flex items-start">
-                <svg aria-hidden="true" class="h-5 w-5 text-info-500 mr-2 mt-0.5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                  <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
-                </svg>
-                <span>This adds an extra layer of security to your account.</span>
-              </li>
-            </ul>
-          </section>
-
-          <section aria-labelledby="phone-form-heading" class="bg-white p-6 rounded-lg border border-gray-200">
-            <h2 id="phone-form-heading" class="sr-only">Enter Phone Number</h2>
-            <%= form_with url: create_credential_two_factor_authentication_path(type: 'sms'), method: :post do |form| %>
-              <div class="mb-4">
-                <label for="phone_number" class="form-label mb-1">Phone Number</label>
-                <%= form.telephone_field :phone_number,
-                                         id: 'phone_number', value: params[:phone_number],
-                                         class: 'form-input py-3',
-                                         placeholder: '(555) 555-5555', required: true, autocomplete: 'tel', aria: { describedby: 'phone_number_help' } %>
-                <p id="phone_number_help" class="form-hint">Enter your mobile phone number to receive verification codes.</p>
-              </div>
-
-              <div class="flex items-center justify-between">
-                <%= link_to setup_two_factor_authentication_path, class: 'text-primary-600 hover:text-primary-900 text-sm font-medium',
-                                                                  aria: { label: 'Back to authentication options' } do %>
-                  &larr; Back to options
-                <% end %>
-
-                <%= form.submit 'Continue',
-                                data: { turbo_submits_with: t('credential_setup.sms_sending', locale: current_user.effective_message_locale || I18n.default_locale) },
-                                class: 'btn btn-primary' %>
-              </div>
-            <% end %>
-          </section>
-        </div>
-
-        <aside>
-          <section aria-labelledby="security-considerations-heading" class="bg-gray-50 p-6 rounded-lg mb-6">
-            <h3 id="security-considerations-heading" class="text-lg font-medium text-gray-800 mb-4">About text message verification</h3>
-
-            <div class="mb-4">
-              <div class="flex items-start mb-2">
-                <div class="flex-shrink-0">
-                  <svg aria-hidden="true" class="h-5 w-5 text-primary-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                    <path fill-rule="evenodd" d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.252a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
-                  </svg>
-                </div>
-                <div class="ml-3">
-                  <h4 class="text-sm font-medium text-gray-800">Easy to use</h4>
-                  <p class="text-sm text-gray-600">No app or extra device needed. Just your phone.</p>
-                </div>
-              </div>
-
-              <div class="flex items-start mb-2">
-                <div class="flex-shrink-0">
-                  <svg aria-hidden="true" class="h-5 w-5 text-warning-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                    <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
-                  </svg>
-                </div>
-                <div class="ml-3">
-                  <h4 class="text-sm font-medium text-gray-800">Needs phone service</h4>
-                  <p class="text-sm text-gray-600">You will need cellular service to receive the code.</p>
-                </div>
-              </div>
-
-              <div class="flex items-start">
-                <div class="flex-shrink-0">
-                  <svg aria-hidden="true" class="h-5 w-5 text-warning-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                    <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
-                  </svg>
-                </div>
-                <div class="ml-3">
-                  <h4 class="text-sm font-medium text-gray-800">Protection level</h4>
-                  <p class="text-sm text-gray-600">Text messages are convenient, but security keys or authenticator apps are stronger.</p>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <aside aria-labelledby="recommendation-heading" class="bg-warning-50 border border-warning-200 rounded-lg p-4">
-            <div class="flex">
-              <div class="flex-shrink-0">
-                <svg aria-hidden="true" class="h-5 w-5 text-warning-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                  <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2h-1V9a1 1 0 00-1-1z" clip-rule="evenodd" />
-                </svg>
-              </div>
-              <div class="ml-3">
-                <h3 id="recommendation-heading" class="text-sm font-medium text-warning-800">Recommendation</h3>
-                <div class="mt-2 text-sm text-warning-700">
-                  <p>If you can, use a security key or authenticator app for stronger protection. Text messages are a good backup option.</p>
-                </div>
-              </div>
-            </div>
-          </aside>
-        </aside>
-      </div>
-    </section>
-  </main>
+    <%= form_with url: create_credential_two_factor_authentication_path(type: 'sms'), method: :post, class: 'mt-6' do |form| %>
+      <%= form.label :phone_number, t('credential_setup.phone'), class: 'form-label' %>
+      <p id="phone_number_help" class="my-2 text-gray-700"><%= t('credential_setup.phone_help') %></p>
+      <%= form.telephone_field :phone_number, value: params[:phone_number], class: 'form-input py-3',
+                                              placeholder: '(555) 555-5555', required: true, autocomplete: 'tel',
+                                              aria: { describedby: 'phone_number_help' } %>
+      <%= form.button t('two_factor_verification.sms.send'), type: :submit,
+                                                             data: { turbo_submits_with: t('credential_setup.sms_sending') },
+                                                             class: 'btn btn-primary mt-5 w-full whitespace-normal' %>
+    <% end %>
+    <%= link_to t('credential_setup.back'), setup_two_factor_authentication_path(force: true), class: 'mt-4 inline-block py-2 text-primary-700 underline' %>
+  </div>
 </div>
