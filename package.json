@@ -33,8 +33,10 @@
     "tailwindcss": "^3.4.17"
   },
   "resolutions": {
+    "@types/jsdom/parse5": "8.1.1",
     "babel-plugin-istanbul/test-exclude": "8.0.0",
     "glob": "14.0.6",
+    "jsdom/parse5": "8.1.1",
     "node-gyp/tar": "8.0.5",
     "test-exclude/minimatch": "11.0.10"
   },
