@@ -17,6 +17,7 @@ import AddCredentialController from "./auth/add_credential_controller"
 import CredentialAuthenticatorController from "./auth/credential_authenticator_controller"
 import SessionActivityController from "./auth/session_activity_controller"
 import ReauthenticationController from "./auth/reauthentication_controller"
+import AppCodeController from "./auth/app_code_controller"
 import RegistrationResendController from "./auth/registration_resend_controller"
 
 // Chart Controllers
@@ -82,6 +83,7 @@ application.register("add-credential", AddCredentialController)
 application.register("credential-authenticator", CredentialAuthenticatorController)
 application.register("session-activity", SessionActivityController)
 application.register("reauthentication", ReauthenticationController)
+application.register("app-code", AppCodeController)
 application.register("registration-resend", RegistrationResendController)
 
 // Chart Controllers

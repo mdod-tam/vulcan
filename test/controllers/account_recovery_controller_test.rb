@@ -29,7 +29,9 @@ class AccountRecoveryControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select 'strong', I18n.t('portal_self_service.account_recovery.note_label', locale: :es)
     assert_includes response.body, I18n.t('portal_self_service.account_recovery.contact_hint', locale: :es)
-    assert_includes response.body, I18n.t('portal_self_service.account_recovery.remember_key_prompt', locale: :es)
+    assert_select 'label[for=account-recovery-contact]', I18n.t('portal_self_service.account_recovery.contact', locale: :es)
+    assert_select 'textarea[aria-describedby=account-recovery-details-hint]'
+    assert_select '#account-recovery-details-hint', I18n.t('portal_self_service.account_recovery.details_hint', locale: :es)
     assert_select 'input[name=?][value=?]', 'locale', 'es'
     assert_not_includes response.body, I18n.t('portal_self_service.contact_hint', locale: :es)
   end
@@ -293,8 +295,8 @@ class AccountRecoveryControllerTest < ActionDispatch::IntegrationTest
     get account_recovery_confirmation_path
     assert_response :success
 
-    assert_select 'h1', /Recovery Request Received/i
-    assert_match(/If the information provided matches a portal account/i, response.body)
+    assert_select 'h1', I18n.t('portal_self_service.account_recovery.confirmation_title')
+    assert_includes response.body, I18n.t('portal_self_service.account_recovery.confirmation_body')
     assert_no_match(/check your email/i, response.body)
     assert_select 'a[href=?]', sign_in_path
   end

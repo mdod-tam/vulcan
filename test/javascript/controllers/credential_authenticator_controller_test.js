@@ -17,7 +17,7 @@ let application, button, feedback
 const originalFetch = global.fetch
 
 beforeEach(async () => {
-  document.body.innerHTML = `<div data-controller="credential-authenticator" data-credential-authenticator-verification-url-value="/verify?locale=es">
+  document.body.innerHTML = `<div data-controller="credential-authenticator" data-credential-authenticator-retry-value="Open prompt again" data-credential-authenticator-verification-url-value="/verify?locale=es">
     <form action="/options" data-credential-authenticator-target="webauthnForm">
       <button type="button" data-credential-authenticator-target="verificationButton"
         data-action="click->credential-authenticator#startVerification" aria-describedby="feedback">Verify</button>
@@ -102,6 +102,7 @@ test('shows pending state, prevents overlapping attempts, and permits retry afte
   expect(fetch).toHaveBeenCalledTimes(1)
   cancel(new DOMException('Device detail', 'NotAllowedError'))
   await waitFor(() => expect(feedback).toHaveTextContent(messages.NotAllowedError))
+  expect(button).toHaveTextContent('Open prompt again')
   expect(button).toBeEnabled()
   expect(button).toHaveAttribute('aria-disabled', 'false')
 

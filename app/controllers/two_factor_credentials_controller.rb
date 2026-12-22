@@ -6,6 +6,7 @@ class TwoFactorCredentialsController < ApplicationController
   include TurboStreamResponseHandling
 
   before_action :authenticate_user!
+  around_action :with_credential_locale
   before_action :require_recent_credential_authentication, except: :credential_success
   before_action :start_enrollment_authority, only: %i[new_credential webauthn_creation_options create_credential]
   skip_before_action :enforce_required_mfa_enrollment
@@ -52,7 +53,7 @@ class TwoFactorCredentialsController < ApplicationController
     else
       handle_error_response(
         html_redirect_path: setup_two_factor_authentication_path,
-        error_message: 'Invalid credential type'
+        error_message: t('credential_setup.invalid_type')
       )
     end
   end
@@ -71,7 +72,7 @@ class TwoFactorCredentialsController < ApplicationController
     else
       handle_error_response(
         html_redirect_path: setup_two_factor_authentication_path,
-        error_message: 'Invalid credential type'
+        error_message: t('credential_setup.invalid_type')
       )
     end
   end
@@ -127,8 +128,7 @@ class TwoFactorCredentialsController < ApplicationController
     elsif resend_result == :sent
       handle_success_response(
         html_redirect_path: verify_pending_sms_credential_two_factor_authentication_path,
-        html_message: 'A new verification code has been sent',
-        turbo_message: 'A new verification code has been sent',
+        html_message: t('two_factor_verification.sms.resent'),
         turbo_redirect_path: verify_pending_sms_credential_two_factor_authentication_path
       )
     else
@@ -150,6 +150,10 @@ class TwoFactorCredentialsController < ApplicationController
   end
 
   private
+
+  def with_credential_locale(&)
+    I18n.with_locale(current_user.effective_message_locale || I18n.default_locale, &)
+  end
 
   def require_recent_credential_authentication
     ActiveRecord::Base.transaction do
@@ -191,7 +195,13 @@ class TwoFactorCredentialsController < ApplicationController
   end
 
   def require_credential_reauthentication
-    path = params[:type].present? ? new_credential_two_factor_authentication_path(type: params[:type]) : edit_profile_path
+    path = if action_name == 'destroy_credential'
+             edit_profile_path(review_method: "#{params[:type]}_credential_#{params[:id]}")
+           elsif params[:type].present?
+             new_credential_two_factor_authentication_path(type: params[:type])
+           else
+             edit_profile_path
+           end
     redirect_path = new_reauthentication_path(return_to: path)
     respond_to do |format|
       format.json { render json: { error: t('reauthentication.required'), redirect_url: redirect_path }, status: :forbidden }
@@ -211,20 +221,20 @@ class TwoFactorCredentialsController < ApplicationController
 
   def find_credential_for_destruction
     credential_configs = {
-      'webauthn' => { relation: :webauthn_credentials, name: 'Security key' },
-      'totp' => { relation: :totp_credentials, name: 'Authenticator app' },
-      'sms' => { relation: :sms_credentials, name: 'SMS verification' }
+      'webauthn' => { relation: :webauthn_credentials, name: t('credential_setup.key_method') },
+      'totp' => { relation: :totp_credentials, name: t('reauthentication.totp') },
+      'sms' => { relation: :sms_credentials, name: t('credential_setup.sms_method') }
     }
 
     config = credential_configs[@type]
     unless config
-      redirect_to edit_profile_path, alert: 'Invalid credential type'
+      redirect_to edit_profile_path, alert: t('credential_setup.invalid_type')
       return [nil, nil]
     end
 
     credential = current_user.send(config[:relation]).find_by(id: params[:id])
     unless credential
-      redirect_to edit_profile_path, alert: "#{config[:name]} not found"
+      redirect_to edit_profile_path, alert: t('credential_setup.not_found', method: config[:name])
       return [nil, nil]
     end
 
@@ -255,7 +265,7 @@ class TwoFactorCredentialsController < ApplicationController
   # @param credential_name [String] Friendly name (e.g., "Authenticator app")
   # @param credential [ApplicationRecord] The destroyed credential instance
   def handle_credential_destruction_success(credential_name, credential)
-    success_message = "#{credential_name} removed successfully"
+    success_message = t('credential_setup.removed', method: credential_name)
 
     Rails.logger.info(
       "[2FA_CREDENTIAL] #{credential_name} (ID: #{credential.id}) removed successfully for user #{current_user.id}"
@@ -284,7 +294,7 @@ class TwoFactorCredentialsController < ApplicationController
 
     handle_error_response(
       html_redirect_path: edit_profile_path,
-      error_message: "Failed to remove #{credential_name.downcase}"
+      error_message: t('credential_setup.remove_failed', method: credential_name)
     )
   end
 
@@ -346,7 +356,7 @@ class TwoFactorCredentialsController < ApplicationController
   def render_invalid_phone_error
     handle_error_response(
       html_render_action: 'sms_credentials/new',
-      error_message: 'Invalid phone number format. Please try again.'
+      error_message: t('credential_setup.invalid_phone')
     )
   end
 
@@ -366,21 +376,21 @@ class TwoFactorCredentialsController < ApplicationController
     log_sms_credential_save_failure(credential)
     handle_error_response(
       html_render_action: 'sms_credentials/new',
-      error_message: "Could not set up SMS authentication: #{credential.errors.full_messages.join(', ')}"
+      error_message: t('credential_setup.invalid_phone')
     )
   end
 
   def handle_existing_verified_sms_credential(_credential)
     handle_error_response(
       html_render_action: 'sms_credentials/new',
-      error_message: 'Could not set up SMS authentication: Phone number is already registered'
+      error_message: t('credential_setup.already_added')
     )
   end
 
   def sms_delivery_error(outcome)
     return t("outbound_delivery.sms_#{outcome}") if %i[suppressed configuration_error].include?(outcome)
 
-    t('credential_setup.sms_send_failed', locale: current_user.effective_message_locale || I18n.default_locale)
+    t('credential_setup.sms_send_failed')
   end
 
   def send_pending_sms_setup_verification(phone_number)
@@ -392,22 +402,19 @@ class TwoFactorCredentialsController < ApplicationController
     when :active
       handle_success_response(
         html_redirect_path: verify_pending_sms_credential_two_factor_authentication_path,
-        html_message: 'Enter the verification code we sent.',
-        turbo_message: 'Enter the verification code we sent.',
+        html_message: t('two_factor_verification.sms.active'),
         turbo_redirect_path: verify_pending_sms_credential_two_factor_authentication_path
       )
     when :sent
       handle_success_response(
         html_redirect_path: verify_pending_sms_credential_two_factor_authentication_path,
-        html_message: 'Verification code sent.',
-        turbo_message: 'Verification code sent.',
+        html_message: t('two_factor_verification.sms.sent'),
         turbo_redirect_path: verify_pending_sms_credential_two_factor_authentication_path
       )
     when :sending
       handle_success_response(
         html_redirect_path: new_credential_two_factor_authentication_path(type: 'sms'),
-        html_message: TwoFactor::PendingSmsSetupChallenge::DUPLICATE_SEND_MESSAGE,
-        turbo_message: TwoFactor::PendingSmsSetupChallenge::DUPLICATE_SEND_MESSAGE
+        html_message: t('two_factor_verification.sms.sending')
       )
     else
       log_sms_send_failure
@@ -445,7 +452,7 @@ class TwoFactorCredentialsController < ApplicationController
     TwoFactorAuth.clear_challenge(session)
 
     success_path = credential_success_two_factor_authentication_path(type: 'totp')
-    success_message = 'Authenticator app registered successfully'
+    success_message = t('credential_setup.app_saved')
 
     respond_to do |format|
       format.html { redirect_to success_path, notice: success_message }
@@ -484,8 +491,7 @@ class TwoFactorCredentialsController < ApplicationController
     success_path = credential_success_two_factor_authentication_path(type: 'sms')
     handle_success_response(
       html_redirect_path: success_path,
-      html_message: 'Phone number verified successfully',
-      turbo_message: 'Phone number verified successfully',
+      html_message: t('credential_setup.phone_saved'),
       turbo_redirect_path: success_path
     )
   end
@@ -561,13 +567,14 @@ class TwoFactorCredentialsController < ApplicationController
 
   def set_pending_sms_view_context(phone_number = pending_sms_phone_number)
     @sms_phone_number = phone_number
+    @sms_resend_wait_seconds = pending_sms_setup_challenge(phone_number).resend_wait_seconds
     @sms_confirm_path = confirm_pending_sms_credential_two_factor_authentication_path
     @sms_resend_path = resend_pending_sms_code_two_factor_authentication_path
   end
 
   def redirect_to_sms_setup
     redirect_to new_credential_two_factor_authentication_path(type: 'sms'),
-                alert: 'Please enter your phone number to continue.'
+                alert: t('credential_setup.phone_needed')
   end
 
   def redirect_to_sms_setup_with_message(message)

@@ -62,87 +62,46 @@
     </div>
   </section>
 
-  <section aria-labelledby="webauthn-heading" class="mt-8 pt-6 border-t border-gray-200">
-    <h2 id="webauthn-heading" class="text-lg font-medium text-gray-900">Two-Factor Authentication (Security Keys)</h2>
-    <% if current_user.webauthn_credentials.any? %>
-      <ul class="mt-4 space-y-2">
-        <% current_user.webauthn_credentials.each do |credential| %>
-          <li class="flex items-center justify-between p-3 bg-gray-50 border border-gray-200 rounded-md">
-            <span class="text-sm font-medium text-gray-700"><%= credential.nickname %></span>
-            <%= button_to destroy_credential_two_factor_authentication_path(type: 'webauthn', id: credential.id),
-                  method: :delete,
-                  form: { data: { turbo_confirm: "Are you sure you want to remove this security key?" } },
-                  class: "btn btn-danger",
-                  'aria-label': "Remove security key #{credential.nickname}" do %>
-              Remove
+  <% I18n.with_locale(current_user.effective_message_locale || I18n.default_locale) do %>
+    <% credentials = { webauthn: current_user.webauthn_credentials.to_a,
+                       totp: current_user.totp_credentials.to_a,
+                       sms: current_user.sms_credentials.verified.to_a }
+       count = credentials.values.sum(&:size) # rubocop:disable Lint/UselessAssignment -- Used below. %>
+    <section id="sign-in-methods" tabindex="-1" class="mt-8 pt-6 border-t border-gray-200" lang="<%= I18n.locale %>">
+      <h2 class="text-lg font-semibold text-gray-900"><%= t(count.zero? ? 'credential_setup.disabled' : 'credential_setup.enabled') %></h2>
+      <% if count.zero? %>
+        <p class="mt-2 text-gray-700"><%= t(mfa_required_for_current_user? ? 'credential_setup.required' : 'credential_setup.password_only') %></p>
+        <%= link_to t('credential_setup.title'), setup_two_factor_authentication_path, class: 'btn btn-primary mt-4 text-center' %>
+      <% end %>
+      <% credentials.each do |method, entries| %>
+        <h3 id="<%= method %>-heading" class="mt-6 font-medium text-gray-900"><%= t("reauthentication.#{method}") %></h3>
+        <% if entries.any? %>
+          <ul class="mt-2 space-y-2">
+            <% entries.each do |credential| %>
+              <% name = method == :sms ? sms_credential_label(credential, entries) : credential.nickname # rubocop:disable Lint/UselessAssignment -- Used below. %>
+              <% warning = t(mfa_required_for_current_user? ? 'credential_setup.last_required' : 'credential_setup.last_optional') if count == 1 # rubocop:disable Lint/UselessAssignment %>
+              <li id="<%= dom_id(credential) %>" class="rounded-md border border-gray-200 bg-gray-50 p-3 focus-within:border-primary-600">
+                <% if params[:review_method] == dom_id(credential) %>
+                  <p tabindex="-1" data-controller="error-summary" class="mb-2 rounded bg-primary-50 p-3 text-gray-800"><%= t('credential_setup.still_saved') %></p>
+                <% end %>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="break-all font-medium text-gray-800"><%= name %></span>
+                  <%= button_to t('credential_setup.remove'), destroy_credential_two_factor_authentication_path(type: method, id: credential.id, format: :html),
+                                method: :delete, class: 'btn btn-danger',
+                                form: { data: { turbo_confirm: [t('credential_setup.confirm_remove', name: name), warning].compact.join(' ') } },
+                                aria: { label: t('credential_setup.remove_name', method: t("reauthentication.#{method}"), name: name) } %>
+                </div>
+                <% if warning %>
+                  <p class="mt-2 text-sm text-gray-700"><%= warning %></p>
+                  <%= link_to t('credential_setup.add_first'), setup_two_factor_authentication_path(force: true), class: 'mt-2 inline-block text-primary-700 underline' %>
+                <% end %>
+              </li>
             <% end %>
-          </li>
+          </ul>
         <% end %>
-      </ul>
-      <div class="mt-4">
-        <%= link_to "Register New Security Key", new_credential_two_factor_authentication_path(type: 'webauthn'), class: "btn btn-primary" %>
-      </div>
-    <% else %>
-      <p class="mt-1 text-sm text-gray-500"><%= t('credential_setup.no_keys', locale: current_user.effective_message_locale) %></p>
-      <div class="mt-4">
-        <%= link_to "Register Security Key", new_credential_two_factor_authentication_path(type: 'webauthn'), class: "btn btn-primary" %>
-      </div>
-    <% end %>
-  </section>
-
-  <section aria-labelledby="totp-heading" class="mt-8 pt-6 border-t border-gray-200">
-    <h2 id="totp-heading" class="text-lg font-medium text-gray-900">Two-Factor Authentication (Authenticator App)</h2>
-    <% if current_user.totp_credentials.any? %>
-      <ul class="mt-4 space-y-2">
-        <% current_user.totp_credentials.each do |credential| %>
-          <li class="flex items-center justify-between p-3 bg-gray-50 border border-gray-200 rounded-md" id="totp_credential_<%= credential.id %>">
-            <span class="text-sm font-medium text-gray-700"><%= credential.nickname %></span>
-            <%= button_to destroy_credential_two_factor_authentication_path(type: 'totp', id: credential.id),
-                          method: :delete,
-                          form: { data: { turbo_confirm: "Are you sure you want to remove this authenticator app?" } },
-                          class: "btn btn-danger",
-                          'aria-label': "Remove authenticator app #{credential.nickname}" do %>
-              Remove
-            <% end %>
-          </li>
-        <% end %>
-      </ul>
-      <div class="mt-4">
-        <%= link_to "Register New Authenticator App", new_credential_two_factor_authentication_path(type: 'totp'), class: "btn btn-primary" %>
-      </div>
-    <% else %>
-      <p class="mt-1 text-sm text-gray-500">You have not registered any authenticator apps yet.</p>
-      <div class="mt-4">
-        <%= link_to "Set Up Authenticator App", new_credential_two_factor_authentication_path(type: 'totp'), class: "btn btn-primary" %>
-      </div>
-    <% end %>
-  </section>
-
-  <section aria-labelledby="sms-heading" class="mt-8 pt-6 border-t border-gray-200">
-    <h2 id="sms-heading" class="text-lg font-medium text-gray-900">Two-Factor Authentication (Text Message/SMS)</h2>
-    <% if current_user.sms_credentials.verified.any? %>
-      <ul class="mt-4 space-y-2">
-        <% current_user.sms_credentials.verified.each do |credential| %>
-          <li class="flex items-center justify-between p-3 bg-gray-50 border border-gray-200 rounded-md" id="sms_credential_<%= credential.id %>">
-            <span class="text-sm font-medium text-gray-700"><%= credential.phone_number %></span>
-            <%= button_to destroy_credential_two_factor_authentication_path(type: 'sms', id: credential.id),
-                          method: :delete,
-                          form: { data: { turbo_confirm: "Are you sure you want to remove SMS verification for this phone number?" } },
-                          class: "btn btn-danger",
-                          'aria-label': "Remove SMS verification for #{credential.phone_number}" do %>
-              Remove
-            <% end %>
-          </li>
-        <% end %>
-      </ul>
-      <div class="mt-4">
-        <%= link_to "Register New Phone Number", new_credential_two_factor_authentication_path(type: 'sms'), class: "btn btn-primary" %>
-      </div>
-    <% else %>
-      <p class="mt-1 text-sm text-gray-500">You have not registered any phone numbers for SMS verification yet.</p>
-      <div class="mt-4">
-        <%= link_to "Set Up Text Message Verification", new_credential_two_factor_authentication_path(type: 'sms'), class: "btn btn-primary" %>
-      </div>
-    <% end %>
-  </section>
+        <%= link_to t("credential_setup.add_#{method}"), new_credential_two_factor_authentication_path(type: method),
+                    class: 'mt-2 inline-block py-2 text-primary-700 underline' %>
+      <% end %>
+    </section>
+  <% end %>
 </div>

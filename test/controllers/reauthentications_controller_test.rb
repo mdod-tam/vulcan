@@ -71,7 +71,9 @@ class ReauthenticationsControllerTest < ActionDispatch::IntegrationTest
     digest = @record.session_token_digest
     get new_reauthentication_path
     assert_select 'select[name=factor_type]', count: 0
-    assert_select 'button[data-verification-method=sms]', 'Use this'
+    assert_select 'input[name=factor_type][value=sms]'
+    assert_select 'fieldset:not([hidden]) button', I18n.t('reauthentication.send_sms')
+    assert_select 'option[value=?]', credential.id, text: /0191/
     assert_select 'button[data-verification-method=totp], button[data-verification-method=webauthn]', count: 0
 
     post sms_code_reauthentication_path, params: { password: 'password1234', credential_id: credential.id }, as: :json
@@ -112,7 +114,7 @@ class ReauthenticationsControllerTest < ActionDispatch::IntegrationTest
     assert_no_difference -> { @user.totp_credentials.count } do
       delete destroy_credential_two_factor_authentication_path(type: 'totp', id: credential.id)
     end
-    assert_redirected_to new_reauthentication_path(return_to: new_credential_two_factor_authentication_path(type: 'totp'))
+    assert_redirected_to new_reauthentication_path(return_to: edit_profile_path(review_method: "totp_credential_#{credential.id}"))
   end
 
   test 'a security generation change invalidates a pending WebAuthn challenge' do

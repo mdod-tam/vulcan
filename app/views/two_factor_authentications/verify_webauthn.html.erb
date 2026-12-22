@@ -2,14 +2,10 @@
   <div class="card p-6 sm:p-8">
     <h1 class="text-2xl font-bold text-gray-800"><%= t('security_key_verification.page.heading') %></h1>
 
-    <p class="mt-4 text-gray-700"><%= t('security_key_verification.page.intro') %></p>
-    <ul class="mt-2 list-disc space-y-2 pl-5 text-gray-700">
-      <li><%= t('security_key_verification.page.device_option') %></li>
-      <li><%= t('security_key_verification.page.security_key_option') %></li>
-    </ul>
     <p id="security-key-instructions" class="mt-4 text-gray-700"><%= t('security_key_verification.page.follow_prompt') %></p>
 
     <div data-controller="credential-authenticator"
+         data-credential-authenticator-retry-value="<%= t('security_key_verification.page.retry') %>"
          data-credential-authenticator-verification-url-value="<%= process_verification_two_factor_authentication_path(type: 'webauthn') %>"
          data-credential-authenticator-messages-value="<%= t('security_key_verification.feedback').merge(
                                                              user_session: t('two_factor_verification.errors.user_session')
@@ -34,28 +30,6 @@
       <% end %>
     </div>
 
-    <% if @totp_enabled || @sms_enabled %>
-      <div class="mt-4 space-y-2">
-        <% if @totp_enabled %>
-          <%= link_to t('two_factor_verification.common.use_totp'),
-                      verify_method_two_factor_authentication_path(type: 'totp'),
-                      class: 'inline-flex min-h-8 items-center text-sm text-primary-700 underline focus-visible:outline ' \
-                             'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-700' %>
-        <% end %>
-        <% if @sms_enabled %>
-          <%= button_to t('two_factor_verification.common.use_sms'),
-                        select_sms_verification_two_factor_authentication_path,
-                        method: :post,
-                        class: 'min-h-8 text-left text-sm text-primary-700 underline bg-transparent border-0 p-0 cursor-pointer ' \
-                               'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-700' %>
-        <% end %>
-      </div>
-    <% end %>
-
-    <div class="mt-4">
-      <%= link_to t('security_key_verification.page.lost_key'), lost_security_key_path,
-                  class: 'inline-flex min-h-8 items-center text-sm text-gray-700 underline focus-visible:outline ' \
-                         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-700' %>
-    </div>
+    <%= render 'verification_help', method: :webauthn %>
   </div>
 </div>

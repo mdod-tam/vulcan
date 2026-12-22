@@ -105,6 +105,7 @@ class TotpReplayAndEnrollmentTest < ActionDispatch::IntegrationTest
              params: { secret: supplied_secret, code: ROTP::TOTP.new(supplied_secret).now }
       end
       assert_redirected_to new_credential_two_factor_authentication_path(type: 'totp')
+      assert_equal I18n.t('two_factor_verification.errors.expired_totp_setup'), flash[:alert]
 
       get new_credential_two_factor_authentication_path(type: 'totp')
       assert_response :success

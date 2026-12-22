@@ -134,3 +134,16 @@ test('HTTP failures preserve mapped feedback without copying or logging server d
   expect(log).toHaveBeenCalledWith('Operation failed with status 422')
   expect(JSON.stringify([result, log.mock.calls])).not.toMatch(/private-server/)
 })
+
+test('only the enrollment reauthentication response asks for a new identity check', async () => {
+  const messages = { failed: 'Try again.', reauthenticate: 'Confirm again.' }
+  const response = (status, url) => ({ ok: false, status, json: async () => ({ redirect_url: url, error: 'private' }) })
+  const path = '/reauthentication/new?return_to=setup'
+  expect(await Auth.handleResponse(response(403, path), messages))
+    .toMatchObject({ success: false, reauthenticationRequired: true, message: 'Confirm again.' })
+  for (const reply of [response(403, '/other'), response(403, 'https://example.org' + path), response(422, path)]) {
+    expect(await Auth.handleResponse(reply, messages)).toEqual({ success: false, message: 'Try again.', details: '' })
+  }
+  expect(await Auth.handleResponse(response(403, path), { failed: 'Try again.' }))
+    .toEqual({ success: false, message: 'Try again.', details: '' })
+})

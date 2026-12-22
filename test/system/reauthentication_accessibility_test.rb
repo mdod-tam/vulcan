@@ -13,6 +13,7 @@ class ReauthenticationAccessibilityTest < ApplicationSystemTestCase
     create(:webauthn_credential, user: user, nickname: 'Login key')
     user.sms_credentials.create!(phone_number: '410-555-0191', verified_at: Time.current)
 
+    user.sms_credentials.create!(phone_number: '410-555-0192', verified_at: Time.current)
     page.current_window.resize_to(320, 850)
     visit new_reauthentication_path(return_to: edit_profile_path)
     wait_for_stimulus_controller('reauthentication')
@@ -24,7 +25,7 @@ class ReauthenticationAccessibilityTest < ApplicationSystemTestCase
     accessible_buttons = page.driver.browser.page.command('Accessibility.getFullAXTree').fetch('nodes').filter_map do |node|
       node.dig('name', 'value') if node.dig('role', 'value') == 'button'
     end
-    assert_empty ['Use this Authenticator app', 'Use this Device or security key', 'Use this Text message'] - accessible_buttons
+    assert_empty ['Enter an app code', 'Open device or key prompt', 'Choose a phone for a text'] - accessible_buttons
 
     find_field('Current password').send_keys(:tab)
     assert_selector 'button[data-verification-method=totp]:focus-visible'
@@ -47,6 +48,8 @@ class ReauthenticationAccessibilityTest < ApplicationSystemTestCase
 
     find('button[data-verification-method=sms]').send_keys(:enter)
     assert_selector 'select[name=credential_id]:focus'
+    select '•••• 0192', from: 'Registered phone number'
+    assert_selector '#credential_id option:checked', text: /0192/, visible: :all
     assert_selector '#reauthentication-totp-fields[hidden][disabled]', visible: :hidden
     assert_button 'Send verification code'
     assert_field 'Verification code'
@@ -62,7 +65,7 @@ class ReauthenticationAccessibilityTest < ApplicationSystemTestCase
     visit new_reauthentication_path(locale: :es)
     wait_for_stimulus_controller('reauthentication')
     assert_selector 'html[lang=es]', visible: :all
-    assert_selector 'section button[data-verification-method]', count: 1, text: 'Usar este'
+    assert_selector 'section button[data-verification-method]', count: 1, text: I18n.t('reauthentication.webauthn_action', locale: :es)
     assert_text 'Dispositivo o llave de seguridad'
     assert_no_field 'Código de verificación'
     take_screenshot('reauthentication-sole-method-es', html: true)
@@ -70,6 +73,6 @@ class ReauthenticationAccessibilityTest < ApplicationSystemTestCase
     fill_in 'Contraseña actual', with: 'wrong-password'
     find('button[data-verification-method=webauthn]').send_keys(:enter)
     assert_selector '[role=status][aria-live=polite]:focus', text: 'No pudimos confirmar su identidad.'
-    assert_button 'Usar este', disabled: false
+    assert_button I18n.t('reauthentication.webauthn_action', locale: :es), disabled: false
   end
 end

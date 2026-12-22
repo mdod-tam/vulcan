@@ -18,19 +18,20 @@ class WebauthnRecoveryFlowTest < ApplicationSystemTestCase
     fill_in 'password-input', with: 'password1234'
     click_button 'Sign In'
 
-    assert_text 'Use your device (fingerprint or face) or a physical security key to complete sign-in.'
+    assert_text I18n.t('security_key_verification.page.follow_prompt')
 
-    assert_link "I've lost my security key"
+    assert_link I18n.t('security_key_verification.page.lost_key')
     assert_selector "a[href='#{lost_security_key_path}']"
   end
 
   test 'recovery request form contains required fields' do
     visit lost_security_key_path
 
-    assert_selector 'h1', text: 'Security Key Recovery'
-    assert_field 'contact'
+    assert_selector 'h1', text: I18n.t('portal_self_service.account_recovery.title')
+    assert_field I18n.t('portal_self_service.account_recovery.contact')
     assert_field 'details'
-    assert_button 'Submit Recovery Request'
+    assert_button 'Request a reset'
+    take_screenshot('key-reset-request', html: true, full: true)
   end
 
   test 'admin can see recovery requests' do
@@ -73,13 +74,14 @@ class WebauthnRecoveryFlowTest < ApplicationSystemTestCase
 
     fill_in 'contact', with: @user.email
     fill_in 'details', with: 'I lost my security key during travel.'
-    click_button 'Submit Recovery Request'
+    click_button 'Request a reset'
 
     assert_current_path account_recovery_confirmation_path
 
-    assert_selector 'h1', text: 'Recovery Request Received'
-    assert_text 'If the information provided matches a portal account'
+    assert_selector 'h1', text: 'Request received'
+    assert_text I18n.t('portal_self_service.account_recovery.confirmation_body')
     assert_link 'Back to sign in'
+    take_screenshot('key-reset-receipt', html: true)
 
     assert RecoveryRequest.exists?(user_id: @user.id)
   end

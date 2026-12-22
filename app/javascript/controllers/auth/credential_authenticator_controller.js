@@ -7,7 +7,7 @@ class CredentialAuthenticatorController extends Controller {
     "verificationButton",
     "feedback"
   ]
-  static values = { messages: Object, verificationUrl: String }
+  static values = { messages: Object, verificationUrl: String, retry: String }
 
   async startVerification(event) {
     event.preventDefault()
@@ -66,7 +66,8 @@ class CredentialAuthenticatorController extends Controller {
         { challenge, timeout, rpId, allowCredentials, userVerification: "required" },
         this.verificationUrlValue,
         this.feedbackTarget,
-        this.messagesValue
+        this.messagesValue,
+        () => { if (this.hasRetryValue) button.textContent = this.retryValue }
       )
       if (result.success) this.feedbackTarget.textContent = this.messagesValue.verified
     } catch (error) {

@@ -9,6 +9,7 @@ class TwoFactorAuthenticationsController < ApplicationController
 
   before_action :ensure_two_factor_initiated, except: %i[setup resend_sms_verification]
   before_action :authenticate_user!, only: %i[setup]
+  around_action :with_setup_locale, only: :setup
   skip_before_action :authenticate_user!,
                      only: %i[verify verify_method process_verification verification_options setup select_sms_verification resend_sms_verification]
   skip_before_action :enforce_required_mfa_enrollment
@@ -48,6 +49,10 @@ class TwoFactorAuthenticationsController < ApplicationController
     @sms_enabled = @user.sms_credentials.verified.exists?
 
     available_methods = [@webauthn_enabled, @totp_enabled, @sms_enabled].count(true)
+    if @sms_enabled && available_methods > 1
+      @sms_credential = @user.sms_credentials.verified.first
+      @sms_code_sent = active_sms_challenge_for?(@sms_credential)
+    end
     return unless available_methods == 1
 
     if @totp_enabled
@@ -126,6 +131,7 @@ class TwoFactorAuthenticationsController < ApplicationController
     if @user.sms_credentials.verified.exists?
       @sms_credential = @user.sms_credentials.verified.first
       @sms_code_sent = active_sms_challenge_for?(@sms_credential)
+      @sms_resend_wait_seconds = sms_resend_wait_seconds_for(@sms_credential) if @sms_code_sent
       render 'verify_sms', layout: 'application'
     else
       handle_error_response(
@@ -233,6 +239,11 @@ class TwoFactorAuthenticationsController < ApplicationController
 
   def default_url_options
     super.merge(locale: public_request_locale_param)
+  end
+
+  def with_setup_locale(&)
+    locale = current_user ? (current_user.effective_message_locale || I18n.default_locale) : public_request_locale
+    I18n.with_locale(locale, &)
   end
 
   def find_setup_user
@@ -375,6 +386,7 @@ class TwoFactorAuthenticationsController < ApplicationController
 
     @sms_credential = resolve_sms_credential_for_resend(@user)
     @sms_code_sent = @sms_credential.present? && active_sms_challenge_for?(@sms_credential)
+    @sms_resend_wait_seconds = sms_resend_wait_seconds_for(@sms_credential) if @sms_code_sent
     true
   end
 
@@ -424,8 +436,7 @@ class TwoFactorAuthenticationsController < ApplicationController
           partial: 'shared/sms_resend',
           locals: {
             resend_path: resend_sms_verification_two_factor_authentication_path,
-            message: message,
-            message_type: :error
+            wait_seconds: wait_seconds
           }
         )
       end
@@ -446,6 +457,7 @@ class TwoFactorAuthenticationsController < ApplicationController
           partial: 'shared/sms_resend',
           locals: {
             resend_path: resend_sms_verification_two_factor_authentication_path,
+            wait_seconds: sms_resend_wait_seconds_for(credential),
             message: message,
             message_type: :success
           }
