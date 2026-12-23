@@ -123,9 +123,7 @@ module EmailTemplates
     def layout_source
       return template.body unless syntax == LIQUID_SYNTAX
 
-      # The space after a heading or list marker belongs to the layout.
-      source = template.body.gsub(/^(#{MessageBody::HEADING}|#{MessageBody::ITEM})\{\{-/, '\1{{')
-      parsed = Liquid::Template.parse(source, error_mode: :strict)
+      parsed = Liquid::Template.parse(liquid_body, error_mode: :strict)
       parsed.root.nodelist.map do |node|
         node.is_a?(String) ? node : "{{ #{self.class.normalize_liquid_output(node.raw)} }}"
       end.join
@@ -175,12 +173,19 @@ module EmailTemplates
       self.class.extract_variables(subject: subject, body: body, syntax: syntax)
     end
 
+    # Protect marker spacing before removing headings so Liquid's opening
+    # trim cannot reach back across the preceding paragraph break.
+    def liquid_body
+      template.body.gsub(/^(#{MessageBody::HEADING}|#{MessageBody::ITEM})\{\{-/, '\1{{')
+    end
+
     # Heading markers belong to the template. Keep inserted values literal,
     # including lines beginning with a number sign in an address or note.
     def plain_body
       return template.body unless template.text?
 
-      template.body.gsub(MessageBody::HEADING, '')
+      source = syntax == LIQUID_SYNTAX ? liquid_body : template.body
+      source.gsub(MessageBody::HEADING, '')
     end
 
     def render_legacy

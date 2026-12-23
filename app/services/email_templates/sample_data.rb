@@ -129,7 +129,7 @@ module EmailTemplates
 
     def render_fragment(name, fallback, **values)
       fragment = EmailTemplate.find_with_locale(name: name, format: :text, locale: @locale)
-      fragment ? fragment.render(**values).last : fallback
+      fragment ? MessageBody::Fragment.new(fragment, values) : fallback
     end
 
     def link_sample_data

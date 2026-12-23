@@ -66,8 +66,7 @@ module Mailers
           return "Error: Missing email template '#{template_name}' for format #{format}" unless template
         end
 
-        _rendered_subject, rendered_body = template.render(**locals.symbolize_keys)
-        rendered_body
+        EmailTemplates::MessageBody::Fragment.new(template, locals.symbolize_keys)
       end
     end
 

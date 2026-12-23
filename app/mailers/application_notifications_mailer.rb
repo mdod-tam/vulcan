@@ -581,7 +581,8 @@ class ApplicationNotificationsMailer < ApplicationMailer # rubocop:disable Metri
   def build_stale_reviews_list(stale_reviews)
     stale_reviews.map do |app|
       submitted_date = app.needs_review_since&.strftime('%Y-%m-%d') || 'N/A'
-      "- ID: #{app.id}, Name: #{app.user&.full_name || 'N/A'}, Submitted: #{submitted_date}"
+      name = (app.user&.full_name || 'N/A').gsub(/[\r\n]+/, ' ')
+      "- ID: #{app.id}, Name: #{name}, Submitted: #{submitted_date}"
     end.join("\n")
   end
 

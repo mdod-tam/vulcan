@@ -45,15 +45,15 @@ module EmailTemplates
     end
 
     test 'Liquid trims whitespace and resolves multiline outputs before email layout' do
-      body = "## {{-\n name\n }}\n\nCheck ( {{-\r\n reset_url\r\n-}} ) and {{ name }}."
+      body = "## {{-\n name\n }}\n\nCheck ( {{-\r\n reset_url\r\n-}} ) and {{ name }}.\n\n## {{- reset_url }}"
       template = build(:email_template, :text, subject: 'Reminder', body: body, variables: { 'required' => %w[name reset_url] })
       url = 'https://example.com/password/edit?locale=en&token=abc'
       _subject, text, html = template.render_email(name: 'Sam', reset_url: url)
       doc = Nokogiri::HTML5.fragment(html)
-      assert_equal "Sam\n\nCheck (#{url}) and Sam.", text
-      assert_equal 'Sam', doc.at_css('h2').text
+      assert_equal "Sam\n\nCheck (#{url}) and Sam.\n\n#{url}", text
+      assert_equal ['Sam', 'Reset your password'], doc.css('h2').map(&:text)
       assert_equal 'Check (Reset your password) and Sam.', doc.at_css('p').text
-      assert_equal [url], doc.css('a').pluck('href')
+      assert_equal [url, url], doc.css('a').pluck('href')
     end
 
     test 'liquid renders exact allowed paths without passing root objects through' do

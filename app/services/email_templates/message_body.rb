@@ -10,6 +10,20 @@ module EmailTemplates
     INSTRUCTIONS = %w[footer_text default_options_text provider_info_instructions w9_resubmission_instructions
                       certification_submission_instructions certification_resubmission_instructions].freeze
 
+    # Liquid and printed letters consume the plain string. Only the HTML
+    # composer needs the original fragment and its own placeholder values.
+    class Fragment < String
+      def initialize(template, variables)
+        @template = template
+        @variables = variables
+        super(template.render(**variables).last)
+      end
+
+      def html
+        MessageBody.new(@template, @variables).html
+      end
+    end
+
     def initialize(template, variables)
       @variables = variables
       @renderer = Renderer.new(template: template, variables: variables)
@@ -55,10 +69,19 @@ module EmailTemplates
       return unless match && match[0] == line.strip
 
       key = @renderer.output_name(match)
-      key if key == 'header_text' || LISTS.include?(key)
+      key if %w[header_text footer_text].include?(key) || LISTS.include?(key)
     end
 
     def special_block(name, line)
+      if name == 'footer_text'
+        footer = @variables.fetch(name) { @variables[name.to_sym] }
+        html = footer.html if footer.is_a?(Fragment)
+        return paragraph([line]) unless html
+
+        @structured = true
+        return html
+      end
+
       rows = @renderer.render_text(line).lines(chomp: true).compact_blank
       return if rows.empty?
 
@@ -71,15 +94,15 @@ module EmailTemplates
       @helpers.tag.ul(@helpers.safe_join(rows.map { |row| @helpers.tag.li(row.delete_prefix('- ')) }))
     end
 
-    def list(lines)
-      ordered = lines.first.match?(/\A\d+\./)
+    def list(lines, indent = '')
+      ordered = lines.first.delete_prefix(indent).match?(/\A\d+\./)
       start = lines.first.to_i if ordered
       items = []
       expected = start
-      while (match = ITEM.match(lines.first.to_s)) && match[1].end_with?('.') == ordered
+      while (match = list_marker(lines.first, indent)) && match[1].end_with?('.') == ordered
         lines.shift
         number = match[1].to_i if ordered
-        item = list_item(match.post_match, lines)
+        item = list_item(match.post_match, lines, indent)
         items << @helpers.tag.li(item, value: number == expected ? nil : number)
         expected = number + 1 if ordered
       end
@@ -94,16 +117,18 @@ module EmailTemplates
       end
     end
 
-    def list_item(text, lines)
+    def list_marker(line, indent)
+      ITEM.match(line.delete_prefix(indent)) if line&.start_with?(indent)
+    end
+
+    # All levels consume the same lines. Leave siblings for the enclosing list.
+    def list_item(text, lines, indent)
       item = [inline(text)]
-      while lines.first&.match?(/\A[ \t]/)
-        nested = lines.shift.strip
-        if ITEM.match?(nested)
-          sublist = [nested]
-          sublist << lines.shift.strip while lines.first&.match?(/\A[ \t]+[-*] /)
-          item << list(sublist)
+      while (nested = lines.first&.[](/\A[ \t]+/)) && nested.length > indent.length
+        if list_marker(lines.first, nested)
+          item << list(lines, nested)
         else
-          item << ' ' << inline(nested)
+          item << ' ' << inline(lines.shift.strip)
         end
       end
       @helpers.safe_join(item)

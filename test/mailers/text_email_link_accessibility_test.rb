@@ -170,6 +170,51 @@ class TextEmailLinkAccessibilityTest < ActiveSupport::TestCase
     end
   end
 
+  test 'a saved mixed list keeps the reset link under its step and preserves the next step' do
+    load_seeded_email_templates('user_mailer_password_reset')
+    template = EmailTemplate.find_by!(name: 'user_mailer_password_reset', locale: 'en')
+    template.update!(body: <<~TEXT)
+      - Account for {{ user_email }}
+        1. Set a new password
+           - {{ reset_url }}
+        2. Sign in
+        - Review your account
+    TEXT
+
+    email = UserMailer.with(user: create(:constituent, locale: 'en')).password_reset.message
+    url = email.text_part.decoded[%r{https?://\S+}]
+    assert_predicate url, :present?
+    html = Nokogiri::HTML5(email.html_part.decoded)
+    link = html.css('a').sole
+    assert link['href'] == url, 'The HTML reset link should match the full plain-text URL'
+    assert_equal 'Reset your password', html.at_css('ul > li > ol > li:first-child > ul > li > a').text
+    assert_equal 'Sign in', html.at_css('ol > li:nth-child(2)').text
+    assert_equal 'Review your account', html.at_css('ol + ul > li').text
+  end
+
+  test 'edited footer headings and labelled links survive voucher previews and delivery' do
+    name = 'voucher_notifications_voucher_assigned'
+    load_seeded_email_templates(name, 'email_header_text', 'email_footer_text')
+    voucher = create(:voucher, application: create(:application), issued_at: 6.months.ago)
+    { 'en' => ['Contact', 'Maryland Accessible Telecommunications'],
+      'es' => ['Contacto', 'Telecomunicaciones Accesibles de Maryland'] }.each do |locale, (heading, label)|
+      voucher.application.user.update!(locale: locale)
+      footer = EmailTemplate.find_by!(name: 'email_footer_text', locale: locale)
+      footer.update!(body: "## #{heading}\n{{ contact_email }}\n({{ website_url }}).")
+      template = EmailTemplate.find_by!(name: name, locale: locale)
+      preview = template.render_email(**EmailTemplates::SampleData.for_template(template)).last
+      email = VoucherNotificationsMailer.with(voucher: voucher).voucher_assigned.message
+
+      assert_includes email.text_part.decoded, "(#{ProgramContact.website_url})."
+      [Nokogiri::HTML5.fragment(preview), Nokogiri::HTML5(email.html_part.decoded)].each do |html|
+        assert_includes html.css('h2').map(&:text), heading
+        link = html.css('a').find { |a| a['href'] == ProgramContact.website_url }
+        assert_equal label, link&.text
+        assert_includes link.parent.text, "(#{label})."
+      end
+    end
+  end
+
   test 'only supplied destinations become links and markup in copy stays literal' do
     url = 'https://example.test/proof?locale=en&token=A%2BB'
     body = %(<img src="untrusted"> Update ({{ secure_upload_url }}) & repeat {{ secure_upload_url }}. https://other.example/test)
