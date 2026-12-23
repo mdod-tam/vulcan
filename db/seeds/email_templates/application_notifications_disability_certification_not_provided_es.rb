@@ -14,16 +14,15 @@ EmailTemplate.create_or_find_by!(name: 'application_notifications_disability_cer
 
     Sin embargo, notamos que a su solicitud le falta la información de certificación de discapacidad. Para completar su solicitud, necesitamos documentación de un profesional calificado que confirme su discapacidad.
 
-    PRÓXIMOS PASOS:
+    ## Próximos pasos
 
     1. Envíe un correo electrónico a nuestro equipo a mat.program1@maryland.gov.
     2. Proporcione una de las siguientes opciones:
        - Información de contacto de un proveedor calificado (nombre, correo electrónico, teléfono, fax), O
        - Suba un formulario de certificación de discapacidad completado
-
     3. Nuestro equipo se comunicará entonces con su profesional certificador para solicitar la certificación necesaria.
 
-    QUÉ SE NECESITA:
+    ## Qué se necesita
 
     Requerimos un formulario de certificación de discapacidad completado por un profesional calificado (médico, psiquiatra, psicólogo, trabajador social u otro proveedor calificado) que pueda confirmar que usted tiene una discapacidad que le dificulta usar un teléfono estándar.
 

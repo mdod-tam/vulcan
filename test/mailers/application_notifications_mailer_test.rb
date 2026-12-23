@@ -36,7 +36,7 @@ class ApplicationNotificationsMailerTest < ActionMailer::TestCase
 
     assert_equal [owner.email], mail.to
     assert_equal 'Spanish delivery owner', mail.subject
-    assert_includes mail.body.decoded, 'Spanish message'
+    assert_includes decoded_text_part(mail), 'Spanish message'
   end
 
   %i[proof_requested proof_rejected].each do |action|
@@ -60,8 +60,8 @@ class ApplicationNotificationsMailerTest < ActionMailer::TestCase
         expected_locale = locale == 'es' ? 'es' : I18n.default_locale.to_s
         assert_equal [owner.email], mail.to
         assert_equal "#{expected_locale} delivery", mail.subject
-        assert_includes mail.body.decoded, "#{expected_locale} message"
-        assert_includes mail.body.decoded, I18n.t('secure_proof_forms.proof_types.income', locale: expected_locale)
+        assert_includes decoded_text_part(mail), "#{expected_locale} message"
+        assert_includes decoded_text_part(mail), I18n.t('secure_proof_forms.proof_types.income', locale: expected_locale)
       end
     end
   end
@@ -131,7 +131,7 @@ class ApplicationNotificationsMailerTest < ActionMailer::TestCase
     proof_review = create(:proof_review, :with_income_proof, application: application)
     assert application.all_proofs_approved?
 
-    body = I18n.with_locale(:en) { ApplicationNotificationsMailer.proof_approved(application, proof_review).deliver_now.body.decoded }
+    body = I18n.with_locale(:en) { decoded_text_part(ApplicationNotificationsMailer.proof_approved(application, proof_review).deliver_now) }
 
     assert_includes body, I18n.t('secure_proof_forms.proof_types.income', locale: :es)
     assert_includes body, I18n.t('application_notifications.proof_approved.all_proofs_approved', locale: :es)
@@ -189,7 +189,7 @@ class ApplicationNotificationsMailerTest < ActionMailer::TestCase
       application = build(:application, :approved, user:, fulfillment_type: :voucher)
       review = build(:proof_review, application:, proof_type: :income, status: :rejected, rejection_reason: 'Blurry photo')
       url = 'https://example.test/secure-proof-replacement'
-      message = ApplicationNotificationsMailer.proof_rejected(application, review, secure_upload_url: url).message.body.decoded
+      message = decoded_text_part(ApplicationNotificationsMailer.proof_rejected(application, review, secure_upload_url: url).message)
 
       assert_includes message, I18n.t('applications.proof_resubmission.rejection_explanation.income_update', locale:)
       assert_includes message, I18n.t('applications.proof_resubmission.rejection_explanation.voucher', locale:)
@@ -204,7 +204,7 @@ class ApplicationNotificationsMailerTest < ActionMailer::TestCase
     use_real_email_templates('application_notifications_proof_received')
     application = create(:application, user: create(:constituent, locale: 'es'))
 
-    body = I18n.with_locale(:en) { ApplicationNotificationsMailer.proof_received(application, :income).deliver_now.body.decoded }
+    body = I18n.with_locale(:en) { decoded_text_part(ApplicationNotificationsMailer.proof_received(application, :income).deliver_now) }
 
     assert_includes body, I18n.t('secure_proof_forms.proof_types.income', locale: :es)
     assert_not_includes body, I18n.t('secure_proof_forms.proof_types.income', locale: :en)
@@ -237,7 +237,7 @@ class ApplicationNotificationsMailerTest < ActionMailer::TestCase
     Users::Vendor.stubs(:active).returns(Users::Vendor.none)
 
     body = I18n.with_locale(:en) do
-      ApplicationNotificationsMailer.registration_confirmation(create(:constituent, locale: 'es')).deliver_now.body.decoded
+      decoded_text_part(ApplicationNotificationsMailer.registration_confirmation(create(:constituent, locale: 'es')).deliver_now)
     end
 
     assert_includes body, 'Su cuenta de MAT está lista. Inicie sesión para comenzar su solicitud.'
@@ -256,7 +256,7 @@ class ApplicationNotificationsMailerTest < ActionMailer::TestCase
         @application.update!(total_rejections: rejections)
         @application.transition_status!(:archived, actor: @admin) if attempts.zero?
         mail = ApplicationNotificationsMailer.proof_rejected(@application, @proof_review, secure_upload_url: secure_upload_url).deliver_now
-        body = mail.body.decoded
+        body = decoded_text_part(mail)
         archived_message = I18n.t('application_notifications.proof_rejected.archived_message', locale: locale)
 
         assert_equal [@user.email], mail.to
@@ -272,7 +272,7 @@ class ApplicationNotificationsMailerTest < ActionMailer::TestCase
         assert_no_match(/%[<{]\w+[>}]s?/, body)
       end
 
-      body = ApplicationNotificationsMailer.max_rejections_reached(@application).deliver_now.body.decoded
+      body = decoded_text_part(ApplicationNotificationsMailer.max_rejections_reached(@application).deliver_now)
       closure = locale == 'es' ? 'Su solicitud actual no puede avanzar' : 'Your current application cannot proceed'
       future_guidance = locale == 'es' ? 'Si presenta una nueva solicitud' : 'If you submit a new application'
       assert_includes body, closure
@@ -298,8 +298,8 @@ class ApplicationNotificationsMailerTest < ActionMailer::TestCase
         if channel == :email
           email = delivery.deliver_now
           assert_equal [owner.email], email.to
-          assert_includes email.body.decoded, secure_url
-          email.body.decoded
+          assert_includes decoded_text_part(email), secure_url
+          decoded_text_part(email)
         else
           assert_difference('PrintQueueItem.count', 1) { assert_no_emails { delivery.deliver_now } }
           item = PrintQueueItem.order(:created_at, :id).last

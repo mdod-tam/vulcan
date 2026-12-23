@@ -242,7 +242,7 @@ module Letters
       footer_pdf.expects(:move_down).with(10)
       footer_pdf.expects(:text).with("Maryland Accessible Telecommunications | #{ProgramContact.office_address}",
                                      align: :center)
-      footer_pdf.expects(:text).with(regexp_matches(/www\.mdmat\.org/), align: :center)
+      footer_pdf.expects(:text).with(regexp_matches(%r{https://mdod\.maryland\.gov/mat-program}), align: :center)
 
       service.send(:add_footer, footer_pdf, large_print: false)
     end

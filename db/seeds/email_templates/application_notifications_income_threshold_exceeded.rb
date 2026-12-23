@@ -10,7 +10,7 @@ EmailTemplate.create_or_find_by!(name: 'application_notifications_income_thresho
 
     We have reviewed your application for the Maryland Accessible Telecommunications program.
 
-    APPLICATION REJECTED
+    ## Application rejected
 
     Unfortunately, we are unable to approve your application at this time because your reported annual income exceeds our program's eligibility threshold.
 

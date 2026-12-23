@@ -10,7 +10,8 @@ template.body = <<~TEXT
 
   {{ status_box_text }}
 
-  CONSTITUENT DETAILS:
+  ## Constituent details
+
   - Name: {{ constituent_full_name }}
   - Address: {{ constituent_address_formatted }}
   - Phone: {{ constituent_phone_formatted }}
@@ -20,7 +21,8 @@ template.body = <<~TEXT
   - Communication Modality: {{ constituent_communication_modality }}
   - Delivery Preference: {{ constituent_delivery_preference }}
 
-  DISABILITIES:
+  ## Disabilities
+
   {{ constituent_disabilities_text_list }}
 
   Evaluator evaluation link:

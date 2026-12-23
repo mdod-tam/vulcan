@@ -10,7 +10,8 @@ EmailTemplate.create_or_find_by!(name: 'voucher_notifications_voucher_expired', 
 
     We regret to inform you that your voucher has expired.
 
-    Expired Voucher Details:
+    ## Expired voucher details
+
     - Voucher Code: {{ voucher_code }}
     - Initial Value: {{ initial_value_formatted }}
     - Unused Value: {{ unused_value_formatted }}
@@ -18,10 +19,11 @@ EmailTemplate.create_or_find_by!(name: 'voucher_notifications_voucher_expired', 
 
     {{ transaction_history_text }}
 
-    What This Means:
-    * The voucher can no longer be used for purchases
-    * Any remaining balance has been forfeited
-    * You may be eligible for a new voucher in the future
+    ## What this means
+
+    - The voucher can no longer be used for purchases
+    - Any remaining balance has been forfeited
+    - You may be eligible for a new voucher in the future
 
     If you believe this voucher expired in error or have any questions, please contact us immediately.
 

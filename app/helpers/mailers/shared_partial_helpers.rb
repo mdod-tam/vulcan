@@ -78,7 +78,7 @@ module Mailers
              when 'email_header_text'
                "%<title>s\n\n%<subtitle>s"
              when 'email_footer_text'
-               "--\n%<organization_name>s\nEmail: %<contact_email>s\nWebsite: %<website_url>s\n\n%<show_automated_message>s"
+               "%<organization_name>s\nEmail: %<contact_email>s\nWebsite: %<website_url>s\n\n%<show_automated_message>s"
              else
                return nil
              end

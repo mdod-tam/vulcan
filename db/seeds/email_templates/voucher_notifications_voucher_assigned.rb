@@ -10,26 +10,30 @@ EmailTemplate.create_or_find_by!(name: 'voucher_notifications_voucher_assigned',
 
     Great news! Your Maryland Accessible Telecommunications voucher is ready to use.
 
-    YOUR VOUCHER DETAILS:
+    ## Your voucher details
+
     Voucher Code: {{ voucher_code }}
     Value: {{ initial_value_formatted }}
     Expiration Date: {{ expiration_date_formatted }}
 
-    IMPORTANT RULES:
-    * Your voucher is valid for {{ validity_period_months }} months from today.
-    * The minimum purchase amount is {{ minimum_redemption_amount_formatted }}.
-    * Please keep your voucher code safe and do not share it.
+    ## Important rules
 
-    WHAT CAN I BUY?
+    - Your voucher is valid for {{ validity_period_months }} months from today.
+    - The minimum purchase amount is {{ minimum_redemption_amount_formatted }}.
+    - Please keep your voucher code safe and do not share it.
+
+    ## What can I buy?
+
     You can use your voucher to purchase accessible telecommunications equipment, including:
-    * Smartphones (like iPhone, iPad, or Pixel) with accessibility features
-    * Amplified phones for hearing loss
-    * Specialized landline phones for vision or hearing loss
-    * Braille and speech products
-    * Communication aids for cognitive, memory, or speech differences
-    * Visual, audible, and tactile alerting systems
+    - Smartphones (like iPhone, iPad, or Pixel) with accessibility features
+    - Amplified phones for hearing loss
+    - Specialized landline phones for vision or hearing loss
+    - Braille and speech products
+    - Communication aids for cognitive, memory, or speech differences
+    - Visual, audible, and tactile alerting systems
 
-    HOW TO USE YOUR VOUCHER:
+    ## How to use your voucher
+
     You can use your voucher at any of our authorized vendors. Simply give them your voucher code and they will ask to verify your date of birth to process the purchase.
 
     If you have any questions, please reply to this email or contact our team at {{ support_email }} or call (410) 767-6960.

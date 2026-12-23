@@ -4,24 +4,24 @@ EmailTemplate.create_or_find_by!(name: 'vendor_notifications_invoice_generated',
   template.subject = 'Nueva Factura Generada'
   template.description = 'Enviado a un proveedor cuando se ha generado una nueva factura basada en sus transacciones recientes de vales.'
   template.body = <<~TEXT
-    Nueva Factura Generada
+    # Nueva factura generada
 
     Estimado/a {{ vendor_business_name }},
 
     Se ha generado una nueva factura por sus transacciones de vales recientes.
 
-    DETALLES DE LA FACTURA
-    --------------
+    ## Detalles de la factura
+
     Número de Factura: {{ invoice_number }}
     Período: {{ period_start_formatted }} - {{ period_end_formatted }}
     Monto Total: {{ total_amount_formatted }}
 
-    RESUMEN DE TRANSACCIONES
-    -----------------
+    ## Resumen de transacciones
+
     {{ transactions_text_list }}
 
-    PRÓXIMOS PASOS
-    ---------
+    ## Próximos pasos
+
     Nuestro equipo de contabilidad revisará esta factura y procesará el pago dentro de los 30 días.
 
     Se adjunta una copia en PDF de esta factura para sus registros.

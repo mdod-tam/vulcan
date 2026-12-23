@@ -512,8 +512,8 @@ module Applications
 
         email = ApplicationNotificationsMailer.disability_certification_not_provided(application)
         assert_equal [application.user.email], email.to
-        assert_includes email.body.to_s, I18n.t('application_notifications.proof_rejected.none_provided.disability_certification', locale: locale)
-        assert_not_includes email.body.to_s, 'none_provided'
+        assert_includes decoded_text_part(email), I18n.t('application_notifications.proof_rejected.none_provided.disability_certification', locale: locale)
+        assert_not_includes decoded_text_part(email), 'none_provided'
         assert_nil service.warning_message
       end
     end

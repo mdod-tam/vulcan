@@ -30,7 +30,10 @@ class RegistrationsTest < ApplicationSystemTestCase
 
     mail = ActionMailer::Base.deliveries.find { |item| item.to == [email] }
     assert mail, 'The request sends its proof through the mail delivery boundary'
-    uri = URI.parse(mail.body.to_s[%r{https?://\S+}])
+    link = Nokogiri::HTML5(mail.html_part.decoded).at_css('a')
+    assert_equal 'Verify your email address', link.text
+    assert_includes decoded_text_part(mail), link['href']
+    uri = URI.parse(link['href'])
     visit uri.request_uri
     assert_text I18n.t('registration_verification.complete_title')
     fill_in 'First Name', with: 'Browser'

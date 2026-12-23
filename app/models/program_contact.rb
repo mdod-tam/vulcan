@@ -12,7 +12,7 @@ module ProgramContact
   SUPPORT_PHONE = '410-767-6960'
   SUPPORT_EMAIL = 'mat.program1@maryland.gov'
   SUPPORT_VIDEOPHONE = '443-453-5970'
-  WEBSITE_URL = 'www.mdmat.org'
+  WEBSITE_URL = 'https://mdod.maryland.gov/mat-program'
 
   module_function
 

@@ -14,7 +14,8 @@ EmailTemplate.create_or_find_by!(name: 'vendor_notifications_w9_expiring_soon', 
 
     Para garantizar un servicio ininterrumpido y el procesamiento de pagos, envíe un formulario W9 actualizado antes de la fecha de vencimiento.
 
-    CÓMO ENVIAR SU W9 ACTUALIZADO:
+    ## Cómo enviar su W-9 actualizado
+
     1. PDF W-9 del IRS:
        https://www.irs.gov/pub/irs-pdf/fw9.pdf
     2. Complete y firme el formulario

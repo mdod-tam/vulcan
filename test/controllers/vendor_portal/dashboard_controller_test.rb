@@ -31,6 +31,14 @@ module VendorPortal
       assert_empty response.body
     end
 
+    test 'the business website is linked by name' do
+      @vendor.update!(website_url: 'https://example.test/vendor?region=md')
+
+      get vendor_portal_dashboard_path
+      assert_select 'a[href=?]', @vendor.website_url, text: "Visit #{@vendor.business_name}’s website"
+      assert_not_includes css_select('body').first.text, @vendor.website_url
+    end
+
     def test_get_show
       get vendor_portal_dashboard_path
       assert_response :success

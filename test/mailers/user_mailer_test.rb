@@ -6,11 +6,12 @@ class UserMailerTest < ActionMailer::TestCase
   def mock_template(subject_format, body_format)
     template_instance = mock("email_template_instance_#{subject_format.gsub(/\s+/, '_')}")
 
-    template_instance.stubs(:render).with(any_parameters).returns([subject_format, body_format])
+    template_instance.stubs(:render_email).with(any_parameters).returns([subject_format, body_format])
 
     template_instance.stubs(:subject).returns(subject_format)
     template_instance.stubs(:body).returns(body_format)
     template_instance.stubs(:enabled?).returns(true)
+    template_instance.stubs(:locale).returns('en')
 
     template_instance
   end
@@ -116,8 +117,29 @@ class UserMailerTest < ActionMailer::TestCase
     assert_equal ['no_reply@mdmat.org'], email.from
     assert_equal [user.email], email.to
     assert_equal "Reset password for #{user.email}", email.subject
-    assert_includes email.body.to_s, 'http://example.com/password/edit?token=test-password-reset-token'
-    assert_includes email.body.to_s, user.email
+    assert_includes decoded_text_part(email), 'http://example.com/password/edit?token=test-password-reset-token'
+    assert_includes decoded_text_part(email), user.email
+    link = Nokogiri::HTML5(email.html_part.decoded).at_css('a')
+    assert_equal 'Reset your password', link.text
+    assert_equal 'http://example.com/password/edit?token=test-password-reset-token', link['href']
+  end
+
+  test 'a multiline reset link keeps the complete token and leaves the question mark in the sentence' do
+    UserMailer.any_instance.unstub(:find_text_template)
+    user = create(:user)
+    create_real_text_email_template(
+      name: 'user_mailer_password_reset', subject: 'Account access',
+      body: "## Account\n\nDid you use {{\n  reset_url\n}}?", required: %w[reset_url]
+    )
+    url = 'https://example.test/password/edit?locale=en&token=sample%2Bvalue'
+    UserMailer.any_instance.expects(:edit_password_url).returns(url)
+
+    email = UserMailer.with(user: user).password_reset
+    html = Nokogiri::HTML5(email.html_part.decoded)
+    assert_equal [url], html.css('a').pluck('href')
+    assert_equal 'Did you use Reset your password?', html.at_css('p').text
+    assert_includes email.text_part.decoded, "Did you use #{url}?"
+    assert_not_includes html.text, '{{'
   end
 
   test 'password_reset mailer error audit metadata omits exception text' do

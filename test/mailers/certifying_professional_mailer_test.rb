@@ -26,7 +26,7 @@ class CertifyingProfessionalMailerTest < ActionMailer::TestCase
     assert_equal [@application.certifying_professional_email], email.to
     assert_equal [ProgramContact.support_email], email.reply_to
     assert_equal 'outbound', email.message_stream
-    assert_equal 'DISABILITY CERTIFICATION FORM REQUEST', email.subject
+    assert_equal 'Disability certification form request', email.subject
     body = decoded_text_part(email)
     assert_includes body, "- Name: #{@constituent.full_name}"
     assert_includes body, '- Date of Birth: 01/02/1990'
@@ -55,6 +55,10 @@ class CertifyingProfessionalMailerTest < ActionMailer::TestCase
     assert_equal 1, emails.size
     email = emails.first
     assert_equal ['issued.provider@example.test'], email.to
+    html = Nokogiri::HTML5(email.html_part.decoded)
+    assert_equal ['Download the disability certification form (PDF)', 'Upload the signed disability certification'], html.css('a').map(&:text)
+    assert_equal secure_url, html.css('a').last['href']
+    assert_no_match %r{https?://}, html.at_css('body').text
     body = decoded_text_part(email)
     assert_includes body, 'This is a follow-up request (Request #2)'
     assert_includes body, 'Secure certification upload link:'

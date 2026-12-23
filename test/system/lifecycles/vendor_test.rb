@@ -50,8 +50,7 @@ class VendorLifecycleTest < ApplicationSystemTestCase
     visit admin_vendor_path(@vendor)
     click_link 'Review W9'
     assert_field 'w9_review_reviewed_blob_id', with: submitted_blob.id.to_s, type: 'hidden'
-    click_button 'Preview W9'
-    assert_selector '[data-pdf-loader-target="container"] iframe[src]'
+    assert_selector "iframe[src='#{vendor_w9_document_path(@vendor, submitted_blob)}']"
     click_button 'Approve'
     assert_text 'W9 review completed successfully'
     assert @vendor.reload.w9_status_approved?

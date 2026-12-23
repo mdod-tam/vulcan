@@ -54,7 +54,6 @@ import PrintReleaseController from "./ui/print_release_controller"
 import ErrorSummaryController from "./ui/error_summary_controller"
 import MobileMenuController from "./ui/mobile_menu_controller"
 import ModalController from "./ui/modal_controller"
-import PdfLoaderController from "./ui/pdf_loader_controller"
 import DocumentUploadController from "./ui/document_upload_controller"
 import VisibilityController from "./ui/visibility_controller"
 import StreamReadyController from "./ui/stream_ready_controller"
@@ -119,7 +118,6 @@ application.register("print-release", PrintReleaseController)
 application.register("error-summary", ErrorSummaryController)
 application.register("mobile-menu", MobileMenuController)
 application.register("modal", ModalController)
-application.register("pdf-loader", PdfLoaderController)
 application.register("document-upload", DocumentUploadController)
 application.register("visibility", VisibilityController)
 application.register("stream-ready", StreamReadyController)

@@ -418,7 +418,7 @@ module Admin
       assert_select 'a[download][href=?]', preview_postal_admin_email_template_path(en), text: 'Download sample postal PDF (EN)'
       assert_select 'a[download][href=?]', preview_postal_admin_email_template_path(es), text: 'Download sample postal PDF (ES)'
       assert_select '#template-preview-en h3', text: 'Draft Email Preview (EN)'
-      assert_select '#template-preview-en pre', text: /EDITED EMAIL BODY/
+      assert_select '#template-preview-en .email-body', text: /EDITED EMAIL BODY/
 
       text = sample_postal_pdf_text(en)
       assert_includes text, subject
@@ -1178,6 +1178,58 @@ module Admin
 
       assert_redirected_to admin_email_template_path(en)
       assert_equal 'Test email not sent: voucher communications are turned off.', flash[:alert]
+    end
+
+    test 'plain messages keep spacing and escape markup in the preview' do
+      template = create(:email_template, :text, body: "Hello {{ name }}\n\nLine two <b>literal</b>")
+      get admin_email_template_path(template), headers: default_headers
+      assert_response :success
+      assert_select 'pre.email-body[lang=en]' do |elements|
+        assert_includes elements.first.text, "\n\nLine two <b>literal</b>"
+        assert_select 'b', count: 0
+      end
+    end
+
+    test 'a draft divider warns without saving the draft or blocking the preview' do
+      name = 'application_notifications_proof_needs_review_reminder'
+      load_seeded_email_templates(name)
+      template = EmailTemplate.find_by!(name: name)
+      original = template.body
+      patch preview_admin_email_template_path(template), params: {
+        locale: 'en', email_template: { body: "==========\n#{original}" }
+      }
+      assert_response :success
+      assert_select '[role=status]', text: /Screen readers may read repeated punctuation/
+      assert_select '.email-body h2', text: 'Pending applications (5)'
+      assert_equal original, template.reload.body
+    end
+
+    test 'saved, draft and delivered test messages share escaped, localized proof links' do
+      name = 'application_notifications_proof_requested'
+      load_seeded_email_templates(name)
+      template = EmailTemplate.find_by!(name: name, format: :text, locale: 'es')
+      label = 'Cargue su comprobante de forma segura'
+      url = 'https://example.com/upload?token=TOKEN'
+
+      get admin_email_template_path(template)
+      assert_select '.email-body[lang=es] a[href=?]', url, text: label
+      get new_test_email_admin_email_template_path(template)
+      assert_select '.email-body[lang=es] a[href=?]', url, text: label
+
+      patch preview_admin_email_template_path(template), params: {
+        locale: 'es', email_template: { body: "<b>Nota</b> #{template.body}" }
+      }
+      assert_select '.email-body b', count: 0
+      assert_select '.email-body', text: %r{<b>Nota</b>}
+      assert_select '.email-body[lang=es] a[href=?]', url, text: label
+
+      perform_enqueued_jobs do
+        post send_test_admin_email_template_path(template),
+             params: { admin_test_email_form: { email: 'tester@example.com', template_id: template.id } }
+      end
+      mail = ActionMailer::Base.deliveries.last
+      assert_includes mail.text_part.decoded, url
+      assert_equal label, Nokogiri::HTML5(mail.html_part.decoded).at_css("a[href='#{url}']").text
     end
 
     test 'a queued test send says queued, not delivered' do

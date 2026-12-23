@@ -42,10 +42,10 @@ module TrainingSessions
       email = TrainingSessionNotificationsMailer.with(assignment_notice_params(session, trainer)).trainer_assigned.message
       assert_equal [trainer.email], email.to
       assert_equal seed_contract.fetch('subject'), email.subject
-      assert_includes email.body.decoded, trainer.full_name
-      assert_includes email.body.decoded, 'Preferencias de comunicación'
+      assert_includes decoded_text_part(email), trainer.full_name
+      assert_includes decoded_text_part(email), 'Preferencias de comunicación'
       url = Rails.application.routes.url_helpers.trainers_training_session_url(session, host: 'example.com')
-      assert_includes email.body.decoded, "Abrir la asignación de capacitación:\n#{url}"
+      assert_includes decoded_text_part(email), "Abrir la asignación de capacitación:\n#{url}"
     end
 
     test 'repeated migration and seed installation preserve an existing administrator row and delivery settings' do

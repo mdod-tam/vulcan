@@ -79,7 +79,7 @@ class ApplicationMailer < ActionMailer::Base
     end
 
     variables = common_template_variables.merge(variables)
-    rendered_subject, rendered_text_body = template.render(**variables)
+    rendered_subject, text, html = template.render_email(**variables)
 
     default_options = {
       to: recipient_email,
@@ -87,7 +87,7 @@ class ApplicationMailer < ActionMailer::Base
       message_stream: 'notifications'
     }
 
-    mail_with_text_body(default_options.merge(mail_options), rendered_text_body)
+    mail_with_text_body(default_options.merge(mail_options), text, html: html, locale: template.locale)
   end
 
   # A letter route never calls mail, so it has nothing to stop here.
@@ -123,9 +123,16 @@ class ApplicationMailer < ActionMailer::Base
     EmailDelivery::Capture.new(message: message, context: @delivery_context, subject: subject, recipient: recipient, contacts: @delivery_contacts || {}).deliver(&handoff)
   end
 
-  def mail_with_text_body(mail_options, text_body)
+  def mail_with_text_body(mail_options, text_body, locale:, html: nil, links: {})
+    @locale = locale
     mail(mail_options) do |format|
       format.text { render plain: text_body.to_s }
+      if html.present? || links.present?
+        format.html do
+          html ||= view_context.simple_format(EmailTemplates::InlineLinks.render(text_body, links, locale: locale))
+          render html: html, layout: 'mailer'
+        end
+      end
     end
   end
 

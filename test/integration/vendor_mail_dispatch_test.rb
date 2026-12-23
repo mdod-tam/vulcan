@@ -91,7 +91,7 @@ class VendorMailDispatchTest < ActiveSupport::TestCase
 
     mail = ActionMailer::Base.deliveries.sole
     assert_equal [@vendor.email], mail.to
-    assert_includes mail.body.decoded, @invoice.invoice_number
+    assert_includes decoded_text_part(mail), @invoice.invoice_number
   end
 
   private

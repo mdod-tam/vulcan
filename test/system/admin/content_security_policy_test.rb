@@ -72,21 +72,21 @@ module Admin
 
     test 'an authenticated private PDF loads in the review iframe under the default policy' do
       vendor = create(:vendor, :with_w9)
-      visit new_admin_vendor_w9_review_path(vendor)
-      page.driver.clear_network_traffic
-      page.execute_script(<<~JS)
+      network = page.driver.browser.network
+      network.clear(:traffic)
+      page.driver.browser.page.command('Page.addScriptToEvaluateOnNewDocument', source: <<~JS)
         document.addEventListener('load', event => {
-          if (event.target.matches?.('[data-pdf-loader-target="container"] iframe')) {
+          if (event.target.matches?.('iframe[type="application/pdf"]')) {
             event.target.dataset.pdfLoaded = 'true';
           }
         }, true);
       JS
-      click_button 'Preview W9'
+      visit new_admin_vendor_w9_review_path(vendor)
 
-      frame = find('[data-pdf-loader-target="container"] iframe[data-turbo="false"][data-pdf-loaded="true"][src]')
+      frame = find('iframe[title="Submitted W-9 document"][data-turbo="false"][data-pdf-loaded="true"][src]')
       assert_equal vendor_w9_document_path(vendor, vendor.w9_form.blob), URI(frame[:src]).path
 
-      pdf_response = page.driver.network_traffic.filter_map(&:response).find do |response|
+      pdf_response = network.traffic.filter_map(&:response).find do |response|
         URI(response.url).path == vendor_w9_document_path(vendor, vendor.w9_form.blob)
       end
       assert_not_nil pdf_response, 'The browser must receive the authenticated PDF response.'
