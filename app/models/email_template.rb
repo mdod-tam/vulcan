@@ -71,6 +71,12 @@ class EmailTemplate < ApplicationRecord
     EmailTemplates::Renderer.render(template: self, variables: vars)
   end
 
+  def render_email(**vars)
+    subject, text = render(**vars)
+    html = EmailTemplates::MessageBody.new(self, vars).html if text?
+    [subject, text, html]
+  end
+
   def render_subject(**vars)
     EmailTemplates::Renderer.render_text(template: self, text: subject, variables: vars)
   end

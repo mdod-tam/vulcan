@@ -1,15 +1,12 @@
 # frozen_string_literal: true
 
 class AccessibleLinkTestMailer < ApplicationMailer
-  Template = Struct.new(:subject, :body) do
-    def enabled? = true
-    def name = 'accessible_link_test'
-    def render(**) = [subject, body]
-  end
-
   def labelled_link
-    template = Template.new('Accessible link test', params[:body])
-
-    send_email('recipient@example.test', template, {})
+    vars = params.fetch(:variables, {})
+    template = params[:template] || EmailTemplate.new(
+      name: 'accessible_link_test', subject: 'Accessible link test', body: params[:body],
+      format: :text, locale: 'en', enabled: true, variables: { 'required' => [], 'optional' => vars.keys.map(&:to_s) }
+    )
+    send_email('recipient@example.test', template, vars)
   end
 end

@@ -165,6 +165,14 @@
       </div>
       <div id="<%= variable_help_id %>" class="rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-600">
         <p>Inserted variables are highlighted. Edit the text around them.</p>
+        <% if email_template.text? %>
+          <p>Use short paragraphs and blank lines. Screen readers may announce every character in a decorative divider.</p>
+          <p>Use <code>#</code> and a space for a title, or <code>##</code> and a space for a section heading. The marks are left out of the email.
+            Use a dash and a space for each bullet or number each step with a period and a space.</p>
+          <p>Messages with link variables, headings, bullets or multiple numbered steps include HTML and plain text. Simple messages use plain text.</p>
+          <p>Use the supplied link variables for descriptive links. Plain text keeps the full addresses.
+            Only dashboard links support added filters and section links, such as <code>?filter=pending#queue</code>.</p>
+        <% end %>
         <% if email_template.text? && email_template.name == 'evaluator_mailer_evaluation_submission_confirmation' %>
           <p id="confirmation-outcome-help-<%= locale_suffix %>" class="mt-2">
             Evaluation confirmations can report catalog products, recommendations outside the catalog, or no suitable product.

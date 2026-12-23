@@ -15,8 +15,6 @@ EmailTemplate.create_or_find_by!(name: 'user_mailer_password_reset', format: :te
 
     This link expires in 20 minutes. If you did not request account access, you can safely ignore this email.
 
-    ---
-
     Have questions or need help? Reply to this email and our support team will help.
   TEXT
   template.variables = {

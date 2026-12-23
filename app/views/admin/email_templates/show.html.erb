@@ -126,7 +126,7 @@
                              template: @en_template,
                              frame_id: 'email-preview-en', title: 'English email body preview' %>
                 <% else %>
-                  <pre class="whitespace-pre-wrap text-sm"><%= @en_rendered_body %></pre>
+                  <%= email_body_preview(@en_rendered_body, 'en') %>
                 <% end %>
               </div>
             </div>
@@ -148,7 +148,7 @@
                              template: @es_template,
                              frame_id: 'email-preview-es', title: 'Spanish email body preview' %>
                 <% else %>
-                  <pre class="whitespace-pre-wrap text-sm"><%= @es_rendered_body %></pre>
+                  <%= email_body_preview(@es_rendered_body, 'es') %>
                 <% end %>
               </div>
             </div>

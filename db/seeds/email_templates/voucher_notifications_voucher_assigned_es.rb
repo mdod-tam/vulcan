@@ -10,26 +10,30 @@ EmailTemplate.create_or_find_by!(name: 'voucher_notifications_voucher_assigned',
 
     ¡Excelentes noticias! Su vale de Telecomunicaciones Accesibles de Maryland está listo para usar.
 
-    DETALLES DE SU VALE:
+    ## Detalles de su vale
+
     Código de Vale: {{ voucher_code }}
     Valor: {{ initial_value_formatted }}
     Fecha de Vencimiento: {{ expiration_date_formatted }}
 
-    REGLAS IMPORTANTES:
-    * Su vale es válido por {{ validity_period_months }} meses a partir de hoy.
-    * El monto mínimo de compra es {{ minimum_redemption_amount_formatted }}.
-    * Por favor, guarde su código de vale en un lugar seguro y no lo comparta.
+    ## Reglas importantes
 
-    ¿QUÉ PUEDO COMPRAR?
+    - Su vale es válido por {{ validity_period_months }} meses a partir de hoy.
+    - El monto mínimo de compra es {{ minimum_redemption_amount_formatted }}.
+    - Por favor, guarde su código de vale en un lugar seguro y no lo comparta.
+
+    ## ¿Qué puedo comprar?
+
     Puede usar su vale para comprar equipos de telecomunicaciones accesibles, incluyendo:
-    * Teléfonos inteligentes (como iPhone, iPad o Pixel) con funciones de accesibilidad
-    * Teléfonos amplificados para pérdida de audición
-    * Teléfonos fijos especializados para pérdida de visión o audición
-    * Productos de braille y habla
-    * Ayudas de comunicación para diferencias cognitivas, de memoria o de habla
-    * Sistemas de alerta visual, audible y táctil
+    - Teléfonos inteligentes (como iPhone, iPad o Pixel) con funciones de accesibilidad
+    - Teléfonos amplificados para pérdida de audición
+    - Teléfonos fijos especializados para pérdida de visión o audición
+    - Productos de braille y habla
+    - Ayudas de comunicación para diferencias cognitivas, de memoria o de habla
+    - Sistemas de alerta visual, audible y táctil
 
-    CÓMO USAR SU VALE:
+    ## Cómo usar su vale
+
     Puede usar su vale en cualquiera de nuestros proveedores autorizados. Simplemente proporcione su código de vale y se le pedirá que verifique su fecha de nacimiento para procesar la compra.
 
     Si tiene alguna pregunta, responda a este correo electrónico o comuníquese con nuestro equipo al {{ support_email }} o llame al (410) 767-6960.

@@ -4,6 +4,14 @@ module Admin
   module EmailTemplatesHelper
     LAYOUT_PLACEHOLDER_NAMES = %w[header_text footer_text header_html footer_html].freeze
 
+    def email_body_preview(body, locale)
+      return tag.pre(body, lang: locale, class: 'email-body whitespace-pre-wrap text-sm [overflow-wrap:anywhere]') unless body.html_safe?
+
+      tag.div(body, lang: locale, class: 'email-body space-y-3 text-sm [overflow-wrap:anywhere] [&_a]:underline ' \
+                                         '[&_h1]:text-xl [&_h1]:font-semibold [&_h2]:text-lg [&_h2]:font-semibold ' \
+                                         '[&_ul]:list-disc [&_ol]:list-decimal [&_li]:ms-5')
+    end
+
     def template_locale_label(locale)
       case locale.to_s
       when 'en' then 'English (EN)'

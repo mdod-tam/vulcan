@@ -171,9 +171,9 @@ module Admin
       params[:expected_version] = @item.lock_version
       mail = capture_emails { patch plan_admin_equipment_item_handoff_path(@item), params: params }.sole
       assert_equal [trainer.email], mail.to
-      assert_not_includes mail.body.decoded, @item.application.user.full_name
-      assert_includes mail.body.decoded, ProgramContact.office_address
-      assert_includes mail.body.decoded, trainers_equipment_deliveries_path(locale: 'en', anchor: 'ready-for-pickup')
+      assert_not_includes decoded_text_part(mail), @item.application.user.full_name
+      assert_includes decoded_text_part(mail), ProgramContact.office_address
+      assert_includes decoded_text_part(mail), trainers_equipment_deliveries_path(locale: 'en', anchor: 'ready-for-pickup')
       params[:expected_version] = @item.reload.lock_version
       assert_no_difference -> { Notification.where(action: 'equipment_pickup_ready', notifiable: @item.application).count } do
         assert_no_enqueued_emails { patch plan_admin_equipment_item_handoff_path(@item), params: params }

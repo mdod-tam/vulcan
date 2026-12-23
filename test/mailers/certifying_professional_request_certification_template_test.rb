@@ -25,7 +25,7 @@ class CertifyingProfessionalRequestCertificationTemplateTest < ActionMailer::Tes
 
     body = decoded_text_part(email)
 
-    assert_includes body, 'DISABILITY CERTIFICATION FORM REQUEST'
+    assert_includes body, 'Disability certification form request'
     assert_includes body, 'Alex Smith'
     assert_includes body, 'Secure certification upload link'
     assert_includes body, 'https://example.test/secure_certification_form?token=abc'

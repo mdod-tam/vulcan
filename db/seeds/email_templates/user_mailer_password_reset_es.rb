@@ -15,8 +15,6 @@ EmailTemplate.create_or_find_by!(name: 'user_mailer_password_reset', format: :te
 
     Este enlace caduca en 20 minutos. Si no solicitó acceso a la cuenta, puede ignorar este correo electrónico.
 
-    ---
-
     ¿Tiene preguntas o necesita ayuda? Responda a este correo electrónico y nuestro equipo de soporte le ayudará.
   TEXT
   template.variables = {

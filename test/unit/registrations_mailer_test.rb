@@ -23,8 +23,9 @@ class RegistrationsMailerTest < ActiveSupport::TestCase
     body = "Dear Test,\n\nWelcome to the program.\n\nThank you,\nThe MAT Team"
     mock_template.stubs(:subject).returns(subject)
     mock_template.stubs(:render_subject).returns(subject)
-    mock_template.stubs(:render).returns([subject, body])
+    mock_template.stubs(:render_email).returns([subject, body])
     mock_template.stubs(:enabled?).returns(true)
+    mock_template.stubs(:locale).returns('en')
     ApplicationNotificationsMailer.any_instance.stubs(:find_text_template).returns(mock_template)
 
     ActionMailer::Base.deliveries.clear

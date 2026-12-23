@@ -7,40 +7,7 @@
   </div>
 
   <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-    <div class="card overflow-hidden">
-      <div class="px-4 py-5 sm:px-6 bg-gray-50">
-        <h3 class="text-lg leading-6 font-medium text-gray-900">W9 Form Preview</h3>
-        <p class="mt-1 max-w-2xl text-sm text-gray-500">
-          <%= @vendor.business_name %>'s W9 Form
-        </p>
-      </div>
-      <div class="border-t border-gray-200 p-4">
-        <% if @w9_form.attached? %>
-          <%= render 'shared/document_scan_status', document: @w9_form %>
-          <div class="w-full h-[600px] overflow-hidden" data-controller="pdf-loader"
-               data-pdf-loader-pdf-url-value="<%= vendor_w9_document_path(@vendor,
-                                                                          @w9_form.is_a?(ActiveStorage::Blob) ? @w9_form : @w9_form.blob) %>">
-            <div data-pdf-loader-target="placeholder" class="flex flex-col items-center justify-center h-full bg-gray-100">
-              <button data-action="click->pdf-loader#loadPdf" class="btn btn-primary">
-                Preview W9
-              </button>
-            </div>
-            
-            <div data-pdf-loader-target="container" class="hidden h-full"></div>
-          </div>
-          <div class="mt-4 flex justify-center">
-            <%= link_to 'Open in New Tab',
-                        vendor_w9_document_path(@vendor, @w9_form.is_a?(ActiveStorage::Blob) ? @w9_form : @w9_form.blob, disposition: 'inline'),
-                        target: '_blank', rel: 'noopener',
-                        class: 'btn btn-outline' %>
-          </div>
-        <% else %>
-          <div class="flex items-center justify-center h-[600px] bg-gray-100">
-            <p class="text-gray-500">No W9 form available</p>
-          </div>
-        <% end %>
-      </div>
-    </div>
+    <%= render 'document_preview', vendor: @vendor, document: @w9_form.blob, stage: 'submitted' %>
 
     <div class="card overflow-hidden">
       <div class="px-4 py-5 sm:px-6 bg-gray-50">

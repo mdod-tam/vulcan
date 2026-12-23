@@ -12,15 +12,17 @@ EmailTemplate.create_or_find_by!(name: 'application_notifications_max_rejections
 
     Your current application cannot proceed further in the review process.
 
-    WHY APPLICATIONS ARE ARCHIVED
-    Applications may be archived when we are unable to verify eligibility after multiple attempts. This is typically due to:
-    * Missing or incomplete documentation
-    * Inability to verify residency
+    ## Why applications are archived
 
-    FUTURE APPLICATIONS
+    Applications may be archived when we are unable to verify eligibility after multiple attempts. This is typically due to:
+    - Missing or incomplete documentation
+    - Inability to verify residency
+
+    ## Future applications
+
     If you submit a new application, please have the following ready:
-    * Current proof of Maryland residency
-    * Any disability documentation required for the program
+    - Current proof of Maryland residency
+    - Any disability documentation required for the program
 
     If you have any questions about this decision or need assistance with a future application, please contact our team at {{ support_email }} or call (410) 767-6960.
 

@@ -14,7 +14,8 @@ EmailTemplate.create_or_find_by!(name: 'vendor_notifications_w9_expiring_soon', 
 
     To ensure uninterrupted service and payment processing, please submit an updated W9 form before the expiration date.
 
-    HOW TO SUBMIT YOUR UPDATED W9:
+    ## How to submit your updated W-9
+
     1. IRS W-9 PDF:
        https://www.irs.gov/pub/irs-pdf/fw9.pdf
     2. Complete and sign the form
