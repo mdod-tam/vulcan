@@ -21,6 +21,53 @@
   <% else %>
     <%= next_action %>
   <% end %>
+  <% if signing || secure %>
+    <div class="mt-2">
+      <h3 class="mb-1 text-sm font-semibold text-gray-700">Request certification</h3>
+      <div class="flex flex-wrap gap-2">
+        <% if signing %>
+          <% if actions.provider_ready_for_docuseal %>
+            <%= button_to send_document_signing_request_admin_application_path(@application),
+                          method: :post,
+                          class: 'btn btn-secondary border-primary-600 bg-primary-100 text-primary-900',
+                          form: { data: { turbo_confirm: actions.docuseal_confirm, turbo_frame: '_top' } },
+                          data: { disable_with: 'Sending...' } do %>
+              <%= render 'shared/document_action_icon', action: :request %>
+              <%= actions.docuseal_text %>
+            <% end %>
+          <% else %>
+            <button type="button" disabled aria-describedby="docuseal-disabled-reason" class="btn btn-secondary">
+              <%= actions.docuseal_text %>
+            </button>
+          <% end %>
+        <% end %>
+        <% if secure %>
+          <% if @application.certifying_professional_email.present? %>
+            <%= button_to admin_application_certification_upload_request_path(@application),
+                          method: :post,
+                          class: 'btn btn-secondary border-primary-600',
+                          form: { data: { turbo_confirm: actions.secure_cert_upload_confirm, turbo_frame: '_top' } },
+                          data: { disable_with: 'Sending...' } do %>
+              <%= render 'shared/document_action_icon', action: :request %>
+              Email a secure upload link
+            <% end %>
+          <% else %>
+            <button type="button" disabled aria-describedby="secure-cert-upload-disabled-reason" class="btn btn-secondary">
+              Email a secure upload link
+            </button>
+          <% end %>
+        <% end %>
+      </div>
+      <% if signing && !actions.provider_ready_for_docuseal %>
+        <p id="docuseal-disabled-reason" class="mt-2 text-sm text-gray-700">Provider name and email required for DocuSeal</p>
+      <% end %>
+      <% if secure && @application.certifying_professional_email.blank? %>
+        <p id="secure-cert-upload-disabled-reason" class="mt-2 text-sm text-gray-700" data-testid="secure-cert-upload-disabled-reason">
+          <%= actions.secure_cert_upload_message %>
+        </p>
+      <% end %>
+    </div>
+  <% end %>
 <% end %>
 <% if @application.dcf_auto_request_not_sent? %>
   <p role="status" class="mt-4 rounded bg-warning-50 p-4 text-warning-900">Auto-send not sent — request manually. Check the provider email and communication settings before sending the request below.</p>
@@ -30,7 +77,10 @@
   <% if @application.disability_certification_status_rejected? %>
     <% channels = previous_certification_channels(@certification_status_changes, @certification_upload_forms) # rubocop:disable Lint/UselessAssignment -- Used below. %>
     <% if channels.any? %>
-      <p class="text-sm text-gray-700"><strong class="mr-2">Previous requests</strong> <%= channels.to_sentence %></p>
+      <details>
+        <summary class="cursor-pointer py-2 text-sm font-medium text-primary-700 underline">Previous requests</summary>
+        <p class="text-sm text-gray-700"><%= channels.to_sentence %></p>
+      </details>
     <% end %>
   <% end %>
   <% if @application.certifying_professional_info_present? %>
@@ -47,53 +97,6 @@
     <p class="text-sm">Downloaded for printing on <%= l(@certification_form_downloaded_at.to_date, format: :long) %></p>
   <% end %>
   <div class="flex flex-wrap gap-x-6 gap-y-3">
-    <% if signing || secure %>
-      <div>
-        <h3 class="mb-1 text-sm font-semibold text-gray-700">Request certification</h3>
-        <div class="flex flex-wrap gap-2">
-          <% if signing %>
-            <% if actions.provider_ready_for_docuseal %>
-              <%= button_to send_document_signing_request_admin_application_path(@application),
-                            method: :post,
-                            class: 'btn btn-secondary border-primary-600 bg-primary-100 text-primary-900',
-                            form: { data: { turbo_confirm: actions.docuseal_confirm, turbo_frame: '_top' } },
-                            data: { disable_with: 'Sending...' } do %>
-                <%= render 'shared/document_action_icon', action: :request %>
-                <%= actions.docuseal_text %>
-              <% end %>
-            <% else %>
-              <button type="button" disabled aria-describedby="docuseal-disabled-reason" class="btn btn-secondary">
-                <%= actions.docuseal_text %>
-              </button>
-            <% end %>
-          <% end %>
-          <% if secure %>
-            <% if @application.certifying_professional_email.present? %>
-              <%= button_to admin_application_certification_upload_request_path(@application),
-                            method: :post,
-                            class: 'btn btn-secondary border-primary-600',
-                            form: { data: { turbo_confirm: actions.secure_cert_upload_confirm, turbo_frame: '_top' } },
-                            data: { disable_with: 'Sending...' } do %>
-                <%= render 'shared/document_action_icon', action: :request %>
-                Email a secure upload link
-              <% end %>
-            <% else %>
-              <button type="button" disabled aria-describedby="secure-cert-upload-disabled-reason" class="btn btn-secondary">
-                Email a secure upload link
-              </button>
-            <% end %>
-          <% end %>
-        </div>
-        <% if signing && !actions.provider_ready_for_docuseal %>
-          <p id="docuseal-disabled-reason" class="mt-2 text-sm text-gray-700">Provider name and email required for DocuSeal</p>
-        <% end %>
-        <% if secure && @application.certifying_professional_email.blank? %>
-          <p id="secure-cert-upload-disabled-reason" class="mt-2 text-sm text-gray-700" data-testid="secure-cert-upload-disabled-reason">
-            <%= actions.secure_cert_upload_message %>
-          </p>
-        <% end %>
-      </div>
-    <% end %>
     <% if @application.staff_certification_upload_allowed? || can_request %>
       <div>
         <h3 class="mb-1 text-sm font-semibold text-gray-700">Other actions</h3>
@@ -167,8 +170,8 @@
 
   <% if @certification_upload_forms.any? || @certification_delivery_attempts&.any? ||
         @certification_local_delivery_notifications&.any? || @application.document_signing_submission_id.present? %>
-    <details>
-      <summary class="py-2 text-sm font-medium text-primary-700 underline cursor-pointer">Request and delivery details</summary>
+    <details class="mt-3">
+      <summary class="cursor-pointer py-2 text-sm font-medium text-primary-700 underline">Request and delivery details for Disability Certification</summary>
       <%= document_signing_status_badge(@application) %>
       <%= render 'certifying_professional_secure_request_forms_panel' %>
       <% if @certification_delivery_attempts&.any? || @certification_local_delivery_notifications&.any? %>

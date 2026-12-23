@@ -305,7 +305,8 @@ module Admin
       get admin_application_path(@application)
       assert_select '#disability-certification-section' do
         assert_select 'dl dd', text: 'No active request'
-        assert_select 'dl dd', text: 'Request a corrected certification from the provider.'
+        assert_select 'dl dd', text: /Request a corrected certification from the provider/
+        assert_select 'dl > div:last-child dd button[aria-describedby="secure-cert-upload-disabled-reason"]'
         assert_select 'p', text: /Rejection 1 .*The provider number was missing\./
         assert_select 'button[data-modal-id="viewCertificationHistoryModal"]', text: /Activity history/
         assert_select 'button[data-modal-id="disability-certification-upload-form"]', text: /Upload mailed certification/
@@ -324,9 +325,13 @@ module Admin
       get admin_application_path(@application)
       assert_select '#disability-certification-section dl' do
         assert_select 'dd', text: /Secure form expires in .*4 hours/
-        assert_select 'dd', text: 'Await the provider’s response.'
+        assert_select 'dd', text: /Await the provider’s response/
         assert_select 'span', text: 'Rejected'
       end
+      assert_select '#disability-certification-section details:not([open]) > summary',
+                    text: 'Previous requests'
+      assert_select '#disability-certification-section details:not([open]) > summary',
+                    text: 'Request and delivery details for Disability Certification'
     end
 
     test 'proof summaries show missing files even when staff can send an upload link' do
