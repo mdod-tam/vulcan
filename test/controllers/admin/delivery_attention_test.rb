@@ -14,7 +14,8 @@ module Admin
     test 'provider-info attention links to the affected request row' do
       @application = create(:application, status: :awaiting_proof, certifying_professional_name: nil, certifying_professional_email: nil)
       form = create(:secure_request_form, application: @application)
-      assert_attention_target(form, 'ApplicationNotificationsMailer#provider_info_requested', "secure_request_form_#{form.id}")
+      assert_attention_target(form, 'ApplicationNotificationsMailer#provider_info_requested', "secure_request_form_#{form.id}",
+                              open_provider_info_requests: true)
     end
 
     test 'proof attention links to the affected request row' do
@@ -140,21 +141,25 @@ module Admin
 
     private
 
-    def assert_attention_target(origin, action, anchor = nil, notification: nil)
+    def assert_attention_target(origin, action, anchor = nil, notification: nil, open_provider_info_requests: false)
       attempt = EmailDeliveryAttempt.create!(origin: origin, application: @application, notification: notification,
                                              correlation_id: SecureRandom.uuid, destination: 'provider@example.test',
                                              recipient_key: EmailDeliveryAttempt.recipient_key('provider@example.test'),
                                              server_id: '23', mail_action: action, attempted_at: Time.current, bounced_at: Time.current)
-      assert_existing_attention_target(anchor || ActionView::RecordIdentifier.dom_id(attempt))
+      assert_existing_attention_target(anchor || ActionView::RecordIdentifier.dom_id(attempt),
+                                        open_provider_info_requests: open_provider_info_requests)
       attempt
     end
 
-    def assert_existing_attention_target(anchor)
+    def assert_existing_attention_target(anchor, open_provider_info_requests: false)
       get admin_applications_path
-      assert_select "#application_#{@application.id} a[href='#{admin_application_path(@application, anchor: anchor)}']",
+      path_options = { anchor: anchor }
+      path_options[:open_provider_info_requests] = true if open_provider_info_requests
+      assert_select "#application_#{@application.id} a[href='#{admin_application_path(@application, **path_options)}']",
                     text: I18n.t('delivery_visibility.attention'), count: 1
 
-      get admin_application_path(@application)
+      get admin_application_path(@application, **path_options)
+      assert_select '#secure-request-forms-section[open]', count: 1 if open_provider_info_requests
       assert_select "##{anchor} [data-delivery-status='bounced'] summary[aria-label]", count: 1
     end
   end
