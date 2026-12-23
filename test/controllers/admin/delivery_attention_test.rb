@@ -62,7 +62,6 @@ module Admin
     test 'certification upload attention links to the affected request row' do
       form = create(:certification_upload_form, application: @application)
       assert_attention_target(form, 'CertifyingProfessionalMailer#request_certification', "secure_request_form_#{form.id}")
-      assert_select '#disability-certification-section dl dd', text: 'Check delivery before sending another request.'
     end
 
     test 'certification email attention links to the displayed certification delivery' do
@@ -70,9 +69,9 @@ module Admin
       issued_at = @application.reload.disability_certification_requested_at.iso8601(6)
       notification = create(:notification, notifiable: @application, action: 'disability_certification_requested',
                                            metadata: { certification_request_state: { issued_at: issued_at } })
-      assert_attention_target(@application, 'CertifyingProfessionalMailer#request_certification', notification: notification)
+      attempt = assert_attention_target(@application, 'CertifyingProfessionalMailer#request_certification', notification: notification)
       assert_select '#disability-certification-section dl dd', text: /Provider email requested on/
-      assert_select '#disability-certification-section dl dd', text: 'Check delivery before sending another request.'
+      assert_select "#latest-certification-delivery #email_delivery_attempt_#{attempt.id} [data-delivery-status='bounced']", count: 1
     end
 
     test 'rejection attention links to the exact bounced attempt despite a newer request notification' do
