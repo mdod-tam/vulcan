@@ -21,19 +21,22 @@ module Evaluators
       within('#followup-evaluations-section tbody tr', text: cancelled.constituent.full_name) do
         assert_selector "span#{badge_selector}"
       end
-      followup_link = find("#followup-evaluations-section a[href='#{evaluators_evaluation_path(cancelled)}']")
+      followup_link = find("#followup-evaluations-section a[href='#{evaluators_evaluation_path(cancelled, anchor: 'reschedule-heading')}']")
       assert followup_link['aria-label'].start_with?(followup_link.text)
       take_screenshot('evaluator-followup-dashboard', html: true, full: true)
-      click_link 'View follow up'
+      click_link 'View evaluations needing follow-up'
+      assert_selector '#followup-evaluations-heading:focus'
+      click_link 'View all evaluations needing follow-up'
 
-      assert_selector '#evaluations-list-heading', text: 'Evaluations Needing Follow-up'
+      assert_selector '#evaluations-list-heading', text: 'Evaluations needing follow-up'
       assert_selector 'tbody', text: cancelled.constituent.full_name
       assert_no_selector 'tbody', text: unrelated.constituent.full_name
       within('tbody tr', text: cancelled.constituent.full_name) do
         assert_selector "span#{badge_selector}"
       end
       take_screenshot('evaluator-followup-list', html: true, full: true)
-      find("tbody a[href='#{evaluators_evaluation_path(cancelled)}']").click
+      click_link 'Reschedule evaluation'
+      assert_selector '#reschedule-heading:focus'
 
       assert_selector '#reschedule-evaluation-form'
       assert_no_selector '#complete-evaluation-form'
@@ -65,14 +68,14 @@ module Evaluators
         assert_selector 'span', text: 'Needs Scheduling'
         assert_selector "span.#{ApplicationController.helpers.badge_class_for(:evaluation, requested.status).split.join('.')}"
       end
-      within(find_by_id('recent-completed-heading').find(:xpath, '..')) { click_link 'View All' }
+      within(find_by_id('recent-completed-heading').find(:xpath, '..')) { click_link 'View all completed evaluations' }
       assert_current_path evaluators_evaluations_path(status: 'completed')
       assert_selector 'tbody tr', text: completed.constituent.full_name
       visit evaluators_dashboard_path
       page.execute_script('window.evaluatorShortcutDocument = "same-document"')
       {
-        'Schedule evaluation' => 'needs-scheduling-heading',
-        'Enter evaluation report' => 'upcoming-evaluations-heading'
+        'View evaluations needing scheduling' => 'needs-scheduling-heading',
+        'View scheduled evaluations' => 'upcoming-evaluations-heading'
       }.each do |text, heading|
         assert_selector "a[href='##{heading}']", text: text
         page.execute_script("document.querySelector('a[href=\"##{heading}\"]').focus()")

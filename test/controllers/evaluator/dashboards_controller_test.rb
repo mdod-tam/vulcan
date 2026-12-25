@@ -79,9 +79,9 @@ module Evaluators
       end
       assert_select '.summary-card.summary-card-compact', count: 4
       assert_select '.summary-card-actions a.btn-outline', count: 5
-      assert_equal(['Assign evaluator', 'Schedule evaluation', 'Enter evaluation report', 'Review follow-up'],
+      assert_equal(['Assign evaluator', 'Evaluations needing scheduling', 'Scheduled evaluations', 'Evaluations needing follow-up'],
                    css_select('.summary-card h3').map { |heading| heading.text.squish })
-      assert_select 'a[href=?]', evaluators_evaluations_path(status: 'completed'), text: 'View All'
+      assert_select 'a[href=?]', evaluators_evaluations_path(status: 'completed'), text: 'View all completed evaluations'
       assert_dashboard_link_names
     end
 
@@ -175,16 +175,16 @@ module Evaluators
         evaluations.each do |evaluation|
           assert_select "##{section} tbody tr", text: /#{Regexp.escape(evaluation.constituent.full_name)}/ do
             assert_select 'p', text: "Evaluator: #{evaluation.evaluator.full_name}"
-            assert_select 'a[href=?]', evaluators_evaluation_path(evaluation)
+            assert_select 'a[href=?]', evaluators_evaluation_path(evaluation, anchor: (mine == evaluation ? 'report-heading' : nil))
           end
         end
       end
       %w[needs-scheduling-heading upcoming-evaluations-heading my-upcoming-evaluations-table-heading followup-evaluations-heading].each do |heading|
         assert_select "[role='region'][tabindex='0'][aria-labelledby='#{heading}'] table[aria-labelledby='#{heading}']"
       end
-      assert_select '#needs-scheduling-section a[aria-label=?]', "View/Schedule evaluation for #{requested.constituent.full_name}"
-      assert_select '#upcoming-evaluations-section a[aria-label=?]', "View Details for #{@evaluation.constituent.full_name}"
-      assert_select 'a[aria-label=?]', "View completed evaluation for #{completed.constituent.full_name}"
+      assert_select '#needs-scheduling-section a[aria-label=?]', "View details for #{requested.constituent.full_name}"
+      assert_select '#upcoming-evaluations-section a[aria-label=?]', "View details for #{@evaluation.constituent.full_name}"
+      assert_select 'a[aria-label=?]', "View report for #{completed.constituent.full_name}"
       assert_dashboard_link_names
       assert_select '.space-y-4 > div', text: /#{Regexp.escape(completed.constituent.full_name)}/ do
         assert_select 'p', text: "Evaluator: #{completed.evaluator.full_name}"

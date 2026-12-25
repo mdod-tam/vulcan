@@ -25,6 +25,8 @@ module Evaluators
     before_action :authorize_evaluation_mutation!,
                   only: %i[update schedule reschedule submit_report cancel no_show save_working_notes]
 
+    before_action :read_appointment, only: %i[schedule reschedule submit_report]
+
     def index
       # Unfiltered visits enter through the dashboard.
       if params[:status].present? || params[:scope].present? || params[:filter].present?
@@ -59,6 +61,8 @@ module Evaluators
     end
 
     def show
+      @appointment_confirmation = flash[:appointment_confirmation]
+      flash.delete(:appointment_confirmation)
       EmailDelivery::Visibility.preload([@evaluation])
       prepare_show_context
     end
@@ -87,7 +91,7 @@ module Evaluators
       result = ::Evaluations::SupplementalNotesService.new(@evaluation, current_user, supplemental_notes_params).call
 
       if result.success?
-        redirect_to evaluators_evaluation_path(@evaluation), notice: result.message
+        redirect_to evaluators_evaluation_path(@evaluation, **params.permit(:scope, :status)), notice: result.message, status: :see_other
       else
         render_lifecycle_failure(:supplemental_notes, supplemental_notes_params, "Failed to update evaluation: #{result.message}")
       end
@@ -97,7 +101,8 @@ module Evaluators
       result = ::Evaluations::ScheduleService.new(@evaluation, current_user, schedule_params).call
 
       if result.success?
-        redirect_to evaluators_evaluation_path(@evaluation), notice: result.message
+        redirect_to evaluators_evaluation_path(@evaluation, **params.permit(:scope, :status), anchor: 'appointment-confirmation'),
+                    flash: { appointment_confirmation: result.message }, status: :see_other
       else
         render_lifecycle_failure(:schedule, schedule_params, "Failed to schedule evaluation: #{result.message}")
       end
@@ -107,7 +112,8 @@ module Evaluators
       result = ::Evaluations::RescheduleService.new(@evaluation, current_user, reschedule_params).call
 
       if result.success?
-        redirect_to evaluators_evaluation_path(@evaluation), notice: result.message
+        redirect_to evaluators_evaluation_path(@evaluation, **params.permit(:scope, :status), anchor: 'appointment-confirmation'),
+                    flash: { appointment_confirmation: result.message }, status: :see_other
       else
         render_lifecycle_failure(:reschedule, reschedule_params, "Failed to reschedule evaluation: #{result.message}")
       end
@@ -117,7 +123,7 @@ module Evaluators
       result = ::Evaluations::SubmissionService.new(@evaluation, params, actor: current_user).call
 
       if result.success?
-        redirect_to evaluators_evaluation_path(@evaluation), notice: result.message
+        redirect_to evaluators_evaluation_path(@evaluation, **params.permit(:scope, :status)), notice: result.message, status: :see_other
       else
         render_lifecycle_failure(:submit_report, report_form_params, "Failed to submit evaluation: #{result.message}")
       end
@@ -127,7 +133,7 @@ module Evaluators
       result = ::Evaluations::CancelService.new(@evaluation, current_user, outcome_notes_params).call
 
       if result.success?
-        redirect_to evaluators_evaluation_path(@evaluation), notice: result.message
+        redirect_to evaluators_evaluation_path(@evaluation, **params.permit(:scope, :status)), notice: result.message, status: :see_other
       else
         render_lifecycle_failure(:cancel, outcome_notes_params, "Failed to cancel evaluation: #{result.message}")
       end
@@ -137,7 +143,7 @@ module Evaluators
       result = ::Evaluations::NoShowService.new(@evaluation, current_user, outcome_notes_params).call
 
       if result.success?
-        redirect_to evaluators_evaluation_path(@evaluation), notice: result.message
+        redirect_to evaluators_evaluation_path(@evaluation, **params.permit(:scope, :status)), notice: result.message, status: :see_other
       else
         render_lifecycle_failure(:no_show, outcome_notes_params, "Failed to mark evaluation as no-show: #{result.message}")
       end
@@ -147,13 +153,25 @@ module Evaluators
       result = ::Evaluations::WorkingNotesService.new(@evaluation, current_user, working_notes_params).call
 
       if result.success?
-        redirect_to evaluators_evaluation_path(@evaluation), notice: result.message
+        redirect_to evaluators_evaluation_path(@evaluation, **params.permit(:scope, :status)), notice: result.message, status: :see_other
       else
         render_lifecycle_failure(:save_working_notes, working_notes_params, "Failed to save working notes: #{result.message}")
       end
     end
 
     private
+
+    def read_appointment
+      field = action_name == 'submit_report' ? :appointment_completed_at : :evaluation_date
+      values = params.require(:evaluation)
+      return unless values.key?(:appointment_time) || values.key?(:appointment_period) || values[field].to_s.match?(/\A\d{4}-\d{2}-\d{2}\z/)
+
+      keys = [field, :appointment_time, :appointment_period]
+      @appointment_fields = values.slice(*keys).permit(*keys).to_h
+      values[field] = ::Evaluations::AppointmentTime.parse(*@appointment_fields.values_at(*keys))
+      values.delete(:appointment_time)
+      values.delete(:appointment_period)
+    end
 
     def prepare_show_context
       @evaluation_form_values ||= {}
@@ -179,7 +197,9 @@ module Evaluators
         return
       end
 
-      @evaluation_form_values = { action => form_values.to_h.with_indifferent_access }
+      restored = form_values.to_h.with_indifferent_access
+      restored.merge!(@appointment_fields) if @appointment_fields
+      @evaluation_form_values = { action => restored }
       @evaluation_form_errors = { action => form_errors }
       prepare_show_context
       render :show, status: :unprocessable_content

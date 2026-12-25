@@ -28,20 +28,19 @@ class EvaluatorWorkingNotesControllerTest < ActionDispatch::IntegrationTest
     assert_select '#working-notes-form textarea', text: @evaluation.working_notes
   end
 
-  test 'internal note fields use private working notes labels and linked privacy guidance' do
+  test 'internal note fields identify the audience without repeating the heading' do
     get evaluators_evaluation_path(@evaluation)
 
-    assert_select '#working-notes-heading', text: 'Private working notes'
-    assert_select '#working-notes-form label', text: 'Private working notes'
-    assert_select '#working-notes-audience', text: 'Staff only'
-    assert_select '#working-notes-form textarea[aria-describedby~="working-notes-audience"][aria-describedby~="working-notes-help"]'
-    assert_select '#schedule-evaluation-form label[for="schedule_evaluation_notes"]', text: 'Private working notes'
-    assert_select 'dt', text: 'Private working notes'
+    assert_select '#working-notes-heading', text: 'Working notes'
+    assert_select '#working-notes-form textarea[aria-labelledby="working-notes-heading"][aria-describedby~="working-notes-help"]'
+    assert_select '#working-notes-help', text: /assigned evaluator and administrators/
+    assert_select '#schedule-evaluation-form label[for="schedule_evaluation_notes"]', text: 'Scheduling notes (optional)'
+    assert_select 'dt', text: 'Scheduling notes'
+    assert_select '#schedule-notes-help', text: /assigned evaluator and administrators/
+    assert_select '#cancel-notes-help strong', text: 'Internal notes only.'
     %w[schedule-notes-help cancel-notes-help].each do |id|
-      assert_select "##{id} strong", text: 'Internal notes only.'
       assert_select "textarea[aria-describedby~='#{id}']"
     end
-    assert_select 'dd strong', text: 'Internal notes only.'
   end
 
   test 'reschedule precedes cancel after the available outcome actions' do
@@ -73,16 +72,16 @@ class EvaluatorWorkingNotesControllerTest < ActionDispatch::IntegrationTest
     form_ids = response.parsed_body.css('section[aria-label="Evaluation Actions"] form[id]').pluck('id')
     assert_equal ['supplemental-notes-form'], form_ids
     assert_select '#working-notes-form', count: 0
-    assert_select 'dt', text: 'Report internal notes'
+    assert_select 'dt', text: 'Internal report notes'
     assert_select 'dd strong', text: 'Internal notes only.'
-    assert_select '#working-notes-audience', text: 'Staff only'
+    assert_select '#working-notes-help', text: /assigned evaluator and administrators/
     assert_select '#supplemental-notes-audience', text: 'Staff only'
     assert_select '#supplemental-notes-form label', text: 'Supplemental internal notes'
     assert_select '#supplemental-notes-form textarea[aria-describedby~="supplemental-notes-audience"][aria-describedby~="supplemental-notes-help"]',
                   text: 'Follow-up observation'
     assert_select 'dt', text: 'Recommended catalog products'
-    assert_select 'li', text: /Satisfied/
-    assert_select 'li', text: /Neutral/
+    assert_select 'li', text: /Satisfied/, count: 0
+    assert_select 'li', text: /Neutral/, count: 0
 
     patch evaluators_evaluation_path(@evaluation), params: {
       evaluation: { post_completion_notes: 'Later follow-up observation' }
@@ -132,21 +131,21 @@ class EvaluatorWorkingNotesControllerTest < ActionDispatch::IntegrationTest
     @evaluation.update!(status: :scheduled, evaluation_date: 1.day.from_now)
     values = {
       appointment_completed_at: 1.hour.ago, location: 'Home', notes: 'Assessment observations',
-      no_suitable_product: '1', recommendation_notes: ' ', products_tried_inputs: {},
+      recommendation_outcome: 'no_suitable_product', recommendation_notes: ' ', products_tried_inputs: {},
       recommended_product_ids: ['']
     }
     post submit_report_evaluators_evaluation_path(@evaluation), params: { evaluation: values }
 
     assert_response :unprocessable_content
     assert_equal 'scheduled', @evaluation.reload.status
-    assert_select '#complete_evaluation_no_suitable_product[checked]'
+    assert_select '#complete_evaluation_recommendation_outcome_no_suitable_product[checked]'
     assert_select 'textarea[name="evaluation[recommendation_notes]"]', text: ' '
     assert_select '#complete-evaluation-form [data-controller="error-summary"] a[href="#complete_evaluation_recommendation_notes"]'
     assert_select '#complete_evaluation_recommendation_notes[aria-invalid="true"]'
     assert_select '[role="alert"]', count: 1
     assert_nil flash[:alert]
 
-    values[:no_suitable_product] = '0'
+    values[:recommendation_outcome] = 'outside_catalog'
     values[:recommendation_notes] = 'Consider a switch-access device outside the program catalog.'
     post submit_report_evaluators_evaluation_path(@evaluation), params: { evaluation: values }
     assert_redirected_to evaluators_evaluation_path(@evaluation)
@@ -167,7 +166,7 @@ class EvaluatorWorkingNotesControllerTest < ActionDispatch::IntegrationTest
     assert_select '#schedule-evaluation-form [data-controller="error-summary"] a[href="#schedule_evaluation_evaluation_date"]'
     assert_select '#schedule_evaluation_evaluation_date[aria-invalid="true"]'
     assert_select '[role="alert"]', count: 1
-    assert_select '#schedule-evaluation-form label[for="schedule_evaluation_evaluation_date"] .sr-only', text: /required/
+    assert_select '#schedule_evaluation_evaluation_date[required]'
     assert_nil flash[:alert]
     assert_nil @evaluation.reload.evaluation_date
   end

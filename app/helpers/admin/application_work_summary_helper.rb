@@ -5,6 +5,7 @@ module Admin
     def application_review_queue_tasks
       [
         ['Proofs awaiting review', 'proofs_needing_review', :proofs],
+        ['Rejected proofs', 'rejected', :rejected],
         ['Certifications awaiting review', 'certifications_needing_review', :certifications],
         ['Awaiting provider signature', 'certifications_awaiting_provider', :providers]
       ]

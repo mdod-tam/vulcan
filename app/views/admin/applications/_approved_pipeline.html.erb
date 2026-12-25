@@ -1,6 +1,6 @@
 <%# locals: (summaries:, group_labels:) -%>
 <% stage_labels = summaries.to_h { |summary| [summary.stage, summary.label] } # rubocop:disable Lint/UselessAssignment -- Used by later ERB fragments. %>
-<% show_stage = @pipeline_stage == 'all' || Applications::ApprovedPipeline::STAGE_FILTERS.key?(@pipeline_stage.to_sym) # rubocop:disable Lint/UselessAssignment -- Used by later ERB fragments. %>
+<% stage_layout = approved_pipeline_stage_layout(@pipeline_group, @pipeline_stage) # rubocop:disable Lint/UselessAssignment -- Used by later ERB fragments. %>
 <% show_approved = @pipeline_stage == 'all' && @pipeline_rows.any? { |row| row.application.current_status_entered_at } # rubocop:disable Lint/UselessAssignment -- Used by later ERB fragments. %>
 <div class="border-b border-gray-200 px-4 py-3">
   <h2 id="pipeline-results-heading" class="text-lg font-semibold text-gray-900">
@@ -9,13 +9,13 @@
 </div>
 <% if @pipeline_rows.any? %>
   <div class="relative overflow-x-auto" role="region" aria-labelledby="pipeline-results-heading" tabindex="0">
-    <table class="admin-record-table" aria-label="Approved pipeline applications">
+    <table class="admin-record-table" aria-label="Approved applications">
       <thead>
         <tr>
           <th scope="col">Applicant</th>
           <% if show_approved %><th scope="col">Approved</th><% end %>
-          <% if show_stage %><th scope="col">Stage</th><% end %>
-          <th scope="col"><%= @pipeline_stage == 'awaiting_report' ? 'Evaluation status' : 'Progress' %></th>
+          <% if stage_layout == :separate %><th scope="col">Stage</th><% end %>
+          <th scope="col"><%= stage_layout == :inline ? 'Stage' : approved_pipeline_progress_heading(@pipeline_stage) %></th>
           <th scope="col">Next action</th>
         </tr>
       </thead>
@@ -33,10 +33,13 @@
             <% if show_approved %>
               <td><%= time_tag(row.application.current_status_entered_at.to_date, format: :long) if row.application.current_status_entered_at %></td>
             <% end %>
-            <% if show_stage %><td><%= stage_labels.fetch(row.stage) %></td><% end %>
+            <% if stage_layout == :separate %><td><%= stage_labels.fetch(row.stage) %></td><% end %>
             <td>
+              <% if stage_layout == :inline %><p class="font-medium"><%= stage_labels.fetch(row.stage) %></p><% end %>
               <%= row.progress %>
-              <% if row.evaluation&.evaluation_date %>
+              <% if @pipeline_stage == 'needs_evaluator' %>
+                <%= row.days ? pluralize(row.days, 'day') : 'Not recorded' %>
+              <% elsif row.evaluation&.evaluation_date %>
                 <p class="mt-1 text-xs text-gray-600"><%= time_tag row.evaluation.evaluation_date, format: '%b %-d, %Y at %-I:%M %p' %></p>
               <% elsif (wait = approved_pipeline_time(row)) %>
                 <p class="mt-1 text-xs text-gray-600"><%= wait %></p>

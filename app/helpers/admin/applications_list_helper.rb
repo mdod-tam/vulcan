@@ -3,7 +3,7 @@
 module Admin
   module ApplicationsListHelper
     APPLICATION_LIST_PARAMETERS = %i[
-      view status filter date_range q managing_guardian_q dependent_q managing_guardian_id
+      view status filter proof_status date_range q managing_guardian_q dependent_q managing_guardian_id
       guardian_id dependent_id only_dependent_apps for_minors group stage sort direction program_group
     ].freeze
 
@@ -19,8 +19,26 @@ module Admin
       options
     end
 
+    def application_proof_status_rows(application)
+      rows = []
+      income_attached = application.income_proof_attached?
+      rows << ['income', 'Income', application.income_proof_status] if application.income_proof_review_applicable? || income_attached
+      rows << ['residency', 'Residency', application.residency_proof_status]
+      rows << ['id', 'ID', application.id_proof_status]
+
+      return rows if income_attached || application.residency_proof_attached? || application.id_proof_attached?
+      return rows if rows.any? { |_, _, status| status.in?(%w[approved rejected]) }
+
+      []
+    end
+
+    def proof_status_filter_options
+      [['All proof statuses', ''], ['Rejected proof', 'rejected'], ['Awaiting review', 'awaiting_review'],
+       ['Missing proof', 'missing'], ['Approved proofs', 'approved']]
+    end
+
     def application_status_filter_options(view:)
-      options = [['All', ''], %w[Active active], ['In progress', 'in_progress'], ['Awaiting proof', 'awaiting_proof'],
+      options = [['All application statuses', ''], %w[Active active], ['In progress', 'in_progress'], ['Awaiting proof', 'awaiting_proof'],
                  ['Reminder sent', 'reminder_sent'], ['Awaiting certification', 'awaiting_dcf']]
       if view == 'all'
         options.insert(2, %w[Draft draft])
@@ -43,19 +61,27 @@ module Admin
                        else
                          Applications::FilterService.sort_direction(sort: column.to_s)
                        end
-      indicator = if selected
-                    direction == 'asc' ? '↑' : '↓'
-                  else
-                    '↕'
-                  end
-      sort_label = column.to_s == 'status' ? 'time in status' : label.downcase
+      current = selected && column.in?(%i[next_action proof_wait])
+      sort_label = column == :status ? 'time in status' : label.downcase
+      name = "Sort by #{sort_label}, #{application_sort_description(column, next_direction)}"
+      name = "#{label}, currently #{application_sort_description(column, direction)}. #{name}" if current
 
       link_to application_list_path(sort: column, direction: next_direction),
+              id: "applications-sort-#{column}",
               class: 'inline-flex items-center gap-1 text-primary-700 underline',
-              aria: { label: "Sort by #{sort_label}, #{next_direction == 'asc' ? 'ascending' : 'descending'}" },
+              aria: { label: name, current: (true if current) },
               data: { turbo_frame: 'applications_list', turbo_action: 'advance' } do
-        safe_join([label, tag.span(indicator, aria: { hidden: true })], ' ')
+        indicator = selected ? { 'asc' => '↑', 'desc' => '↓' }.fetch(direction) : '↕'
+        items = [label, tag.span(indicator, aria: { hidden: true })]
+        items << tag.span("(#{application_sort_description(column, direction)})") if selected && column == :proof_wait
+        safe_join(items, ' ')
       end
+    end
+
+    def application_sort_description(column, direction)
+      return direction == 'desc' ? 'longest first' : 'shortest first' if column == :proof_wait
+
+      direction == 'asc' ? 'ascending' : 'descending'
     end
 
     def application_sort_aria(column)
@@ -71,8 +97,41 @@ module Admin
       "(#{pluralize([((Time.current - entered_at) / 1.day).floor, 0].max, 'day')})"
     end
 
+    def application_proof_action_detail(application, receipt_dates)
+      case application.next_action
+      when 'Review proof'
+        proof_event_age('Received', receipt_dates&.[](application.id))
+      when 'Request proof'
+        'No request recorded'
+      when 'Follow up on proof', 'Check delivery'
+        case application.proof_delivery
+        when 'requested' then proof_event_age('Requested', application.proof_requested_at)
+        when 'mailed' then proof_event_age('Mailed', application.proof_requested_at)
+        when 'printing' then 'Awaiting mailing'
+        when 'queued' then 'Delivery pending'
+        when 'failed' then 'Delivery failed'
+        else 'Delivery unconfirmed'
+        end
+      end
+    end
+
+    def proof_event_age(event, date)
+      return unless date
+
+      days = (Date.current - date.in_time_zone.to_date).to_i
+      days.positive? ? "#{event} #{pluralize(days, 'day')} ago" : "#{event} today"
+    end
+
     def application_next_action_path(application)
-      anchor = 'attachments-section' if ['Review proof', 'Review certification'].include?(application.next_action)
+      anchor = case application.next_action
+               when 'Follow up on proof', 'Check delivery'
+                 kind = SecureRequestForm.kinds.key(application.requested_proof_kind)
+                 "#{SecureRequestForm::PROOF_TYPES_BY_KIND.fetch(kind)}-proof"
+               when 'Review certification'
+                 'disability-certification-section'
+               when 'Review proof', 'Request proof'
+                 'attachments-section'
+               end
       admin_application_path(application.id, anchor: anchor)
     end
 
@@ -120,6 +179,20 @@ module Admin
 
     def approved_pipeline_next_step(row)
       row.action_label == 'Enter bid number' ? 'Equipment to fulfill' : "Next: #{row.action_label}"
+    end
+
+    def approved_pipeline_stage_layout(group, stage)
+      return unless stage == 'all' || Applications::ApprovedPipeline::STAGE_FILTERS.key?(stage.to_sym)
+
+      group == :equipment ? :inline : :separate
+    end
+
+    def approved_pipeline_progress_heading(stage)
+      case stage
+      when 'needs_evaluator' then 'Wait time'
+      when 'awaiting_report' then 'Evaluation status'
+      else 'Progress'
+      end
     end
 
     def approved_pipeline_time(row)

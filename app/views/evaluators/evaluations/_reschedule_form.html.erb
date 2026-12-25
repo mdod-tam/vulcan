@@ -2,15 +2,15 @@
 <% form_values = @evaluation_form_values.fetch(:reschedule, {}) # rubocop:disable Lint/UselessAssignment -- Used by later ERB fragments. %>
 <div class="card mb-6">
   <div class="px-4 py-5 sm:p-6">
-    <h3 class="text-lg leading-6 font-medium text-gray-900 mb-4">
-      Reschedule Evaluation
-    </h3>
+    <h2 id="reschedule-heading" tabindex="-1" class="text-lg font-semibold text-gray-900 mb-4">
+      Reschedule evaluation
+    </h2>
 
     <p class="text-sm text-gray-600 mb-4"><%= t('evaluators.evaluations.forms.reschedule_contact_help') %></p>
     <%= form_with(
           model: evaluation,
           namespace: 'reschedule',
-          url: reschedule_evaluators_evaluation_path(evaluation),
+          url: reschedule_evaluators_evaluation_path(evaluation, **evaluation_list_filters),
           method: :post,
           local: true,
           id: 'reschedule-evaluation-form',
@@ -21,22 +21,8 @@
             action: :reschedule, form: f, form_errors: @evaluation_form_errors,
             heading: evaluation_action_error_heading(:reschedule)
           ) %>
-      <div>
-        <%= f.label :evaluation_date, "New Date/Time", class: 'form-label' do %>
-          New Date/Time <span class="text-danger-600">*</span><span class="sr-only"> (required)</span>
-        <% end %>
-        <%= f.datetime_local_field(
-              :evaluation_date,
-              value: form_values.fetch(:evaluation_date, suggested_date.strftime('%Y-%m-%dT%H:%M')),
-              class: 'form-input mt-1',
-              required: true,
-              aria: action_form_field_aria(:reschedule, :evaluation_date, describedby: 'reschedule-time-help', form_errors: @evaluation_form_errors)
-            ) %>
-        <p id="reschedule-time-help" class="form-hint">
-          <%= t('date_time_input.hint', zone: date_time_zone_label) %>
-        </p>
-        <%= render 'shared/field_errors', action: :reschedule, attribute: :evaluation_date, form_errors: @evaluation_form_errors %>
-      </div>
+      <%= render 'appointment', form: f, action: :reschedule, field: :evaluation_date,
+                                label: 'New evaluation date', suggested: suggested_date %>
 
       <div>
         <%= f.label :location, "Location", class: 'form-label' %>

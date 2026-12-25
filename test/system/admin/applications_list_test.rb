@@ -12,6 +12,60 @@ module Admin
       @admin = create(:admin)
     end
 
+    test 'proof status finds paper rejections and announces the filtered result count' do
+      rejected = create(:application, :paper_rejected_proofs, income_proof_required: true)
+      missing = create(:application, status: :awaiting_proof)
+      sign_in(@admin, bypass_mfa_enrollment: true)
+      visit admin_applications_path(view: 'review')
+      click_link 'Rejected proofs'
+      assert_select 'proof_status', selected: 'Rejected proof'
+      assert_selector "#application_#{rejected.id}", text: /Income:\s*Rejected/
+      assert_no_selector "#application_#{missing.id}"
+      take_screenshot('rejected-proof-queue', html: true, full: true)
+
+      find_field('Proof status').click
+      select 'Missing proof', from: 'Proof status'
+      assert_selector "#application_#{missing.id}", text: 'No proof received'
+      assert_selector '#proof_status:focus'
+      assert_selector '#application-result-announcement[role=status]', text: find_by_id('applications-heading').text, visible: :all
+    end
+
+    test 'keyboard users can find the oldest request and open its proof without sending another' do
+      application = review_application('Followup', days: 30, created_at: 40.days.ago)
+      other = review_application('Followup', days: 15, created_at: 20.days.ago)
+      form = create(:secure_request_form, application:, kind: :id_proof_resubmission, sent_at: 18.days.ago, recipient_channel: :letter)
+      create(:print_queue_item, application:, secure_request_form: form, constituent: application.user, released_at: 15.days.ago, mail_handoff_at: 12.days.ago)
+      sign_in(@admin, bypass_mfa_enrollment: true)
+      page.current_window.resize_to(390, 900)
+      visit admin_applications_path(view: 'review', q: 'Followup')
+      assert_selector "#application_#{other.id}", text: 'Request proof'
+      page.execute_script("document.getElementById('applications-sort-next_action').focus()")
+      page.driver.browser.keyboard.type(:tab)
+      assert_selector '#applications-sort-proof_wait:focus'
+      page.driver.browser.keyboard.type(:enter)
+      assert_selector '#applications-sort-proof_wait:focus[aria-current="true"]', text: 'longest first'
+      assert_equal [application.id, other.id], displayed_application_ids
+      row = "#application_#{application.id} td:first-child"
+      page.execute_script('document.querySelector(arguments[0]).focus()', "#{row} a")
+      page.driver.browser.keyboard.type(:tab)
+      assert_selector "#{row} a:focus", text: 'Follow up on proof'
+      assert_selector "#{row} span", text: 'Mailed 12 days ago'
+      links = page.driver.browser.page.command('Accessibility.getFullAXTree').fetch('nodes')
+      action = links.find { |node| node.dig('role', 'value') == 'link' && node.dig('name', 'value') == "Follow up on proof for #{application.user.full_name}" }
+      assert_equal 'Mailed 12 days ago', action&.dig('description', 'value')
+      assert_equal 0, page.evaluate_script("document.querySelector('#application-table [role=region]').scrollLeft")
+      assert page.evaluate_script('document.activeElement.getBoundingClientRect().right <= document.documentElement.clientWidth')
+      take_screenshot('proof-wait-keyboard-mobile', html: true, full: true)
+      assert_no_difference('SecureRequestForm.count') do
+        page.driver.browser.keyboard.type(:enter)
+        assert_selector '#id-proof:focus'
+        assert_current_path admin_application_path(application), ignore_query: true
+      end
+      take_screenshot('proof-follow-up-destination', html: true, full: true)
+    ensure
+      page.current_window.resize_to(1400, 1000)
+    end
+
     test 'review headers sort the current status duration and preserve filters through Turbo updates' do
       older = review_application('ZuluSorting', days: 31, created_at: 60.days.ago)
       newer = review_application('AlphaSorting', days: 4, created_at: 40.days.ago, with_proof: true)
@@ -37,13 +91,15 @@ module Admin
               window.pendingSort = { value: input.value, rendered: input.getAttribute('value'), formRequests };
             }
           }, true);
-          const box = frame.querySelector('th a[href*="sort=applicant"]').getBoundingClientRect();
+          const header = frame.querySelector('th a[href*="sort=applicant"]');
+          header.scrollIntoView({ block: 'nearest' });
+          const box = header.getBoundingClientRect();
           return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
         })()
       JS
       browser = page.driver.browser
       browser.keyboard.type('ing')
-      browser.mouse.click(x: point.fetch('x'), y: point.fetch('y'), wait: 0)
+      browser.mouse.click(x: point.fetch('x'), y: point.fetch('y'), navigation_wait: 0)
       assert_field 'q', with: 'Sorting'
       assert_selector 'input#q[value="Sorting"]'
       assert_selector 'th[aria-sort="ascending"] a', text: /Applicant/i
@@ -83,15 +139,15 @@ module Admin
       sort_header('Created').click
       assert_selector 'th[aria-sort="descending"] a', text: /Created/i
       assert_equal [newer.id, older.id], displayed_application_ids
-      sort_header('Next action').click
-      assert_selector 'th[aria-sort="ascending"] a', text: /Next action/i
+      click_link 'Next action'
+      assert_selector '#application-table a[aria-current="true"]', text: 'Next action'
       assert_equal [older.id, newer.id], displayed_application_ids
 
       select 'Awaiting proof', from: 'status'
       assert_selector '#applications_list select#status option[value="awaiting_proof"][selected]', visible: :all
-      assert_selector 'th[aria-sort="ascending"] a', text: /Next action/i
+      assert_selector '#application-table a[aria-current="true"]', text: 'Next action'
       assert_equal [older.id, newer.id], displayed_application_ids
-      within('nav[aria-label="Application views"]') { click_link 'All applications' }
+      within('nav[aria-labelledby="application-views"]') { click_link 'All applications' }
       assert_selector "#application_#{older.id}", text: '31 days'
       assert_equal 'Sorting', find_field('q').value
       take_screenshot('all-applications-status-age', html: true, full: true)
@@ -116,17 +172,10 @@ module Admin
 
       browser = page.driver.browser
       held = Queue.new
-      hold_next = true
-      browser.network.intercept(pattern: '*/admin/applications*', request_stage: 'Response')
-      browser.on(:request) do |request|
-        query = Rack::Utils.parse_nested_query(URI.parse(request.url).query)
-        if hold_next && query['q'] == 'Sort'
-          hold_next = false
-          held << request
-        else
-          request.continue
-        end
-      end
+      # Ferrum auto-continues unhandled :request callbacks. Hold the raw response until typing finishes.
+      tab = browser.page
+      listener = tab.on('Fetch.requestPaused') { |event| held << event.fetch('requestId') }
+      tab.network.intercept(pattern: '*/admin/applications?*q=Sort&*', request_stage: 'Response')
       page.execute_script <<~JS
         document.addEventListener('turbo:before-frame-render', event => {
           if (event.target.id === 'applications_list' && event.detail.newFrame.querySelector('#q')?.value === 'Sort') {
@@ -136,10 +185,10 @@ module Admin
       JS
 
       fill_in 'q', with: 'Sort'
-      request = held.pop(timeout: 10)
-      assert request, 'the older search response should be held'
+      request_id = held.pop(timeout: 10)
+      assert request_id, 'the older search response should be held'
       browser.keyboard.type('ing', :Tab)
-      request.continue
+      tab.command('Fetch.continueRequest', requestId: request_id)
 
       assert_selector 'input#q[value="Sorting"]'
       assert_selector 'input#managing_guardian_q:focus'
@@ -150,8 +199,10 @@ module Admin
       assert_field 'q', with: ''
       assert_field 'managing_guardian_q', with: ''
     ensure
-      request.continue if request && !request.status?(:continued)
-      browser&.network&.intercept(pattern: 'about:blank')
+      if listener
+        tab.command('Fetch.disable')
+        tab.off('Fetch.requestPaused', listener)
+      end
     end
 
     test 'choosing a status leaves the review task queue and keeps the other filters' do
@@ -190,6 +241,7 @@ module Admin
     test 'Dashboard enters the approved pipeline and date filters update cards and the actionable list together' do
       older = approved_application('Old backlog', days: 150)
       recent = approved_application('Recent backlog', days: 10)
+      recent.update!(needs_evaluator_since: 3.days.ago)
       no_equipment = approved_application('Training requested', days: 40)
       no_equipment.update!(equipment_needs_initialized_at: 20.days.ago, equipment_needs_decided_at: 20.days.ago, training_requested_at: 5.days.ago)
       voucher_application = approved_application('Expired voucher', days: 250)
@@ -199,12 +251,13 @@ module Admin
       create(:equipment_item, application: tracking_only, tracking_number: 'SAVED-BEFORE-SHIPPING', shipped_at: nil)
       sign_in(@admin, bypass_mfa_enrollment: true)
 
-      within('#dashboard-content') { click_link 'Open approved pipeline' }
-      assert_selector 'nav[aria-label="Application views"] a[aria-current="page"]', text: 'Approved pipeline'
+      within('#dashboard-content') { click_link 'View approved applications' }
+      assert_selector 'nav[aria-labelledby="application-views"] a[aria-current="page"]', text: 'Approved applications'
       fill_in 'q', with: 'PipelinePolish'
       assert_selector "#application_#{older.id}"
       assert_selector "#application_#{recent.id}"
-      assert_selector '[data-pipeline-stage="needs_evaluator"]', text: '2'
+      assert_selector '[data-pipeline-stage="needs_evaluator"]', text: 'Awaiting evaluator assignment'
+      assert_selector '[data-pipeline-stage="needs_evaluator"] .summary-card-count', text: '2'
       assert_selector '[data-pipeline-stage="awaiting_shipment"]', text: 'Enter shipping info'
       assert_selector '[data-pipeline-stage="awaiting_delivery"]', text: 'Awaiting delivery'
       assert_selector '[data-pipeline-stage="shipment_recorded"]', text: 'View shipment history'
@@ -223,6 +276,9 @@ module Admin
       assert_selector '[data-pipeline-stage="needs_evaluator"]', text: '1'
       find('[data-pipeline-stage="needs_evaluator"]').click
       assert_selector '[data-pipeline-stage="needs_evaluator"][aria-current="page"]'
+      assert_selector '#pipeline-results-heading', text: 'Awaiting evaluator assignment (1 matching)'
+      assert_selector '#application-table th', text: 'Wait time'
+      assert_selector "#application_#{recent.id} td", exact_text: '3 days'
       take_screenshot('approved-pipeline-date-and-stage', html: true, full: true)
 
       select 'All time', from: 'date_range'
@@ -248,7 +304,7 @@ module Admin
       product = create(:product, name: 'Apple iPhone 18 Pro Max', manufacturer: 'Apple', model_number: 'iPhone 18 Pro Max 512GB Pipeline Blue')
       need = create(:equipment_need, application: application, product: product,
                                      disability_setup_group: nil, unfulfilled_since: 1.day.ago)
-      card_selector = 'article:has([data-pipeline-stage="needs_fulfillment"])'
+      card_selector = 'li.summary-card:has([data-pipeline-stage="needs_fulfillment"])'
       pipeline_path = admin_applications_path(view: 'pipeline', group: 'equipment', q: 'Reed')
       equipment_path = admin_equipment_index_path(tab: 'needs_ordering', application_id: application.id)
       sign_in(@admin, bypass_mfa_enrollment: true)

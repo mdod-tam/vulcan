@@ -6,13 +6,22 @@
   <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6">
     <h1 class="text-2xl font-bold mb-2 sm:mb-0" id="page-heading">Evaluation Details</h1>
 
-    <div class="flex items-center space-x-4">
-      <%= link_to "Back to Evaluations", evaluators_evaluations_path, class: 'btn btn-outline' %>
-    </div>
+    <%= render 'return_links', style: 'btn btn-outline' %>
   </div>
 
+  <% if @appointment_confirmation && @evaluation.evaluation_date %>
+    <section id="appointment-confirmation" tabindex="-1" autofocus aria-labelledby="confirmation-heading" aria-describedby="confirmation-details"
+             class="mb-6 rounded-lg border border-green-300 bg-green-50 p-4 text-green-900" data-turbo-temporary>
+      <h2 class="text-lg font-semibold" id="confirmation-heading"><%= @appointment_confirmation %> <%= @evaluation.constituent.full_name %></h2>
+      <p id="confirmation-details">
+        <time datetime="<%= @evaluation.evaluation_date.iso8601 %>"><%= @evaluation.evaluation_date.strftime('%A, %B %-d, %Y at %-I:%M %p %Z') %></time>
+        <%= " · #{@evaluation.location}" if @evaluation.location.present? %>
+      </p>
+    </section>
+  <% end %>
+
   <section aria-labelledby="evaluation-details-heading" class="bg-white shadow-elevation-2 overflow-hidden sm:rounded-lg">
-    <div class="px-4 py-5 sm:px-6 flex justify-between items-center">
+    <div class="px-4 py-5 sm:px-6 flex flex-wrap gap-3 justify-between items-center">
       <div>
         <h2 id="evaluation-details-heading" class="text-lg leading-6 font-medium text-gray-900">
           Evaluation for <%= @evaluation.constituent.full_name %>
@@ -23,6 +32,10 @@
         <%= link_to current_user.admin? ? 'View Full Application Details' : t('application_contact.link'),
                     current_user.admin? ? admin_application_path(@evaluation.application) : application_details_evaluators_evaluation_path(@evaluation),
                     class: 'mt-1 inline-block text-sm text-primary-600 hover:text-primary-900' %>
+        <% if @can_manage_evaluation %>
+          <% label, anchor = evaluation_action_destination(@evaluation) # rubocop:disable Lint/UselessAssignment -- ERB locals. %>
+          <%= link_to label, "##{anchor}", class: 'ml-4 text-sm text-primary-700 underline' if anchor %>
+        <% end %>
       </div>
 
       <%= evaluation_status_badge(@evaluation) %>
@@ -126,7 +139,7 @@
           </div>
         <% elsif @evaluation.notes.present? %>
           <div class="bg-white px-4 py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
-            <dt class="text-sm font-medium text-gray-500"><%= t('evaluators.evaluations.working_notes.label') %></dt>
+            <dt class="text-sm font-medium text-gray-500">Scheduling notes</dt>
             <dd class="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
               <p><strong><%= t('evaluators.evaluations.forms.internal_notes_only') %></strong></p>
               <%= simple_format(@evaluation.notes) %>
@@ -161,7 +174,7 @@
             <dd class="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
               <ul class="list-disc pl-5">
                 <% @evaluation.products_tried.each do |product| %>
-                  <li><%= @tried_product_names.fetch(product['product_id'].to_s, 'Unknown Product') %> — <%= product['reaction'] %></li>
+                  <li><%= @tried_product_names.fetch(product['product_id'].to_s, 'Unknown Product') %></li>
                 <% end %>
               </ul>
             </dd>

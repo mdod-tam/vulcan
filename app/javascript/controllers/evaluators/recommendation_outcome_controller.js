@@ -3,14 +3,12 @@ import { setVisible } from "../../utils/visibility"
 
 export default class extends Controller {
   static targets = [
-    "catalog", "noSuitable", "notes", "trialRow", "triedRequired", "notesRequired", "source", "location",
+    "catalog", "outcome", "catalogGroup", "notes", "triedRequired", "notesRequired", "source", "location",
     "locationRequired", "group", "search", "showAll", "productRow", "shipping"
   ]
-  static values = { conflict: String }
 
   connect() {
     this.update()
-    this.filter()
   }
 
   filter() {
@@ -27,28 +25,21 @@ export default class extends Controller {
 
   update() {
     this.filter()
-    const catalog = this.catalogTargets.some(input => input.checked)
+    const outcome = this.outcomeTargets.find(input => input.checked)?.value
+    const catalog = outcome === "catalog_products"
+    this.catalogGroupTarget.hidden = !catalog
+    this.catalogGroupTarget.disabled = !catalog
     const outsideSpecialist = this.hasSourceTarget && this.sourceTarget.value !== "direct_assessment"
-    const needsDetails = this.noSuitableTarget.checked || !catalog
-
-    this.noSuitableTarget.setCustomValidity(this.noSuitableTarget.checked && catalog ? this.conflictValue : "")
+    const needsDetails = !!outcome && !catalog
     this.notesTarget.required = needsDetails
     this.notesTarget.setAttribute("aria-required", String(needsDetails))
     setVisible(this.triedRequiredTarget, catalog && !outsideSpecialist)
     setVisible(this.notesRequiredTarget, needsDetails)
     if (this.hasShippingTarget) {
-      this.shippingTarget.hidden = !catalog
-      this.shippingTarget.disabled = !catalog
+      const showShipping = catalog && this.catalogTargets.some(input => input.checked)
+      this.shippingTarget.hidden = !showShipping
+      this.shippingTarget.disabled = !showShipping
     }
-
-    this.trialRowTargets.forEach(row => {
-      const selected = row.querySelector("[data-trial-choice]").checked
-      const rating = row.querySelector("[data-trial-reaction]")
-      row.querySelector("[data-trial-rating]").hidden = !selected
-      rating.disabled = !selected
-      rating.required = selected
-      rating.setAttribute("aria-required", String(selected))
-    })
 
     if (this.hasLocationTarget) {
       this.locationTarget.required = !outsideSpecialist

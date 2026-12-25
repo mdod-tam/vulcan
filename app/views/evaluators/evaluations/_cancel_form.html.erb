@@ -9,7 +9,7 @@
     <%= form_with(
           model: evaluation,
           namespace: 'cancel',
-          url: cancel_evaluators_evaluation_path(evaluation),
+          url: cancel_evaluators_evaluation_path(evaluation, **evaluation_list_filters),
           method: :post,
           local: true,
           id: 'cancel-evaluation-form',

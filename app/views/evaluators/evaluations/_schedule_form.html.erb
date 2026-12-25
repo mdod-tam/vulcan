@@ -2,15 +2,15 @@
 <% form_values = @evaluation_form_values.fetch(:schedule, {}) # rubocop:disable Lint/UselessAssignment -- Used by later ERB fragments. %>
 <div class="card mb-6">
   <div class="px-4 py-5 sm:p-6">
-    <h3 class="text-lg leading-6 font-medium text-gray-900 mb-4">
-      Schedule Initial Evaluation
-    </h3>
+    <h2 id="schedule-heading" tabindex="-1" class="text-lg font-semibold text-gray-900 mb-4">
+      Schedule evaluation
+    </h2>
 
     <p class="text-sm text-gray-600 mb-4"><%= t('evaluators.evaluations.forms.schedule_contact_help') %></p>
     <%= form_with(
           model: evaluation,
           namespace: 'schedule',
-          url: schedule_evaluators_evaluation_path(evaluation),
+          url: schedule_evaluators_evaluation_path(evaluation, **evaluation_list_filters),
           method: :post,
           local: true,
           id: 'schedule-evaluation-form',
@@ -21,22 +21,8 @@
             action: :schedule, form: f, form_errors: @evaluation_form_errors,
             heading: evaluation_action_error_heading(:schedule)
           ) %>
-      <div>
-        <%= f.label :evaluation_date, class: 'form-label' do %>
-          Evaluation Date/Time <span class="text-danger-600">*</span><span class="sr-only"> (required)</span>
-        <% end %>
-        <%= f.datetime_local_field(
-              :evaluation_date,
-              value: form_values.fetch(:evaluation_date, 1.week.from_now.strftime('%Y-%m-%dT%H:%M')),
-              class: 'form-input mt-1',
-              required: true,
-              aria: action_form_field_aria(:schedule, :evaluation_date, describedby: 'schedule-time-help', form_errors: @evaluation_form_errors)
-            ) %>
-        <p id="schedule-time-help" class="form-hint">
-          <%= t('date_time_input.hint', zone: date_time_zone_label) %>
-        </p>
-        <%= render 'shared/field_errors', action: :schedule, attribute: :evaluation_date, form_errors: @evaluation_form_errors %>
-      </div>
+      <%= render 'appointment', form: f, action: :schedule, field: :evaluation_date,
+                                label: 'Evaluation date', suggested: nil %>
 
       <div>
         <%= f.label :location, 'Location', class: 'form-label' %>
@@ -50,22 +36,21 @@
       </div>
 
       <div>
-        <%= f.label :notes, t('evaluators.evaluations.working_notes.label'), class: 'form-label' %>
+        <%= f.label :notes, 'Scheduling notes (optional)', class: 'form-label' %>
         <%= f.text_area(
               :notes,
               value: form_values.fetch(:notes, evaluation.notes),
               rows: 3,
               class: 'form-input mt-1',
-              placeholder: 'Optional scheduling notes...',
               aria: action_form_field_aria(:schedule, :notes, describedby: 'schedule-notes-help', form_errors: @evaluation_form_errors)
             ) %>
         <p id="schedule-notes-help" class="form-hint">
-          <strong><%= t('evaluators.evaluations.forms.internal_notes_only') %></strong>
+          <%= t('evaluators.evaluations.forms.notes_audience') %>
         </p>
         <%= render 'shared/field_errors', action: :schedule, attribute: :notes, form_errors: @evaluation_form_errors %>
       </div>
 
-      <%= f.submit 'Schedule Evaluation',
+      <%= f.submit 'Schedule evaluation',
                    data: { turbo_submits_with: 'Scheduling...' },
                    class: 'btn btn-primary w-full' %>
     <% end %>

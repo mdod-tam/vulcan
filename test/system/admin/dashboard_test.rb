@@ -29,15 +29,15 @@ module Admin
       assert_selector 'h1', text: 'Applications'
       assert_selector "section[aria-labelledby='applications-heading']"
       assert_selector '#application-queue-chart-heading', exact_text: 'Review queues'
-      review_counts = assert_queue_chart_matches_cards('#common-tasks a.summary-card-content', expected_bars: 3)
+      review_counts = assert_queue_chart_matches_cards('#common-tasks a.summary-card-content', expected_bars: 4)
       assert_no_selector 'turbo-frame#charts_section'
       take_screenshot('applications-review-queue-chart', html: true, full: true)
 
       find('#common-tasks a[href*="filter=certifications_needing_review"]').click
       assert_current_path admin_applications_path(view: 'review', filter: 'certifications_needing_review')
-      assert_equal review_counts, assert_queue_chart_matches_cards('#common-tasks a.summary-card-content', expected_bars: 3)
+      assert_equal review_counts, assert_queue_chart_matches_cards('#common-tasks a.summary-card-content', expected_bars: 4)
 
-      within('nav[aria-label="Application views"]') { click_link 'Approved pipeline' }
+      within('nav[aria-labelledby="application-views"]') { click_link 'Approved applications' }
       within('nav[aria-label="Approved application groups"]') do
         equipment = find_link('Equipment fulfillment')
         equipment.click unless equipment['aria-current'] == 'page'
@@ -58,7 +58,7 @@ module Admin
       assert_operator page.evaluate_script('document.documentElement.scrollWidth'), :<=, 390
       take_screenshot('applications-voucher-stage-chart-narrow', html: true, full: true)
 
-      within('nav[aria-label="Application views"]') { click_link 'All applications' }
+      within('nav[aria-labelledby="application-views"]') { click_link 'All applications' }
       scroll_to find('turbo-frame#charts_section')
       assert_selector 'turbo-frame#applications_list h2#application-status-snapshot', text: 'Application Status Snapshot'
       assert_selector '#charts_section dt', count: 8
@@ -108,22 +108,25 @@ module Admin
 
       visit admin_applications_path(view: 'review')
       assert_selector 'h1', text: 'Applications'
-      assert_link 'Back to Dashboard', href: admin_dashboard_path
+      assert_link 'Back to Admin Dashboard', href: admin_dashboard_path
+      assert_link 'Evaluations Dashboard', href: evaluators_dashboard_path
+      assert_selector 'h2#application-views', text: 'Application views'
       assert_no_link 'Equipment', href: admin_equipment_index_path
       assert_no_link 'Purchase Orders', href: admin_purchase_orders_path
       within('turbo-frame#applications_list section[aria-labelledby="common-tasks-heading"]') do
-        assert_selector 'article.summary-card', count: 3
+        assert_selector 'ul > li.summary-card', count: 4
         assert_selector 'a', text: /Proofs awaiting review/
+        assert_selector 'a', text: /Rejected proofs/
         assert_selector 'a', text: /Certifications awaiting review/
         assert_selector 'a', text: /Awaiting provider signature/
-        assert_selector 'a.summary-card-content', count: 3
+        assert_selector 'a.summary-card-content', count: 4
       end
       assert_no_selector '#service-assignments'
       take_screenshot('applications-review-common-tasks', html: true, full: true)
 
-      within('nav[aria-label="Application views"]') { click_link 'All applications' }
+      within('nav[aria-labelledby="application-views"]') { click_link 'All applications' }
       assert_no_selector '#common-tasks'
-      within('nav[aria-label="Application views"]') { click_link 'Approved pipeline' }
+      within('nav[aria-labelledby="application-views"]') { click_link 'Approved applications' }
       assert_no_selector '#common-tasks'
       assert_no_selector '#service-assignments'
       within('#training-summary-card') do
@@ -131,15 +134,42 @@ module Admin
         assert_text 'application'
       end
       take_screenshot('approved-pipeline-training-card', html: true, full: true)
-      within('nav[aria-label="Application views"]') { click_link 'Review applications' }
+      within('nav[aria-labelledby="application-views"]') { click_link 'Applications needing review' }
       assert_selector 'turbo-frame#applications_list #common-tasks'
       take_screenshot('applications-review-common-tasks-after-tabs', html: true, full: true)
       page.current_window.resize_to(390, 844)
       assert_operator page.evaluate_script('document.documentElement.scrollWidth'), :<=, 390
-      assert_selector '#common-tasks a.summary-card-content', count: 3
+      assert_selector '#common-tasks a.summary-card-content', count: 4
       take_screenshot('applications-review-common-tasks-narrow', html: true, full: true)
     ensure
       page.current_window.resize_to(1200, 800)
+    end
+
+    test 'admins can open the evaluations dashboard or jump directly to evaluator assignment' do
+      visit admin_applications_path
+      click_link 'Evaluations Dashboard'
+      assert_current_path evaluators_dashboard_path
+      click_link 'Back to Applications'
+      assert_current_path admin_applications_path
+
+      assert_no_selector 'html[data-turbo-preview]', visible: :all
+      find_link('Back to Admin Dashboard').execute_script('this.focus()')
+      page.driver.browser.keyboard.type(:Tab)
+      assert_selector 'a:focus', text: 'Evaluations Dashboard'
+      page.driver.browser.keyboard.type(:Tab)
+      assert_selector 'a:focus', text: 'Applications needing review'
+      page.driver.browser.keyboard.type(:Tab)
+      assert_selector 'a:focus', text: 'Approved applications'
+      page.driver.browser.keyboard.type(:Enter)
+      assert_selector 'nav[aria-labelledby="application-views"] a[aria-current="page"]', text: 'Approved applications'
+      assert_selector '#applications_list[complete] h2#approved-stages-heading', text: 'Equipment fulfillment'
+      find_link('All applications').execute_script('this.focus()')
+      page.driver.browser.keyboard.type(:Tab)
+      assert_selector 'a:focus', text: 'View applications awaiting evaluator assignment'
+      page.driver.browser.keyboard.type(:Enter)
+      assert_current_path(evaluators_dashboard_path) { |uri| uri.fragment == 'needs-evaluator-section' }
+      assert_selector '#needs-evaluator-section:focus h2', text: 'Assign evaluator'
+      take_screenshot('applications-evaluator-assignment', html: true, full: true)
     end
 
     test 'review cards open the certification filters and training opens its dashboard' do
@@ -148,7 +178,7 @@ module Admin
       visit admin_applications_path(view: 'review')
       click_on 'Proofs awaiting review'
       assert_current_path admin_applications_path(view: 'review', filter: 'proofs_needing_review')
-      assert_selector 'nav[aria-label="Application views"] a[aria-current="page"]', text: 'Review applications'
+      assert_selector 'nav[aria-labelledby="application-views"] a[aria-current="page"]', text: 'Applications needing review'
 
       click_on 'Certifications awaiting review'
       assert_current_path admin_applications_path(view: 'review', filter: 'certifications_needing_review')
@@ -209,7 +239,7 @@ module Admin
       @approved_app.update!(training_requested_at: 3.days.ago, program_disability_groups: ['deafblind'])
       visit admin_applications_path(view: 'review')
 
-      within('#common-tasks article', text: 'Proofs awaiting review') do
+      within('#common-tasks li.summary-card', text: 'Proofs awaiting review') do
         assert_text(/Longest (recorded )?wait/)
         assert_text '3 days'
         assert_link 'Samuel Reed — ID, Residency, and Income', href: admin_application_path(pending, anchor: 'attachments-section')
@@ -217,13 +247,13 @@ module Admin
         assert_text(/Average wait to approve:\s+2 days/)
         assert_text 'Based on 1 recorded document approval.'
       end
-      within('#common-tasks article', text: 'Certifications awaiting review') do
+      within('#common-tasks li.summary-card', text: 'Certifications awaiting review') do
         assert_text '4 days'
         assert_link 'Aisha Johnson — Certification', href: admin_application_path(certification, anchor: 'disability-certification-section')
         assert_text 'Next: Review certification'
         assert_text(/Average wait to approve:\s+1 day/)
       end
-      within('#common-tasks article', text: 'Awaiting provider signature') do
+      within('#common-tasks li.summary-card', text: 'Awaiting provider signature') do
         assert_text '5 days'
         assert_link 'Alex Morgan — Provider signature', href: admin_application_path(provider, anchor: 'disability-certification-section')
         assert_text 'Next: Follow up with provider'
@@ -276,8 +306,8 @@ module Admin
         ['training', trainers_dashboard_path, 4],
         ['evaluations', evaluators_dashboard_path, 4],
         ['equipment', admin_equipment_index_path, 3],
-        ['review', admin_applications_path(view: 'review'), 3],
-        ['pipeline', admin_applications_path(view: 'pipeline', group: 'equipment'), 8]
+        ['review', admin_applications_path(view: 'review'), 4],
+        ['pipeline', admin_applications_path(view: 'pipeline', group: 'equipment'), 9]
       ].each do |name, path, cards|
         page.current_window.resize_to(1280, 900)
         visit path
@@ -291,11 +321,14 @@ module Admin
           assert_operator summary.evaluate_script('this.getBoundingClientRect().top'), :<, filters.evaluate_script('this.getBoundingClientRect().top')
           assert_operator filters.evaluate_script('this.getBoundingClientRect().bottom'), :<=, table.evaluate_script('this.getBoundingClientRect().top')
           if name == 'pipeline'
+            assert_selector '#pipeline-status-cards [data-pipeline-stage]', count: 8
+            assert_selector '#pipeline-status-cards #training-summary-card', count: 1
             height = find_by_id('pipeline-status-cards').evaluate_script('this.getBoundingClientRect().height')
-            assert_operator height, :<=, 300, 'The eight status cards should fit within one third of a 900px desktop viewport.'
+            assert_operator height, :<=, 300, 'The stage and trainer cards should fit within one third of a 900px desktop viewport.'
           end
         end
-        assert_link 'Back to Dashboard', href: admin_dashboard_path
+        dashboard_label = name.in?(%w[review pipeline]) ? 'Back to Admin Dashboard' : 'Back to Dashboard'
+        assert_link dashboard_label, href: admin_dashboard_path
         page.all('table').to_a.each do |table|
           assert table[:'aria-label'].present? || table[:'aria-labelledby'].present? || table.has_css?('caption', visible: :all),
                  "A table on the #{name} page needs an accessible name."
@@ -305,7 +338,7 @@ module Admin
         page.driver.browser.keyboard.type(:Enter)
         assert_selector '#main-content:focus'
         page.driver.browser.keyboard.type(:Tab)
-        assert_selector "a[href='#{admin_dashboard_path}']:focus", text: 'Back to Dashboard'
+        assert_selector "a[href='#{admin_dashboard_path}']:focus", text: dashboard_label
         assert_operator find('a:focus').evaluate_script('parseFloat(getComputedStyle(this).outlineWidth)'), :>=, 2
 
         if cards.positive?
@@ -343,7 +376,7 @@ module Admin
     test 'view reports button links to reports page' do
       visit admin_dashboard_path
 
-      click_on 'Reports'
+      click_on 'Program reports'
 
       assert_current_path admin_reports_path
 
@@ -356,7 +389,7 @@ module Admin
 
       assert_selector 'a', text: 'Apply for Constituent'
       assert_selector 'a', text: 'Applications'
-      assert_selector 'a', text: 'Reports'
+      assert_selector 'a', text: 'Program reports'
       assert_selector 'a', text: 'Edit Policies'
       assert_selector 'a', text: 'Manage Products'
 
@@ -372,7 +405,7 @@ module Admin
       assert_current_path new_admin_paper_application_path, ignore_query: true
       visit admin_dashboard_path
 
-      click_on 'Reports'
+      click_on 'Program reports'
       assert_current_path admin_reports_path
     end
 
@@ -499,7 +532,7 @@ module Admin
         heights = page.all('div.mb-8.space-y-8 .grid > a.btn').map do |button|
           button.evaluate_script('this.getBoundingClientRect().height')
         end
-        assert_equal 12, heights.length
+        assert_equal 11, heights.length
         assert_operator heights.max - heights.min, :<=, 1
       end
       take_screenshot('dashboard-matching-action-button-heights', html: true, full: true)
@@ -510,16 +543,18 @@ module Admin
       end
       configuration = find('section[aria-labelledby="configuration-tools-heading"]')
       links = configuration.all('a')
-      assert_equal([admin_policies_path, admin_feature_flags_path], links.first(2).map { |link| URI.parse(link[:href]).path })
+      assert_equal([admin_policies_path, admin_products_path, admin_email_templates_path], links.map { |link| URI.parse(link[:href]).path })
       links.first.execute_script('this.focus()')
       page.driver.browser.keyboard.type(:Tab)
-      assert_selector "section[aria-labelledby='configuration-tools-heading'] a[href='#{admin_feature_flags_path}']:focus"
+      assert_selector "section[aria-labelledby='configuration-tools-heading'] a[href='#{admin_products_path}']:focus"
       take_screenshot('dashboard-established-tool-rows', html: true, full: true)
 
       page.current_window.resize_to(390, 844)
       assert_operator page.evaluate_script('document.documentElement.scrollWidth'), :<=, 390
       take_screenshot('dashboard-established-tool-rows-narrow', html: true, full: true)
-      within(configuration) { click_link 'Feature Flags' }
+      within(configuration) { click_link 'Edit Policies' }
+      assert_current_path admin_policies_path
+      within('nav[aria-label="Program settings"]') { click_link 'Feature Flags' }
       assert_current_path admin_feature_flags_path
       assert_link 'System Policies', href: admin_policies_path
       assert_link 'Mail Settings', href: admin_mail_settings_path
@@ -568,7 +603,7 @@ module Admin
 
     def assert_queue_chart_matches_cards(card_selector, expected_bars:)
       assert_selector card_selector, count: expected_bars
-      card_counts = all(card_selector).map { |card| [card.find('h3').text, card.find('.summary-card-count').text] }
+      card_counts = all(card_selector).map { |card| [card.find('.summary-card-title').text, card.find('.summary-card-count').text] }
       assert_selector '#application-queue-chart dl > div', count: expected_bars
       bars = all('#application-queue-chart dl > div').map do |bar|
         within bar do

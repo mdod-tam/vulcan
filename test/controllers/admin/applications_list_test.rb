@@ -11,6 +11,55 @@ module Admin
       sign_in_for_integration_test(@admin, bypass_mfa_enrollment: true)
     end
 
+    test 'paper decisions are independent of attachments and application status' do
+      rejected = create(:application, :paper_rejected_proofs, income_proof_required: true)
+      missing = create(:application, status: :awaiting_proof)
+      get admin_applications_path(view: 'review', proof_status: 'rejected')
+      assert_select 'h2#application-filters-heading', text: 'Search and filters'
+      assert_select '#proof_status option[selected][value=rejected]'
+      assert_select "#application_#{rejected.id}", text: /Income:\s*Rejected.*Residency:\s*Rejected/m
+      assert_select "#application_#{missing.id}", count: 0
+      assert_select 'th a[href*="proof_status=rejected"]'
+      assert_select '#common-tasks a[aria-current=page]', text: /Rejected proofs/
+      get admin_applications_path(view: 'all', proof_status: 'missing')
+      assert_select "#application_#{missing.id}", text: /No proof received/
+    end
+
+    test 'proof status distinguishes uploaded documents from missing and approved requirements' do
+      waiting = create(:application, status: :awaiting_proof)
+      waiting.residency_proof.attach(io: file_fixture('income_proof.pdf').open, filename: 'residency.pdf', content_type: 'application/pdf')
+      complete = create(:application, :approved, :with_all_proofs)
+      get admin_applications_path(view: 'all', proof_status: 'awaiting_review')
+      assert_includes listed_ids, waiting.id
+      assert_not_includes listed_ids, complete.id
+      get admin_applications_path(view: 'all', proof_status: 'approved')
+      assert_includes listed_ids, complete.id
+      assert_not_includes listed_ids, waiting.id
+    end
+
+    test 'view links identify the current view and give queue totals independent of the search' do
+      create(:application, :in_progress)
+      create(:application, :approved, :with_all_proofs)
+      review = Application.staff_review_queue.count
+      approved = Application.status_approved.count
+
+      %w[review pipeline all].each do |view|
+        get admin_applications_path(view: view, q: 'NoSuchApplicant')
+        assert_response :success
+        assert_select 'nav[aria-label="Return navigation"]', count: 0
+        assert_select 'h2#application-views', text: 'Application views'
+        assert_select 'h2#application-views + nav[aria-labelledby="application-views"]' do
+          assert_select 'a[aria-current="page"]', count: 1
+          assert_select 'a[aria-current="page"][href*=?]', "view=#{view}"
+          assert_select 'a', text: /Applications needing review\s+\(#{review} applications? total\)/
+          assert_select 'a', text: /Approved applications\s+\(#{approved} applications? total\)/
+          assert_select 'a', text: 'All applications'
+        end
+        assert_select 'h2#applications-heading', text: /Application results/
+        assert_select '#applications_list article', count: 0
+      end
+    end
+
     test 'review is the default and all applications retains approved and draft records' do
       review = create(:application, :in_progress)
       draft = create(:application, :draft)
@@ -57,11 +106,12 @@ module Admin
       create(:training_session, :scheduled, application: scheduled)
       get admin_applications_path(view: 'review')
       assert_response :success
-      assert_select '#common-tasks a.summary-card-content', count: 3
+      assert_select '#common-tasks a.summary-card-content', count: 4
       assert_select '#common-tasks a', text: /Proofs awaiting review/
       assert_select '#common-tasks a', text: /Certifications awaiting review/
       assert_select '#common-tasks a', text: /Awaiting provider signature/
-      assert_select '#common-tasks article.summary-card', count: 3
+      assert_select '#common-tasks ul > li.summary-card', count: 4
+      assert_select '#common-tasks li h3 a', text: /\d+\s+applications?/, count: 4
       assert_select '#service-assignments', count: 0
       assert_select 'main main', count: 0
       assert_select '#main-content[tabindex="-1"]', count: 1
@@ -71,11 +121,14 @@ module Admin
       assert_response :success
       assert_select '#common-tasks', count: 0
       assert_select '#service-assignments', count: 0
+      assert_select 'ul#pipeline-status-cards > li h3 a[data-pipeline-stage]', text: /0\s+matching applications/
+      assert_select 'a[href=?][data-turbo="false"]', evaluators_dashboard_path(anchor: 'needs-evaluator-section'),
+                    text: 'View applications awaiting evaluator assignment'
       assert_select '#training-summary-card' do
         assert_select '.summary-card-count', text: (before + 1).to_s
         assert_select 'a[href=?][data-turbo-frame="_top"]', trainers_dashboard_path
-        assert_select 'h3', text: 'Assign trainer'
-        assert_select 'p', text: 'Unassigned requests across all approved applications'
+        assert_select 'h3 a', text: /Assign trainer\s+\d+\s+unassigned requests?/
+        assert_select 'p', text: 'Across all approved applications'
       end
 
       get admin_applications_path(view: 'all')
@@ -129,7 +182,7 @@ module Admin
         assert_response :success
         assert_equal [older.id, newer.id], listed_ids
         assert_select "tr#application_#{older.id}", text: /31 days/
-        assert_select 'th[aria-sort="descending"]', text: /Status/
+        assert_select 'th[aria-sort="descending"]', text: /Application status/
 
         get admin_applications_path(view: view, q: 'StatusClock', status: 'awaiting_proof', sort: 'status', direction: 'asc')
         assert_equal [newer.id, older.id], listed_ids
@@ -154,6 +207,31 @@ module Admin
       assert_equal 'in_progress', query['status']
       assert_equal 'applicant', query['sort']
       assert_nil query['page']
+    end
+
+    test 'the first cell separates the profile from its proof action and describes delivery without guessing a date' do
+      application = create(:application, status: :awaiting_proof)
+      form = create(:secure_request_form, application:, kind: :id_proof_resubmission, sent_at: 12.days.ago, recipient_channel: :sms)
+      notice = create(:notification, recipient: application.user, notifiable: application, action: 'proof_resubmission_requested',
+                                     delivery_status: 'queued', metadata: { secure_request_form_id: form.id })
+      cell = "tr#application_#{application.id} td:first-child"
+      get admin_applications_path(view: 'review', status: 'awaiting_proof')
+      assert_select "#{cell} a[href=?]", admin_user_path(application.user), text: application.user.full_name
+      assert_select "#{cell} a[href=?]", admin_application_path(application, anchor: 'id-proof'), text: 'Check delivery'
+      assert_select "#{cell} span#proof-detail-#{application.id}", text: 'Delivery pending'
+
+      notice.record_delivery_handoff!(channel: :sms)
+      get admin_applications_path(view: 'all', sort: 'proof_wait')
+      assert_select "#{cell} a[aria-describedby=?]", "proof-detail-#{application.id}", text: 'Follow up on proof'
+      assert_select "#{cell} span#proof-detail-#{application.id}", text: 'Requested 12 days ago'
+      assert_select 'th', text: 'Next action', count: 0
+    end
+
+    test 'the certification action opens the certification section' do
+      application = create(:application, :with_disability_certification, disability_certification_status: :received)
+      get admin_applications_path(view: 'review')
+      path = admin_application_path(application, anchor: 'disability-certification-section')
+      assert_select "tr#application_#{application.id} td:first-child a[href=?]", path, text: 'Review certification'
     end
 
     test 'next action is the same label used for sorting' do
@@ -186,6 +264,31 @@ module Admin
       get admin_applications_path(view: 'pipeline', q: 'PipelineListCohort', page: 'invalid')
       assert_response :success
       assert_select "tr#application_#{old.id}"
+    end
+
+    test 'the unassigned stage identifies the queue once and keeps the assignment action distinct' do
+      waiting = approved_application(approved_at: 10.days.ago)
+      waiting.update!(needs_evaluator_since: 3.days.ago)
+      undated = approved_application(approved_at: 5.days.ago)
+      undated.update!(needs_evaluator_since: nil)
+      filters = { view: 'pipeline', group: 'equipment', q: 'PipelineListCohort' }
+      queue = admin_applications_path(**filters, stage: 'needs_evaluator')
+      get admin_applications_path(**filters)
+      assert_response :success
+      assert_select 'h3 a[data-pipeline-stage="needs_evaluator"][href=?]', queue, text: /Awaiting evaluator assignment\s+2\s+matching applications/
+      assert_select '#application-queue-chart dt', text: 'Awaiting evaluator assignment'
+      assert_select '#application-table th[scope="col"]', text: 'Stage', count: 1
+      assert_select '#application-table th', text: 'Progress', count: 0
+      assert_select "tr#application_#{waiting.id} td", text: /\AAwaiting evaluator assignment\s+3 days waiting\z/
+      assert_select "tr#application_#{undated.id} td", text: 'Awaiting evaluator assignment'
+      assert_select "tr#application_#{waiting.id} a[href=?]", admin_application_path(waiting, anchor: 'evaluation-status-title'), text: 'Assign evaluator'
+
+      get queue
+      assert_response :success
+      assert_select '#pipeline-results-heading', text: 'Awaiting evaluator assignment (2 matching)'
+      assert_equal ['Applicant', 'Wait time', 'Next action'], css_select('#application-table thead th').map(&:text)
+      assert_select "tr#application_#{waiting.id} td", text: '3 days'
+      assert_select "tr#application_#{undated.id} td", text: 'Not recorded'
     end
 
     test 'pipeline card names open the next task while headings keep filtering the stage' do
@@ -235,11 +338,12 @@ module Admin
         assert_equal 'applications_list', stage_link['data-turbo-frame']
         label = application.user.full_name
         label += ' — iPhone' if stage == :needs_fulfillment
-        assert_select stage_link.parent, 'a[href=?][data-turbo-frame="_top"]', destination, text: label
+        assert_select stage_link.ancestors('li').first, 'a[href=?][data-turbo-frame="_top"]', destination, text: label
       end
-      report_card = css_select("a[data-pipeline-stage='awaiting_report']").sole.parent
+      report_card = css_select("a[data-pipeline-stage='awaiting_report']").sole.ancestors('li').first
       assert_select report_card, 'p', text: 'Evaluator: Morgan Evaluator'
       assert_select report_card, 'p', text: 'Next: Schedule evaluation'
+      assert_select "tr#application_#{reporting.id} td", text: /Evaluation in progress\s+Evaluator assigned/
       assert_select "tr#application_#{bidding.id} a[href=?][data-turbo-frame='_top']", award_path, text: 'Enter PO details'
 
       get award_path
@@ -252,8 +356,9 @@ module Admin
       { awaiting_evaluation: [unassigned, reporting], getting_bids: [requested, bidding] }.each do |stage, applications|
         get admin_applications_path(view: 'pipeline', q: 'PipelineListCohort', group: 'equipment', stage: stage)
         assert_response :success
-        ids = css_select('table[aria-label="Approved pipeline applications"] tbody tr').map { |row| row['id'].delete_prefix('application_').to_i }
+        ids = css_select('table[aria-label="Approved applications"] tbody tr').map { |row| row['id'].delete_prefix('application_').to_i }
         assert_equal applications.map(&:id).sort, ids.sort
+        assert_equal ['Applicant', 'Stage', 'Next action'], css_select('#application-table thead th').map(&:text)
         assert_select 'input[name="stage"][value=?]', stage.to_s
         assert_select '#application-table h2', text: /#{Applications::ApprovedPipeline::STAGE_FILTERS.fetch(stage).fetch(:label)} \(2 matching\)/
         assert_select 'a', text: 'All stages'
@@ -276,6 +381,10 @@ module Admin
       assert_select "tr#application_#{equipment.id}"
       assert_select '[data-pipeline-stage="voucher_expired"]', count: 0
       assert_select '#icanconnect-income-follow-up-card', count: 0
+
+      get admin_applications_path(view: 'pipeline', q: 'PipelineListCohort', group: 'voucher')
+      assert_select '#application-table th', text: 'Stage'
+      assert_select '#application-table th', text: 'Progress'
 
       get admin_applications_path(view: 'pipeline', q: 'PipelineListCohort', group: 'voucher', stage: 'voucher_expired')
       assert_response :success

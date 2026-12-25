@@ -45,7 +45,7 @@ module Evaluations
       assert result.failure?
       assert_includes @evaluation.errors[:products_tried].join, 'confirmed catalog products'
       @product.update!(model_confirmed: true, archived_at: Time.current)
-      parameters = report(program_disability_groups: ['deafblind'], recommended_product_ids: [], recommendation_notes: 'No suitable available model.', no_suitable_product: '1')
+      parameters = report(program_disability_groups: ['deafblind'], recommended_product_ids: [], recommendation_notes: 'No suitable available model.', recommendation_outcome: 'no_suitable_product')
       result = SubmissionService.new(@evaluation.reload, parameters, actor: @evaluation.evaluator).call
       assert result.success?, result.message
       assert_equal @product.id.to_s, @evaluation.reload.products_tried.sole['product_id']
@@ -143,7 +143,8 @@ module Evaluations
 
     test 'an outside-catalog report ignores stale shipping inputs and can confirm program groups' do
       original = @application.destination_snapshot
-      parameters = report(recommended_product_ids: [], recommendation_notes: 'Use a device outside the catalog.',
+      parameters = report(recommendation_outcome: 'outside_catalog', recommended_product_ids: [],
+                          recommendation_notes: 'Use a device outside the catalog.',
                           shipping_destination: 'trainer', shipping_trainer_id: create(:trainer).id,
                           program_disability_groups: ['deafblind'])
       result = SubmissionService.new(@evaluation, parameters, actor: @evaluation.evaluator).call
@@ -159,8 +160,8 @@ module Evaluations
     def report(**changes)
       ActionController::Parameters.new(evaluation: {
         appointment_completed_at: 1.hour.ago, location: 'Library', notes: 'Actual assessment notes',
-        no_suitable_product: '0', recommended_product_ids: [@product.id.to_s], shipping_destination: 'constituent',
-        products_tried_inputs: { @product.id.to_s => { selected: '1', reaction: 'Neutral' } }
+        recommendation_outcome: 'catalog_products', recommended_product_ids: [@product.id.to_s], shipping_destination: 'constituent',
+        products_tried_inputs: { @product.id.to_s => { selected: '1' } }
       }.merge(changes))
     end
   end

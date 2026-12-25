@@ -5,14 +5,13 @@
     <h2 id="working-notes-heading" class="text-lg font-semibold text-gray-900">
       <%= t("evaluators.evaluations.working_notes.#{evaluation.status_completed? ? 'completed_title' : 'title'}") %>
     </h2>
-    <%= badge(t('shared.notes.staff_only'), :neutral, id: 'working-notes-audience') %>
   </div>
   <p id="working-notes-help" class="form-hint">
     <%= t('evaluators.evaluations.working_notes.help') %>
   </p>
   <% if can_edit %>
     <%= form_with model: evaluation, namespace: 'working',
-                  url: save_working_notes_evaluators_evaluation_path(evaluation), method: :post,
+                  url: save_working_notes_evaluators_evaluation_path(evaluation, **evaluation_list_filters), method: :post,
                   id: 'working-notes-form', class: 'mt-4 space-y-4' do |f| %>
       <%= render(
             'shared/action_errors',
@@ -20,16 +19,15 @@
             heading: evaluation_action_error_heading(:save_working_notes)
           ) %>
       <div>
-        <%= f.label :working_notes, t('evaluators.evaluations.working_notes.label'), class: 'form-label' %>
         <%= f.text_area(
               :working_notes,
               value: form_values.fetch(:working_notes, evaluation.working_notes),
-              rows: 5,
+              rows: 3,
               class: 'form-input mt-1',
               aria: action_form_field_aria(
                 :save_working_notes, :working_notes,
-                describedby: 'working-notes-audience working-notes-help', form_errors: @evaluation_form_errors
-              )
+                describedby: 'working-notes-help', form_errors: @evaluation_form_errors
+              ).merge(labelledby: 'working-notes-heading')
             ) %>
         <%= render 'shared/field_errors', action: :save_working_notes, attribute: :working_notes, form_errors: @evaluation_form_errors %>
       </div>

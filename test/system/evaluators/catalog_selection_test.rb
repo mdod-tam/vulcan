@@ -14,16 +14,15 @@ module Evaluators
       system_test_sign_in(evaluator, bypass_mfa_enrollment: true)
       visit evaluators_evaluation_path(evaluation)
       within '#complete-evaluation-form' do
-        assert_selector "#trial-#{product.id}-reaction[disabled]", visible: :all
+        choose 'Equipment from the MAT catalog'
         assert_no_selector "input[name='evaluation[recommended_product_ids][]'][value='#{product.id}']"
         check 'Show all active products'
         find("input[name='evaluation[recommended_product_ids][]'][value='#{product.id}']").check
         find_by_id('report-program-group-deafblind').check
         find("#trial-#{product.id}").check
-        select 'Neutral', from: "trial-#{product.id}-reaction"
-        fill_in 'Appointment date and time', with: 1.day.from_now.strftime('%Y-%m-%dT%H:%M')
+        fill_appointment(1.day.from_now.strftime('%Y-%m-%dT%H:%M'))
         fill_in 'Location', with: 'Accessible library'
-        fill_in 'Report internal notes', with: 'Report observations retained after retry.'
+        fill_in 'Internal report notes', with: 'Report observations retained after retry.'
         choose 'Ship to the constituent'
         fill_in 'Care of', with: 'Confirmed household recipient'
         fill_in 'Address 1', with: '456 Confirmed Avenue'
@@ -35,8 +34,7 @@ module Evaluators
         assert_selector '#report-program-group-deafblind:checked'
         assert_no_text '(invalid group)'
         assert_selector "#trial-#{product.id}:checked"
-        assert_selector :select, 'Satisfaction with Braille Report Device', selected: 'Neutral'
-        assert_field 'Report internal notes', with: 'Report observations retained after retry.'
+        assert_field 'Internal report notes', with: 'Report observations retained after retry.'
         assert_checked_field 'Ship to the constituent'
         assert_field 'Address 1', with: '456 Confirmed Avenue'
         assert_checked_field 'Use this confirmed address for equipment shipments'
@@ -49,9 +47,7 @@ module Evaluators
       page.current_window.resize_to(1200, 800)
       within '#complete-evaluation-form' do
         find("#trial-#{product.id}").uncheck
-        assert_selector "#trial-#{product.id}-reaction[disabled]", visible: :all
         find("#trial-#{product.id}").check
-        assert_selector :select, 'Satisfaction with Braille Report Device', selected: 'Neutral'
         choose 'Route through MAT office'
         assert_text ProgramContact.office_address
         assert_no_field 'Use this confirmed address for equipment shipments'
@@ -65,7 +61,7 @@ module Evaluators
         assert_no_selector '#complete_evaluation_shipping_address_1[required]'
         take_screenshot('evaluation-edited-address-needs-confirmation', html: true, full: true)
         check 'Use this confirmed address for equipment shipments'
-        fill_in 'Appointment date and time', with: 1.hour.ago.strftime('%Y-%m-%dT%H:%M')
+        fill_appointment(1.hour.ago.strftime('%Y-%m-%dT%H:%M'))
         click_button 'Submit completed report'
       end
       assert_text 'Evaluation submitted successfully.'
@@ -116,7 +112,7 @@ module Evaluators
         assert_no_selector '#report-shipping-destination'
         replace_product_selection('recommended_product_ids', product)
         assert_checked_field 'Route through MAT office'
-        fill_in 'Appointment date and time', with: 1.day.from_now.strftime('%Y-%m-%dT%H:%M')
+        fill_appointment(1.day.from_now.strftime('%Y-%m-%dT%H:%M'))
         click_button 'Submit completed report'
       end
 
@@ -160,9 +156,9 @@ module Evaluators
       visit evaluators_evaluation_path(evaluation)
       within '#complete-evaluation-form' do
         replace_product_selection('products_tried_inputs', product)
-        fill_in 'Appointment date and time', with: 1.hour.ago.strftime('%Y-%m-%dT%H:%M')
+        fill_appointment(1.hour.ago.strftime('%Y-%m-%dT%H:%M'))
         fill_in 'Location', with: 'Accessible library'
-        fill_in 'Report internal notes', with: 'Evaluation and shipping plan discussed.'
+        fill_in 'Internal report notes', with: 'Evaluation and shipping plan discussed.'
       end
       [evaluation, product]
     end
