@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
 class Evaluation < ApplicationRecord
-  TRIAL_REACTIONS = %w[Satisfied Neutral Dissatisfied].freeze
-
   has_many :email_delivery_attempts, as: :origin, dependent: :nullify
   include StatusManagement
   include Icanconnect::ServiceCost
@@ -93,7 +91,7 @@ class Evaluation < ApplicationRecord
 
   def products_tried_inputs
     Array(products_tried).to_h do |trial|
-      [trial['product_id'].to_s, { 'selected' => '1', 'reaction' => trial['reaction'] }]
+      [trial['product_id'].to_s, { 'selected' => '1' }]
     end
   end
 
@@ -108,7 +106,7 @@ class Evaluation < ApplicationRecord
       values = values.with_indifferent_access
       next unless ActiveModel::Type::Boolean.new.cast(values[:selected])
 
-      { 'product_id' => id.to_s, 'reaction' => values[:reaction].to_s.strip.presence }
+      { 'product_id' => id.to_s }
     end
   end
 
@@ -193,22 +191,14 @@ class Evaluation < ApplicationRecord
     return true unless status_completed?
 
     valid = products_tried.is_a?(Array) && products_tried.all? do |product|
-      product.is_a?(Hash) && product['product_id'].present? && (@products_tried_inputs_assigned || product['reaction'].present?)
+      product.is_a?(Hash) && product['product_id'].present?
     end
     unless valid
       errors.add(:products_tried,
-                 'must be an array of products tried with product_id and reaction when evaluation is completed')
+                 'must be an array of products tried with product_id when evaluation is completed')
       return
     end
-    validate_trial_reactions if @products_tried_inputs_assigned
     validate_trial_products if @products_tried_inputs_assigned || status_changed_to_completed? || will_save_change_to_products_tried?
-  end
-
-  def validate_trial_reactions
-    errors.add(:products_tried, 'requires a satisfaction rating for each selected product') if products_tried.any? { |trial| trial['reaction'].blank? }
-    return unless products_tried.any? { |trial| trial['reaction'].present? && TRIAL_REACTIONS.exclude?(trial['reaction']) }
-
-    errors.add(:products_tried, 'must use Satisfied, Neutral, or Dissatisfied for each selected product')
   end
 
   def validate_trial_products

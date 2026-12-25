@@ -1,0 +1,9 @@
+<%# locals: (style:) -%>
+<div class="flex flex-wrap gap-3">
+  <%= link_to 'Back to Evaluations Dashboard', evaluators_dashboard_path, class: style %>
+  <% if evaluation_list_filters.present? %>
+    <%= link_to 'Back to filtered evaluations', evaluators_evaluations_path(**evaluation_list_filters), class: style %>
+  <% else %>
+    <%= link_to 'View my evaluations', evaluators_evaluations_path(scope: 'mine'), class: style %>
+  <% end %>
+</div>

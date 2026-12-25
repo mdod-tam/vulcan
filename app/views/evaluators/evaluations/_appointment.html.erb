@@ -1,0 +1,44 @@
+<%# locals: (form:, action:, field:, label:, suggested:) -%>
+<% values = evaluation_appointment_fields(@evaluation_form_values.fetch(action, {}), field, suggested) # rubocop:disable Lint/UselessAssignment -- ERB local. %>
+<% hint = form.field_id(:time_help) # rubocop:disable Lint/UselessAssignment -- ERB local. %>
+<% aria = action_form_field_aria(action, field, describedby: hint, form_errors: @evaluation_form_errors) # rubocop:disable Lint/UselessAssignment -- ERB local. %>
+<div>
+  <div class="grid gap-4 sm:grid-cols-3 max-w-3xl">
+    <div>
+      <%= form.label field, class: 'form-label' do %>
+        <%= label %> <span aria-hidden="true" class="text-danger-600">*</span>
+      <% end %>
+      <%= form.date_field field, value: values[field], required: true, class: 'form-input mt-1', aria: aria %>
+    </div>
+    <div>
+      <%= form.label :appointment_time, class: 'form-label' do %>
+        Time <span aria-hidden="true" class="text-danger-600">*</span>
+      <% end %>
+      <%= form.text_field(
+            :appointment_time,
+            value: values[:appointment_time], required: true, class: 'form-input mt-1',
+            placeholder: 'h:mm', pattern: '(0?[1-9]|1[0-2]):[0-5][0-9]', aria: aria
+          ) %>
+    </div>
+    <fieldset>
+      <legend class="form-label">Time of day <span aria-hidden="true" class="text-danger-600">*</span></legend>
+      <div class="flex gap-6 mt-3">
+        <% %w[AM PM].each do |period| %>
+          <label class="flex items-center gap-2">
+            <%= form.radio_button(
+                  :appointment_period, period,
+                  checked: values[:appointment_period] == period,
+                  required: true, class: 'h-4 w-4 text-primary-600', aria: aria
+                ) %>
+            <%= period %>
+          </label>
+        <% end %>
+      </div>
+    </fieldset>
+  </div>
+  <p id="<%= hint %>" class="form-hint">
+    <%= t('evaluators.evaluations.forms.appointment_time_help') if action == :submit_report %>
+    Enter a time such as 2:30 and choose AM or PM. All times are in <%= date_time_zone_label %>.
+  </p>
+  <%= render 'shared/field_errors', action: action, attribute: field, form_errors: @evaluation_form_errors %>
+</div>

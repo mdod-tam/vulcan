@@ -164,7 +164,7 @@ module Admin
 
     def application_list_scope
       if @applications_view == 'pipeline'
-        filtered_scope(Application.status_approved, params.except(:status, :filter, :date_range))
+        filtered_scope(Application.status_approved, params.except(:status, :filter, :proof_status, :date_range))
       else
         scope = build_application_base_scope(exclude_statuses: [])
         scope = scope.merge(Application.staff_review_queue) if @applications_view == 'review'
@@ -185,6 +185,8 @@ module Admin
       @pagy, page_of_apps = paginate_or_first_page(scoped)
       applications = page_of_apps.to_a
       @pending_income_review_ids = Application.status_approved.awaiting_income_proof_review.where(id: applications.map(&:id)).ids.to_set
+      review_ids = applications.filter_map { |row| row.id if row.next_action == Applications::FilterService::NEXT_ACTION_LABELS.fetch(:review_proof) }
+      @proof_receipt_dates = Applications::ReviewQueueSummary.new.proof_receipt_dates(Application.where(id: review_ids)) if review_ids.any?
       preload_dependent_guardians(applications) unless queue_view
       attachments_index = preload_attachments_for_applications(applications)
       @delivery_attention = EmailDelivery::Visibility.application_attention(applications)

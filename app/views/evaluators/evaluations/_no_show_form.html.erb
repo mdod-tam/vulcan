@@ -12,7 +12,7 @@
     <%= form_with(
           model: evaluation,
           namespace: 'no-show',
-          url: no_show_evaluators_evaluation_path(evaluation),
+          url: no_show_evaluators_evaluation_path(evaluation, **evaluation_list_filters),
           method: :post,
           local: true,
           id: 'no-show-evaluation-form',

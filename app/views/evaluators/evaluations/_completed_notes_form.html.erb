@@ -35,7 +35,7 @@
       </div>
     <% end %>
 
-    <%= form_with(model: evaluation, namespace: 'supplemental', url: evaluators_evaluation_path(evaluation),
+    <%= form_with(model: evaluation, namespace: 'supplemental', url: evaluators_evaluation_path(evaluation, **evaluation_list_filters),
                   method: :patch, local: true, id: 'supplemental-notes-form', class: 'space-y-4') do |f| %>
       <%= render(
             'shared/action_errors',

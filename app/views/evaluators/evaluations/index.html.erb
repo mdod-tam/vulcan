@@ -5,13 +5,13 @@
   <div class="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center mb-6">
     <h1 id="evaluations-list-heading" class="min-w-0 text-2xl font-bold">
       <% if @current_status == 'requested' %>
-        Needs Scheduling
+        Evaluations needing scheduling
       <% elsif @current_status == 'scheduled' %>
         Scheduled Evaluations
       <% elsif @current_status == 'completed' %>
         Completed Evaluations
       <% elsif %w[needs_followup no_show cancelled].include?(@current_status) %>
-        Evaluations Needing Follow-up
+        Evaluations needing follow-up
       <% else %>
         Evaluations
       <% end %>
@@ -24,7 +24,7 @@
     </h1>
 
     <div>
-      <%= link_to "Back to Dashboard", evaluators_dashboard_path, class: 'btn btn-outline' %>
+      <%= link_to 'Back to Evaluations Dashboard', evaluators_dashboard_path, class: 'btn btn-outline' %>
     </div>
   </div>
 
@@ -121,19 +121,7 @@
                 <%= evaluation.application.id %>
               </td>
               <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                <% if evaluation.status == 'requested' %>
-                  <%= link_to "View/Schedule", evaluators_evaluation_path(evaluation),
-                      class: 'btn btn-primary btn-sm',
-                      aria: { label: "View/Schedule evaluation for #{evaluation.constituent.full_name}" } %>
-                <% elsif evaluation.status == 'scheduled' %>
-                  <%= link_to "Complete Report", evaluators_evaluation_path(evaluation),
-                      class: 'btn btn-primary btn-sm',
-                      aria: { label: "Complete report for #{evaluation.constituent.full_name}" } %>
-                <% else %>
-                  <%= link_to "View Details", evaluators_evaluation_path(evaluation),
-                      class: 'btn btn-primary btn-sm',
-                      aria: { label: "View details for #{evaluation.constituent.full_name}" } %>
-                <% end %>
+                <%= evaluation_action_link(evaluation, scope: @current_scope, status: @current_status) %>
               </td>
             </tr>
           <% end %>

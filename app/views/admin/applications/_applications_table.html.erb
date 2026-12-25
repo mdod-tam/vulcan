@@ -1,51 +1,64 @@
 <% provider_info_request_summaries = local_assigns.fetch(:provider_info_request_summaries, {}) %>
 
 <div>
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 pb-3 text-sm">
+    <span class="text-gray-700">Sort by</span>
+    <%= application_sort_link('Next action', :next_action) %>
+    <%= application_sort_link('Proof wait', :proof_wait) %>
+  </div>
   <table class="min-w-full divide-y divide-gray-200 applications-table" aria-labelledby="applications-heading">
     <thead class="bg-gray-50" role="rowgroup">
       <tr role="row">
+        <th scope="col" class="px-2 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider min-w-[11rem]"
+            aria-sort="<%= application_sort_aria(:applicant) %>" role="columnheader">
+          <%= application_sort_link('Applicant', :applicant) %>
+        </th>
         <th scope="col" class="px-2 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap"
             aria-sort="<%= application_sort_aria(:created_at) %>" role="columnheader">
           <%= application_sort_link('Created', :created_at) %>
-        </th>
-        <th scope="col" class="px-2 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" aria-sort="<%= application_sort_aria(:applicant) %>" role="columnheader">
-          <%= application_sort_link('Applicant', :applicant) %>
         </th>
         <th scope="col" class="px-2 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[12%]" role="columnheader">Managing Guardian</th>
         <th scope="col" class="px-2 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden sm:table-cell w-[9%]" role="columnheader">Phone</th>
         <th scope="col" class="px-2 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[15%]" role="columnheader">Email</th>
         <th scope="col" class="px-2 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" aria-sort="<%= application_sort_aria(:status) %>" role="columnheader">
-          <%= application_sort_link('Status', :status) %>
+          <%= application_sort_link('Application status', :status) %>
         </th>
-        <th scope="col" class="px-2 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[15%]" role="columnheader">Attachments</th>
+        <th scope="col" class="px-2 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[15%]" role="columnheader">Proof status</th>
         <th scope="col" class="px-2 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap w-[11%]" role="columnheader">Certification</th>
-        <th scope="col" class="px-2 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" aria-sort="<%= application_sort_aria(:next_action) %>" role="columnheader">
-          <%= application_sort_link('Next action', :next_action) %>
-        </th>
       </tr>
     </thead>
     <tbody class="bg-white divide-y divide-gray-200" role="rowgroup">
       <% applications.each do |application| %>
         <tr id="application_<%= application.id %>" class="application-row h-20 <%= 'bg-blue-50' if application.for_dependent? %>" role="row">
-          <td class="px-2 py-2 text-sm text-gray-900 whitespace-nowrap overflow-hidden" role="cell">
-            <%= application.created_at.strftime('%m/%d/%Y') %>
-          </td>
-          <td class="px-2 py-2 text-sm text-gray-900 overflow-hidden" role="cell">
-            <div class="truncate" title="<%= application.user&.full_name || 'Unknown Applicant' %>">
+          <td class="px-2 py-3 text-sm text-gray-900 min-w-[11rem] break-words">
+            <div>
               <% if application.user.present? %>
                 <%= link_to application.user.full_name,
                             admin_user_path(application.user),
-                            class: 'font-semibold text-primary-700 underline',
+                            class: 'inline-block py-1 font-semibold text-primary-700 underline',
                             aria: { label: "View user details for #{application.user.full_name}" },
                             data: { turbo_frame: "_top" } %>
               <% else %>
                 Unknown Applicant
               <% end %>
             </div>
+            <% detail = application_proof_action_detail(application, @proof_receipt_dates) # rubocop:disable Lint/UselessAssignment -- Shared by link and description. %>
+            <%= link_to application.next_action,
+                        application_next_action_path(application),
+                        class: 'inline-block py-1 font-medium text-primary-700 underline',
+                        aria: { label: "#{application.next_action} for #{application.user&.full_name || 'Unknown User'}",
+                                describedby: ("proof-detail-#{application.id}" if detail) },
+                        data: { turbo_frame: '_top', turbo: false } %>
+            <% if detail %>
+              <span id="proof-detail-<%= application.id %>" class="block text-sm text-gray-700"><%= detail %></span>
+            <% end %>
             <% if (attention_attempt = @delivery_attention&.fetch(application.id, [])&.first) %>
               <%= link_to t('delivery_visibility.attention'), application_delivery_attention_path(application, attention_attempt),
                           class: 'block mt-2 text-warning-900 underline', data: { turbo_frame: '_top' } %>
             <% end %>
+          </td>
+          <td class="px-2 py-2 text-sm text-gray-900 whitespace-nowrap overflow-hidden" role="cell">
+            <%= application.created_at.strftime('%m/%d/%Y') %>
           </td>
           <td class="px-2 py-2 text-sm text-gray-900 overflow-hidden" role="cell">
             <% if application.managing_guardian.present? %>
@@ -91,23 +104,8 @@
             <% end %>
           </td>
           <td class="px-2 py-2 text-sm text-gray-900 overflow-hidden" role="cell">
-            <% 
-              # The rows are storage decorators, which answer from the controller's preloaded attachment names.
-              income_attached = application.income_proof_attached?
-              residency_attached = application.residency_proof_attached?
-              id_attached = application.id_proof_attached?
-
-              proof_status_rows = []
-              if application.income_proof_required? || income_attached
-                proof_status_rows << ['income', 'Income', application.income_proof_status]
-              end
-              proof_status_rows << ['residency', 'Residency', application.residency_proof_status]
-              proof_status_rows << ['id', 'ID', application.id_proof_status]
-
-              proofs_attached = income_attached || residency_attached || id_attached
-            %>
-            
-            <% if proofs_attached %>
+            <% proof_status_rows = application_proof_status_rows(application) # rubocop:disable Lint/UselessAssignment -- ERB local. %>
+            <% if proof_status_rows.any? %>
               <div class="flex flex-col space-y-1">
                 <% proof_status_rows.each do |proof_type, label, status| %>
                   <div class="flex items-center space-x-2">
@@ -117,7 +115,7 @@
                 <% end %>
               </div>
             <% else %>
-              <span class="text-sm text-gray-500">No Proofs</span>
+              <span class="text-sm text-gray-500">No proof received</span>
             <% end %>
           </td>
           <td class="px-2 py-2 text-sm text-gray-900 overflow-hidden" role="cell">
@@ -134,13 +132,6 @@
                 <% end %>
               </div>
             <% end %>
-          </td>
-          <td class="px-2 py-2 text-sm font-medium overflow-hidden">
-            <%= link_to application.next_action,
-                        application_next_action_path(application),
-                        class: 'text-primary-600 hover:text-primary-900 underline',
-                        aria: { label: "#{application.next_action} for #{application.user&.full_name || 'Unknown User'}" },
-                        data: { turbo_frame: '_top' } %>
           </td>
         </tr>
       <% end %>

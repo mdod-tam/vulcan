@@ -98,7 +98,7 @@ class ServiceDashboardSummaryTest < ActiveSupport::TestCase
       assert_predicate Evaluations::ScheduleService.new(evaluation, @evaluator, evaluation_date: @now - 2.days, location: 'Office').call, :success?
     end
     params = ActionController::Parameters.new(evaluation: { appointment_completed_at: @now - 2.days, notes: 'Completed assessment.',
-                                                            no_suitable_product: '1', recommendation_notes: 'No suitable catalog product.' })
+                                                            recommendation_outcome: 'no_suitable_product', recommendation_notes: 'No suitable catalog product.' })
     assert_predicate Evaluations::SubmissionService.new(evaluation, params, actor: @evaluator).call, :success?
     other = create(:evaluation, :completed)
     unrecorded = create(:evaluation, :completed, evaluator: @evaluator)

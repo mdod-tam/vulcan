@@ -5,12 +5,9 @@ en:
       trainer: "Trainer: %{name}"
       evaluator: "Evaluator: %{name}"
     actions:
-      schedule_evaluation: "Schedule evaluation"
-      schedule_evaluation_aria: "Schedule evaluation for an assigned request"
-      evaluation_report: "Enter evaluation report"
-      evaluation_report_aria: "Enter evaluation report for a scheduled visit"
-      all_evaluation_reports_aria: "Enter evaluation report for a scheduled visit with any evaluator"
-      followup: "Review follow-up"
+      schedule_evaluation: "Evaluations needing scheduling"
+      evaluation_report: "Scheduled evaluations"
+      followup: "Evaluations needing follow-up"
     days:
       one: "%{value} day"
       other: "%{value} days"

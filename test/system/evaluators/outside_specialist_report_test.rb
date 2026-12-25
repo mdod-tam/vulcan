@@ -20,8 +20,8 @@ module Evaluators
       invalid_time = 1.day.from_now.strftime('%Y-%m-%dT%H:%M')
       within '#complete-evaluation-form' do
         select 'Outside-specialist consultation', from: 'Assessment source'
-        fill_in 'Assessment or consultation date and time', with: invalid_time
-        fill_in 'Report internal notes', with: 'Recommendations supplied in the outside specialist written consultation.'
+        fill_appointment(invalid_time)
+        fill_in 'Internal report notes', with: 'Recommendations supplied in the outside specialist written consultation.'
         replace_product_selection('products_tried_inputs')
         replace_product_selection('recommended_product_ids', product)
         choose 'Ship to the constituent'
@@ -32,8 +32,8 @@ module Evaluators
       assert_single_action_error('submit-report-errors')
       within '#complete-evaluation-form' do
         assert_selector :select, 'Assessment source', selected: 'Outside-specialist consultation'
-        assert_field 'Assessment or consultation date and time', with: invalid_time
-        assert_field 'Report internal notes', with: 'Recommendations supplied in the outside specialist written consultation.'
+        assert_appointment(invalid_time)
+        assert_field 'Internal report notes', with: 'Recommendations supplied in the outside specialist written consultation.'
         assert_selector "input[name='evaluation[recommended_product_ids][]'][value='#{product.id}']:checked"
         assert_no_selector "input[name^='evaluation[products_tried_inputs]'][type='checkbox']:checked"
         click_button 'Submit completed report'
@@ -46,22 +46,21 @@ module Evaluators
 
       actual_time = 2.days.ago.strftime('%Y-%m-%dT%H:%M')
       within '#complete-evaluation-form' do
-        replace_product_selection('recommended_product_ids')
+        choose 'Equipment outside the MAT catalog'
         assert_selector '#complete_evaluation_recommendation_notes[required][aria-required="true"]'
-        fill_in 'Recommendation details', with: 'Restored consultation context for an external model.'
-        assert_field 'Recommendation details', with: 'Restored consultation context for an external model.'
+        fill_in 'Recommendations for the applicant or guardian', with: 'Restored consultation context for an external model.'
+        assert_field 'Recommendations for the applicant or guardian', with: 'Restored consultation context for an external model.'
         replace_product_selection('recommended_product_ids', product)
         choose 'Ship to the constituent'
         assert_selector '#complete_evaluation_recommendation_notes:not([required])[aria-required="false"]'
-        fill_in 'Recommendation details', with: ''
-        replace_product_selection('products_tried_inputs', product, reaction: 'Neutral')
+        fill_in 'Recommendations for the applicant or guardian', with: ''
+        replace_product_selection('products_tried_inputs', product)
         assert_selector "#trial-#{product.id}:checked"
-        assert_selector :select, "trial-#{product.id}-reaction", selected: 'Neutral'
         replace_product_selection('products_tried_inputs')
         fill_in 'Other Attendees', with: 'Specialist consultation interpreter'
         fill_in 'Other Attendees', with: ''
-        fill_in 'Assessment or consultation date and time', with: actual_time
-        fill_in 'Report internal notes', with: 'Corrected written specialist recommendation and consultation context.'
+        fill_appointment(actual_time)
+        fill_in 'Internal report notes', with: 'Corrected written specialist recommendation and consultation context.'
         replace_product_selection('recommended_product_ids', replacement)
         choose 'Ship to the constituent'
       end
@@ -97,9 +96,9 @@ module Evaluators
 
       within '#complete-evaluation-form' do
         select 'Outside-specialist consultation', from: 'Assessment source'
-        fill_in 'Assessment or consultation date and time', with: 1.day.from_now.strftime('%Y-%m-%dT%H:%M')
+        fill_appointment(1.day.from_now.strftime('%Y-%m-%dT%H:%M'))
         fill_in 'Location', with: ''
-        fill_in 'Report internal notes', with: 'Outside specialist written consultation context.'
+        fill_in 'Internal report notes', with: 'Outside specialist written consultation context.'
         replace_product_selection('recommended_product_ids', product)
         choose 'Ship to the constituent'
         replace_product_selection('products_tried_inputs')
@@ -111,7 +110,7 @@ module Evaluators
         select 'Direct assessment', from: 'Assessment source'
         assert_selector '#complete_evaluation_location[required][aria-required="true"]'
         fill_in 'Location', with: 'Assessment office'
-        fill_in 'Assessment or consultation date and time', with: 1.hour.ago.strftime('%Y-%m-%dT%H:%M')
+        fill_appointment(1.hour.ago.strftime('%Y-%m-%dT%H:%M'))
         click_button 'Submit completed report'
       end
       assert_single_action_error('submit-report-errors')
@@ -120,9 +119,8 @@ module Evaluators
       take_screenshot('assessment-source-direct-restored', html: true, full: true)
 
       within '#complete-evaluation-form' do
-        replace_product_selection('products_tried_inputs', product, reaction: 'Dissatisfied')
+        replace_product_selection('products_tried_inputs', product)
         assert_selector "#trial-#{product.id}:checked"
-        assert_selector :select, "trial-#{product.id}-reaction", selected: 'Dissatisfied'
       end
       take_screenshot('assessment-source-direct-trial-selected-full', html: true, full: true)
 
@@ -132,7 +130,7 @@ module Evaluators
         select 'Outside-specialist consultation', from: 'Assessment source'
         fill_in 'Location', with: ''
         assert_selector '#complete_evaluation_location:not([required])[aria-required="false"]'
-        assert_field 'Report internal notes', with: 'Outside specialist written consultation context.'
+        assert_field 'Internal report notes', with: 'Outside specialist written consultation context.'
         click_button 'Submit completed report'
       end
       assert_text 'Evaluation submitted successfully.'

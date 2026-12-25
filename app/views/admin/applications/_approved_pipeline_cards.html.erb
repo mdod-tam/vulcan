@@ -1,33 +1,32 @@
 <%# locals: (summaries:, group_labels:) -%>
-<section aria-label="Approved application stages" class="mb-6 space-y-4">
+<section aria-labelledby="approved-stages-heading" class="mb-6 space-y-4">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h2 id="approved-stages-heading" class="text-lg font-semibold text-gray-900">
+      <%= group_labels.fetch(@pipeline_group) %> (<%= pluralize(@pipeline.groups.fetch(@pipeline_group).size, 'matching application') %>)
+    </h2>
+    <%# Native navigation keeps focus on the section when Turbo would replace a cached dashboard preview. %>
+    <%= link_to 'View applications awaiting evaluator assignment', evaluators_dashboard_path(anchor: 'needs-evaluator-section'),
+                class: 'text-sm text-primary-700 underline', data: { turbo: false } %>
+  </div>
   <% if @pipeline.groups.count { |group, rows| rows.any? || group == @pipeline_group } > 1 %>
     <nav class="flex flex-wrap gap-2" aria-label="Approved application groups">
       <% group_labels.each do |group, label| %>
         <% next if @pipeline.groups.fetch(group).empty? && @pipeline_group != group %>
-        <%= link_to "#{label} (#{@pipeline.groups.fetch(group).size})", application_list_path(view: 'pipeline', group: group, stage: 'all'),
+        <%= link_to "#{label} (#{pluralize(@pipeline.groups.fetch(group).size, 'application')})", application_list_path(view: 'pipeline', group: group, stage: 'all'),
                     class: class_names('btn btn-outline', 'bg-primary-50 border-primary-600 text-primary-700' => @pipeline_group == group),
                     aria: { current: @pipeline_group == group ? 'page' : nil },
                     data: { turbo_frame: 'applications_list', turbo_action: 'advance' } %>
       <% end %>
     </nav>
-  <% else %>
-    <h2 class="text-lg font-semibold"><%= group_labels.fetch(@pipeline_group) %> (<%= @pipeline.groups.fetch(@pipeline_group).size %> matching applications)</h2>
   <% end %>
-  <div id="pipeline-status-cards" class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+  <ul id="pipeline-status-cards" role="list" class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
     <% summaries.each do |summary| %>
       <% terminal = Applications::ApprovedPipeline.terminal_stage?(summary.stage) # rubocop:disable Lint/UselessAssignment -- Used by later ERB fragments. %>
-      <article class="card summary-card summary-card-compact <%= 'border-primary-600 bg-primary-50' if @pipeline_stage == summary.stage.to_s %>">
-        <%= link_to application_list_path(stage: summary.stage),
-                    class: 'summary-card-content rounded-t-lg text-primary-700 hover:underline',
-                    aria: { current: @pipeline_stage == summary.stage.to_s ? 'page' : nil, label: "#{summary.label}: #{pluralize(summary.count, 'application')}" },
-                    data: { turbo_frame: 'applications_list', turbo_action: 'advance', pipeline_stage: summary.stage } do %>
-          <div class="flex items-center justify-between gap-2">
-            <h3 class="summary-card-title text-primary-700"><%= summary.label %></h3>
-            <p class="summary-card-count"><%= summary.count %></p>
-          </div>
-          <p class="text-xs text-gray-600">matching applications</p>
-          <% if summary.stage == :voucher_expired %><p class="mt-1 text-sm text-warning-900"><%= number_to_currency(summary.remaining_value) %> unused</p><% end %>
-        <% end %>
+      <li class="card summary-card summary-card-compact <%= 'border-primary-600 bg-primary-50' if @pipeline_stage == summary.stage.to_s %>">
+        <%= render 'queue_heading', label: summary.label, count: summary.count, unit: 'matching application',
+                                    path: application_list_path(stage: summary.stage), selected: @pipeline_stage == summary.stage.to_s,
+                                    data: { turbo_frame: 'applications_list', turbo_action: 'advance', pipeline_stage: summary.stage } %>
+        <% if summary.stage == :voucher_expired %><p class="px-3 pb-1.5 text-sm text-warning-900"><%= number_to_currency(summary.remaining_value) %> unused</p><% end %>
         <% if summary.count.positive? %>
           <div class="summary-card-details">
             <% if summary.oldest %>
@@ -53,18 +52,12 @@
             <% end %>
           </div>
         <% end %>
-      </article>
+      </li>
     <% end %>
-    <article id="training-summary-card" class="card summary-card summary-card-compact">
-      <%= link_to trainers_dashboard_path, class: 'summary-card-content rounded-t-lg text-primary-700 hover:underline',
-                                           data: { turbo_frame: '_top' },
-                                           aria: { label: "Assign trainer: #{pluralize(@training_summary.count, 'unassigned request')}" } do %>
-        <div class="flex items-center justify-between gap-2">
-          <h3 class="summary-card-title text-primary-700">Assign trainer</h3>
-          <p class="summary-card-count"><%= @training_summary.count %></p>
-        </div>
-        <p class="text-xs text-gray-600">Unassigned requests across all approved applications</p>
-      <% end %>
+    <li id="training-summary-card" class="card summary-card summary-card-compact">
+      <%= render 'queue_heading', label: 'Assign trainer', count: @training_summary.count, unit: 'unassigned request',
+                                  path: trainers_dashboard_path, data: { turbo_frame: '_top' } %>
+      <p class="px-3 pb-1.5 text-xs text-gray-600">Across all approved applications</p>
       <% if @training_summary.count.positive? %>
         <div class="summary-card-details">
           <% if @training_summary.oldest %>
@@ -90,25 +83,19 @@
           </p>
         </div>
       <% end %>
-    </article>
+    </li>
     <% if @income_follow_up && (@pipeline_group == :voucher || @income_follow_up.any? || @pipeline_stage == Icanconnect::IncomeFollowUp::STAGE) %>
       <% follow_up_stage = Icanconnect::IncomeFollowUp::STAGE # rubocop:disable Lint/UselessAssignment -- Used by later ERB fragments. %>
       <% waiting = @income_follow_up.values.count(&:requested_at) # rubocop:disable Lint/UselessAssignment -- Used by later ERB fragments. %>
-      <article id="icanconnect-income-follow-up-card"
-               class="card summary-card summary-card-compact <%= 'border-primary-600 bg-primary-50' if @pipeline_stage == follow_up_stage %>">
-        <%= link_to application_list_path(group: @pipeline_group, stage: follow_up_stage),
-                    class: 'summary-card-content rounded-t-lg text-primary-700 hover:underline',
-                    aria: { current: @pipeline_stage == follow_up_stage ? 'page' : nil },
-                    data: { turbo_frame: 'applications_list', turbo_action: 'advance' } do %>
-          <div class="flex items-center justify-between gap-2">
-            <h3 class="summary-card-title text-primary-700">iCanConnect income follow-up</h3>
-            <p class="summary-card-count"><%= @income_follow_up.size %></p>
-          </div>
-          <p class="text-xs text-gray-600"><%= @income_follow_up.size - waiting %> to contact · <%= waiting %> waiting for proof</p>
-        <% end %>
-      </article>
+      <li id="icanconnect-income-follow-up-card"
+          class="card summary-card summary-card-compact <%= 'border-primary-600 bg-primary-50' if @pipeline_stage == follow_up_stage %>">
+        <%= render 'queue_heading', label: 'iCanConnect income follow-up', count: @income_follow_up.size,
+                                    path: application_list_path(group: @pipeline_group, stage: follow_up_stage),
+                                    selected: @pipeline_stage == follow_up_stage, data: { turbo_frame: 'applications_list', turbo_action: 'advance' } %>
+        <p class="px-3 pb-1.5 text-xs text-gray-600"><%= @income_follow_up.size - waiting %> to contact · <%= waiting %> waiting for proof</p>
+      </li>
     <% end %>
-  </div>
+  </ul>
   <div class="flex flex-wrap items-center justify-between gap-3 text-sm">
     <p class="text-gray-600">Wait times use recorded dates. Averages include only applications with a known date.</p>
     <% unless @pipeline_stage == 'all' %>

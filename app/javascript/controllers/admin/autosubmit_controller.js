@@ -53,13 +53,17 @@ export default class extends Controller {
     const render = event.detail.render;
     event.detail.render = async (...args) => {
       const field = document.activeElement;
-      const focused = incoming.has(field?.id) && this.element.contains(field);
-      const selection = focused ? [field.selectionStart, field.selectionEnd, field.selectionDirection] : null;
+      const focusedInput = incoming.has(field?.id) && this.element.contains(field);
+      const focusedSort = field?.matches('a[id^="applications-sort-"]') && this.frame.contains(field);
+      const selection = focusedInput ? [field.selectionStart, field.selectionEnd, field.selectionDirection] : null;
       const pendingSearches = [...this.searchFields]
         .filter(input => incoming.has(input.id) && input.value !== incoming.get(input.id).value)
         .map(input => ({ id: input.id, value: input.value }));
       await render(...args);
-      if (!focused && !pendingSearches.length) return;
+      const announcement = document.getElementById("application-result-announcement");
+      const heading = this.frame.querySelector("#applications-heading");
+      if (announcement && heading) announcement.textContent = heading.textContent.trim();
+      if (!focusedInput && !focusedSort && !pendingSearches.length) return;
       await new Promise(requestAnimationFrame);
 
       const searches = pendingSearches.map(({ id, value }) => {
@@ -69,10 +73,10 @@ export default class extends Controller {
         return replacement;
       }).filter(Boolean);
 
-      const replacement = focused && document.getElementById(field.id);
+      const replacement = (focusedInput || focusedSort) && document.getElementById(field.id);
       if (replacement && this.frame.contains(replacement) && [document.body, replacement].includes(document.activeElement)) {
         replacement.focus({ preventScroll: true });
-        if (selection[0] != null) replacement.setSelectionRange(...selection);
+        if (selection?.[0] != null) replacement.setSelectionRange(...selection);
       }
       searches[0]?.dispatchEvent(new Event("input", { bubbles: true }));
     };

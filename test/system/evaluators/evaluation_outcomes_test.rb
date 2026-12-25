@@ -17,8 +17,8 @@ module Evaluators
     test 'an empty recommendation is rejected and can become an explicit no suitable product decision' do
       visit evaluators_evaluation_path(@evaluation)
       fill_report
-      assert_no_selector '#complete-evaluation-form input[type=radio]'
-      assert_selector '#catalog-recommendations-group'
+      assert_selector '#recommendation-outcome-group input[type=radio]:not(:checked)', count: 3
+      assert_no_selector '#catalog-recommendations-group'
       within '#complete-evaluation-form' do
         click_button 'Submit completed report'
       end
@@ -30,15 +30,15 @@ module Evaluators
       end
       assert_single_action_error('submit-report-errors')
       within '#complete-evaluation-form' do
-        assert_field 'Report internal notes', with: 'Appointment observations recorded.'
+        assert_field 'Internal report notes', with: 'Appointment observations recorded.'
         assert_field 'Location', with: 'Accessible library meeting room'
       end
       assert_equal 'scheduled', @evaluation.reload.status
       take_screenshot('recommendations-empty-restored', html: true, full: true)
 
       within '#complete-evaluation-form' do
-        check 'No suitable product was found'
-        fill_in 'Recommendation details', with: 'Arrange a specialist assessment; no suitable product was found.'
+        choose 'No suitable equipment was found'
+        fill_in 'Recommendations for the applicant or guardian', with: 'Arrange a specialist assessment; no suitable product was found.'
         click_button 'Submit completed report'
       end
       assert_text 'Evaluation submitted successfully.'
@@ -48,25 +48,22 @@ module Evaluators
       take_screenshot('recommendations-no-suitable-completed', html: true, full: true)
     end
 
-    test 'a checked trial requires a satisfaction choice and mixed recommendations survive rejection and correction' do
+    test 'a trial without a rating and mixed recommendations survive rejection and correction' do
       visit evaluators_evaluation_path(@evaluation)
       fill_report(appointment_time: 1.day.from_now.strftime('%Y-%m-%dT%H:%M'))
       within '#complete-evaluation-form' do
         find("#trial-#{@product.id}").check
-        assert_selector "#trial-#{@product.id}-reaction[required]"
-        assert_equal false, page.evaluate_script('document.getElementById("complete-evaluation-form").checkValidity()')
-        select 'Dissatisfied', from: "trial-#{@product.id}-reaction"
+        assert_no_selector '[name*=reaction]', visible: :all
         replace_product_selection('recommended_product_ids', @product)
         choose 'Ship to the constituent'
-        fill_in 'Recommendation details', with: 'Also recommend a non-catalog visual alert device.'
+        fill_in 'Recommendations for the applicant or guardian', with: 'Also recommend a non-catalog visual alert device.'
         click_button 'Submit completed report'
       end
       assert_single_action_error('submit-report-errors')
       2.times do |attempt|
         within '#complete-evaluation-form' do
           assert_selector "#trial-#{@product.id}:checked"
-          assert_selector :select, 'Satisfaction with Outcome Trial Device', selected: 'Dissatisfied'
-          assert_field 'Recommendation details', with: 'Also recommend a non-catalog visual alert device.'
+          assert_field 'Recommendations for the applicant or guardian', with: 'Also recommend a non-catalog visual alert device.'
           click_button 'Submit completed report' if attempt.zero?
         end
       end
@@ -76,17 +73,16 @@ module Evaluators
       take_screenshot('recommendations-mixed-restored-narrow', html: true, full: true)
       page.current_window.resize_to(1200, 800)
       within '#complete-evaluation-form' do
-        select 'Neutral', from: "trial-#{@product.id}-reaction"
-        fill_in 'Appointment date and time', with: 1.hour.ago.strftime('%Y-%m-%dT%H:%M')
+        fill_appointment(1.hour.ago.strftime('%Y-%m-%dT%H:%M'))
         click_button 'Submit completed report'
       end
       assert_text 'Evaluation submitted successfully.'
-      assert_equal 'Neutral', @evaluation.reload.products_tried.sole['reaction']
+      assert_equal({ 'product_id' => @product.id.to_s }, @evaluation.reload.products_tried.sole)
       assert_equal [@product.id], @evaluation.recommended_product_ids
       assert_equal 'catalog_products', @evaluation.recommendation_outcome
       assert_equal 'Also recommend a non-catalog visual alert device.', @evaluation.recommendation_notes
       assert_equal [@product.id], @evaluation.application.equipment_needs.pluck(:product_id)
-      assert_text 'Outcome Trial Device — Neutral'
+      assert_text 'Outcome Trial Device'
       take_screenshot('recommendations-mixed-completed', html: true, full: true)
     ensure
       page.current_window.resize_to(1200, 800)
@@ -98,10 +94,10 @@ module Evaluators
       visit evaluators_evaluation_path(@evaluation)
       fill_report
       within '#complete-evaluation-form' do
-        replace_product_selection('products_tried_inputs', @product, reaction: 'Neutral')
+        replace_product_selection('products_tried_inputs', @product)
         replace_product_selection('recommended_product_ids', @product)
         choose 'Ship to the constituent'
-        fill_in 'Recommendation details', with: details
+        fill_in 'Recommendations for the applicant or guardian', with: details
       end
       @product.archive!
 
@@ -115,9 +111,8 @@ module Evaluators
         assert_selector "input[name='evaluation[recommended_product_ids][]'][value='#{@product.id}']:checked"
         assert_text 'This product is unavailable. Uncheck it before submitting the report.'
         assert_selector "#trial-#{@product.id}:checked"
-        assert_selector :select, 'Satisfaction with Outcome Trial Device', selected: 'Neutral'
-        assert_field 'Report internal notes', with: 'Appointment observations recorded.'
-        assert_field 'Recommendation details', with: details
+        assert_field 'Internal report notes', with: 'Appointment observations recorded.'
+        assert_field 'Recommendations for the applicant or guardian', with: details
       end
       assert_equal 'scheduled', @evaluation.reload.status
       assert_nil @evaluation.report_submitted_at
@@ -133,89 +128,61 @@ module Evaluators
       assert_text 'Evaluation submitted successfully.'
       assert_equal 'completed', @evaluation.reload.status
       assert_equal [replacement.id], @evaluation.recommended_product_ids
-      assert_equal [{ 'product_id' => @product.id.to_s, 'reaction' => 'Neutral' }], @evaluation.products_tried
+      assert_equal [{ 'product_id' => @product.id.to_s }], @evaluation.products_tried
       assert_equal 'Appointment observations recorded.', @evaluation.notes
       assert_equal details, @evaluation.recommendation_notes
       assert_equal [replacement.id], @evaluation.application.equipment_needs.pluck(:product_id)
       assert_equal 1, Event.where(action: 'evaluation_completed', auditable: @evaluation).count
-      assert_text 'Outcome Trial Device — Neutral'
+      assert_text 'Outcome Trial Device'
       take_screenshot('recommendations-archived-product-replaced', html: true, full: true)
     end
 
-    test 'no suitable product conflicts preserve selections and can be corrected without losing draft details' do
+    test 'choosing an outcome hides inactive draft products and omits them on submit' do
       visit evaluators_evaluation_path(@evaluation)
       fill_report
       within '#complete-evaluation-form' do
         replace_product_selection('products_tried_inputs', @product)
         replace_product_selection('recommended_product_ids', @product)
         choose 'Ship to the constituent'
-        fill_in 'Recommendation details', with: 'Client-facing next steps.'
-        check 'No suitable product was found'
-      end
-      assert_equal false, page.evaluate_script('document.getElementById("complete-evaluation-form").checkValidity()')
-      page.execute_script('document.getElementById("complete-evaluation-form").noValidate = true')
-      within '#complete-evaluation-form' do
-        click_button 'Submit completed report'
-      end
-      assert_single_action_error('submit-report-errors')
-      assert_checked_field 'No suitable product was found'
-      assert_selector "input[name='evaluation[recommended_product_ids][]'][value='#{@product.id}']:checked"
-      take_screenshot('recommendations-conflict-restored', html: true, full: true)
-      within '#complete-evaluation-form' do
-        uncheck 'No suitable product was found'
-        find("#trial-#{@product.id}").uncheck
-        assert_no_selector "#trial-#{@product.id}-reaction", visible: true
-        find("#trial-#{@product.id}").check
-        assert_selector :select, 'Satisfaction with Outcome Trial Device', selected: 'Satisfied'
-        select 'Dissatisfied', from: "trial-#{@product.id}-reaction"
+        fill_in 'Recommendations for the applicant or guardian', with: 'No suitable device for this applicant.'
+        choose 'No suitable equipment was found'
+        assert_no_selector '#catalog-recommendations-group'
+        choose 'Equipment from the MAT catalog'
+        assert_selector "input[name='evaluation[recommended_product_ids][]'][value='#{@product.id}']:checked"
+        assert_checked_field 'Ship to the constituent'
+        choose 'No suitable equipment was found'
         click_button 'Submit completed report'
       end
       assert_text 'Evaluation submitted successfully.'
-      assert_equal 'Dissatisfied', @evaluation.reload.products_tried.sole['reaction']
-      assert_equal 'Client-facing next steps.', @evaluation.recommendation_notes
-      take_screenshot('recommendations-conflict-corrected', html: true, full: true)
+      assert_equal 'no_suitable_product', @evaluation.reload.recommendation_outcome
+      assert_empty @evaluation.recommended_product_ids
+      assert_nil @evaluation.shipping_destination
+      assert_equal [{ 'product_id' => @product.id.to_s }], @evaluation.products_tried
     end
 
-    test 'recommendations and trial satisfaction remain usable without JavaScript through rejection' do
+    test 'trials and recommendations remain usable without JavaScript through rejection' do
       browser = page.driver.browser
       browser.disable_javascript
       visit evaluators_evaluation_path(@evaluation)
       fill_report(appointment_time: 1.day.from_now.strftime('%Y-%m-%dT%H:%M'))
       within '#complete-evaluation-form' do
-        assert_selector "#trial-#{@product.id}-reaction[disabled]", visible: :all
-        find("#trial-#{@product.id}").check
-        assert_no_selector "#trial-#{@product.id}-reaction", visible: true
+        replace_product_selection('products_tried_inputs', @product)
         replace_product_selection('recommended_product_ids', @product)
-        fill_in 'Recommendation details', with: 'An additional non-catalog recommendation.'
-        click_button 'Submit completed report'
-      end
-      assert_single_action_error('submit-report-errors')
-      assert_text 'Products tried requires a satisfaction rating for each selected product'
-      assert_equal 'scheduled', @evaluation.reload.status
-      assert_nil @evaluation.report_submitted_at
-      assert_empty @evaluation.application.equipment_needs
-      within '#complete-evaluation-form' do
-        assert_selector "#trial-#{@product.id}-reaction[required]:not([disabled])"
-        assert_selector :select, 'Satisfaction with Outcome Trial Device', selected: 'Select satisfaction'
-      end
-      take_screenshot('recommendations-rating-required-without-js', html: true, full: true)
-      within '#complete-evaluation-form' do
-        select 'Neutral', from: "trial-#{@product.id}-reaction"
-        choose 'Ship to the constituent'
+        fill_in 'Recommendations for the applicant or guardian', with: 'An additional non-catalog recommendation.'
         click_button 'Submit completed report'
       end
       assert_single_action_error('submit-report-errors')
       assert_selector "#trial-#{@product.id}:checked"
-      assert_selector :select, 'Satisfaction with Outcome Trial Device', selected: 'Neutral'
+      assert_checked_field 'Equipment from the MAT catalog'
       take_screenshot('recommendations-restored-without-js', html: true, full: true)
       within '#complete-evaluation-form' do
-        fill_in 'Appointment date and time', with: 1.hour.ago.strftime('%Y-%m-%dT%H:%M')
+        fill_appointment(1.hour.ago.strftime('%Y-%m-%dT%H:%M'))
+        choose 'Ship to the constituent'
         click_button 'Submit completed report'
       end
       assert_text 'Evaluation submitted successfully.'
-      assert_equal 'Neutral', @evaluation.reload.products_tried.sole['reaction']
-      assert_equal 'catalog_products', @evaluation.recommendation_outcome
-      assert_equal 1, Event.where(action: 'evaluation_completed', auditable: @evaluation).count
+      assert_equal [{ 'product_id' => @product.id.to_s }], @evaluation.reload.products_tried
+      assert_equal [@product.id], @evaluation.recommended_product_ids
     ensure
       browser&.page&.command('Emulation.setScriptExecutionDisabled', value: false)
     end
@@ -224,15 +191,16 @@ module Evaluators
       visit evaluators_evaluation_path(@evaluation)
       fill_report
       within '#complete-evaluation-form' do
-        fill_in 'Recommendation details', with: 'Recommend a specialist hearing clinic assessment.'
-        replace_product_selection('products_tried_inputs', @product, reaction: 'Dissatisfied')
+        choose 'Equipment outside the MAT catalog'
+        fill_in 'Recommendations for the applicant or guardian', with: 'Recommend a specialist hearing clinic assessment.'
+        replace_product_selection('products_tried_inputs', @product)
         click_button 'Submit completed report'
       end
       assert_text 'Evaluation submitted successfully.'
       assert_equal 'outside_catalog', @evaluation.reload.recommendation_outcome
-      assert_equal({ @product.id.to_s => { 'selected' => '1', 'reaction' => 'Dissatisfied' } }, @evaluation.products_tried_inputs)
+      assert_equal({ @product.id.to_s => { 'selected' => '1' } }, @evaluation.products_tried_inputs)
       assert_empty @evaluation.recommended_product_ids
-      assert_text 'Outcome Trial Device — Dissatisfied'
+      assert_text 'Outcome Trial Device'
       take_screenshot('recommendations-external-completed', html: true, full: true)
     end
 
@@ -240,7 +208,8 @@ module Evaluators
       visit evaluators_evaluation_path(@evaluation)
       fill_report(appointment_time: 1.day.from_now.strftime('%Y-%m-%dT%H:%M'))
       within '#complete-evaluation-form' do
-        fill_in 'Recommendation details', with: 'Restored recommendation context.'
+        choose 'Equipment outside the MAT catalog'
+        fill_in 'Recommendations for the applicant or guardian', with: 'Restored recommendation context.'
         click_button 'Submit completed report'
       end
       assert_single_action_error('submit-report-errors')
@@ -248,13 +217,13 @@ module Evaluators
         replace_product_selection('recommended_product_ids', @product)
         choose 'Ship to the constituent'
         assert_selector '#complete_evaluation_recommendation_notes:not([required])[aria-required="false"]'
-        replace_product_selection('recommended_product_ids')
+        choose 'Equipment outside the MAT catalog'
         assert_selector '#complete_evaluation_recommendation_notes[required][aria-required="true"]'
         replace_product_selection('recommended_product_ids', @product)
         choose 'Ship to the constituent'
-        replace_product_selection('products_tried_inputs', @product, reaction: 'Satisfied')
-        fill_in 'Recommendation details', with: ''
-        fill_in 'Appointment date and time', with: 1.hour.ago.strftime('%Y-%m-%dT%H:%M')
+        replace_product_selection('products_tried_inputs', @product)
+        fill_in 'Recommendations for the applicant or guardian', with: ''
+        fill_appointment(1.hour.ago.strftime('%Y-%m-%dT%H:%M'))
         click_button 'Submit completed report'
       end
       assert_text 'Evaluation submitted successfully.'
@@ -268,11 +237,12 @@ module Evaluators
       visit evaluators_evaluation_path(@evaluation)
       fill_report
       within '#complete-evaluation-form' do
-        assert_text 'Shared with constituent'
-        assert_text 'Staff only'
+        assert_text 'The applicant or guardian will receive this text exactly as written.'
+        assert_text 'Visible only to the assigned evaluator and administrators.'
         take_screenshot('evaluation-report-note-audiences', html: true, full: true)
-        fill_in 'Report internal notes', with: 'wanted iphone specifically'
-        fill_in 'Recommendation details', with: 'Review a model outside the catalog.'
+        fill_in 'Internal report notes', with: 'wanted iphone specifically'
+        choose 'Equipment outside the MAT catalog'
+        fill_in 'Recommendations for the applicant or guardian', with: 'Review a model outside the catalog.'
         click_button 'Submit completed report'
       end
 
@@ -315,7 +285,7 @@ module Evaluators
       failed_event.errors.add(:base, 'Audit record unavailable')
       AuditEventService.stub(:log, ->(**) { raise ActiveRecord::RecordInvalid, failed_event }) do
         within '#working-notes-form' do
-          fill_in 'Private working notes', with: 'Reached voicemail; try again tomorrow.'
+          fill_in 'working_evaluation_working_notes', with: 'Reached voicemail; try again tomorrow.'
           click_button 'Save working notes'
         end
         assert_selector '#save-working-notes-errors'
@@ -326,7 +296,7 @@ module Evaluators
       take_screenshot('working-notes-restored', html: true, full: true)
 
       within '#working-notes-form' do
-        fill_in 'Private working notes', with: 'Contact person confirmed the appointment arrangements.'
+        fill_in 'working_evaluation_working_notes', with: 'Contact person confirmed the appointment arrangements.'
         click_button 'Save working notes'
       end
       assert_text 'Working notes saved.'
@@ -338,7 +308,7 @@ module Evaluators
       take_screenshot('working-notes-saved', html: true, full: true)
 
       within '#working-notes-form' do
-        fill_in 'Private working notes', with: ''
+        fill_in 'working_evaluation_working_notes', with: ''
         click_button 'Save working notes'
       end
       assert_text 'Working notes saved.'
@@ -468,8 +438,12 @@ module Evaluators
       take_screenshot('evaluation-list-narrow-scroll-action', html: true, full: true)
       assert action_visible_in_scroll_region?
       assert_current_path evaluators_evaluations_path(status: 'scheduled')
-      find("tbody a[href='#{evaluators_evaluation_path(@evaluation)}']").click
-      assert_current_path evaluators_evaluation_path(@evaluation)
+      click_link 'Enter evaluation report'
+      assert_selector '#report-heading:focus'
+      within '#main-content > div:first-child' do
+        click_link 'Back to filtered evaluations'
+      end
+      assert_selector '#evaluations-list-heading', text: 'Scheduled Evaluations'
     ensure
       page.current_window.resize_to(1200, 800)
     end
@@ -478,9 +452,9 @@ module Evaluators
 
     def fill_report(appointment_time: 1.hour.ago.strftime('%Y-%m-%dT%H:%M'))
       within '#complete-evaluation-form' do
-        fill_in 'Appointment date and time', with: appointment_time
+        fill_appointment(appointment_time)
         fill_in 'Location', with: 'Accessible library meeting room'
-        fill_in 'Report internal notes', with: 'Appointment observations recorded.'
+        fill_in 'Internal report notes', with: 'Appointment observations recorded.'
       end
     end
 

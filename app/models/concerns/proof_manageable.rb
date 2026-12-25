@@ -16,6 +16,25 @@ module ProofManageable
     before_save :sync_proof_review_marker, if: :proof_review_input_changed?
 
     scope :income_proof_review_applicable, -> { where(income_proof_required: true).or(where(id: approved_deafblind.select(:id))) }
+    scope :with_rejected_proof, lambda {
+      where(residency_proof_status: :rejected)
+        .or(where(id_proof_status: :rejected))
+        .or(income_proof_review_applicable.where(income_proof_status: :rejected))
+    }
+
+    scope :with_missing_proof, lambda {
+      REVIEW_PROOF_TYPES.map do |type|
+        attachments = ActiveStorage::Attachment.where(record_type: base_class.name, name: "#{type}_proof").select(:record_id)
+        required = type == 'income' ? income_proof_review_applicable : all
+        required.where("#{type}_proof_status" => :not_reviewed).where.not(id: attachments)
+      end.reduce(&:or)
+    }
+
+    scope :with_approved_proofs, lambda {
+      income_satisfied = where(income_proof_status: :approved).or(where.not(id: income_proof_review_applicable.select(:id)))
+      income_satisfied.where(residency_proof_status: :approved, id_proof_status: :approved)
+    }
+
     scope :awaiting_income_proof_review, lambda {
       attachments = ActiveStorage::Attachment.where(record_type: base_class.name, name: 'income_proof')
       income_proof_review_applicable.where(income_proof_status: :not_reviewed, id: attachments.select(:record_id))

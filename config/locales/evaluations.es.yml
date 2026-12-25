@@ -10,6 +10,12 @@ es:
         report_internal_notes_help: "Anote lo que el personal necesita saber sobre la evaluación. Una vez que envíe el informe, ya no podrá editar estas notas."
       recommendations:
         catalog_heading: "Productos recomendados del catálogo"
+        tried_help: "Seleccione cada producto que probó la persona solicitante durante la evaluación."
+        details: "Recomendaciones para la persona solicitante o su tutor"
+        choices:
+          catalog_products: "Equipo del catálogo de MAT"
+          outside_catalog: "Equipo fuera del catálogo de MAT"
+          no_suitable_product: "No se encontró equipo adecuado"
         details_help: "La persona solicitante o su tutor leerán este texto tal como lo escriba. Indique qué recomienda y qué hacer después. Si ningún producto es adecuado, explique por qué."
       shipping:
         heading: "Destino de envío del equipo"
@@ -34,6 +40,5 @@ es:
           shipping_state: "Estado"
           shipping_zip_code: "Código postal"
       working_notes:
-        title: "Notas de trabajo privadas"
-        label: "Notas de trabajo privadas"
-        help: "Use este espacio para anotar los intentos de contacto, la coordinación de citas y la preparación."
+        title: "Notas de trabajo"
+        help: "Anote los intentos de contacto y la preparación. Solo la persona asignada a la evaluación y los administradores pueden leer estas notas."
