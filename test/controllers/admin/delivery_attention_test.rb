@@ -14,7 +14,8 @@ module Admin
     test 'provider-info attention links to the affected request row' do
       @application = create(:application, status: :awaiting_proof, certifying_professional_name: nil, certifying_professional_email: nil)
       form = create(:secure_request_form, application: @application)
-      assert_attention_target(form, 'ApplicationNotificationsMailer#provider_info_requested', "secure_request_form_#{form.id}")
+      assert_attention_target(form, 'ApplicationNotificationsMailer#provider_info_requested', "secure_request_form_#{form.id}",
+                              open_provider_info_requests: true)
     end
 
     test 'proof attention links to the affected request row' do
@@ -61,7 +62,6 @@ module Admin
     test 'certification upload attention links to the affected request row' do
       form = create(:certification_upload_form, application: @application)
       assert_attention_target(form, 'CertifyingProfessionalMailer#request_certification', "secure_request_form_#{form.id}")
-      assert_select '#disability-certification-section dl dd', text: 'Check delivery before sending another request.'
     end
 
     test 'certification email attention links to the displayed certification delivery' do
@@ -69,9 +69,9 @@ module Admin
       issued_at = @application.reload.disability_certification_requested_at.iso8601(6)
       notification = create(:notification, notifiable: @application, action: 'disability_certification_requested',
                                            metadata: { certification_request_state: { issued_at: issued_at } })
-      assert_attention_target(@application, 'CertifyingProfessionalMailer#request_certification', notification: notification)
+      attempt = assert_attention_target(@application, 'CertifyingProfessionalMailer#request_certification', notification: notification)
       assert_select '#disability-certification-section dl dd', text: /Provider email requested on/
-      assert_select '#disability-certification-section dl dd', text: 'Check delivery before sending another request.'
+      assert_select "#latest-certification-delivery #email_delivery_attempt_#{attempt.id} [data-delivery-status='bounced']", count: 1
     end
 
     test 'rejection attention links to the exact bounced attempt despite a newer request notification' do
@@ -140,21 +140,25 @@ module Admin
 
     private
 
-    def assert_attention_target(origin, action, anchor = nil, notification: nil)
+    def assert_attention_target(origin, action, anchor = nil, notification: nil, open_provider_info_requests: false)
       attempt = EmailDeliveryAttempt.create!(origin: origin, application: @application, notification: notification,
                                              correlation_id: SecureRandom.uuid, destination: 'provider@example.test',
                                              recipient_key: EmailDeliveryAttempt.recipient_key('provider@example.test'),
                                              server_id: '23', mail_action: action, attempted_at: Time.current, bounced_at: Time.current)
-      assert_existing_attention_target(anchor || ActionView::RecordIdentifier.dom_id(attempt))
+      assert_existing_attention_target(anchor || ActionView::RecordIdentifier.dom_id(attempt),
+                                        open_provider_info_requests: open_provider_info_requests)
       attempt
     end
 
-    def assert_existing_attention_target(anchor)
+    def assert_existing_attention_target(anchor, open_provider_info_requests: false)
       get admin_applications_path
-      assert_select "#application_#{@application.id} a[href='#{admin_application_path(@application, anchor: anchor)}']",
+      path_options = { anchor: anchor }
+      path_options[:open_provider_info_requests] = true if open_provider_info_requests
+      assert_select "#application_#{@application.id} a[href='#{admin_application_path(@application, **path_options)}']",
                     text: I18n.t('delivery_visibility.attention'), count: 1
 
-      get admin_application_path(@application)
+      get admin_application_path(@application, **path_options)
+      assert_select '#secure-request-forms-section[open]', count: 1 if open_provider_info_requests
       assert_select "##{anchor} [data-delivery-status='bounced'] summary[aria-label]", count: 1
     end
   end

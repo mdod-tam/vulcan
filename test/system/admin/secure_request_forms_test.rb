@@ -14,6 +14,16 @@ module AdminTests
       Capybara.reset_sessions!
     end
 
+    def open_provider_info_request_dialog
+      click_button 'Send secure provider request'
+      assert_selector 'dialog#provider-info-request-modal[open]', wait: 15
+    end
+
+    def open_provider_info_request_history
+      disclosure = find('#secure-request-forms-section', wait: 15)
+      disclosure.find('summary').click unless disclosure[:open]
+    end
+
     test 'secure provider info panel shows resolver channel select with only available channels' do
       application = create(:application, status: :awaiting_proof,
                                          certifying_professional_name: nil, certifying_professional_phone: nil,
@@ -22,8 +32,7 @@ module AdminTests
 
       system_test_sign_in(@admin, bypass_mfa_enrollment: true)
       visit_admin_application_with_retry(application, user: @admin, bypass_mfa_enrollment: true)
-
-      assert_selector '#secure-request-forms-title', wait: 15
+      open_provider_info_request_dialog
 
       select_name = "channel_overrides[#{application.user.id}]"
       assert_selector "select[name='#{select_name}']", wait: 10
@@ -46,8 +55,8 @@ module AdminTests
 
       system_test_sign_in(@admin, bypass_mfa_enrollment: true)
       visit_admin_application_with_retry(application, user: @admin, bypass_mfa_enrollment: true)
+      open_provider_info_request_dialog
 
-      assert_selector '#secure-request-forms-title', wait: 15
       assert_selector "input[name='recipient_ids[]'][value='#{user.id}'][disabled]", wait: 10
       assert_no_selector "select[name='channel_overrides[#{user.id}]']"
       assert_text I18n.t('admin.applications.secure_request_forms.panel.no_route')
@@ -65,8 +74,8 @@ module AdminTests
 
       system_test_sign_in(@admin, bypass_mfa_enrollment: true)
       visit_admin_application_with_retry(application, user: @admin, bypass_mfa_enrollment: true)
+      open_provider_info_request_dialog
 
-      assert_selector '#secure-request-forms-title', wait: 15
       checkbox_selector = "input[name='recipient_ids[]'][value='#{user.id}']"
       assert_selector "#{checkbox_selector}:not([disabled])", wait: 10
       assert_no_selector "#{checkbox_selector}[checked]"
@@ -87,6 +96,7 @@ module AdminTests
       click_button I18n.t('admin.applications.secure_request_forms.panel.submit')
 
       assert_text I18n.t('admin.applications.secure_request_forms.create.success'), wait: 15
+      open_provider_info_request_history
       form = application.secure_request_forms.reload.order(:created_at).last
       assert_predicate form, :recipient_channel_sms?
       assert_equal user.id, form.recipient_id
@@ -112,8 +122,8 @@ module AdminTests
 
       system_test_sign_in(@admin, bypass_mfa_enrollment: true)
       visit_admin_application_with_retry(application, user: @admin, bypass_mfa_enrollment: true)
+      open_provider_info_request_dialog
 
-      assert_selector '#secure-request-forms-title', wait: 15
       dependent_select = "select[name='channel_overrides[#{sms_only.id}]']"
       assert_selector "#{dependent_select} option[value='']", wait: 10
       # Native required validation on this unchecked row would block the selected guardian.
@@ -125,6 +135,7 @@ module AdminTests
       click_button I18n.t('admin.applications.secure_request_forms.panel.submit')
 
       assert_text I18n.t('admin.applications.secure_request_forms.create.success'), wait: 15
+      open_provider_info_request_history
       forms = application.secure_request_forms.reload
       assert_equal 1, forms.count
       assert_equal guardian.id, forms.first.recipient_id
@@ -157,6 +168,7 @@ module AdminTests
 
       system_test_sign_in(@admin, bypass_mfa_enrollment: true)
       visit_admin_application_with_retry(application, user: @admin, bypass_mfa_enrollment: true)
+      open_provider_info_request_dialog
 
       email_select = "#provider_info_channel_#{email_guardian.id}"
       letter_select = "#provider_info_channel_#{letter_guardian.id}"
@@ -199,8 +211,8 @@ module AdminTests
 
       system_test_sign_in(@admin, bypass_mfa_enrollment: true)
       visit_admin_application_with_retry(application, user: @admin, bypass_mfa_enrollment: true)
+      open_provider_info_request_dialog
 
-      assert_selector '#secure-request-forms-title', wait: 15
       select_selector = "#provider_info_channel_#{user.id}"
       assert_selector "#{select_selector} option[value='letter'][selected]", wait: 10
       assert_selector "#{select_selector} option", count: 1
@@ -228,8 +240,8 @@ module AdminTests
 
       system_test_sign_in(@admin, bypass_mfa_enrollment: true)
       visit_admin_application_with_retry(application, user: @admin, bypass_mfa_enrollment: true)
+      open_provider_info_request_dialog
 
-      assert_selector '#secure-request-forms-title', wait: 15
       # The dependent is active, but every route belongs to the suspended guardian.
       assert_selector "input[name='recipient_ids[]'][value='#{guardian.id}'][disabled]", wait: 10
       assert_selector "input[name='recipient_ids[]'][value='#{dependent.id}'][disabled]"
@@ -261,8 +273,8 @@ module AdminTests
 
       system_test_sign_in(@admin, bypass_mfa_enrollment: true)
       visit_admin_application_with_retry(application, user: @admin, bypass_mfa_enrollment: true)
+      open_provider_info_request_dialog
 
-      assert_selector '#secure-request-forms-title', wait: 15
       dependent_hint = I18n.t('admin.applications.secure_request_forms.panel.destination_via',
                               owner: "#{guardian.full_name} (#{I18n.t('admin.applications.secure_request_forms.roles.guardian')}) (ID: #{guardian.id})",
                               destination: "g***@#{guardian.email.split('@', 2).last}")
@@ -275,6 +287,7 @@ module AdminTests
       form = application.secure_request_forms.reload.find_by(recipient_id: dependent.id)
       assert_equal guardian.id, form.delivery_owner_id
 
+      open_provider_info_request_history
       assert_text I18n.t('admin.applications.secure_request_forms.table.originally_delivered_to',
                          owner: "#{guardian.full_name} (#{I18n.t('admin.applications.secure_request_forms.roles.guardian')}) (ID: #{guardian.id})")
       assert_text "(delivered to #{guardian.full_name} (#{I18n.t('admin.applications.secure_request_forms.roles.guardian')}) (ID: #{guardian.id}))"
@@ -355,6 +368,7 @@ module AdminTests
       application.user.update!(phone_type: 'text')
       system_test_sign_in(@admin, bypass_mfa_enrollment: true)
       visit_admin_application_with_retry(application, user: @admin, bypass_mfa_enrollment: true)
+      open_provider_info_request_dialog
       take_full_page_screenshot('secure-request-final-entry')
       channel_id = "provider_info_channel_#{application.user_id}"
       %w[letter sms email].each do |channel|
@@ -365,6 +379,7 @@ module AdminTests
       end
       click_button I18n.t('admin.applications.secure_request_forms.panel.submit')
       assert_text I18n.t('admin.applications.secure_request_forms.create.success')
+      open_provider_info_request_history
       assert_predicate application.secure_request_forms.reload.provider_info.last, :active?
       take_screenshot('secure-request-final-provider-issued', html: true)
 
@@ -415,6 +430,7 @@ module AdminTests
                                 letter_type: :id_proof_rejected, released_at: Time.current, mail_handoff_at: Time.current, mail_handoff_by: @admin)
       guardian.update!(physical_address_1: '98 Changed Address Road')
       visit_admin_application_with_retry(household, user: @admin, bypass_mfa_enrollment: true)
+      open_provider_info_request_dialog
       assert_selector "label[for='provider_info_recipient_#{guardian.id}']", text: "ID: #{guardian.id}"
       assert_selector "label[for='provider_info_recipient_#{twin.id}']", text: "ID: #{twin.id}"
       within "[data-testid='id-proof-secure-request-forms-panel']" do
@@ -453,6 +469,7 @@ module AdminTests
       guardian.update!(status: :suspended)
       twin.update!(status: :suspended)
       visit_admin_application_with_retry(household, user: @admin, bypass_mfa_enrollment: true)
+      open_provider_info_request_dialog
       assert_selector "#provider_info_recipient_#{dependent.id}[disabled]"
       assert_text I18n.t('admin.applications.secure_request_forms.panel.owner_ineligible')
       take_screenshot('secure-request-final-ineligible', html: true)
@@ -464,11 +481,13 @@ module AdminTests
                                                 certifying_professional_name: nil, certifying_professional_phone: nil,
                                                 certifying_professional_email: nil)
       visit_admin_application_with_retry(postal_application, user: @admin, bypass_mfa_enrollment: true)
+      open_provider_info_request_dialog
       assert_equal 'letter', find("#provider_info_channel_#{address_only.id}").value
       take_screenshot('secure-request-final-address-only', html: true)
       # Direct updates model an incomplete legacy address.
       address_only.update_columns(physical_address_1: nil, city: nil, state: nil, zip_code: nil)
       visit_admin_application_with_retry(postal_application, user: @admin, bypass_mfa_enrollment: true)
+      open_provider_info_request_dialog
       assert_selector "#provider_info_recipient_#{address_only.id}[disabled]"
       assert_text I18n.t('admin.applications.secure_request_forms.panel.no_route')
       take_screenshot('secure-request-final-no-route', html: true)

@@ -224,12 +224,6 @@
       <%= render "disability_certification_section" %>
     </section>
 
-    <% if @application.provider_info_requests_visible? %>
-      <section class="card p-6 mb-6" aria-labelledby="secure-request-forms-title" id="secure-request-forms-section">
-        <%= render "secure_request_forms" %>
-      </section>
-    <% end %>
-
     <section class="card p-6 mb-6" aria-labelledby="attachments-title" id="attachments-section">
       <%= render "attachments" %>
     </section>
