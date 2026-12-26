@@ -27,7 +27,7 @@ gem 'image_processing', '~> 2.2'
 # build JSON APIs with ease [https://github.com/rails/jbuilder]
 gem 'jbuilder', '~> 2.14', '>= 2.14.1'
 # Deploy this application anywhere as a Docker container [https://kamal-deploy.org]
-gem 'kamal', '~> 2.12.0', require: false
+gem 'kamal', '~> 2.13.0', require: false
 gem 'liquid', '~> 5.12'
 # pagination capability
 gem 'pagy', '~> 43.8'
@@ -98,7 +98,6 @@ group :test do
   gem 'database_cleaner-active_record'
   gem 'minitest-rails', '~> 8.1'
   gem 'mocha', '~> 3.1', require: false
-  gem 'pdf-reader', '~> 2.16', require: false
   gem 'rails-controller-testing'
   gem 'zlib', require: false
 end

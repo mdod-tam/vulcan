@@ -32,7 +32,7 @@
         <%= render 'shared/field_errors', action: :save_working_notes, attribute: :working_notes, form_errors: @evaluation_form_errors %>
       </div>
       <%= f.submit t('evaluators.evaluations.working_notes.save'),
-                   data: { turbo_submits_with: 'Saving working notes...' },
+                   data: { turbo_submits_with: t('evaluators.evaluations.working_notes.saving') },
                    class: 'btn btn-primary' %>
     <% end %>
   <% else %>

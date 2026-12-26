@@ -10,7 +10,7 @@ EmailTemplate.create_or_find_by!(name: 'application_notifications_income_thresho
 
     Hemos revisado su solicitud para el programa de Telecomunicaciones Accesibles de Maryland.
 
-    SOLICITUD RECHAZADA
+    ## Solicitud rechazada
 
     Lamentablemente, no podemos aprobar su solicitud en este momento porque su ingreso anual reportado excede el límite de elegibilidad de nuestro programa.
 

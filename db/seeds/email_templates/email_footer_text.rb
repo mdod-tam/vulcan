@@ -4,7 +4,6 @@ EmailTemplate.create_or_find_by!(name: 'email_footer_text', format: :text, local
   template.subject = 'Email Footer Text'
   template.description = 'Standard text footer used in all email templates'
   template.body = <<~TEXT
-    --
     {{ organization_name }}
     Email: {{ contact_email }}
     MAT program website:

@@ -219,13 +219,13 @@ class Evaluation < ApplicationRecord
   def scheduled_time_must_be_future
     return unless evaluation_date.present? && evaluation_date <= Time.current
 
-    errors.add(:evaluation_date, 'must be in the future')
+    errors.add(:evaluation_date, I18n.t('evaluators.evaluations.forms.future'))
   end
 
   def appointment_time_must_not_be_future
     return unless appointment_completed_at&.future?
 
-    errors.add(:appointment_completed_at, 'cannot be in the future')
+    errors.add(:appointment_completed_at, I18n.t('evaluators.evaluations.forms.past'))
   end
 
   def status_changed_to_completed?

@@ -14,9 +14,14 @@ class RegistrationMailerTest < ActionMailer::TestCase
       mail = RegistrationMailer.with(registration_verification: verification).email_verification.message
       assert_equal ['correo@example.test'], mail.to
       assert_equal 'Confirme su correo electrónico para continuar con MAT', mail.subject
-      assert_includes mail.body.to_s, I18n.l(verification.expires_at, format: :long, locale: :es)
-      assert_includes mail.body.to_s, verification.expires_at.zone
-      url = URI.parse(mail.body.to_s[%r{https?://\S+}])
+      assert_includes decoded_text_part(mail), I18n.l(verification.expires_at, format: :long, locale: :es)
+      assert_includes decoded_text_part(mail), verification.expires_at.zone
+      url = URI.parse(decoded_text_part(mail)[%r{https?://\S+}])
+      html = Nokogiri::HTML5(mail.html_part.decoded)
+      assert_equal 'es', html.at_css('html')['lang']
+      assert_equal 'Verifique su correo electrónico', html.at_css('a').text
+      assert_equal url.to_s, html.at_css('a')['href']
+      assert_not_includes html.text, url.to_s
       token = URI.decode_www_form(url.query).to_h.fetch('token')
       assert_equal verification, RegistrationVerification.resolve(token)
       assert_not_includes Base64.urlsafe_decode64(token.split('--').first), verification.email

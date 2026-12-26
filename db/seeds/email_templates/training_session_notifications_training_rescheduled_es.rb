@@ -18,7 +18,6 @@ EmailTemplate.create_or_find_by!(name: 'training_session_notifications_training_
     - Fecha: {{ scheduled_date_formatted }}
     - Hora: {{ scheduled_time_formatted }}
 
-
     Si tiene preguntas, comuníquese con su capacitador:
     - Correo electrónico: {{ trainer_email }}
     - Teléfono: {{ trainer_phone_formatted }}

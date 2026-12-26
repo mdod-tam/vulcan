@@ -4,6 +4,8 @@ require 'application_system_test_case'
 
 module Admin
   class ContentSecurityPolicyTest < ApplicationSystemTestCase
+    INVALID_VARIABLE_MESSAGE = 'Use Insert a variable to add information. not_allowed is not available for this template.'
+
     setup do
       ensure_system_audit_actor!
       page.driver.browser.page.command('Page.addScriptToEvaluateOnNewDocument', source: <<~JS)
@@ -31,9 +33,9 @@ module Admin
 
     test 'application and equipment filters work under the default policy' do
       visit admin_applications_path(view: 'all')
-      select 'Draft', from: 'Status:'
+      select 'Draft', from: 'Application status'
       assert_current_path(/status=draft/)
-      select 'Current FY', from: 'Created during:'
+      select 'Current FY', from: 'Created during'
       assert_current_path(/date_range=current_fy/)
       check 'Show only dependent applications'
       assert_current_path(/for_minors=true/)
@@ -72,21 +74,21 @@ module Admin
 
     test 'an authenticated private PDF loads in the review iframe under the default policy' do
       vendor = create(:vendor, :with_w9)
-      visit new_admin_vendor_w9_review_path(vendor)
-      page.driver.clear_network_traffic
-      page.execute_script(<<~JS)
+      network = page.driver.browser.network
+      network.clear(:traffic)
+      page.driver.browser.page.command('Page.addScriptToEvaluateOnNewDocument', source: <<~JS)
         document.addEventListener('load', event => {
-          if (event.target.matches?.('[data-pdf-loader-target="container"] iframe')) {
+          if (event.target.matches?.('iframe[type="application/pdf"]')) {
             event.target.dataset.pdfLoaded = 'true';
           }
         }, true);
       JS
-      click_button 'Preview W9'
+      visit new_admin_vendor_w9_review_path(vendor)
 
-      frame = find('[data-pdf-loader-target="container"] iframe[data-turbo="false"][data-pdf-loaded="true"][src]')
+      frame = find('iframe[title="Submitted W-9 document"][data-turbo="false"][data-pdf-loaded="true"][src]')
       assert_equal vendor_w9_document_path(vendor, vendor.w9_form.blob), URI(frame[:src]).path
 
-      pdf_response = page.driver.network_traffic.filter_map(&:response).find do |response|
+      pdf_response = network.traffic.filter_map(&:response).find do |response|
         URI(response.url).path == vendor_w9_document_path(vendor, vendor.w9_form.blob)
       end
       assert_not_nil pdf_response, 'The browser must receive the authenticated PDF response.'
@@ -135,6 +137,8 @@ module Admin
       provider_form = create(:secure_request_form, application: application, recipient: application.user,
                                                    sent_at: (SecureFormPolicy.resend_cooldown_hours + 1).hours.ago)
       visit admin_application_path(application)
+      history = find_by_id('secure-request-forms-section')
+      history.find('summary').click unless history[:open]
       resend_form = "form[action='#{admin_application_secure_request_forms_path(application)}']:has(input[name='resend_of_id'][value='#{provider_form.id}'])"
       within(resend_form) do
         dismiss_confirm { click_button I18n.t('admin.applications.secure_request_forms.table.resend') }
@@ -282,7 +286,7 @@ module Admin
         click_button 'Preview Draft'
       end
       within_frame('template-preview-en-document') do
-        assert_selector '[role="alert"]', text: /Insert a detail|inserted details/
+        assert_selector '[role="alert"]', text: INVALID_VARIABLE_MESSAGE
         assert_equal ['null', parent_origin], page.evaluate_script('[window.origin, window.location.origin]')
       end
       assert_selector '#template-preview-en [role="alert"][aria-atomic="true"]', text: /Preview unavailable.*correct the draft/
@@ -290,7 +294,7 @@ module Admin
       assert_selector '#body-editor-en', text: '{{ not_allowed }}'
       assert_selector '#email-template-subject-en', text: 'Unsaved subject'
       within(find_by_id('body-editor-en').ancestor('form')) { click_button 'Preview Draft' }
-      within_frame('template-preview-en-document') { assert_selector '[role="alert"]', text: /Insert a detail|inserted details/ }
+      within_frame('template-preview-en-document') { assert_selector '[role="alert"]', text: INVALID_VARIABLE_MESSAGE }
       assert_selector '#template-preview-en [role="alert"]', text: /Preview unavailable.*correct the draft/
       assert_preview_results [false, true, true]
       take_screenshot('default-csp-invalid-html-draft', full: true, html: true)
@@ -325,19 +329,19 @@ module Admin
       take_screenshot('default-csp-spanish-html-draft', full: true, html: true)
     end
 
-    test 'email details show readable names and keep their values through undo preview and save' do
+    test 'email variables show readable names and keep their values through undo preview and save' do
       template = create(
         :email_template, :html,
         subject: 'Hello',
-        body: '<p>Welcome</p>',
-        variables: { required: [], optional: %w[constituent_first_name] },
+        body: '<p>Welcome {{ constituent_first_name }}</p>',
+        variables: { required: %w[constituent_first_name], optional: [] },
         updated_by: @admin
       )
       visit edit_admin_email_template_path(template)
       assert_selector 'main', count: 1
 
       within(find_by_id('body-editor-en').ancestor('form')) do
-        select 'Applicant first name', from: 'Insert a detail in the subject'
+        select 'Applicant first name', from: 'Insert a variable in the subject'
         assert_selector '#email-template-subject-en:focus .protected-variable', text: 'Applicant first name'
         assert_field 'email-template-subject-en-value', with: 'Hello{{ constituent_first_name }}', type: 'hidden'
 
@@ -347,18 +351,19 @@ module Admin
         assert_field 'email-template-subject-en-value', with: 'Hello', type: 'hidden'
 
         find_by_id('email-template-subject-en').set('Hello, ')
-        select 'Applicant first name', from: 'Insert a detail in the subject'
-        select 'Applicant first name', from: 'Insert a detail in the message'
+        select 'Applicant first name', from: 'Insert a variable in the subject'
+        find_by_id('body-editor-en').set('Welcome, ')
+        select 'Applicant first name', from: 'Insert a variable in the message'
         assert_selector '#body-editor-en .protected-variable', text: 'Applicant first name'
         click_button 'Preview Draft'
       end
       within_frame('template-preview-en-document') do
         assert_selector 'p', text: 'Subject Preview: Hello, Jamie'
-        assert_text 'Jamie'
+        assert_text 'Welcome, Jamie'
       end
       take_screenshot('template-detail-editor', html: true, full: true)
 
-      within(find_by_id('body-editor-en').ancestor('form')) { click_button 'Save EN' }
+      within(find_by_id('body-editor-en').ancestor('form')) { click_button 'Save English' }
       assert_text 'EN template updated.'
       assert_equal 'Hello, {{ constituent_first_name }}', template.reload.subject
       assert_includes template.body, '{{ constituent_first_name }}'
@@ -373,7 +378,7 @@ module Admin
       observe_preview_results
       assert_selector '#template-preview-en [role="alert"]', text: /Preview unavailable.*correct the draft/
       within_frame('template-preview-en-document') do
-        assert_selector '[role="alert"]', text: /Insert a detail|inserted details/
+        assert_selector '[role="alert"]', text: INVALID_VARIABLE_MESSAGE
         assert_equal ['null', 'null', 'about:srcdoc'], page.evaluate_script('[window.origin, window.location.origin, window.location.href]')
       end
       assert_equal [], page.evaluate_script('window.previewResults')

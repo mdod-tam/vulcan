@@ -242,7 +242,7 @@ module Evaluators
       click_button 'Sign Out'
       system_test_sign_in(admin, bypass_mfa_enrollment: true)
       browser = page.driver.browser
-      browser.disable_javascript
+      browser.javascript = false
       visit admin_application_path(application)
       assert_text 'Enable JavaScript to confirm evaluator reassignment.'
       within "[data-testid='evaluator-assignment-section']" do
@@ -252,7 +252,7 @@ module Evaluators
       assert_no_selector '#evaluator-reassign-confirm-dialog[open]'
       assert_equal @evaluator.id, evaluation.reload.evaluator_id
       assert_equal 0, Event.where(action: 'evaluator_reassigned', auditable: evaluation).count
-      browser.page.command('Emulation.setScriptExecutionDisabled', value: false)
+      browser.javascript = true
       page.refresh
 
       within "[data-testid='evaluator-assignment-section']" do
@@ -320,7 +320,7 @@ module Evaluators
       assert_text application.user.full_name
       take_screenshot('replacement-evaluator-assessment', html: true, full: true)
     ensure
-      browser&.page&.command('Emulation.setScriptExecutionDisabled', value: false)
+      browser&.javascript = true
       page.current_window.resize_to(1200, 900)
     end
   end

@@ -3,7 +3,7 @@
 <div class="card mb-6">
   <div class="px-4 py-5 sm:p-6">
     <h3 class="text-lg leading-6 font-medium text-gray-900 mb-4" id="cancel-evaluation-heading">
-      Cancel Evaluation
+      <%= t('evaluators.evaluations.forms.cancel') %>
     </h3>
 
     <%= form_with(
@@ -22,7 +22,8 @@
           ) %>
       <div>
         <%= f.label :notes, class: 'form-label' do %>
-          Cancellation Reason <span class="text-danger-600">*</span><span class="sr-only"> (required)</span>
+          <%= t('evaluators.evaluations.forms.cancel_reason') %>
+          <span class="text-danger-600">*</span><span class="sr-only"> <%= t('evaluators.evaluations.forms.required') %></span>
         <% end %>
         <%= f.text_area(
               :notes,
@@ -30,7 +31,7 @@
               rows: 3,
               class: 'form-input mt-1',
               required: true,
-              placeholder: 'Please provide a reason...',
+              placeholder: t('evaluators.evaluations.forms.cancel_hint'),
               aria: action_form_field_aria(:cancel, :notes, describedby: 'cancel-notes-help', form_errors: @evaluation_form_errors)
             ) %>
         <p id="cancel-notes-help" class="form-hint">
@@ -39,8 +40,8 @@
         <%= render 'shared/field_errors', action: :cancel, attribute: :notes, form_errors: @evaluation_form_errors %>
       </div>
 
-      <%= f.submit 'Cancel Evaluation',
-                   data: { turbo_submits_with: 'Cancelling...' },
+      <%= f.submit t('evaluators.evaluations.forms.cancel'),
+                   data: { turbo_submits_with: t('evaluators.evaluations.forms.cancelling') },
                    class: 'btn btn-danger w-full' %>
     <% end %>
   </div>

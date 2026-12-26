@@ -49,8 +49,9 @@ class UrlHelpersInMailersTest < ActionMailer::TestCase
     body = "Proof resubmission link:\nhttp://test.example.com/dashboard"
     mock_template.stubs(:subject).returns(subject)
     mock_template.stubs(:render_subject).returns(subject)
-    mock_template.stubs(:render).returns([subject, body])
+    mock_template.stubs(:render_email).returns([subject, body])
     mock_template.stubs(:enabled?).returns(true)
+    mock_template.stubs(:locale).returns('en')
     ApplicationNotificationsMailer.any_instance.stubs(:find_text_template).returns(mock_template)
 
     email = ApplicationNotificationsMailer.proof_rejected(@application, @proof_review)
@@ -64,8 +65,9 @@ class UrlHelpersInMailersTest < ActionMailer::TestCase
     body = "Evaluator evaluation link:\nhttp://test.example.com/evaluations/123"
     mock_template.stubs(:subject).returns(subject)
     mock_template.stubs(:render_subject).returns(subject)
-    mock_template.stubs(:render).returns([subject, body])
+    mock_template.stubs(:render_email).returns([subject, body])
     mock_template.stubs(:enabled?).returns(true)
+    mock_template.stubs(:locale).returns('en')
     EvaluatorMailer.any_instance.stubs(:find_text_template).returns(mock_template)
 
     EvaluatorMailer.any_instance.stubs(:status_box_text).returns('[STATUS] New Assignment: Please review')

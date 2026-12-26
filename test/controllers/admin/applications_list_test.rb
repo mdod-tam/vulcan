@@ -391,6 +391,23 @@ module Admin
       assert_select "tr#application_#{voucher_application.id}", text: /125/
     end
 
+    test 'income eligibility uses the page batch for approved DeafBlind applicants' do
+      start_icanconnect!
+      FeatureFlag.enable!(:vouchers_enabled)
+      apps = 3.times.map do
+        person = create(:constituent, last_name: 'BatchedIncome', hearing_disability: true, vision_disability: true)
+        approved_deafblind_application(user: person).tap { |app| app.update!(income_proof_required: false) }
+      end
+
+      apps.first.income_proof.detach
+      apps.first.update!(income_proof_status: :not_reviewed)
+      assert_queries_match(/FROM "active_storage_attachments" WHERE .*"record_id" = .* LIMIT/, count: 0) do
+        get admin_applications_path(view: 'all', q: 'BatchedIncome')
+      end
+      assert_response :success
+      apps.each { |app| assert_select "#application_#{app.id}", text: /Income:/ }
+    end
+
     test 'initial iCanConnect follow-up counts approved DeafBlind voucher applicants who need income proof' do
       start_icanconnect!(on: nil)
       FeatureFlag.enable!(:vouchers_enabled)

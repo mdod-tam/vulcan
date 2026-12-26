@@ -3,7 +3,7 @@
 <div class="card mb-6">
   <div class="px-4 py-5 sm:p-6">
     <h2 id="schedule-heading" tabindex="-1" class="text-lg font-semibold text-gray-900 mb-4">
-      Schedule evaluation
+      <%= t('evaluators.evaluations.forms.schedule') %>
     </h2>
 
     <p class="text-sm text-gray-600 mb-4"><%= t('evaluators.evaluations.forms.schedule_contact_help') %></p>
@@ -22,10 +22,10 @@
             heading: evaluation_action_error_heading(:schedule)
           ) %>
       <%= render 'appointment', form: f, action: :schedule, field: :evaluation_date,
-                                label: 'Evaluation date', suggested: nil %>
+                                label: t('evaluators.evaluations.forms.date'), suggested: nil %>
 
       <div>
-        <%= f.label :location, 'Location', class: 'form-label' %>
+        <%= f.label :location, t('evaluators.evaluations.forms.location'), class: 'form-label' %>
         <%= f.text_field(
               :location,
               value: form_values.fetch(:location, evaluation.location),
@@ -36,7 +36,7 @@
       </div>
 
       <div>
-        <%= f.label :notes, 'Scheduling notes (optional)', class: 'form-label' %>
+        <%= f.label :notes, t('evaluators.evaluations.forms.optional_notes'), class: 'form-label' %>
         <%= f.text_area(
               :notes,
               value: form_values.fetch(:notes, evaluation.notes),
@@ -50,8 +50,8 @@
         <%= render 'shared/field_errors', action: :schedule, attribute: :notes, form_errors: @evaluation_form_errors %>
       </div>
 
-      <%= f.submit 'Schedule evaluation',
-                   data: { turbo_submits_with: 'Scheduling...' },
+      <%= f.submit t('evaluators.evaluations.forms.schedule'),
+                   data: { turbo_submits_with: t('evaluators.evaluations.forms.scheduling') },
                    class: 'btn btn-primary w-full' %>
     <% end %>
   </div>

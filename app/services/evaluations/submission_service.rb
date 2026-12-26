@@ -37,7 +37,7 @@ module Evaluations
       # The submission is committed; a confirmation that cannot be queued does not undo it.
       notification = notify_constituent
 
-      success('Evaluation submitted successfully.', { evaluation: @evaluation, notification: notification })
+      success(I18n.t('evaluators.evaluations.forms.submitted'), { evaluation: @evaluation, notification: notification })
     rescue ActiveRecord::RecordInvalid => e
       Rails.logger.error "Evaluation submission failed for ID #{@evaluation&.id}: #{e.class.name}"
       failure(e.message)
@@ -153,22 +153,22 @@ module Evaluations
     def validate_recommendation_outcome!(attributes)
       attributes[:assessment_source] = 'direct_assessment' unless attributes.key?(:assessment_source)
       unless Evaluation.assessment_sources.key?(attributes[:assessment_source])
-        @evaluation.errors.add(:assessment_source, 'must be selected')
+        @evaluation.errors.add(:assessment_source, I18n.t('evaluators.evaluations.forms.select'))
         raise ActiveRecord::RecordInvalid, @evaluation
       end
       attributes[:recommended_product_ids] = Array(attributes[:recommended_product_ids]).compact_blank
       outcome = attributes[:recommendation_outcome]
       unless Evaluation.recommendation_outcomes.key?(outcome)
-        @evaluation.errors.add(:recommendation_outcome, 'must be selected')
+        @evaluation.errors.add(:recommendation_outcome, I18n.t('evaluators.evaluations.forms.select'))
         raise ActiveRecord::RecordInvalid, @evaluation
       end
       if outcome == 'catalog_products' && attributes[:recommended_product_ids].empty?
-        @evaluation.errors.add(:recommended_products, 'must be selected')
+        @evaluation.errors.add(:recommended_products, I18n.t('evaluators.evaluations.forms.select'))
         raise ActiveRecord::RecordInvalid, @evaluation
       end
       return if outcome == 'catalog_products' || attributes[:recommended_product_ids].empty?
 
-      @evaluation.errors.add(:recommendation_outcome, 'cannot be combined with catalog recommendations')
+      @evaluation.errors.add(:recommendation_outcome, I18n.t('evaluators.evaluations.forms.incompatible'))
       raise ActiveRecord::RecordInvalid, @evaluation
     end
 

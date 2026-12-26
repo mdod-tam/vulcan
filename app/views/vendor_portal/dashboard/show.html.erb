@@ -32,11 +32,12 @@
             <h3 class="text-sm font-medium text-gray-500">Business Name</h3>
             <p class="mt-1 text-sm text-gray-900"><%= current_user.business_name %></p>
           </div>
-          <% if current_user.website_url.present? %>
+          <% if WebUrlValidator.safe?(current_user.website_url) %>
             <div class="sm:col-span-3">
               <h3 class="text-sm font-medium text-gray-500">Website</h3>
               <p class="mt-1 text-sm text-gray-900">
-                <%= link_to current_user.website_url, current_user.website_url, class: 'text-primary-600 hover:text-primary-500', target: "_blank" %>
+                <%= link_to t('inline_links.vendor_website', business: current_user.business_name), current_user.website_url,
+                            class: 'text-primary-700 underline', target: '_blank', rel: 'noopener noreferrer' %>
               </p>
             </div>
           <% end %>

@@ -24,6 +24,23 @@ module Admin
       assert_select '[data-testid="document-scan-status"][data-scan-status="clean"]', text: /Passed/, count: 1
     end
 
+    test 'submitted and reviewed images display inline without PDF controls' do
+      vendor = create(:vendor)
+      vendor.w9_form.attach(io: file_fixture('proof_representation.png').open, filename: 'form.png', content_type: 'image/png')
+      document = vendor.w9_form.blob
+      mark_document_clean!(document, user: vendor, purpose: :w9, slot: 'w9_form')
+      review = create(:w9_review, vendor: vendor, admin: @admin)
+
+      [new_admin_vendor_w9_review_path(vendor), admin_vendor_w9_review_path(vendor, review)].each do |path|
+        get path
+        assert_response :success
+        assert_select 'img[src=?][alt]', vendor_w9_document_path(vendor, document)
+        assert_select 'iframe', count: 0
+        assert_select 'a[href=?]', vendor_w9_document_path(vendor, document, disposition: :inline)
+        assert_select 'a[href=?]', vendor_w9_document_path(vendor, document, disposition: :attachment), count: 0
+      end
+    end
+
     test 'should create approved w9 review' do
       vendor = create(:vendor)
       attach_w9(vendor, filename: 'w9_form.pdf')
@@ -129,6 +146,7 @@ module Admin
           post admin_vendor_w9_reviews_path(vendor), params: { w9_review: { reviewed_blob_id: blob_id, status: status } }
         end
         assert_response :unprocessable_content
+        assert_select 'iframe[src=?]', vendor_w9_document_path(vendor, blob_id)
         assert_select "input[name='w9_review[reviewed_blob_id]'][type='hidden'][value='#{blob_id}']", count: 1
       end
 
@@ -164,6 +182,8 @@ module Admin
 
       assert_response :success
       assert_not_equal reviewed_blob.id, vendor.reload.w9_form.blob.id
+      assert_select 'iframe[src=?]', vendor_w9_document_path(vendor, reviewed_blob)
+      assert_select 'a[href=?]', vendor_w9_document_path(vendor, reviewed_blob, disposition: :attachment)
       assert_select '[data-testid="document-scan-status"][data-scan-status="clean"]', text: /Passed/, count: 1
       assert_select '[data-testid="document-scan-status"][data-scan-status="failed"]', count: 0
       assert_select 'span', text: 'Approved'

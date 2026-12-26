@@ -46,6 +46,24 @@ export default class extends Controller {
     this.element.requestSubmit();
   }
 
+  announceResults(previousSort) {
+    const region = document.getElementById("application-result-announcement");
+    const heading = this.frame.querySelector("#applications-heading");
+    if (!region || !heading) return;
+
+    const sort = this.frame.querySelector("[data-sort-announcement]")?.dataset.sortAnnouncement;
+    const message = sort && sort !== previousSort ? sort : heading.textContent.trim();
+    if (region.textContent === message) return;
+
+    // The form controller is replaced by Turbo. Only speak for the latest settled frame.
+    setTimeout(() => {
+      if (!heading.isConnected || !region.isConnected) return;
+      const editing = [...this.frame.querySelectorAll('input[type="search"], input[type="text"]')]
+        .some(input => input.value !== input.defaultValue);
+      if (!editing) region.textContent = message;
+    }, 350);
+  }
+
   beforeFrameRender(event) {
     if (event.target !== this.frame || !this.frame.contains(this.element)) return;
 
@@ -59,10 +77,9 @@ export default class extends Controller {
       const pendingSearches = [...this.searchFields]
         .filter(input => incoming.has(input.id) && input.value !== incoming.get(input.id).value)
         .map(input => ({ id: input.id, value: input.value }));
+      const previousSort = this.frame.querySelector("[data-sort-announcement]")?.dataset.sortAnnouncement;
       await render(...args);
-      const announcement = document.getElementById("application-result-announcement");
-      const heading = this.frame.querySelector("#applications-heading");
-      if (announcement && heading) announcement.textContent = heading.textContent.trim();
+      if (!pendingSearches.length) this.announceResults(previousSort);
       if (!focusedInput && !focusedSort && !pendingSearches.length) return;
       await new Promise(requestAnimationFrame);
 

@@ -35,7 +35,8 @@ class EquipmentShipmentMailer < ApplicationMailer
             copy(:pickup_intro, address: ProgramContact.office_address),
             [copy(:pickup_link), pickup_url].join("\n"),
             copy(:pickup_help, email: ProgramContact.support_email), copy(:signature)].join("\n\n")
-    mail_with_text_body({ to: recipient_email_for(trainer, own_email: true), subject: copy(:pickup_subject), message_stream: 'notifications' }, body)
+    options = { to: recipient_email_for(trainer, own_email: true), subject: copy(:pickup_subject), message_stream: 'notifications' }
+    mail_with_text_body(options, body, links: { pickup_url: pickup_url }, locale: @locale)
   end
 
   private

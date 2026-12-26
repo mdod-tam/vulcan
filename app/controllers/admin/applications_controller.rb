@@ -184,7 +184,7 @@ module Admin
                end
       @pagy, page_of_apps = paginate_or_first_page(scoped)
       applications = page_of_apps.to_a
-      @pending_income_review_ids = Application.status_approved.awaiting_income_proof_review.where(id: applications.map(&:id)).ids.to_set
+      @income_review_ids = Application.income_proof_review_applicable.where(id: applications.map(&:id)).ids.to_set
       review_ids = applications.filter_map { |row| row.id if row.next_action == Applications::FilterService::NEXT_ACTION_LABELS.fetch(:review_proof) }
       @proof_receipt_dates = Applications::ReviewQueueSummary.new.proof_receipt_dates(Application.where(id: review_ids)) if review_ids.any?
       preload_dependent_guardians(applications) unless queue_view

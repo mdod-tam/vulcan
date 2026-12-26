@@ -12,15 +12,17 @@ EmailTemplate.create_or_find_by!(name: 'application_notifications_max_rejections
 
     Su solicitud actual no puede avanzar más en el proceso de revisión.
 
-    POR QUÉ SE ARCHIVAN LAS SOLICITUDES
-    Las solicitudes pueden archivarse cuando no podemos verificar la elegibilidad después de múltiples intentos. Esto se debe típicamente a:
-    * Documentación faltante o incompleta
-    * Incapacidad para verificar la residencia
+    ## Por qué se archivan las solicitudes
 
-    FUTURAS SOLICITUDES
+    Las solicitudes pueden archivarse cuando no podemos verificar la elegibilidad después de múltiples intentos. Esto se debe típicamente a:
+    - Documentación faltante o incompleta
+    - Incapacidad para verificar la residencia
+
+    ## Futuras solicitudes
+
     Si presenta una nueva solicitud, tenga listo lo siguiente:
-    * Comprobante de residencia actual en Maryland
-    * Cualquier documentación de discapacidad requerida para el programa
+    - Comprobante de residencia actual en Maryland
+    - Cualquier documentación de discapacidad requerida para el programa
 
     Si tiene alguna pregunta sobre esta decisión o necesita ayuda con una futura solicitud, comuníquese con nuestro equipo a {{ support_email }} o llame al (410) 767-6960.
 

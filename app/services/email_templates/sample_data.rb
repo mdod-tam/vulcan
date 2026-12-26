@@ -22,13 +22,28 @@ module EmailTemplates
     def for_template(template, subject: nil, include_optional_variables: nil)
       include_optional_variables = !template.liquid? if include_optional_variables.nil?
       base_data = base(subject: subject || template.subject)
+      if template.required_variables.include?('footer_text')
+        base_data['footer_text'] = render_fragment('email_footer_text', base_data['footer_text'],
+                                                   organization_name: base_data['organization_name'], contact_email: ProgramContact.support_email,
+                                                   website_url: ProgramContact.website_url, show_automated_message: '')
+      end
+      add_link_instructions(template.name, base_data)
       base_data['check_number_line'] = I18n.t('vendor_notifications.payment_issued.check_number', number: base_data['check_number'], locale: @locale)
       if template.name == 'application_notifications_proof_rejected'
         base_data['request_explanation'] = I18n.t('applications.proof_resubmission.rejection_explanation.pending', locale: @locale)
       end
-      base_data = remove_sample_paths(base_data, optional_only_variables(template)) unless include_optional_variables
+      unless include_optional_variables
+        # The online preview needs the destinations embedded in the sample instructions as well as the instructions themselves.
+        omitted = optional_only_variables(template) - %w[secure_url secure_upload_url default_options_text vendor_portal_url]
+        base_data = remove_sample_paths(base_data, omitted)
+      end
       generated = generated_sample_data_for(template, base_data, include_optional_variables: include_optional_variables)
-      base_data.deep_merge(generated)
+      data = base_data.deep_merge(generated)
+      if template.required_variables.include?('header_text')
+        title = template.render_subject(**data)
+        data['header_text'] = render_fragment('email_header_text', title, title: title, subtitle: '', logo_url: data['header_logo_url'])
+      end
+      data
     end
 
     def base(subject: nil) # rubocop:disable Metrics/CyclomaticComplexity,Metrics/PerceivedComplexity
@@ -46,10 +61,6 @@ module EmailTemplates
         'organization_name' => 'Maryland Accessible Telecommunications',
         'office_address' => ProgramContact.office_address,
         'program_website_url' => ProgramContact.website_url,
-        'sign_in_url' => 'http://example.com/sign_in',
-        'dashboard_url' => 'http://example.com/dashboard',
-        'admin_dashboard_url' => 'http://example.com/admin/dashboard',
-        'vendor_portal_url' => 'http://example.com/vendor',
         'application_id' => '12345',
         'user_first_name' => is_es ? 'Alejandro' : 'Alex',
         'user_email' => 'alex@example.com',
@@ -111,10 +122,51 @@ module EmailTemplates
         'request_explanation' => I18n.t('applications.proof_resubmission.request_explanation.pending',
                                         proof: I18n.t('secure_proof_forms.proof_types.income', locale: locale), locale: locale),
         'additional_notes' => is_es ? 'Estas son algunas notas adicionales.' : 'These are some additional notes.'
-      }.merge(training_sample_data)
+      }.merge(link_sample_data, training_sample_data)
     end
 
     private
+
+    def render_fragment(name, fallback, **values)
+      fragment = EmailTemplate.find_with_locale(name: name, format: :text, locale: @locale)
+      fragment ? MessageBody::Fragment.new(fragment, values) : fallback
+    end
+
+    def link_sample_data
+      {
+        'sign_in_url' => 'https://example.com/sign_in',
+        'dashboard_url' => 'https://example.com/dashboard',
+        'admin_dashboard_url' => 'https://example.com/admin/applications',
+        'admin_application_url' => 'https://example.com/admin/applications/12345',
+        'website_url' => ProgramContact.website_url,
+        'confirmation_url' => 'https://example.com/contact_verifications/new_email?token=TOKEN',
+        'secure_url' => 'https://example.com/secure_provider_info_form?token=TOKEN',
+        'secure_upload_url' => 'https://example.com/upload?token=TOKEN',
+        'vendor_portal_url' => 'https://example.com/vendor_portal/dashboard',
+        'new_application_url' => 'https://example.com/constituent_portal/applications/new'
+      }
+    end
+
+    def add_link_instructions(name, data)
+      values = { locale: @locale, secure_upload_url: data['secure_upload_url'], download_form_url: data['download_form_url'],
+                 proof_type_formatted: data['proof_type_formatted'], office_address: ProgramContact.office_address,
+                 support_email: ProgramContact.support_email, secure_url: data['secure_url'] }
+      case name
+      when 'application_notifications_proof_requested', 'application_notifications_proof_rejected'
+        scope = name.end_with?('rejected') ? 'proof_rejected.resubmission_options' : 'proof_requested.submission_options'
+        data['default_options_text'] = I18n.t("application_notifications.#{scope}.online", **values)
+      when 'application_notifications_provider_info_requested'
+        data['provider_info_instructions'] = I18n.t('application_notifications.provider_info_requested.email_instructions',
+                                                    hours: SecureFormPolicy.link_expiration_hours, **values)
+      when 'vendor_notifications_w9_rejected'
+        data['w9_resubmission_instructions'] = I18n.t('vendor_notifications.w9_rejected.secure_upload_instructions', **values)
+      when 'certifying_professional_request_certification'
+        scope = 'certifying_professional_mailer.certification_submission_instructions'
+        data['certification_submission_instructions'] = %w[form_and_return secure_upload].map { |key| I18n.t("#{scope}.#{key}", **values) }.join("\n")
+      when 'certifying_professional_certification_rejected'
+        data['certification_resubmission_instructions'] = I18n.t('certifying_professional_mailer.certification_resubmission_instructions.secure', **values)
+      end
+    end
 
     def optional_only_variables(template)
       template.optional_variables.map(&:to_s) - template.required_variables.map(&:to_s)

@@ -126,7 +126,8 @@ class VendorNotificationsMailer < ApplicationMailer
       locale: locale
     )
 
-    send_mail(secure_request_recipient_email(vendor), subject, body, content_type: 'text/plain')
+    options = { to: secure_request_recipient_email(vendor), subject: subject, message_stream: 'outbound' }
+    mail_with_text_body(options, body, links: { w9_upload_url: secure_upload_url }, locale: locale)
   rescue StandardError => e
     log_mail_error(e, vendor, template_name)
     raise e
@@ -290,18 +291,6 @@ class VendorNotificationsMailer < ApplicationMailer
     params[:recipient_email].presence || vendor.email
   end
 
-  def send_mail(to, subject, body, content_type: 'text/plain')
-    mail_options = {
-      to: to,
-      subject: subject,
-      message_stream: 'outbound'
-    }
-
-    return mail(mail_options.merge(body: body.to_s, content_type: content_type)) unless content_type.to_s.start_with?('text/plain')
-
-    mail_with_text_body(mail_options, body.to_s)
-  end
-
   def render_transactions_html(transactions)
     rows = transactions.map do |t|
       "<tr><td>#{t.processed_at.strftime('%Y-%m-%d')}</td><td>#{t.voucher.code}</td><td>#{number_to_currency(t.amount)}</td></tr>"
@@ -325,7 +314,7 @@ class VendorNotificationsMailer < ApplicationMailer
   end
 
   def resolve_vendor_portal_url
-    defined?(vendor_portal_root_url) ? vendor_portal_root_url(host: default_url_options[:host]) : org_url
+    vendor_portal_dashboard_url(host: default_url_options[:host])
   end
 
   def w9_association_message(vendor, locale)

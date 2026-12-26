@@ -18,7 +18,6 @@ EmailTemplate.create_or_find_by!(name: 'training_session_notifications_training_
     - Date: {{ scheduled_date_formatted }}
     - Time: {{ scheduled_time_formatted }}
 
-
     If you have questions, please contact your trainer:
     - Email: {{ trainer_email }}
     - Phone: {{ trainer_phone_formatted }}

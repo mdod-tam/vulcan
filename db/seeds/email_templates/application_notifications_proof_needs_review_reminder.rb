@@ -1,26 +1,21 @@
 # frozen_string_literal: true
 
 EmailTemplate.create_or_find_by!(name: 'application_notifications_proof_needs_review_reminder', format: :text, locale: 'en') do |template|
-  template.subject = 'Applications Awaiting Review'
+  template.subject = 'Applications awaiting review'
   template.description = 'Sent to administrators summarizing applications that have been awaiting review for too long (e.g., > 3 days).'
   template.body = <<~TEXT
     {{ header_text }}
 
     Dear {{ admin_full_name }},
 
-    ==================================================
-    ! ATTENTION REQUIRED
-    ==================================================
+    These applications have been waiting more than 3 days for document review.
 
-    There are {{ stale_reviews_count }} applications that have been awaiting document review for more than 3 days.
-
-    APPLICATIONS REQUIRING ATTENTION
-    {{ stale_reviews_text_list }}
-
-    Please review these applications as soon as possible to ensure timely processing for our applicants.
-
-    Admin dashboard link:
+    Review pending applications:
     {{ admin_dashboard_url }}
+
+    ## Pending applications ({{ stale_reviews_count }})
+
+    {{ stale_reviews_text_list }}
 
     {{ footer_text }}
   TEXT

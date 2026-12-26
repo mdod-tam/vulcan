@@ -42,7 +42,7 @@ module Admin
 
       if @en_template
         begin
-          @en_rendered_subject, @en_rendered_body = @en_template.render(**@en_sample_data)
+          @en_rendered_subject, @en_rendered_body = template_preview(@en_template, @en_sample_data)
         rescue StandardError => e
           friendly_error = helpers.template_render_error_message(e)
           @en_rendered_subject = 'Preview unavailable'
@@ -52,7 +52,7 @@ module Admin
 
       if @es_template
         begin
-          @es_rendered_subject, @es_rendered_body = @es_template.render(**@es_sample_data)
+          @es_rendered_subject, @es_rendered_body = template_preview(@es_template, @es_sample_data)
         rescue StandardError => e
           friendly_error = helpers.template_render_error_message(e)
           @es_rendered_subject = 'Preview unavailable'
@@ -71,7 +71,7 @@ module Admin
         subject: @email_template.subject,
         format: @email_template.format
       )
-      @rendered_subject, @rendered_body = @email_template.render(**sample_data)
+      @rendered_subject, @rendered_body = template_preview(@email_template, sample_data)
 
       @test_email_form = ::Admin::TestEmailForm.new(
         email: current_user.email,
@@ -384,6 +384,11 @@ module Admin
              status: error_message.present? ? :unprocessable_content : :ok
     end
 
+    def template_preview(template, sample_data)
+      subject, text, html = template.render_email(**sample_data)
+      [subject, html || text]
+    end
+
     def prepare_draft_preview_locals
       @draft_preview_locals_by_locale = {}
 
@@ -394,7 +399,7 @@ module Admin
 
     def draft_preview_locals_for(template)
       sample_data = EmailTemplates::SampleData.for_template(template, locale: template.locale, subject: template.subject)
-      rendered_subject, rendered_body = template.render(**sample_data)
+      rendered_subject, rendered_body = template_preview(template, sample_data)
 
       {
         frame_id: draft_preview_frame_id(template),
@@ -505,7 +510,7 @@ module Admin
         subject: @email_template.subject,
         format: @email_template.format
       )
-      rendered_subject, rendered_body = @email_template.render(**sample_data)
+      rendered_subject, rendered_body, html = @email_template.render_email(**sample_data)
 
       AdminTestMailer.with(
         user: current_user,
@@ -513,6 +518,8 @@ module Admin
         template_name: @email_template.name,
         subject: rendered_subject,
         body: rendered_body,
+        locale: @email_template.locale,
+        html: html,
         format: @email_template.format
       ).test_email
     end

@@ -10,14 +10,16 @@ EmailTemplate.create_or_find_by!(name: 'voucher_notifications_voucher_redeemed',
 
     We are confirming that a voucher has been successfully redeemed at your business by {{ user_first_name }}.
 
-    Transaction Details:
+    ## Transaction details
+
     - Voucher Code: {{ voucher_code }}
     - Transaction Date: {{ transaction_date_formatted }}
     - Transaction Amount: {{ transaction_amount_formatted }}
     - Transaction Reference: {{ transaction_reference_number }}
     - Expiration Date: {{ expiration_date_formatted }}
 
-    Voucher Status:
+    ## Voucher status
+
     - Value Redeemed: {{ redeemed_value_formatted }}
     - Remaining Balance: {{ remaining_balance_formatted }}
     {{ remaining_value_message_text }}

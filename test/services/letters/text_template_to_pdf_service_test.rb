@@ -4,6 +4,8 @@ require 'test_helper'
 
 module Letters
   class TextTemplateToPdfServiceTest < ActiveSupport::TestCase
+    include PdfTextHelper
+
     setup do
       ensure_system_audit_actor!
       @user = create(:constituent, email: "test-template-#{SecureRandom.hex(4)}@example.com")
@@ -63,16 +65,12 @@ module Letters
 
       assert_predicate letter.reload, :large_print?
       assert_match(/_large_print\.pdf\z/, letter.pdf_filename)
-      pages = PDF::Reader.new(StringIO.new(letter.pdf_letter.download)).pages
+      pdf = letter.pdf_letter.download
+      pages = extracted_pdf_pages(pdf)
       assert_operator pages.size, :>, 1
-      assert_includes pages.last.text, final_line
-      assert_includes pages.last.text, ProgramContact.support_email
-
-      font_sizes = []
-      receiver = Object.new
-      receiver.define_singleton_method(:set_text_font_and_size) { |_font, size| font_sizes << size }
-      pages.each { |page| page.walk(receiver) }
-      assert_equal [18], font_sizes.uniq
+      assert_includes pages.last, final_line
+      assert_includes pages.last, ProgramContact.support_email
+      assert_equal [18], pdf_font_sizes(pdf)
     end
 
     test 'correctly substitutes variables in template' do
@@ -242,7 +240,7 @@ module Letters
       footer_pdf.expects(:move_down).with(10)
       footer_pdf.expects(:text).with("Maryland Accessible Telecommunications | #{ProgramContact.office_address}",
                                      align: :center)
-      footer_pdf.expects(:text).with(regexp_matches(/www\.mdmat\.org/), align: :center)
+      footer_pdf.expects(:text).with(regexp_matches(%r{https://www\.mdmat\.org}), align: :center)
 
       service.send(:add_footer, footer_pdf, large_print: false)
     end
@@ -269,7 +267,7 @@ module Letters
 
     def pdf_text(service)
       pdf = service.generate_pdf(large_print: false)
-      PDF::Reader.new(pdf).pages.map(&:text).join("\n")
+      extracted_pdf_text(pdf.read)
     ensure
       pdf&.close!
     end

@@ -2,8 +2,10 @@
 
 module EmailStatusHelper
   def application_delivery_attention_path(application, attempt)
-    anchor = dom_id(attempt.origin_type == 'Application' ? attempt : attempt.origin)
-    admin_application_path(application.id, anchor: anchor)
+    origin = attempt.origin_type == 'Application' ? attempt : attempt.origin
+    options = { anchor: dom_id(origin) }
+    options[:open_provider_info_requests] = true if origin.is_a?(SecureRequestForm) && origin.kind_provider_info_request?
+    admin_application_path(application.id, **options)
   end
 
   def delivery_visibility(record, locale: I18n.locale, diagnostics: true)

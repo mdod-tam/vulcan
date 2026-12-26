@@ -248,7 +248,7 @@ module MemorySafeTestHelpers
   def cancel_document_upload(field, path, user:)
     scans = DocumentScan.where(user: user, slot: field)
     previous_id = scans.maximum(:id) || 0
-    with_paused_document_upload(field, path) do
+    with_paused_request('*/document_scans', trigger: -> { attach_file field, path }) do
       within("[data-document-upload-slot-value='#{field}']") do
         assert_text I18n.t('documents.upload.uploading', filename: File.basename(path))
         click_button I18n.t('documents.upload.cancel')
@@ -266,22 +266,22 @@ module MemorySafeTestHelpers
 
   private
 
-  # Ferrum automatically continues unhandled :request callbacks. Hold the raw pause until Cancel is clicked.
-  def with_paused_document_upload(field, path)
+  # Ferrum continues unhandled requests when the callback returns.
+  def with_paused_request(pattern, trigger:, request_stage: 'Request')
     tab = page.driver.browser.page
-    held = Queue.new
-    listener = tab.on('Fetch.requestPaused') { |event| held << event.fetch('requestId') }
-    tab.network.intercept(pattern: '*/document_scans')
-    attach_file field, path
-    request_id = held.pop(timeout: 10)
-    assert request_id, "the #{field} staging request should be held"
-    yield
-    tab.command('Fetch.continueRequest', requestId: request_id)
-  ensure
-    if listener
-      tab.command('Fetch.disable')
-      tab.off('Fetch.requestPaused', listener)
+    paused = Queue.new
+    resume = Queue.new
+    tab.network.intercept(pattern:, request_stage:)
+    listener = tab.on(:request) do
+      paused << true
+      resume.pop
     end
+    trigger.call
+    assert paused.pop(timeout: 10), "Expected to pause #{pattern}"
+    yield
+  ensure
+    tab.off(:request, listener) if listener
+    resume&.close
   end
 end
 

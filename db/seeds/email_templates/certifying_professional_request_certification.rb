@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
 template = EmailTemplate.find_or_initialize_by(name: 'certifying_professional_request_certification', format: :text, locale: 'en')
-template.subject = 'DISABILITY CERTIFICATION FORM REQUEST'
+template.subject = 'Disability certification form request'
 template.description = 'Sent to a certifying professional requesting they complete and submit a disability certification form for an applicant.'
 template.body = <<~TEXT
-  DISABILITY CERTIFICATION FORM REQUEST
+  # Disability certification form request
 
   Hello,
 
@@ -12,7 +12,8 @@ template.body = <<~TEXT
 
   {{ request_count_message }}
 
-  APPLICANT INFORMATION:
+  ## Applicant information
+
   - Name: {{ constituent_full_name }}
   - Date of Birth: {{ constituent_dob_formatted }}
   - Phone: {{ constituent_phone_formatted }}
@@ -31,10 +32,8 @@ template.body = <<~TEXT
   Sincerely,
   Maryland Accessible Telecommunications Program
 
-  ---
-
   This email was sent regarding Application \#{{ application_id }} on behalf of {{ constituent_full_name }}.
-  CONFIDENTIALITY NOTICE: This email may contain confidential health information protected by state and federal privacy laws.
+  Confidentiality notice: This email may contain confidential health information protected by state and federal privacy laws.
 TEXT
 template.variables = {
   'required' => %w[constituent_full_name request_count_message constituent_dob_formatted constituent_phone_formatted constituent_email

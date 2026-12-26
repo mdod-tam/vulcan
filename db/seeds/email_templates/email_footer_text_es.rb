@@ -4,7 +4,6 @@ EmailTemplate.create_or_find_by!(name: 'email_footer_text', format: :text, local
   template.subject = 'Texto del Pie de Página del Correo Electrónico'
   template.description = 'Pie de página de texto estándar utilizado en todas las plantillas de correo electrónico'
   template.body = <<~TEXT
-    --
     {{ organization_name }}
     Correo Electrónico: {{ contact_email }}
     Sitio web del programa MAT:

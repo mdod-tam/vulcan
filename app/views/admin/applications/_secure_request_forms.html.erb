@@ -1,19 +1,5 @@
-<h2 id="secure-request-forms-title" class="text-xl font-semibold text-gray-900 mb-4">
-  <%= t('admin.applications.secure_request_forms.panel.title') %>
-</h2>
-
 <% provider_info_missing = @application.missing_required_provider_info? %>
-<% if provider_info_missing %>
-  <% if @provider_info_served_ids.any? %>
-    <p class="mb-4 text-sm text-gray-700">Paper request open. Use <strong>Replace paper request</strong> to queue another letter.</p>
-  <% end %>
-  <%= render 'secure_request_recipient_form',
-             application: @application,
-             recipient_options: @provider_info_recipient_options,
-             default_recipient_ids: @secure_request_default_recipient_ids,
-             missing_managing_guardian: @secure_request_missing_managing_guardian,
-             purpose: 'provider_info' %>
-<% else %>
+<% unless provider_info_missing %>
   <p class="mb-4 text-sm text-gray-700" data-testid="provider-info-complete-note"><%= t('admin.applications.secure_request_forms.panel.info_complete') %></p>
 <% end %>
 

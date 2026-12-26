@@ -4,24 +4,24 @@ EmailTemplate.create_or_find_by!(name: 'vendor_notifications_invoice_generated',
   template.subject = 'New Invoice Generated'
   template.description = 'Sent to a vendor when a new invoice has been generated based on their recent voucher transactions.'
   template.body = <<~TEXT
-    New Invoice Generated
+    # New invoice generated
 
     Dear {{ vendor_business_name }},
 
     A new invoice has been generated for your recent voucher transactions.
 
-    INVOICE DETAILS
-    --------------
+    ## Invoice details
+
     Invoice Number: {{ invoice_number }}
     Period: {{ period_start_formatted }} - {{ period_end_formatted }}
     Total Amount: {{ total_amount_formatted }}
 
-    TRANSACTION SUMMARY
-    -----------------
+    ## Transaction summary
+
     {{ transactions_text_list }}
 
-    NEXT STEPS
-    ---------
+    ## Next steps
+
     Our accounting team will review this invoice and process payment within 30 days.
 
     A PDF copy of this invoice is attached for your records.

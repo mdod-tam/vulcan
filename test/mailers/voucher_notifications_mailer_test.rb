@@ -18,25 +18,29 @@ class VoucherNotificationsMailerTest < ActionMailer::TestCase
     assigned_template.stubs(:subject).returns('Voucher assigned')
     assigned_template.stubs(:render_subject).returns('Voucher assigned')
     assigned_template.stubs(:enabled?).returns(true)
-    assigned_template.stubs(:render).returns(['Voucher assigned', "Text Assigned for voucher #{@voucher.code}"])
+    assigned_template.stubs(:locale).returns('en')
+    assigned_template.stubs(:render_email).returns(['Voucher assigned', "Text Assigned for voucher #{@voucher.code}"])
 
     expiring_soon_template = mock('email_template_expiring')
     expiring_soon_template.stubs(:subject).returns('Voucher expiring soon')
     expiring_soon_template.stubs(:render_subject).returns('Voucher expiring soon')
     expiring_soon_template.stubs(:enabled?).returns(true)
-    expiring_soon_template.stubs(:render).returns(['Voucher expiring soon', 'Text Your voucher will expire soon.'])
+    expiring_soon_template.stubs(:locale).returns('en')
+    expiring_soon_template.stubs(:render_email).returns(['Voucher expiring soon', 'Text Your voucher will expire soon.'])
 
     expired_template = mock('email_template_expired')
     expired_template.stubs(:subject).returns('Voucher expired')
     expired_template.stubs(:render_subject).returns('Voucher expired')
     expired_template.stubs(:enabled?).returns(true)
-    expired_template.stubs(:render).returns(['Voucher expired', "Text Expired for voucher #{@voucher.code}"])
+    expired_template.stubs(:locale).returns('en')
+    expired_template.stubs(:render_email).returns(['Voucher expired', "Text Expired for voucher #{@voucher.code}"])
 
     redeemed_template = mock('email_template_redeemed')
     redeemed_template.stubs(:subject).returns('Voucher redeemed')
     redeemed_template.stubs(:render_subject).returns('Voucher redeemed')
     redeemed_template.stubs(:enabled?).returns(true)
-    redeemed_template.stubs(:render).returns(['Voucher redeemed', "Text Redeemed for voucher #{@voucher.code}"])
+    redeemed_template.stubs(:locale).returns('en')
+    redeemed_template.stubs(:render_email).returns(['Voucher redeemed', "Text Redeemed for voucher #{@voucher.code}"])
 
     # Specific .with() calls make each template name resolve to its own mock.
 
@@ -108,7 +112,8 @@ class VoucherNotificationsMailerTest < ActionMailer::TestCase
     specific_template.stubs(:subject).returns('Voucher expiring soon')
     specific_template.stubs(:render_subject).returns('Voucher expiring soon')
     specific_template.stubs(:enabled?).returns(true)
-    specific_template.define_singleton_method(:render) do |**vars|
+    specific_template.stubs(:locale).returns('en')
+    specific_template.define_singleton_method(:render_email) do |**vars|
       rendered_variables = vars
       ['Voucher expiring soon', 'Text Your voucher will expire in 11 days']
     end
@@ -137,7 +142,8 @@ class VoucherNotificationsMailerTest < ActionMailer::TestCase
     specific_template.stubs(:subject).returns('Importante: Su Vale Expirara Pronto')
     specific_template.stubs(:render_subject).returns('Importante: Su Vale Expirara Pronto')
     specific_template.stubs(:enabled?).returns(true)
-    specific_template.define_singleton_method(:render) do |**vars|
+    specific_template.stubs(:locale).returns('en')
+    specific_template.define_singleton_method(:render_email) do |**vars|
       rendered_variables = vars
       ['Importante: Su Vale Expirara Pronto', 'Texto de vencimiento del vale']
     end
@@ -172,7 +178,8 @@ class VoucherNotificationsMailerTest < ActionMailer::TestCase
     specific_redeemed_template.stubs(:subject).returns('Voucher redeemed')
     specific_redeemed_template.stubs(:render_subject).returns('Voucher redeemed')
     specific_redeemed_template.stubs(:enabled?).returns(true)
-    specific_redeemed_template.stubs(:render).returns(['Voucher redeemed', redeemed_text])
+    specific_redeemed_template.stubs(:locale).returns('en')
+    specific_redeemed_template.stubs(:render_email).returns(['Voucher redeemed', redeemed_text])
 
     # Override only the redeemed template stub.
     VoucherNotificationsMailer.any_instance.stubs(:find_text_template)

@@ -67,7 +67,7 @@ module Admin
       Equipment::OfficeHandoff.new(item:, actor: @admin).plan!(method: 'pickup', expected_version: item.lock_version, confirm_setup: true)
       notice = Notification.find_by!(notifiable: @application, recipient: @trainer, action: 'equipment_pickup_ready')
       assert_includes Equipment::OfficeHandoff.pickups_for(@trainer), item
-      assert_includes EquipmentShipmentMailer.pickup_ready(@application, notice).message.body.decoded, ProgramContact.office_address
+      assert_includes decoded_text_part(EquipmentShipmentMailer.pickup_ready(@application, notice).message), ProgramContact.office_address
 
       patch cancel_plan_admin_equipment_item_handoff_path(item), params: { expected_version: item.lock_version }
 

@@ -19,10 +19,10 @@ module Admin
       options
     end
 
-    def application_proof_status_rows(application)
+    def application_proof_status_rows(application, income_applicable:)
       rows = []
       income_attached = application.income_proof_attached?
-      rows << ['income', 'Income', application.income_proof_status] if application.income_proof_review_applicable? || income_attached
+      rows << ['income', 'Income', application.income_proof_status] if income_applicable || income_attached
       rows << ['residency', 'Residency', application.residency_proof_status]
       rows << ['id', 'ID', application.id_proof_status]
 
@@ -62,15 +62,16 @@ module Admin
                          Applications::FilterService.sort_direction(sort: column.to_s)
                        end
       current = selected && column.in?(%i[next_action proof_wait])
-      sort_label = column == :status ? 'time in status' : label.downcase
-      name = "Sort by #{sort_label}, #{application_sort_description(column, next_direction)}"
+      next_sort = application_sort_phrase(label, column, next_direction)
+      name = column == :status ? "#{label}, sort by #{next_sort}" : "Sort by #{next_sort}"
       name = "#{label}, currently #{application_sort_description(column, direction)}. #{name}" if current
 
+      announcement = "Sorted by #{application_sort_phrase(label, column, direction)}." if selected
       link_to application_list_path(sort: column, direction: next_direction),
               id: "applications-sort-#{column}",
               class: 'inline-flex items-center gap-1 text-primary-700 underline',
               aria: { label: name, current: (true if current) },
-              data: { turbo_frame: 'applications_list', turbo_action: 'advance' } do
+              data: { turbo_frame: 'applications_list', turbo_action: 'advance', sort_announcement: announcement } do
         indicator = selected ? { 'asc' => '↑', 'desc' => '↓' }.fetch(direction) : '↕'
         items = [label, tag.span(indicator, aria: { hidden: true })]
         items << tag.span("(#{application_sort_description(column, direction)})") if selected && column == :proof_wait
@@ -78,8 +79,13 @@ module Admin
       end
     end
 
+    def application_sort_phrase(label, column, direction)
+      property = column == :status ? 'time in status' : label.downcase
+      "#{property}, #{application_sort_description(column, direction)}"
+    end
+
     def application_sort_description(column, direction)
-      return direction == 'desc' ? 'longest first' : 'shortest first' if column == :proof_wait
+      return direction == 'desc' ? 'longest first' : 'shortest first' if column.in?(%i[proof_wait status])
 
       direction == 'asc' ? 'ascending' : 'descending'
     end

@@ -5,19 +5,31 @@ module Evaluators
     def evaluation_action_link(evaluation, **filters)
       label, anchor = evaluation_action_destination(evaluation)
       link_to label, evaluators_evaluation_path(evaluation, **filters, anchor: anchor),
-              class: 'btn btn-primary btn-sm', aria: { label: "#{label} for #{evaluation.constituent.full_name}" }
+              class: 'btn btn-primary btn-sm', aria: { label: t('evaluators.evaluations.navigation.named_action', action: label, name: evaluation.constituent.full_name) }
     end
 
     def evaluation_action_destination(evaluation)
-      return ['View report', nil] if evaluation.status_completed?
-      return ['View details', nil] unless evaluation.assigned_to?(current_user)
+      return [t('evaluators.evaluations.navigation.view_report'), nil] if evaluation.status_completed?
+      return [t('evaluators.evaluations.navigation.details'), nil] unless evaluation.assigned_to?(current_user)
 
       actions = evaluation_visible_form_actions(evaluation, can_manage: true)
-      return ['Schedule evaluation', 'schedule-heading'] if actions.include?(:schedule)
-      return ['Enter evaluation report', 'report-heading'] if actions.include?(:submit_report)
-      return ['Reschedule evaluation', 'reschedule-heading'] if actions.include?(:reschedule)
+      return [t('evaluators.evaluations.forms.schedule'), 'schedule-heading'] if actions.include?(:schedule)
+      return [t('evaluators.evaluations.navigation.report'), 'report-heading'] if actions.include?(:submit_report)
+      return [t('evaluators.evaluations.forms.reschedule'), 'reschedule-heading'] if actions.include?(:reschedule)
 
-      ['View details', nil]
+      [t('evaluators.evaluations.navigation.details'), nil]
+    end
+
+    def evaluation_filter_classes(current)
+      class_names('px-4 py-2 rounded-md font-medium transition-colors duration-200',
+                  current ? 'bg-white shadow-elevation-1 text-primary-600' : 'text-gray-700 hover:bg-gray-200')
+    end
+
+    def evaluation_status_filter(status, scope:, selected:)
+      current = status == 'needs_followup' ? %w[needs_followup cancelled no_show].include?(selected) : status == selected
+      link_to t(status || :all, scope: 'evaluators.evaluations.filters'),
+              evaluators_evaluations_path(scope: scope, status: status),
+              class: evaluation_filter_classes(current), aria: { current: ('page' if current) }
     end
 
     def evaluation_list_filters
@@ -25,7 +37,7 @@ module Evaluators
     end
 
     def evaluation_appointment_fields(values, field, suggested)
-      return values if values.key?(:appointment_time) || values.key?(:appointment_period)
+      return values if values.key?(:appointment_time) || values.key?(:appointment_period) || values[field].to_s.match?(/\A\d{4}-\d{2}-\d{2}\z/)
 
       value = values.fetch(field, suggested)
       time = value.is_a?(String) ? Time.zone.parse(value) : value
@@ -37,8 +49,7 @@ module Evaluators
     def evaluation_action_error_heading(action)
       t(
         "evaluators.evaluations.forms.error_headings.#{action}",
-        locale: :en,
-        default: t('evaluators.evaluations.forms.errors_heading', locale: :en)
+        default: t('evaluators.evaluations.forms.errors_heading')
       )
     end
 
@@ -66,8 +77,8 @@ module Evaluators
     end
 
     def evaluation_assessment_source_options(evaluation)
-      options = [['Outside-specialist consultation', 'outside_specialist']]
-      options.unshift(['Direct assessment', 'direct_assessment']) unless evaluation.status_requested?
+      options = [[t('evaluators.evaluations.details.specialist'), 'outside_specialist']]
+      options.unshift([t('evaluators.evaluations.details.direct'), 'direct_assessment']) unless evaluation.status_requested?
       options
     end
 

@@ -54,7 +54,7 @@
             <% end %>
             <% if (attention_attempt = @delivery_attention&.fetch(application.id, [])&.first) %>
               <%= link_to t('delivery_visibility.attention'), application_delivery_attention_path(application, attention_attempt),
-                          class: 'block mt-2 text-warning-900 underline', data: { turbo_frame: '_top' } %>
+                          class: 'block mt-2 text-warning-900 underline', data: { turbo_frame: '_top', turbo: false } %>
             <% end %>
           </td>
           <td class="px-2 py-2 text-sm text-gray-900 whitespace-nowrap overflow-hidden" role="cell">
@@ -99,12 +99,13 @@
             <% if (age = application_status_age(application)) %>
               <span class="block mt-1 text-xs text-gray-600"><%= age %></span>
             <% end %>
-            <% if @pending_income_review_ids.include?(application.id) %>
+            <% if application.status_approved? && @income_review_ids.include?(application.id) &&
+                  application.income_proof_status_not_reviewed? && application.income_proof_attached? %>
               <span class="block mt-1 text-xs text-warning-800">Updated income proof ready for review</span>
             <% end %>
           </td>
           <td class="px-2 py-2 text-sm text-gray-900 overflow-hidden" role="cell">
-            <% proof_status_rows = application_proof_status_rows(application) # rubocop:disable Lint/UselessAssignment -- ERB local. %>
+            <% proof_status_rows = application_proof_status_rows(application, income_applicable: @income_review_ids.include?(application.id)) # rubocop:disable Lint/UselessAssignment -- ERB local. %>
             <% if proof_status_rows.any? %>
               <div class="flex flex-col space-y-1">
                 <% proof_status_rows.each do |proof_type, label, status| %>

@@ -79,8 +79,10 @@ class CertificationLifecycleTest < ApplicationSystemTestCase
     notification = Notification.where(notifiable: application, action: 'disability_certification_rejected').sole
     assert_not_includes notification.metadata.to_s, 'Called the office.'
     within('#disability-certification-section') do
-      assert_text 'Request a corrected certification from the provider.'
+      assert_no_text 'Request a corrected certification from the provider.'
       assert_text 'No active request'
+      assert_button 'Upload mailed certification'
+      assert_button 'Email a secure upload link'
     end
     take_screenshot('certification-no-active-replacement', full: true, html: true)
     click_button 'Activity history for Disability Certification'

@@ -26,6 +26,24 @@
     <% else %>
       No action needed.
     <% end %>
+    <% if active.any? && requestable %>
+      <div class="mt-2">
+        <button type="button" class="btn btn-secondary border-primary-600" aria-haspopup="dialog"
+                data-action="click->modal#open" data-modal-id="proof_<%= proof_type %>_request_chooser">
+          <%= render 'shared/document_action_icon', action: :request %>
+          Request <%= label %> from another recipient
+        </button>
+      </div>
+    <% end %>
+    <% if can_upload && secure_request_forms.any?(&:recipient_channel_letter?) %>
+      <div class="mt-2">
+        <button type="button" class="btn btn-outline border-gray-500" aria-haspopup="dialog"
+                data-action="click->modal#open" data-modal-id="mailed-<%= proof_type %>-modal">
+          <%= render 'shared/document_action_icon', action: :upload %>
+          Upload mailed <%= label %>
+        </button>
+      </div>
+    <% end %>
   <% end %>
   <% if proof_type == :income %>
     <% if @application.status_approved? && @application.income_proof_update_offered? %>
@@ -65,36 +83,24 @@
     <% elsif state == :rejected %>
       <%= render 'proof_review_button', proof_type: proof_type, title: title %>
     <% end %>
-    <% if active.any? && requestable %>
-      <button type="button" class="btn btn-secondary border-primary-600" aria-haspopup="dialog"
-              data-action="click->modal#open" data-modal-id="proof_<%= proof_type %>_request_chooser">
-        <%= render 'shared/document_action_icon', action: :request %>
-        Request <%= label %> from another recipient
-      </button>
-    <% end %>
-    <% if can_upload && secure_request_forms.any?(&:recipient_channel_letter?) %>
-      <button type="button" class="btn btn-outline border-gray-500" aria-haspopup="dialog"
-              data-action="click->modal#open" data-modal-id="mailed-<%= proof_type %>-modal">
-        <%= render 'shared/document_action_icon', action: :upload %>
-        Upload mailed <%= label %>
-      </button>
-      <%= render 'document_dialog', id: "mailed-#{proof_type}-modal", title: "Upload mailed #{label}" do %>
-        <%= form_with url: admin_application_mailed_proof_path(@application), method: :post, multipart: true,
-                      class: 'mt-4 space-y-2', data: { turbo: false } do |form| %>
-          <%= hidden_field_tag :proof_type, proof_type, id: nil %>
-          <%= form.label "#{proof_type}_proof", "Scanned #{label}",
-                         for: "mailed-#{proof_type}-document", class: 'block text-sm font-semibold' %>
-          <p id="mailed-<%= proof_type %>-formats" class="text-sm text-gray-700">
-            <%= proof_upload_formats_label %>, up to <%= proof_upload_max_size_label %>.
-          </p>
-          <%= render 'shared/document_upload',
-                     form: form, field: "#{proof_type}_proof", model: @application,
-                     input_id: "mailed-#{proof_type}-document", described_by: "mailed-#{proof_type}-formats" %>
-          <%= form.submit 'Upload for review', class: 'btn btn-secondary' %>
-        <% end %>
+  </div>
+  <% if can_upload && secure_request_forms.any?(&:recipient_channel_letter?) %>
+    <%= render 'document_dialog', id: "mailed-#{proof_type}-modal", title: "Upload mailed #{label}" do %>
+      <%= form_with url: admin_application_mailed_proof_path(@application), method: :post, multipart: true,
+                    class: 'mt-4 space-y-2', data: { turbo: false } do |form| %>
+        <%= hidden_field_tag :proof_type, proof_type, id: nil %>
+        <%= form.label "#{proof_type}_proof", "Scanned #{label}",
+                       for: "mailed-#{proof_type}-document", class: 'block text-sm font-semibold' %>
+        <p id="mailed-<%= proof_type %>-formats" class="text-sm text-gray-700">
+          <%= proof_upload_formats_label %>, up to <%= proof_upload_max_size_label %>.
+        </p>
+        <%= render 'shared/document_upload',
+                   form: form, field: "#{proof_type}_proof", model: @application,
+                   input_id: "mailed-#{proof_type}-document", described_by: "mailed-#{proof_type}-formats" %>
+        <%= form.submit 'Upload for review', class: 'btn btn-secondary' %>
       <% end %>
     <% end %>
-  </div>
+  <% end %>
   <% if requestable %>
     <%= render 'document_dialog', id: "proof_#{proof_type}_request_chooser", title: "Request #{label}" do %>
       <%= render 'secure_request_recipient_form', application: @application,

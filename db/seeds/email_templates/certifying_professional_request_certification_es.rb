@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
 template = EmailTemplate.find_or_initialize_by(name: 'certifying_professional_request_certification', format: :text, locale: 'es')
-template.subject = 'SOLICITUD DE FORMULARIO DE CERTIFICACIÓN DE DISCAPACIDAD'
+template.subject = 'Solicitud de formulario de certificación de discapacidad'
 template.description = 'Enviado a un profesional certificador solicitándole que complete y envíe un formulario de certificación de discapacidad para un solicitante.'
 template.body = <<~TEXT
-  SOLICITUD DE FORMULARIO DE CERTIFICACIÓN DE DISCAPACIDAD
+  # Solicitud de formulario de certificación de discapacidad
 
   Hola,
 
@@ -12,7 +12,8 @@ template.body = <<~TEXT
 
   {{ request_count_message }}
 
-  INFORMACIÓN DEL SOLICITANTE:
+  ## Información del solicitante
+
   - Nombre: {{ constituent_full_name }}
   - Fecha de Nacimiento: {{ constituent_dob_formatted }}
   - Teléfono: {{ constituent_phone_formatted }}
@@ -31,10 +32,8 @@ template.body = <<~TEXT
   Atentamente,
   Programa de Telecomunicaciones Accesibles de Maryland
 
-  ---
-
   Este correo electrónico fue enviado con respecto a la Solicitud \#{{ application_id }} en nombre de {{ constituent_full_name }}.
-  AVISO DE CONFIDENCIALIDAD: Este correo electrónico puede contener información de salud confidencial protegida por las leyes de privacidad estatales y federales.
+  Aviso de confidencialidad: Este correo electrónico puede contener información de salud confidencial protegida por las leyes de privacidad estatales y federales.
 TEXT
 template.variables = {
   'required' => %w[constituent_full_name request_count_message constituent_dob_formatted constituent_phone_formatted constituent_email

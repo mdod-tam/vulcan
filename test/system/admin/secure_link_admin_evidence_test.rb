@@ -30,6 +30,7 @@ module Admin
 
       visit admin_application_path(application)
 
+      find('#secure-request-forms-section > summary').click
       assert_selector '#secure-request-forms-section [data-testid="provider-info-complete-note"]'
       assert_selector "#secure-request-forms-section button[aria-label*='Revoke link for']"
       find_by_id('secure-request-forms-section').scroll_to(:top)
@@ -57,15 +58,28 @@ module Admin
       take_evidence_screenshot('admin-certification-kept-aside', full: true)
     end
 
-    test 'disabled secure certification action shows its reason' do
+    test 'missing provider information opens its request dialog inside the certification card' do
       application = create(:application, certifying_professional_name: 'Dr. Missing')
       application.update_columns(certifying_professional_email: nil, disability_certification_status: Application.disability_certification_statuses[:requested])
 
       visit admin_application_path(application)
 
-      assert_selector '[data-testid="secure-cert-upload-disabled-reason"]'
-      find('[data-testid="secure-cert-upload-disabled-reason"]').scroll_to(:center)
-      take_evidence_screenshot('admin-certification-disabled-reason', full: true)
+      within('#disability-certification-section') do
+        assert_selector 'details#secure-request-forms-section:not([open]) > summary',
+                        text: 'Secure provider information requests'
+        assert_no_button 'Email a secure upload link'
+        assert_no_button(/DocuSeal/)
+        assert_no_selector '[data-testid="secure-cert-upload-disabled-reason"]'
+        click_button 'Send secure provider request'
+        assert_selector 'dialog#provider-info-request-modal[open]'
+        assert_selector "dialog#provider-info-request-modal form[action='#{admin_application_secure_request_forms_path(application)}']"
+        find('dialog#provider-info-request-modal button', text: 'Close').click
+        find('#secure-request-forms-section > summary').click
+        assert_selector 'details#secure-request-forms-section[open]'
+        assert_no_selector "#secure-request-forms-section form[action='#{admin_application_secure_request_forms_path(application)}']"
+      end
+      find_by_id('disability-certification-section').scroll_to(:center)
+      take_evidence_screenshot('admin-certification-provider-info-request', full: true)
     end
 
     test 'vendor W9 history flags changed W9 details' do

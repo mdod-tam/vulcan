@@ -435,17 +435,22 @@ module Admin
       assert_select 'form[data-turbo-confirm*=?]', 'additional option'
     end
 
-    test 'show page surfaces provider email remediation for secure certification upload' do
+    test 'show page offers provider info request when required provider details are missing' do
       application = create(:application, certifying_professional_name: 'Dr. Missing')
-      application.update_columns(certifying_professional_email: nil, disability_certification_status: :requested)
+      application.update_columns(certifying_professional_phone: nil, disability_certification_status: :requested)
 
       get admin_application_path(application)
 
       assert_response :success
-      assert_includes response.body, I18n.t('admin.applications.certification_upload_requests.create.provider_email_required')
-      assert_select '[data-testid="secure-cert-upload-disabled-reason"]',
-                    text: /#{Regexp.escape(I18n.t('admin.applications.certification_upload_requests.create.provider_email_required').first(40))}/
-      assert_select 'button[disabled][aria-describedby="secure-cert-upload-disabled-reason"]'
+      assert_select '#disability-certification-section details#secure-request-forms-section > summary',
+                    text: 'Secure provider information requests'
+      assert_select '#disability-certification-section button[data-modal-id="provider-info-request-modal"]',
+                    text: 'Send secure provider request'
+      assert_select "#provider-info-request-modal form[action='#{admin_application_secure_request_forms_path(application)}']"
+      assert_select "#secure-request-forms-section form[action='#{admin_application_secure_request_forms_path(application)}']", count: 0
+      assert_select '#disability-certification-section button', text: 'Email a secure upload link', count: 0
+      assert_select '#disability-certification-section button', text: /DocuSeal/, count: 0
+      assert_select '#disability-certification-section [data-testid="secure-cert-upload-disabled-reason"]', count: 0
     end
 
     test 'provider information row actions name their link and resend asks for confirmation' do

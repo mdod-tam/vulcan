@@ -81,7 +81,7 @@ class ApplicationContactRoutingTest < ActionMailer::TestCase
 
     assert_equal [manager.email], mail.to
     assert_equal EmailTemplate.find_by!(name: template_name, format: :text, locale: 'es').render_subject, mail.subject
-    assert_includes mail.body.decoded, "Hola #{application.user.full_name}"
+    assert_includes decoded_text_part(mail), "Hola #{application.user.full_name}"
     assert_not_includes Array(mail.to), first_guardian.email
     assert_not_includes Array(mail.to), application.user.email
   end

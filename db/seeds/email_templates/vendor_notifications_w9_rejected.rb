@@ -12,10 +12,12 @@ template.body = <<~TEXT
 
   {{ status_box_text }}
 
-  Reason for Rejection:
+  ## Reason for rejection
+
   {{ rejection_reason }}
 
-  Next Steps:
+  ## Next steps
+
   {{ w9_resubmission_instructions }}
 
   Once you've submitted a corrected W9 form, our team will review it promptly.

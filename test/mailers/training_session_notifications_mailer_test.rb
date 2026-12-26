@@ -8,7 +8,8 @@ class TrainingSessionNotificationsMailerTest < ActionMailer::TestCase
 
     # The mock preserves the subject/body pair returned by EmailTemplate#render.
     template_instance.stubs(:enabled?).returns(true)
-    template_instance.stubs(:render).with(any_parameters).returns do |**vars|
+    template_instance.stubs(:locale).returns('en')
+    template_instance.stubs(:render_email).with(any_parameters).returns do |**vars|
       rendered_subject = subject_format
       rendered_body = if vars[:trainer_full_name] && vars[:constituent_full_name]
                         body_format.gsub('{{ trainer_full_name }}', vars[:trainer_full_name])
@@ -73,8 +74,9 @@ class TrainingSessionNotificationsMailerTest < ActionMailer::TestCase
     trainer_assigned_template = mock('trainer_assigned_specific')
     trainer_assigned_template.stubs(:subject).returns('Trainer assigned')
     trainer_assigned_template.stubs(:render_subject).returns('Trainer assigned')
-    trainer_assigned_template.stubs(:render).returns(['Trainer assigned', expected_text])
+    trainer_assigned_template.stubs(:render_email).returns(['Trainer assigned', expected_text])
     trainer_assigned_template.stubs(:enabled?).returns(true)
+    trainer_assigned_template.stubs(:locale).returns('en')
 
     TrainingSessionNotificationsMailer.any_instance.unstub(:find_text_template)
     TrainingSessionNotificationsMailer.any_instance.stubs(:find_text_template)
@@ -109,12 +111,12 @@ class TrainingSessionNotificationsMailerTest < ActionMailer::TestCase
 
     assert_equal [@trainer.email], email.to
     assert_equal 'Nueva asignación de capacitación', email.subject
-    assert_includes email.body.decoded, @trainer.full_name
-    assert_includes email.body.decoded, 'Preferencias de comunicación'
+    assert_includes decoded_text_part(email), @trainer.full_name
+    assert_includes decoded_text_part(email), 'Preferencias de comunicación'
     url = Rails.application.routes.url_helpers.trainers_training_session_url(@assigned_session, host: 'example.com')
-    assert_includes email.body.decoded, "Abrir la asignación de capacitación:\n#{url}"
-    %w[Audición Visión Habla Movilidad Cognición].each { |label| assert_includes email.body.decoded, "- #{label}" }
-    assert_not_includes email.body.decoded, '- Hearing'
+    assert_includes decoded_text_part(email), "Abrir la asignación de capacitación:\n#{url}"
+    %w[Audición Visión Habla Movilidad Cognición].each { |label| assert_includes decoded_text_part(email), "- #{label}" }
+    assert_not_includes decoded_text_part(email), '- Hearing'
   end
 
   test 'the stock trainer assignment uses application manager contacts and preferences rather than the first guardian' do
@@ -133,7 +135,7 @@ class TrainingSessionNotificationsMailerTest < ActionMailer::TestCase
     training_session = create(:training_session, application: application, trainer: @trainer)
 
     email = TrainingSessionNotificationsMailer.with(assignment_notice_params(training_session, training_session.trainer)).trainer_assigned.deliver_now
-    body = email.body.decoded
+    body = decoded_text_part(email)
 
     assert_equal [@trainer.email], email.to
     assert_includes body, applicant.full_name
@@ -164,7 +166,7 @@ class TrainingSessionNotificationsMailerTest < ActionMailer::TestCase
     training_session = create(:training_session, application: application, trainer: @trainer)
 
     email = TrainingSessionNotificationsMailer.with(assignment_notice_params(training_session, training_session.trainer)).trainer_assigned.deliver_now
-    body = email.body.decoded
+    body = decoded_text_part(email)
 
     assert_equal [@trainer.email], email.to
     assert_includes body, '- Email: Not specified'
@@ -206,13 +208,14 @@ class TrainingSessionNotificationsMailerTest < ActionMailer::TestCase
 
     email = TrainingSessionNotificationsMailer.with(assignment_notice_params(@assigned_session, @trainer)).trainer_assigned.deliver_now
 
-    assert_includes email.body.to_s, @trainer.full_name
-    assert_includes email.body.to_s, 'Spanish'
-    assert_includes email.body.to_s, 'Videophone (ASL)'
-    assert_includes email.body.to_s, 'American Sign Language (ASL)'
-    assert_not_includes email.body.to_s, '{english:'
-    assert_includes email.body.to_s, 'Maryland Accessible Telecommunications Program'
-    assert_not_includes email.body.to_s, 'MAT-Vulcan'
+    text = decoded_text_part(email)
+    assert_includes text, @trainer.full_name
+    assert_includes text, 'Spanish'
+    assert_includes text, 'Videophone (ASL)'
+    assert_includes text, 'American Sign Language (ASL)'
+    assert_not_includes text, '{english:'
+    assert_includes text, 'Maryland Accessible Telecommunications Program'
+    assert_not_includes text, 'MAT-Vulcan'
   end
 
   test 'training_scheduled' do
@@ -221,8 +224,9 @@ class TrainingSessionNotificationsMailerTest < ActionMailer::TestCase
     training_scheduled_template = mock('training_scheduled_specific')
     training_scheduled_template.stubs(:subject).returns('Training scheduled')
     training_scheduled_template.stubs(:render_subject).returns('Training scheduled')
-    training_scheduled_template.stubs(:render).returns(['Training scheduled', expected_text])
+    training_scheduled_template.stubs(:render_email).returns(['Training scheduled', expected_text])
     training_scheduled_template.stubs(:enabled?).returns(true)
+    training_scheduled_template.stubs(:locale).returns('en')
 
     TrainingSessionNotificationsMailer.any_instance.stubs(:find_text_template)
                                       .with('training_session_notifications_training_scheduled', locale: 'en')

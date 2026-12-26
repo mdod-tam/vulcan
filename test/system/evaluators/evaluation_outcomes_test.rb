@@ -162,7 +162,7 @@ module Evaluators
 
     test 'trials and recommendations remain usable without JavaScript through rejection' do
       browser = page.driver.browser
-      browser.disable_javascript
+      browser.javascript = false
       visit evaluators_evaluation_path(@evaluation)
       fill_report(appointment_time: 1.day.from_now.strftime('%Y-%m-%dT%H:%M'))
       within '#complete-evaluation-form' do
@@ -184,7 +184,7 @@ module Evaluators
       assert_equal [{ 'product_id' => @product.id.to_s }], @evaluation.reload.products_tried
       assert_equal [@product.id], @evaluation.recommended_product_ids
     ensure
-      browser&.page&.command('Emulation.setScriptExecutionDisabled', value: false)
+      browser&.javascript = true
     end
 
     test 'an outside catalog report records recommendations and optional catalog trials' do

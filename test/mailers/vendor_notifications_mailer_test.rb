@@ -6,7 +6,7 @@ class VendorNotificationsMailerTest < ActionMailer::TestCase
   def mock_template(subject_format, body_format)
     template_instance = mock("email_template_instance_#{subject_format.gsub(/\s+/, '_')}")
 
-    template_instance.stubs(:render).with(any_parameters).returns do |**vars|
+    template_instance.stubs(:render_email).with(any_parameters).returns do |**vars|
       rendered_subject = subject_format
       rendered_body = if vars[:invoice_number]
                         body_format.gsub('{{ invoice_number }}', vars[:invoice_number])
@@ -64,7 +64,8 @@ class VendorNotificationsMailerTest < ActionMailer::TestCase
     payment_template.stubs(:subject).returns('Payment issued')
     payment_template.stubs(:render_subject).returns('Payment issued')
     payment_template.stubs(:enabled?).returns(true)
-    payment_template.stubs(:render).returns(['Payment issued', expected_text])
+    payment_template.stubs(:locale).returns('en')
+    payment_template.stubs(:render_email).returns(['Payment issued', expected_text])
 
     VendorNotificationsMailer.any_instance.unstub(:find_text_template)
     VendorNotificationsMailer.any_instance.stubs(:find_text_template)
@@ -173,8 +174,14 @@ class VendorNotificationsMailerTest < ActionMailer::TestCase
 
     travel_to Date.new(2026, 11, 25) do
       date = I18n.l(@vendor.w9_expiration_date, format: :long, locale: :es)
-      expiring = decoded_text_part(VendorNotificationsMailer.with(vendor: @vendor).w9_expiring_soon.deliver_now)
-      expired = decoded_text_part(VendorNotificationsMailer.with(vendor: @vendor).w9_expired.deliver_now)
+      expiring, expired = %i[w9_expiring_soon w9_expired].map do |action|
+        email = VendorNotificationsMailer.with(vendor: @vendor).public_send(action).deliver_now
+        html = Nokogiri::HTML5(email.html_part.decoded)
+        assert_equal 'Descargar el formulario W-9 del IRS (PDF)', html.at_css('a[href="https://www.irs.gov/pub/irs-pdf/fw9.pdf"]').text
+        assert_equal 'Abrir el portal de proveedores', html.at_css('a[href$="/vendor_portal/dashboard"]').text
+        assert_no_match %r{https?://|www\.}, html.at_css('body').text
+        decoded_text_part(email)
+      end
 
       assert_includes expiring, I18n.t('vendor_notifications.w9_expiring_soon.warning', days: 10, date: date, locale: :es)
       assert_includes expired, I18n.t('vendor_notifications.w9_expired.warning', date: date, locale: :es)
@@ -243,7 +250,8 @@ class VendorNotificationsMailerTest < ActionMailer::TestCase
     approved_template.stubs(:subject).returns('W9 approved')
     approved_template.stubs(:render_subject).returns('W9 approved')
     approved_template.stubs(:enabled?).returns(true)
-    approved_template.stubs(:render).returns(['W9 approved', expected_text])
+    approved_template.stubs(:locale).returns('en')
+    approved_template.stubs(:render_email).returns(['W9 approved', expected_text])
 
     VendorNotificationsMailer.any_instance.stubs(:find_text_template)
                              .with('vendor_notifications_w9_approved', locale: 'en')
@@ -310,6 +318,9 @@ class VendorNotificationsMailerTest < ActionMailer::TestCase
     assert_equal "Secure W9 upload requested for #{@vendor.business_name}", email.subject
     assert_includes decoded_text_part(email), secure_upload_url
     assert_includes decoded_text_part(email), 'has requested a W9 form from you'
+    link = Nokogiri::HTML5(email.html_part.decoded).at_css('a')
+    assert_equal 'Upload your W-9 securely', link.text
+    assert_equal secure_upload_url, link['href']
   end
 
   test 'mailer error audit metadata omits private exception text and backtraces' do

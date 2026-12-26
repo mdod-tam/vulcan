@@ -89,7 +89,11 @@ module Trainers
       item = office_item(recipient, trainer_handoff_method: nil, trainer_handoff_planned_at: nil)
       Equipment::OfficeHandoff.new(item:, actor: admin).plan!(method: 'pickup', expected_version: item.lock_version)
       notice = Notification.find_by!(notifiable: @application, recipient:, action: 'equipment_pickup_ready')
-      body = EquipmentShipmentMailer.pickup_ready(@application, notice).message.body.decoded
+      mail = EquipmentShipmentMailer.pickup_ready(@application, notice).message
+      body = decoded_text_part(mail)
+      link = Nokogiri::HTML5(mail.html_part.decoded).at_css('a')
+      assert_equal 'Ver su lista de equipos para recoger', link.text
+      assert_includes body, link['href']
 
       assert_includes body, 'Hay equipo listo para recoger'
       assert_includes body, trainers_equipment_deliveries_path(locale: 'es', anchor: 'ready-for-pickup')

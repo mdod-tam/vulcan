@@ -125,6 +125,7 @@ module Admin
       assert_selector '#application-table tbody tr.application-row', count: 2
       sort_header('Status').click
       assert_selector 'th[aria-sort="descending"] a', text: /Status/i
+      assert_selector '#application-result-announcement', text: 'Sorted by time in status, longest first.', visible: :all
       assert_equal [older.id, newer.id], displayed_application_ids
       assert_selector "#application_#{older.id}", text: '31 days'
       assert_equal 'Sorting', find_field('q').value
@@ -170,12 +171,6 @@ module Admin
       sign_in(@admin, bypass_mfa_enrollment: true)
       visit admin_applications_path
 
-      browser = page.driver.browser
-      held = Queue.new
-      # Ferrum auto-continues unhandled :request callbacks. Hold the raw response until typing finishes.
-      tab = browser.page
-      listener = tab.on('Fetch.requestPaused') { |event| held << event.fetch('requestId') }
-      tab.network.intercept(pattern: '*/admin/applications?*q=Sort&*', request_stage: 'Response')
       page.execute_script <<~JS
         document.addEventListener('turbo:before-frame-render', event => {
           if (event.target.id === 'applications_list' && event.detail.newFrame.querySelector('#q')?.value === 'Sort') {
@@ -184,11 +179,10 @@ module Admin
         });
       JS
 
-      fill_in 'q', with: 'Sort'
-      request_id = held.pop(timeout: 10)
-      assert request_id, 'the older search response should be held'
-      browser.keyboard.type('ing', :Tab)
-      tab.command('Fetch.continueRequest', requestId: request_id)
+      search = -> { fill_in 'q', with: 'Sort' }
+      with_paused_request('*/admin/applications?*q=Sort&*', trigger: search, request_stage: 'Response') do
+        page.driver.browser.keyboard.type('ing', :Tab)
+      end
 
       assert_selector 'input#q[value="Sorting"]'
       assert_selector 'input#managing_guardian_q:focus'
@@ -198,11 +192,6 @@ module Admin
       click_link 'Clear filters'
       assert_field 'q', with: ''
       assert_field 'managing_guardian_q', with: ''
-    ensure
-      if listener
-        tab.command('Fetch.disable')
-        tab.off('Fetch.requestPaused', listener)
-      end
     end
 
     test 'choosing a status leaves the review task queue and keeps the other filters' do

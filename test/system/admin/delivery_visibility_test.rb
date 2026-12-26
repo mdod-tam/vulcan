@@ -53,7 +53,9 @@ module Admin
       sign_in(@admin, bypass_mfa_enrollment: true)
       visit admin_applications_path
       within("#application_#{@application.id}") do
-        assert_link 'Delivery needs attention', href: admin_application_path(@application, anchor: "secure_request_form_#{form.id}")
+        assert_link 'Delivery needs attention',
+                    href: admin_application_path(@application, anchor: "secure_request_form_#{form.id}",
+                                                               open_provider_info_requests: true)
         capture_delivery_screen('delivery-application-attention')
         click_link 'Delivery needs attention'
       end
@@ -64,7 +66,9 @@ module Admin
       assert_operator target_bounds['bottom'], :>, 0
       assert_operator target_bounds['top'], :<, page.evaluate_script('window.innerHeight')
       assert_selector '[data-delivery-status="bounced"]', minimum: 1
-      open_details_with_keyboard(find('[aria-labelledby="secure-request-forms-title"] [data-delivery-status="bounced"] summary'))
+      request_details = find('#secure-request-forms-section')
+      open_details_with_keyboard(request_details.find('summary')) unless request_details[:open]
+      open_details_with_keyboard(find('#secure-request-forms-section [data-delivery-status="bounced"] summary'))
       assert_text 'Requested on'
       assert_text 'Bounced'
       assert_predicate form.reload, :active?
@@ -88,8 +92,9 @@ module Admin
         assert_link 'Delivery needs attention', href: admin_application_path(@application, anchor: "email_delivery_attempt_#{attempt.id}")
         click_link 'Delivery needs attention'
       end
+      target = find("#email_delivery_attempt_#{attempt.id}:focus")
       assert_equal "email_delivery_attempt_#{attempt.id}", URI.parse(page.current_url).fragment
-      within("#email_delivery_attempt_#{attempt.id}") do
+      within(target) do
         assert_text 'Bounced'
         open_details_with_keyboard(find('summary'))
         assert_text 'Permanent delivery failure'

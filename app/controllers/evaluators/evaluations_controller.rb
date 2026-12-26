@@ -168,9 +168,20 @@ module Evaluators
 
       keys = [field, :appointment_time, :appointment_period]
       @appointment_fields = values.slice(*keys).permit(*keys).to_h
-      values[field] = ::Evaluations::AppointmentTime.parse(*@appointment_fields.values_at(*keys))
+      appointment = ::Evaluations::AppointmentTime.parse(*@appointment_fields.values_at(*keys))
+      values[field] = appointment.value
       values.delete(:appointment_time)
       values.delete(:appointment_period)
+      return unless appointment.error
+
+      action = action_name.to_sym
+      form_values = case action
+                    when :schedule then schedule_params
+                    when :reschedule then reschedule_params
+                    when :submit_report then report_form_params
+                    end
+      target = appointment.error_field == :date ? field : appointment.error_field
+      render_failed_form(action, form_values, target => [t("evaluators.evaluations.forms.errors.#{appointment.error}")])
     end
 
     def prepare_show_context
@@ -191,6 +202,10 @@ module Evaluators
     def render_lifecycle_failure(action, form_values, message)
       form_errors = evaluation_form_errors(@evaluation.errors, action)
       form_errors[:base] = [message] if form_errors.empty?
+      render_failed_form(action, form_values, form_errors)
+    end
+
+    def render_failed_form(action, form_values, form_errors)
       @evaluation.reload
       unless current_user.admin? || assigned_evaluator?
         redirect_to evaluators_evaluations_path, alert: 'Evaluation not found.'

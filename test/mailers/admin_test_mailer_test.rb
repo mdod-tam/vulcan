@@ -73,7 +73,22 @@ class AdminTestMailerTest < ActionMailer::TestCase
     assert_equal [@admin.email], email.to
   end
 
-  test 'test_email converts format to symbol' do
+  test 'test sends preserve step numbers and sanitize the supplied HTML string' do
+    fragment = <<~HTML
+      <ol start="3"><li>Third</li><li value="5" onclick="unexpected()">Fifth</li></ol>
+      <a href="https://example.test/review">Review</a>
+      <a href="javascript:unexpected()">Unsafe</a>
+    HTML
+    params = { user: @admin, template_name: @template_name, subject: @subject, body: @body, html: fragment, locale: 'en' }
+    email = AdminTestMailer.with(params).test_email
+    doc = Nokogiri::HTML5(email.html_part.decoded)
+    assert_equal '3', doc.at_css('ol')['start']
+    assert_equal '5', doc.at_css('li:last-child')['value']
+    assert_empty doc.css('[onclick]')
+    assert_equal ['https://example.test/review'], doc.css('a[href]').pluck('href')
+  end
+
+  test 'unstructured test email without link variables remains plain text' do
     params = {
       user: @admin,
       template_name: @template_name,
@@ -84,7 +99,6 @@ class AdminTestMailerTest < ActionMailer::TestCase
 
     email = AdminTestMailer.with(params).test_email
 
-    # The conversion is not observable directly. The content type may carry a charset suffix.
     assert_includes email.content_type, 'text/plain'
   end
 end

@@ -7,9 +7,9 @@ template = EmailTemplate.find_or_initialize_by(scope)
 template.subject = 'Certificación de Discapacidad Rechazada'
 template.description = 'Enviado a un profesional certificador cuando se rechaza el formulario de certificación de discapacidad enviado.'
 template.body = <<~TEXT
-  TELECOMUNICACIONES ACCESIBLES DE MARYLAND
+  Telecomunicaciones Accesibles de Maryland
 
-  FORMULARIO DE CERTIFICACIÓN DE DISCAPACIDAD RECHAZADO
+  # Formulario de certificación de discapacidad rechazado
 
   Hola,
 
@@ -22,7 +22,7 @@ template.body = <<~TEXT
 
   {{ rejection_reason }}
 
-  PRÓXIMOS PASOS
+  ## Próximos pasos
 
   Por favor envíe un nuevo formulario de certificación de discapacidad utilizando uno de los siguientes métodos:
 
@@ -32,8 +32,6 @@ template.body = <<~TEXT
 
   Atentamente,
   Programa de Telecomunicaciones Accesibles de Maryland
-
-  ----------
 
   Para preguntas, comuníquese con nosotros a mat.program1@maryland.gov o llame al 410-767-6960.
   Telecomunicaciones Accesibles de Maryland (MAT) - Mejorando vidas a través de la comunicación accesible.

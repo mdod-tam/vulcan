@@ -7,10 +7,41 @@ module Evaluators
     include EvaluatorSystemAssertions
     include EvaluationSystemTestSetup
 
+    test 'Spanish scheduling focuses the invalid time and accepts a corrected time and period' do
+      @evaluator.update!(locale: 'es')
+      @evaluation.update!(status: :requested, evaluation_date: nil)
+      visit evaluators_evaluation_path(@evaluation, scope: 'mine', status: 'requested')
+      day = Date.new(Date.current.year + 1, 3, 7).next_occurring(:sunday)
+      within '#schedule-evaluation-form' do
+        find_field(type: 'date').set(day.iso8601)
+        fill_in 'evaluation[appointment_time]', with: '2:30'
+        choose 'AM'
+        fill_in 'Lugar', with: 'Biblioteca'
+        click_button 'Programar evaluación'
+      end
+
+      assert_selector '#schedule-errors a', text: /se adelanta el reloj/
+      take_screenshot('evaluator-clock-change-es', html: true, full: true)
+      find('#schedule-errors a').click
+      assert_selector '#schedule_evaluation_appointment_time:focus'
+      within '#schedule-evaluation-form' do
+        assert_checked_field 'AM'
+        assert_field 'Lugar', with: 'Biblioteca'
+        fill_in 'evaluation[appointment_time]', with: '2:45'
+        choose 'PM'
+        click_button 'Programar evaluación'
+      end
+
+      assert_selector '#appointment-confirmation:focus', text: /se programó correctamente.*14:45/m
+      assert_equal Time.zone.local(day.year, 3, day.day, 14, 45), @evaluation.reload.evaluation_date
+      take_screenshot('evaluator-confirmed-es', html: true, full: true)
+    end
+
     test 'requested evaluation schedules reschedules and completes through recoverable report errors' do
       @evaluation.update!(status: :requested, evaluation_date: nil)
       past_time = 1.hour.ago.strftime('%Y-%m-%dT%H:%M')
-      visit evaluators_evaluation_path(@evaluation)
+      visit evaluators_evaluation_path(@evaluation, scope: 'mine', status: 'requested')
+      assert_link 'Back to filtered evaluations', href: evaluators_evaluations_path(scope: 'mine', status: 'requested')
       assert_selector 'label[for="schedule_evaluation_evaluation_date"] .text-danger-600', text: '*'
       assert_selector '#schedule_evaluation_evaluation_date[required]'
 
@@ -40,6 +71,7 @@ module Evaluators
 
       assert_selector '#appointment-confirmation:focus', text: 'Evaluation scheduled successfully.'
       assert_selector '#appointment-confirmation', text: @evaluation.constituent.full_name
+      take_screenshot('evaluator-schedule-confirmation', html: true, full: true)
       assert_equal 'scheduled', @evaluation.reload.status
       within '#reschedule-evaluation-form' do
         fill_appointment(past_time)

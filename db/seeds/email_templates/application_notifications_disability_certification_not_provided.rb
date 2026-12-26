@@ -14,16 +14,15 @@ EmailTemplate.create_or_find_by!(name: 'application_notifications_disability_cer
 
     However, we noticed that your application is missing disability certification information. To complete your application, we need documentation from a qualified professional confirming your disability.
 
-    NEXT STEPS:
+    ## Next steps
 
     1. Email our team at mat.program1@maryland.gov.
     2. Provide either:
        - Contact information for a qualifying provider (name, email, phone, fax), OR
        - Upload a completed disability certification form
-
     3. Our team will then contact your certifying professional to request the necessary certification.
 
-    WHAT IS NEEDED:
+    ## What is needed
 
     We require a disability certification form completed by a qualified professional (physician, psychiatrist, psychologist, social worker, or other qualified provider) who can confirm that you have a disability that makes it difficult for you to use a standard telephone.
 

@@ -4,9 +4,9 @@ EmailTemplate.create_or_find_by!(name: 'certifying_professional_certification_ap
   template.subject = 'Certificación de Discapacidad Firmada Recibida y Aprobada'
   template.description = 'Enviado al firmante cuando se recibe y aprueba su copia firmada de la certificación de discapacidad.'
   template.body = <<~TEXT
-    TELECOMUNICACIONES ACCESIBLES DE MARYLAND
+    Telecomunicaciones Accesibles de Maryland
 
-    CERTIFICACIÓN DE DISCAPACIDAD FIRMADA RECIBIDA
+    # Certificación de discapacidad firmada recibida
 
     Hola,
 
@@ -21,8 +21,6 @@ EmailTemplate.create_or_find_by!(name: 'certifying_professional_certification_ap
 
     Atentamente,
     Programa de Telecomunicaciones Accesibles de Maryland
-
-    ----------
 
     Para preguntas, comuníquese con nosotros a mat.program1@maryland.gov o llame al 410-767-6960.
   TEXT

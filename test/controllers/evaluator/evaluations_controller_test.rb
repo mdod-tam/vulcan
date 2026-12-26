@@ -264,13 +264,13 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
 
     assert_evaluation_rows(included: [cancelled, no_show], excluded: [other, @evaluation, @requested_evaluation])
     assert_select '#evaluations-list-heading', text: /Evaluations needing follow-up.*Assigned to Me/m
-    assert_select 'a[aria-current="page"]', text: 'Needs Follow-up'
+    assert_select 'a[aria-current="page"]', text: 'Needing follow-up'
 
     get needs_followup_evaluators_evaluations_path
 
     assert_evaluation_rows(included: [cancelled, no_show, other], excluded: [@evaluation, @requested_evaluation])
     assert_select '#evaluations-list-heading', text: /All Evaluators/
-    assert_select 'a[aria-current="page"]', text: 'Needs Follow-up'
+    assert_select 'a[aria-current="page"]', text: 'Needing follow-up'
   end
 
   test 'ordinary status filters remain distinct from aggregate filters' do
@@ -285,7 +285,7 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
 
     assert_evaluation_rows(included: [@requested_evaluation], excluded: [cancelled, no_show, @evaluation])
     assert_select '#evaluations-list-heading', text: 'Evaluations needing scheduling'
-    assert_select 'a[aria-current="page"]', text: 'Needs Scheduling'
+    assert_select 'a[aria-current="page"]', text: 'Needing scheduling'
   end
 
   test 'unsupported filters fall back to authorized scope and show the applied selection' do
@@ -581,6 +581,64 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
       assert_nil @evaluation.working_notes
       assert_equal report, @evaluation.attributes.except('post_completion_notes', 'updated_at', 'lock_version')
     end
+  end
+
+  test 'Spanish scheduling and report forms use the evaluator locale through confirmation' do
+    @evaluator.update!(locale: 'es')
+    get evaluators_evaluation_path(@requested_evaluation, scope: 'mine', status: 'requested')
+    assert_select '#schedule-heading', text: 'Programar evaluación'
+    assert_select '#schedule-evaluation-form legend', text: /Período del día/
+    assert_select '#schedule_evaluation_time_help', text: /Escriba una hora.*hora del este/
+    assert_select 'label[for=schedule_evaluation_notes]', text: 'Notas de programación (opcional)'
+    assert_select 'a', text: 'Volver a las evaluaciones filtradas'
+    assert_select 'a', text: 'Volver al panel de evaluaciones'
+
+    appointment = Date.current.next_year.change(month: 5, day: 6)
+    post schedule_evaluators_evaluation_path(@requested_evaluation), params: {
+      evaluation: { evaluation_date: appointment.iso8601, appointment_time: '2:30', appointment_period: 'PM', notes: 'Biblioteca' }
+    }
+    follow_redirect!
+    assert_select '#appointment-confirmation', text: /La evaluación se programó correctamente.*6 de mayo.*14:30/m
+    assert_select 'dt', text: 'Notas de programación'
+    assert_select '#reschedule-heading', text: 'Reprogramar evaluación'
+    assert_select '#recommendation-outcome-group legend', text: /¿Qué recomienda/
+    assert_select '#complete-evaluation-form', text: /La persona solicitante o su tutor/
+    assert_select 'a', text: 'Ver mis evaluaciones'
+    assert_select '.translation_missing', count: 0
+
+    get evaluators_evaluations_path(scope: 'mine', status: 'needs_followup')
+    assert_select '#evaluations-list-heading', text: 'Evaluaciones pendientes de seguimiento'
+    assert_select 'a[aria-current=page]', text: 'Pendientes de seguimiento'
+  end
+
+  test 'a nonexistent time targets the time input and retains other answers in each appointment form' do
+    [
+      [schedule_evaluators_evaluation_path(@requested_evaluation), :evaluation_date, 'schedule', 'schedule'],
+      [reschedule_evaluators_evaluation_path(@evaluation), :evaluation_date, 'reschedule', 'reschedule'],
+      [submit_report_evaluators_evaluation_path(@evaluation), :appointment_completed_at, 'complete', 'submit-report']
+    ].each do |path, field, namespace, action|
+      values = { field => '2027-03-14', appointment_time: '2:30', appointment_period: 'AM', location: 'Library' }
+      assert_no_changes -> { [@evaluation.reload.updated_at, @requested_evaluation.reload.updated_at] } do
+        post path, params: { evaluation: values }
+      end
+      assert_response :unprocessable_content
+      prefix = "#{namespace}_evaluation"
+      assert_select "##{action}-errors a[href='##{prefix}_appointment_time']", text: /clocks move forward/
+      assert_select "##{prefix}_appointment_time[aria-invalid=true][value='2:30']"
+      assert_select "##{prefix}_#{field}[value='2027-03-14']:not([aria-invalid=true])"
+      assert_select "##{prefix}_appointment_period_am[checked]"
+      assert_select "##{prefix}_location[value=Library]"
+    end
+  end
+
+  test 'Spanish invalid time and missing period distinguish the field to correct' do
+    path = schedule_evaluators_evaluation_path(@requested_evaluation, locale: :es)
+    values = { evaluation_date: '2027-03-14', appointment_time: '2:30' }
+    post path, params: { evaluation: values }
+    assert_select '#schedule-errors a[href="#schedule_evaluation_appointment_period"]', text: 'Seleccione AM o PM.'
+    post path, params: { evaluation: values.merge(appointment_period: 'AM') }
+    assert_select '#schedule-errors a[href="#schedule_evaluation_appointment_time"]', text: /se adelanta el reloj/
+    assert_select '#schedule-errors h3', text: /No se pudo programar/
   end
 
   test 'split appointment time requires a period and confirms noon once in the selected list' do

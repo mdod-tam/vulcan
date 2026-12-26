@@ -82,9 +82,9 @@ class TrainingNotificationDeliveryTest < ActiveSupport::TestCase
     assert_equal 1, mail_jobs.length
     assert_private_metadata_absent
     mail = TrainingSessionNotificationsMailer.training_rescheduled(session, notice).message
-    assert_includes mail.body.decoded, 'Library room 2'
-    assert_includes mail.body.decoded, old_date.strftime('%Z')
-    assert_not_includes mail.body.decoded, PRIVATE_TEXT
+    assert_includes decoded_text_part(mail), 'Library room 2'
+    assert_includes decoded_text_part(mail), old_date.strftime('%Z')
+    assert_not_includes decoded_text_part(mail), PRIVATE_TEXT
   end
 
   test 'outer rollback queues no notification and rolls back state and audit' do
@@ -128,9 +128,9 @@ class TrainingNotificationDeliveryTest < ActiveSupport::TestCase
     assert_equal 1, mail_jobs.length
     notice = notification(session, 'training_completed')
     mail = TrainingSessionNotificationsMailer.training_completed(session, notice).message
-    assert_includes mail.body.decoded, "/constituent_portal/training_sessions/#{session.id}"
-    assert_not_includes mail.body.decoded, PRIVATE_TEXT
-    assert_not_includes mail.body.decoded, session.constituent_summary
+    assert_includes decoded_text_part(mail), "/constituent_portal/training_sessions/#{session.id}"
+    assert_not_includes decoded_text_part(mail), PRIVATE_TEXT
+    assert_not_includes decoded_text_part(mail), session.constituent_summary
     assert_private_metadata_absent
 
     additional = TrainingSessions::ScheduleAdditionalService.new(session, @trainer, scheduled_for: 4.days.from_now).call
@@ -155,8 +155,8 @@ class TrainingNotificationDeliveryTest < ActiveSupport::TestCase
     result = TrainingSessions::CancelService.new(requested, @trainer, cancellation_reason: PRIVATE_TEXT, cancellation_initiator: 'trainer').call
     assert result.success?, result.message
     mail = TrainingSessionNotificationsMailer.training_cancelled(requested, notification(requested, 'training_cancelled')).message
-    assert_includes mail.body.decoded, 'unscheduled training request has been closed'
-    assert_not_includes mail.body.decoded, 'assignment has been removed'
+    assert_includes decoded_text_part(mail), 'unscheduled training request has been closed'
+    assert_not_includes decoded_text_part(mail), 'assignment has been removed'
     assert_equal 2, mail_jobs.length
     assert_private_metadata_absent
   end
@@ -189,7 +189,7 @@ class TrainingNotificationDeliveryTest < ActiveSupport::TestCase
       email = ActionMailer::Base.deliveries.last
       assert_equal [contact.email], email.to
       assert_equal 'email', notification(session, 'training_completed').reload.metadata['actual_delivery_channel']
-      assert_completion_body(email.body.decoded, recipient: owner, session: session)
+      assert_completion_body(decoded_text_part(email), recipient: owner, session: session)
       assert_empty PrintQueueItem.where(application: @application)
       assert_private_metadata_absent
     end
@@ -313,8 +313,8 @@ class TrainingNotificationDeliveryTest < ActiveSupport::TestCase
 
       email = ActionMailer::Base.deliveries.last
       assert_equal [@constituent.email], email.to
-      assert_includes email.body.decoded, @constituent.full_name
-      assert_not_includes email.body.decoded, '/constituent_portal/training_sessions/'
+      assert_includes decoded_text_part(email), @constituent.full_name
+      assert_not_includes decoded_text_part(email), '/constituent_portal/training_sessions/'
       assert_equal attributes, template.reload.attributes
       assert_equal 'email', notification(session, 'training_completed').reload.metadata['actual_delivery_channel']
       assert_private_metadata_absent
@@ -346,8 +346,8 @@ class TrainingNotificationDeliveryTest < ActiveSupport::TestCase
     assert_equal @constituent.id, notice.actor_id
     assert_equal [:queued], result.data[:notification_outcomes]
     mail = ApplicationNotificationsMailer.training_requested(@application, notice).message
-    assert_includes mail.body.decoded, "/trainers/training_sessions/#{session.id}"
-    assert_not_includes mail.body.decoded, '/admin/applications/'
+    assert_includes decoded_text_part(mail), "/trainers/training_sessions/#{session.id}"
+    assert_not_includes decoded_text_part(mail), '/admin/applications/'
     assert_equal 1, mail_jobs.length
   end
 
@@ -367,9 +367,9 @@ class TrainingNotificationDeliveryTest < ActiveSupport::TestCase
 
       mail = ActionMailer::Base.deliveries.last
       assert_equal "#{title} #{@constituent.full_name}", mail.subject
-      assert_includes mail.body.decoded, "#{title} #{@constituent.full_name}"
-      assert_not_includes mail.body.decoded, placeholder
-      assert_not_includes mail.body.decoded, PRIVATE_TEXT
+      assert_includes decoded_text_part(mail), "#{title} #{@constituent.full_name}"
+      assert_not_includes decoded_text_part(mail), placeholder
+      assert_not_includes decoded_text_part(mail), PRIVATE_TEXT
     end
   end
 
@@ -464,10 +464,10 @@ class TrainingNotificationDeliveryTest < ActiveSupport::TestCase
 
     to_trainer, to_constituent = ActionMailer::Base.deliveries.sort_by { |mail| mail.to.first == @replacement_trainer.email ? 0 : 1 }
     assert_equal [@replacement_trainer.email], to_trainer.to
-    assert_includes to_trainer.body.decoded, 'Any appointment already scheduled has not changed'
+    assert_includes decoded_text_part(to_trainer), 'Any appointment already scheduled has not changed'
     assert_equal [@constituent.email], to_constituent.to
-    assert_includes to_constituent.body.decoded, @replacement_trainer.full_name
-    assert_includes to_constituent.body.decoded, 'Agreed library room'
+    assert_includes decoded_text_part(to_constituent), @replacement_trainer.full_name
+    assert_includes decoded_text_part(to_constituent), 'Agreed library room'
     assert_equal @replacement_trainer.id, session.reload.trainer_id
   end
 

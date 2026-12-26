@@ -1,10 +1,10 @@
 <a href="#main-content" class="skip-link">
-  Skip to main content
+  <%= t('evaluators.evaluations.navigation.skip') %>
 </a>
 
 <div id="main-content" tabindex="-1" class="container mx-auto px-4 py-8">
   <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6">
-    <h1 class="text-2xl font-bold mb-2 sm:mb-0" id="page-heading">Evaluation Details</h1>
+    <h1 class="text-2xl font-bold mb-2 sm:mb-0" id="page-heading"><%= t('evaluators.evaluations.details.title') %></h1>
 
     <%= render 'return_links', style: 'btn btn-outline' %>
   </div>
@@ -14,7 +14,7 @@
              class="mb-6 rounded-lg border border-green-300 bg-green-50 p-4 text-green-900" data-turbo-temporary>
       <h2 class="text-lg font-semibold" id="confirmation-heading"><%= @appointment_confirmation %> <%= @evaluation.constituent.full_name %></h2>
       <p id="confirmation-details">
-        <time datetime="<%= @evaluation.evaluation_date.iso8601 %>"><%= @evaluation.evaluation_date.strftime('%A, %B %-d, %Y at %-I:%M %p %Z') %></time>
+        <time datetime="<%= @evaluation.evaluation_date.iso8601 %>"><%= l(@evaluation.evaluation_date, format: :evaluation_confirmation) %></time>
         <%= " · #{@evaluation.location}" if @evaluation.location.present? %>
       </p>
     </section>
@@ -24,10 +24,10 @@
     <div class="px-4 py-5 sm:px-6 flex flex-wrap gap-3 justify-between items-center">
       <div>
         <h2 id="evaluation-details-heading" class="text-lg leading-6 font-medium text-gray-900">
-          Evaluation for <%= @evaluation.constituent.full_name %>
+          <%= t('evaluators.evaluations.details.evaluation_for', name: @evaluation.constituent.full_name) %>
         </h2>
         <p class="mt-1 max-w-2xl text-sm text-gray-500">
-          Application #<%= @evaluation.application_id %>
+          <%= t('evaluators.evaluations.details.application', id: @evaluation.application_id) %>
         </p>
         <%= link_to current_user.admin? ? 'View Full Application Details' : t('application_contact.link'),
                     current_user.admin? ? admin_application_path(@evaluation.application) : application_details_evaluators_evaluation_path(@evaluation),
@@ -38,16 +38,16 @@
         <% end %>
       </div>
 
-      <%= evaluation_status_badge(@evaluation) %>
+      <%= status_badge(:evaluation, @evaluation.status, label: t("evaluators.evaluations.status.#{@evaluation.status}")) %>
     </div>
 
     <div class="border-t border-gray-200">
       <dl>
         <% if @evaluation.status_completed? %>
           <div class="bg-white px-4 py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
-            <dt class="text-sm font-medium text-gray-500">Assessment source</dt>
+            <dt class="text-sm font-medium text-gray-500"><%= t('evaluators.evaluations.forms.assessment_source') %></dt>
             <dd class="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
-              <%= @evaluation.assessment_source_outside_specialist? ? 'Outside-specialist consultation' : 'Direct assessment' %>
+              <%= @evaluation.assessment_source_outside_specialist? ? t('evaluators.evaluations.details.specialist') : t('evaluators.evaluations.details.direct') %>
             </dd>
           </div>
           <% [
@@ -59,7 +59,7 @@
               <dt class="text-sm font-medium text-gray-500"><%= label %></dt>
               <dd class="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
                 <% if date.present? %>
-                  <time datetime="<%= date.iso8601 %>"><%= date.strftime('%B %d, %Y at %I:%M %p %Z') %></time>
+                  <time datetime="<%= date.iso8601 %>"><%= l(date, format: :evaluation_visit) %></time>
                 <% else %>
                   <%= t('evaluators.evaluations.dates.not_recorded') %>
                 <% end %>
@@ -68,28 +68,28 @@
           <% end %>
         <% elsif @evaluation.status_requested? && @evaluation.evaluation_date.blank? %>
           <div class="bg-info-50 px-4 py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
-            <dt class="text-sm font-medium text-info-900">Next Step</dt>
+            <dt class="text-sm font-medium text-info-900"><%= t('evaluators.evaluations.details.next_step') %></dt>
             <dd class="mt-1 text-sm text-info-900 sm:mt-0 sm:col-span-2">
-              <p class="font-semibold">This evaluation has not been scheduled yet.</p>
+              <p class="font-semibold"><%= t('evaluators.evaluations.details.no_date') %></p>
               <p class="mt-1">
                 <% if @can_manage_evaluation %>
-                  This evaluation was assigned to <%= @evaluation.evaluator.full_name %>, but no date has been set. Contact the applicant, agree on an evaluation time, then use the scheduling form below.
+                  <%= t('evaluators.evaluations.details.contact', name: @evaluation.evaluator.full_name) %>
                 <% else %>
-                  This evaluation was assigned to <%= @evaluation.evaluator.full_name %>, but no date has been set. The assigned evaluator should contact the applicant and set the evaluation date.
+                  <%= t('evaluators.evaluations.details.contact_assigned', name: @evaluation.evaluator.full_name) %>
                 <% end %>
               </p>
             </dd>
           </div>
         <% elsif !@evaluation.status_cancelled? && !@evaluation.status_no_show? %>
           <div class="bg-gray-50 px-4 py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
-            <dt class="text-sm font-medium text-gray-500">Scheduled For</dt>
+            <dt class="text-sm font-medium text-gray-500"><%= t('evaluators.evaluations.dates.scheduled_for') %></dt>
             <dd class="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
               <% if @evaluation.evaluation_date.present? %>
                 <time datetime="<%= @evaluation.evaluation_date.iso8601 %>">
-                  <%= @evaluation.evaluation_date.strftime('%B %d, %Y at %I:%M %p %Z') %>
+                  <%= l(@evaluation.evaluation_date, format: :evaluation_visit) %>
                 </time>
               <% else %>
-                Not scheduled
+                <%= t('evaluators.evaluations.list.unscheduled') %>
               <% end %>
             </dd>
           </div>
@@ -97,7 +97,7 @@
 
         <% if @evaluation.location.present? %>
           <div class="bg-white px-4 py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
-            <dt class="text-sm font-medium text-gray-500">Location</dt>
+            <dt class="text-sm font-medium text-gray-500"><%= t('evaluators.evaluations.forms.location') %></dt>
             <dd class="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
               <%= @evaluation.location %>
             </dd>
@@ -105,7 +105,7 @@
         <% end %>
 
         <div class="bg-white px-4 py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
-          <dt class="text-sm font-medium text-gray-500">Assigned Evaluator</dt>
+          <dt class="text-sm font-medium text-gray-500"><%= t('evaluators.evaluations.details.assigned') %></dt>
           <dd class="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
             <%= link_to @evaluation.evaluator.full_name,
                         evaluators_evaluations_path(scope: current_user.admin? ? "all" : "mine"),
@@ -123,7 +123,7 @@
           </div>
         <% elsif @evaluation.notes.present? && @evaluation.status_cancelled? %>
           <div class="bg-white px-4 py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
-            <dt class="text-sm font-medium text-gray-500">Current Cancellation Reason</dt>
+            <dt class="text-sm font-medium text-gray-500"><%= t('evaluators.evaluations.details.cancellation') %></dt>
             <dd class="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
               <p><strong><%= t('evaluators.evaluations.forms.internal_notes_only') %></strong></p>
               <%= simple_format(@evaluation.notes) %>
@@ -131,7 +131,7 @@
           </div>
         <% elsif @evaluation.notes.present? && @evaluation.status_no_show? %>
           <div class="bg-white px-4 py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
-            <dt class="text-sm font-medium text-gray-500">Current No-Show Notes</dt>
+            <dt class="text-sm font-medium text-gray-500"><%= t('evaluators.evaluations.details.absence') %></dt>
             <dd class="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
               <p><strong><%= t('evaluators.evaluations.forms.internal_notes_only') %></strong></p>
               <%= simple_format(@evaluation.notes) %>
@@ -139,7 +139,7 @@
           </div>
         <% elsif @evaluation.notes.present? %>
           <div class="bg-white px-4 py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
-            <dt class="text-sm font-medium text-gray-500">Scheduling notes</dt>
+            <dt class="text-sm font-medium text-gray-500"><%= t('evaluators.evaluations.details.notes') %></dt>
             <dd class="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
               <p><strong><%= t('evaluators.evaluations.forms.internal_notes_only') %></strong></p>
               <%= simple_format(@evaluation.notes) %>
@@ -149,7 +149,7 @@
 
         <% if @evaluation.reschedule_reason.present? %>
           <div class="bg-gray-50 px-4 py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
-            <dt class="text-sm font-medium text-gray-500">Current Rescheduling Reason</dt>
+            <dt class="text-sm font-medium text-gray-500"><%= t('evaluators.evaluations.details.reschedule_reason') %></dt>
             <dd class="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
               <p><strong><%= t('evaluators.evaluations.forms.internal_notes_only') %></strong></p>
               <%= simple_format(@evaluation.reschedule_reason) %>
@@ -161,7 +161,7 @@
 
         <% if @evaluation.attendees.any? %>
           <div class="bg-white px-4 py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
-            <dt class="text-sm font-medium text-gray-500">Attendees</dt>
+            <dt class="text-sm font-medium text-gray-500"><%= t('evaluators.evaluations.details.attendees') %></dt>
             <dd class="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
               <%= safe_join(@evaluation.attendee_display_values, tag.br) %>
             </dd>
@@ -170,11 +170,11 @@
 
         <% if @evaluation.products_tried.any? %>
           <div class="bg-gray-50 px-4 py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
-            <dt class="text-sm font-medium text-gray-500">Products Tried</dt>
+            <dt class="text-sm font-medium text-gray-500"><%= t('evaluators.evaluations.details.tried') %></dt>
             <dd class="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
               <ul class="list-disc pl-5">
                 <% @evaluation.products_tried.each do |product| %>
-                  <li><%= @tried_product_names.fetch(product['product_id'].to_s, 'Unknown Product') %></li>
+                  <li><%= @tried_product_names.fetch(product['product_id'].to_s, t('evaluators.evaluations.details.unknown_product')) %></li>
                 <% end %>
               </ul>
             </dd>
@@ -230,7 +230,7 @@
   <% end %>
 
   <% visible_form_actions = evaluation_visible_form_actions(@evaluation, can_manage: @can_manage_evaluation) # rubocop:disable Lint/UselessAssignment -- ERB local. %>
-  <section aria-label="<%= @can_manage_evaluation ? 'Evaluation Actions' : 'Evaluation Status' %>" class="mt-8">
+  <section aria-label="<%= @can_manage_evaluation ? t('evaluators.evaluations.details.actions') : t('evaluators.evaluations.details.status') %>" class="mt-8">
     <% if !@can_manage_evaluation %>
       <div class="bg-slate-50 border border-slate-200 rounded-lg p-4 text-sm text-slate-700">
         This is a read-only oversight view. Only the assigned evaluator can update this evaluation.
@@ -246,8 +246,8 @@
       </div>
     <% elsif visible_form_actions.include?(:no_show) %>
       <div class="bg-info-50 border border-info-200 rounded-lg p-4 text-sm text-info-900 mb-6">
-        <p class="font-semibold">This evaluation needs an outcome.</p>
-        <p class="mt-1">The scheduled time for this evaluation has passed. Record the evaluation outcome, or use a secondary action if the evaluation did not happen as planned.</p>
+        <p class="font-semibold"><%= t('evaluators.evaluations.details.outcome') %></p>
+        <p class="mt-1"><%= t('evaluators.evaluations.details.outcome_help') %></p>
       </div>
       <div class="space-y-6 mb-6">
         <%= render 'completion_form', evaluation: @evaluation, available_products: @available_products,
@@ -275,7 +275,7 @@
       <%= render "completed_notes_form", evaluation: @evaluation %>
     <% else %>
       <div class="bg-slate-50 border border-slate-200 rounded-lg p-4 text-sm text-slate-700">
-        No actions are available for this evaluation.
+        <%= t('evaluators.evaluations.details.unavailable') %>
       </div>
     <% end %>
     <% (@evaluation_form_errors.keys.map(&:to_sym) - visible_form_actions - [:save_working_notes]).each do |action| %>
@@ -290,7 +290,7 @@
   </section>
 
   <div class="mt-8">
-    <%= render "shared/activity_history", activity_logs: @activity_logs, title: "Activity History" %>
+    <%= render 'shared/activity_history', activity_logs: @activity_logs, title: t('evaluators.evaluations.details.history') %>
   </div>
 </div>
 

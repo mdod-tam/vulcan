@@ -13,8 +13,6 @@ EmailTemplate.create_or_find_by!(name: 'user_mailer_email_verification', format:
     Email verification link:
     {{ verification_url }}
 
-    ---
-
     Have questions or need help? Just reply to this email and our team will help you sort it out.
   TEXT
   template.variables = {

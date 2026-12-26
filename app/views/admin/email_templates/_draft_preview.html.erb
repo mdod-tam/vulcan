@@ -18,6 +18,9 @@
       <% end %>
     <% end %>
 
+    <% if template.text? && template.body.to_s.match?(/^[ \t]*([=*_~-])\1+[ \t]*\r?$/) %>
+      <p role="status" class="mb-4 text-sm font-medium">Screen readers may read repeated punctuation aloud. Replace decorative lines with blank lines or headings.</p>
+    <% end %>
     <% if error_message.present? && !template.html? %>
       <div class="rounded-md border border-danger-300 bg-danger-50 p-3 text-sm text-danger-800" role="alert">
         <p><%= error_message %></p>
@@ -44,7 +47,7 @@
                          frame_id: "#{frame_id}-document", title: "Draft email body preview (#{template.locale.upcase})",
                          error_message: error_message, announce_result: true %>
             <% else %>
-              <pre class="whitespace-pre-wrap text-sm [overflow-wrap:anywhere]"><%= rendered_body %></pre>
+              <%= email_body_preview(rendered_body, template.locale) %>
             <% end %>
           </div>
         </div>

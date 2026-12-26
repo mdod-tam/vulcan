@@ -66,8 +66,7 @@ module Mailers
           return "Error: Missing email template '#{template_name}' for format #{format}" unless template
         end
 
-        _rendered_subject, rendered_body = template.render(**locals.symbolize_keys)
-        rendered_body
+        EmailTemplates::MessageBody::Fragment.new(template, locals.symbolize_keys)
       end
     end
 
@@ -78,7 +77,7 @@ module Mailers
              when 'email_header_text'
                "%<title>s\n\n%<subtitle>s"
              when 'email_footer_text'
-               "--\n%<organization_name>s\nEmail: %<contact_email>s\nWebsite: %<website_url>s\n\n%<show_automated_message>s"
+               "%<organization_name>s\nEmail: %<contact_email>s\nWebsite: %<website_url>s\n\n%<show_automated_message>s"
              else
                return nil
              end

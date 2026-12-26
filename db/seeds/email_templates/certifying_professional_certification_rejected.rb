@@ -4,9 +4,9 @@ template = EmailTemplate.find_or_initialize_by(name: 'certifying_professional_ce
 template.subject = 'Disability Certification Rejected'
 template.description = 'Sent to a certifying professional when the submitted disability certification form is rejected.'
 template.body = <<~TEXT
-  MARYLAND ACCESSIBLE TELECOMMUNICATIONS
+  Maryland Accessible Telecommunications
 
-  DISABILITY CERTIFICATION FORM REJECTED
+  # Disability certification form rejected
 
   Hello,
 
@@ -19,7 +19,7 @@ template.body = <<~TEXT
 
   {{ rejection_reason }}
 
-  NEXT STEPS
+  ## Next steps
 
   Please submit a new disability certification form using one of the following methods:
 
@@ -29,8 +29,6 @@ template.body = <<~TEXT
 
   Sincerely,
   Maryland Accessible Telecommunications Program
-
-  ----------
 
   For questions, please contact us at mat.program1@maryland.gov or call 410-767-6960.
   Maryland Accessible Telecommunications (MAT) - Improving lives through accessible communication.

@@ -21,12 +21,14 @@ module EmailTemplateMockHelper
 
       [rendered_subject, rendered_body]
     end
+    template.define_singleton_method(:render_email) { |**vars| render(**vars) }
     template.define_singleton_method(:render_subject) { |**vars| render(**vars).first }
 
     template.stubs(:subject).returns(subject_format)
     template.stubs(:body).returns(body_format)
 
     template.stubs(:enabled?).returns(true)
+    template.stubs(:locale).returns('en')
 
     template
   end

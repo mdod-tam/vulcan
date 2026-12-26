@@ -384,10 +384,13 @@ class AccountContactSecurityTest < ApplicationSystemTestCase
 
   def confirm_delivered_email(change, purpose, recipient)
     mail = ActionMailer::Base.deliveries.find do |delivery|
-      delivery.to == [recipient] && delivery.body.decoded.include?("/contact_verifications/#{purpose}")
+      delivery.to == [recipient] && decoded_text_part(delivery).include?("/contact_verifications/#{purpose}")
     end
     assert mail, 'Contact confirmation must use the real delivered proof link'
-    uri = URI.parse(mail.body.decoded[%r{https?://[^\s<>"]+}])
+    link = Nokogiri::HTML5(mail.html_part.decoded).at_css('a')
+    assert_equal 'Confirm your contact change', link.text
+    assert_includes decoded_text_part(mail), link['href']
+    uri = URI.parse(link['href'])
     field = purpose == 'old_email' ? :old_confirmed_at : :new_confirmed_at
     using_session(:contact_proof_recipient) do
       install_stimulus_error_reporting

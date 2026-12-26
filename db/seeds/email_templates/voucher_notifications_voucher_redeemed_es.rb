@@ -10,14 +10,16 @@ EmailTemplate.create_or_find_by!(name: 'voucher_notifications_voucher_redeemed',
 
     Confirmamos que un vale ha sido canjeado exitosamente en su negocio por {{ user_first_name }}.
 
-    Detalles de la Transacción:
+    ## Detalles de la transacción
+
     - Código de Vale: {{ voucher_code }}
     - Fecha de Transacción: {{ transaction_date_formatted }}
     - Monto de Transacción: {{ transaction_amount_formatted }}
     - Referencia de Transacción: {{ transaction_reference_number }}
     - Fecha de Vencimiento: {{ expiration_date_formatted }}
 
-    Estado del Vale:
+    ## Estado del vale
+
     - Valor Canjeado: {{ redeemed_value_formatted }}
     - Saldo Restante: {{ remaining_balance_formatted }}
     {{ remaining_value_message_text }}

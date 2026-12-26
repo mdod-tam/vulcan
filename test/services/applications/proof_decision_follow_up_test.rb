@@ -98,7 +98,7 @@ module Applications
       assert SecureRequestForm.income_proof.active.exists?(application: @application)
       email = ActionMailer::Base.deliveries.sole
       assert_equal [@application.user.email], email.to
-      body = email.body.decoded
+      body = decoded_text_part(email)
       assert_includes body, I18n.t('application_notifications.proof_rejected.remaining_attempts_message', count: 1, locale: :en)
       assert_includes body, 'HOW TO SUBMIT A CORRECTED DOCUMENT:'
       assert_not_includes body, I18n.t('application_notifications.proof_rejected.archived_message', locale: :en)

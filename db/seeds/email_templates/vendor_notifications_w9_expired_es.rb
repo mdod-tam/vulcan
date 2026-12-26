@@ -15,7 +15,8 @@ EmailTemplate.create_or_find_by!(name: 'vendor_notifications_w9_expired', format
 
     Para reanudar el procesamiento de pagos por transacciones de vales, envíe un formulario W9 actualizado lo antes posible.
 
-    CÓMO ENVIAR SU W9 ACTUALIZADO:
+    ## Cómo enviar su W-9 actualizado
+
     1. PDF W-9 del IRS:
        https://www.irs.gov/pub/irs-pdf/fw9.pdf
     2. Complete y firme el formulario

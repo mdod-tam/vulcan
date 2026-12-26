@@ -4,9 +4,9 @@ EmailTemplate.create_or_find_by!(name: 'certifying_professional_certification_ap
   template.subject = 'Signed Disability Certification Received and Approved'
   template.description = 'Sent to the signer when their signed disability certification copy is received and approved.'
   template.body = <<~TEXT
-    MARYLAND ACCESSIBLE TELECOMMUNICATIONS
+    Maryland Accessible Telecommunications
 
-    SIGNED DISABILITY CERTIFICATION RECEIVED
+    # Signed disability certification received
 
     Hello,
 
@@ -21,8 +21,6 @@ EmailTemplate.create_or_find_by!(name: 'certifying_professional_certification_ap
 
     Sincerely,
     Maryland Accessible Telecommunications Program
-
-    ----------
 
     For questions, please contact us at mat.program1@maryland.gov or call 410-767-6960.
   TEXT

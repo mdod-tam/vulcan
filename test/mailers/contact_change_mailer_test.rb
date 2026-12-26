@@ -34,7 +34,10 @@ class ContactChangeMailerTest < ActionMailer::TestCase
           assert_equal [role == 'old_email' ? change.old_value : change.proposed_value], mail.to
           expected_subject = locale == 'es' ? 'Confirme el contacto de su cuenta' : 'Confirm your account contact'
           assert_equal expected_subject, mail.subject
-          url = URI.parse(mail.body.to_s[%r{https?://\S+}])
+          url = URI.parse(decoded_text_part(mail)[%r{https?://\S+}])
+          link = Nokogiri::HTML5(mail.html_part.decoded).at_css('a')
+          assert_equal url.to_s, link['href']
+          assert_equal I18n.t('inline_links.confirmation_url', locale: locale), link.text
           query = URI.decode_www_form(url.query).to_h
           token = query.fetch('token')
           assert_equal locale, query.fetch('locale')
@@ -60,8 +63,8 @@ class ContactChangeMailerTest < ActionMailer::TestCase
         expected_subject = locale == 'es' ? 'Aviso de seguridad del contacto de su cuenta' : 'Account contact security notice'
         assert_equal expected_subject, mail.subject
         key = role == 'old_notice' ? 'mail_requested' : 'mail_completed'
-        assert_includes mail.body.to_s, I18n.t("contact_changes.#{key}", locale: locale)
-        assert_not_includes mail.body.to_s, @user.email
+        assert_includes decoded_text_part(mail), I18n.t("contact_changes.#{key}", locale: locale)
+        assert_not_includes decoded_text_part(mail), @user.email
       end
     end
   end

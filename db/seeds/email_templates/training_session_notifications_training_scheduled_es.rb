@@ -8,10 +8,10 @@ EmailTemplate.create_or_find_by!(name: 'training_session_notifications_training_
 
     Hola {{ constituent_full_name }},
 
-    SESIÓN DE ENTRENAMIENTO PROGRAMADA
     Su sesión de entrenamiento ha sido programada con {{ trainer_full_name }}.
 
-    Detalles del Entrenamiento:
+    ## Detalles del entrenamiento
+
     - Fecha: {{ scheduled_date_formatted }}
     - Hora: {{ scheduled_time_formatted }}
     - Entrenador: {{ trainer_full_name }}

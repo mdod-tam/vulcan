@@ -148,7 +148,116 @@ class TextEmailLinkAccessibilityTest < ActiveSupport::TestCase
     end
   end
 
-  test 'email bodies with purpose-labelled URL lines remain plain text' do
+  test 'seeded text messages with links render descriptive HTML in their supported languages' do
+    names = TEMPLATE_NAMES + %w[registration_email_verification contact_change_verification training_session_notifications_training_completed]
+    load_seeded_email_templates(*names)
+    EmailTemplate.where(name: names, format: :text).find_each do |template|
+      sample = EmailTemplates::SampleData.for_template(template)
+      email = AccessibleLinkTestMailer.with(template: template, variables: sample).labelled_link
+      context = "#{template.name} (#{template.locale})"
+      assert_predicate email, :multipart?, context
+      html = Nokogiri::HTML5(email.html_part.decoded)
+      assert_equal template.locale, html.at_css('html')['lang'], context
+      assert_no_match %r{https?://|www\.}, html.at_css('body').text, context
+      assert_not_empty html.css('a'), context
+      destinations = email.text_part.decoded.scan(%r{https?://[^\s]+})
+      assert_equal destinations, html.css('a').pluck('href'), context
+      html.css('a').each do |link|
+        assert_predicate link.text, :present?, context
+        assert_no_match AMBIGUOUS_LINK_TEXT_PATTERN, link.text, context
+        assert WebUrlValidator.safe?(link['href']), context
+      end
+    end
+  end
+
+  test 'a saved mixed list keeps the reset link under its step and preserves the next step' do
+    load_seeded_email_templates('user_mailer_password_reset')
+    template = EmailTemplate.find_by!(name: 'user_mailer_password_reset', locale: 'en')
+    template.update!(body: <<~TEXT)
+      - Account for {{ user_email }}
+        1. Set a new password
+           - {{ reset_url }}
+        2. Sign in
+        - Review your account
+    TEXT
+
+    email = UserMailer.with(user: create(:constituent, locale: 'en')).password_reset.message
+    url = email.text_part.decoded[%r{https?://\S+}]
+    assert_predicate url, :present?
+    html = Nokogiri::HTML5(email.html_part.decoded)
+    link = html.css('a').sole
+    assert link['href'] == url, 'The HTML reset link should match the full plain-text URL'
+    assert_equal 'Reset your password', html.at_css('ul > li > ol > li:first-child > ul > li > a').text
+    assert_equal 'Sign in', html.at_css('ol > li:nth-child(2)').text
+    assert_equal 'Review your account', html.at_css('ol + ul > li').text
+  end
+
+  test 'edited footer headings and labelled links survive voucher previews and delivery' do
+    name = 'voucher_notifications_voucher_assigned'
+    load_seeded_email_templates(name, 'email_header_text', 'email_footer_text')
+    voucher = create(:voucher, application: create(:application), issued_at: 6.months.ago)
+    { 'en' => ['Contact', 'Maryland Accessible Telecommunications'],
+      'es' => ['Contacto', 'Telecomunicaciones Accesibles de Maryland'] }.each do |locale, (heading, label)|
+      voucher.application.user.update!(locale: locale)
+      footer = EmailTemplate.find_by!(name: 'email_footer_text', locale: locale)
+      footer.update!(body: "## #{heading}\n{{ contact_email }}\n({{ website_url }}).")
+      template = EmailTemplate.find_by!(name: name, locale: locale)
+      preview = template.render_email(**EmailTemplates::SampleData.for_template(template)).last
+      email = VoucherNotificationsMailer.with(voucher: voucher).voucher_assigned.message
+
+      assert_includes email.text_part.decoded, "(#{ProgramContact.website_url})."
+      [Nokogiri::HTML5.fragment(preview), Nokogiri::HTML5(email.html_part.decoded)].each do |html|
+        assert_includes html.css('h2').map(&:text), heading
+        link = html.css('a').find { |a| a['href'] == ProgramContact.website_url }
+        assert_equal label, link&.text
+        assert_includes link.parent.text, "(#{label})."
+      end
+    end
+  end
+
+  test 'only supplied destinations become links and markup in copy stays literal' do
+    url = 'https://example.test/proof?locale=en&token=A%2BB'
+    body = %(<img src="untrusted"> Update ({{ secure_upload_url }}) & repeat {{ secure_upload_url }}. https://other.example/test)
+    email = AccessibleLinkTestMailer.with(body: body, variables: { secure_upload_url: url, reset_url: 'javascript:invalid' }).labelled_link
+    html = Nokogiri::HTML5(email.html_part.decoded)
+    assert_empty html.css('img, script')
+    assert_includes html.at_css('body').text, '<img src="untrusted">'
+    assert_equal [url, url], html.css('a').pluck('href')
+    assert_equal ['Upload your proof securely'] * 2, html.css('a').map(&:text)
+    assert_includes html.at_css('body').text, 'https://other.example/test'
+    assert_includes email.text_part.decoded, body.gsub('{{ secure_upload_url }}', url)
+  end
+
+  test 'the renderer rejects unsafe destinations even when supplied as link variables' do
+    body = 'javascript:invalid'
+    html = EmailTemplates::InlineLinks.render(body, { reset_url: body }, locale: :en)
+    assert_empty Nokogiri::HTML5.fragment(html).css('a')
+  end
+
+  test 'link purpose is in the anchor even when an editor changes the words and layout around it' do
+    reset = 'https://example.test/password/edit?token=abc'
+    proof = 'https://example.test/secure_proof_form?token=def'
+    body = "Account access\n{{ reset_url }}\n\nSupporting documents ({{ secure_upload_url }})"
+    email = AccessibleLinkTestMailer.with(body: body, variables: { reset_url: reset, secure_upload_url: proof }).labelled_link
+    links = Nokogiri::HTML5(email.html_part.decoded).css('a')
+    labelled_links = links.map { |link| [link['href'], link.text] }
+    assert_equal [[reset, 'Reset your password'], [proof, 'Upload your proof securely']], labelled_links
+    assert_equal "Account access\n#{reset}\n\nSupporting documents (#{proof})", email.text_part.decoded
+  end
+
+  test 'punctuation and query-like prose do not extend secure destinations' do
+    %i[reset_url verification_url confirmation_url secure_url secure_upload_url].each do |key|
+      url = "https://example.test/#{key}?token=A%2BB"
+      body = "Use {{ #{key} }}? Or {{ #{key} }}?other=value or {{ #{key} }}#section."
+      email = AccessibleLinkTestMailer.with(body: body, variables: { key => url }).labelled_link
+      html = Nokogiri::HTML5(email.html_part.decoded)
+      assert_equal [url] * 3, html.css('a').pluck('href'), key.to_s
+      assert_includes html.at_css('p').text, '?other=value'
+      assert_includes html.at_css('p').text, '#section.'
+    end
+  end
+
+  test 'free-form URL lines without a supplied destination stay plain text' do
     reset_url = 'https://example.test/password/edit?token=abc'
     proof_url = 'https://example.test/secure_proof_form?token=def'
     body = <<~TEXT
@@ -166,7 +275,18 @@ class TextEmailLinkAccessibilityTest < ActiveSupport::TestCase
     assert_includes email.body.decoded, "Secure proof upload link:\n   #{proof_url}"
   end
 
-  test 'email bodies without URLs remain text only' do
+  test 'headings, bullets and numbered instructions have semantic HTML even without links' do
+    { '## Next steps' => 'h2', "- One\n- Two" => 'ul > li', "1. One\n2. Two" => 'ol > li' }.each do |body, selector|
+      email = AccessibleLinkTestMailer.with(body: body).labelled_link
+      assert_equal 'multipart/alternative', email.mime_type, body
+      html = Nokogiri::HTML5(email.html_part.decoded)
+      assert_not_empty html.css(selector), body
+      assert_empty html.css('a'), body
+      assert_equal body.delete_prefix('## '), email.text_part.decoded
+    end
+  end
+
+  test 'an unstructured message without supplied links remains plain text' do
     email = AccessibleLinkTestMailer.with(body: 'No link in this message.').labelled_link
 
     assert_not email.multipart?
