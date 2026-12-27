@@ -61,7 +61,7 @@ module Evaluators
         return [] if evaluation.evaluation_date.present?
 
         actions = %i[schedule cancel]
-        actions << :submit_report if evaluation.outside_specialist_report_allowed?(current_user)
+        actions << :submit_report if evaluation.can_report_for_another?(current_user)
         actions
       when 'scheduled', 'confirmed'
         actions = %i[submit_report reschedule cancel]
@@ -74,12 +74,6 @@ module Evaluators
       else
         []
       end
-    end
-
-    def evaluation_assessment_source_options(evaluation)
-      options = [[t('evaluators.evaluations.details.specialist'), 'outside_specialist']]
-      options.unshift([t('evaluators.evaluations.details.direct'), 'direct_assessment']) unless evaluation.status_requested?
-      options
     end
 
     def evaluation_recommendation_visible?(product, groups, selected_ids)

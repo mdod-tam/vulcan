@@ -51,6 +51,22 @@ The [browser helpers](../../test/support/system_test_helpers.rb) cover the recur
 
 Screenshots taken in system tests write a JSON sidecar alongside the image recording whether the capture is usable — a blank page or an `about:blank` URL is flagged with its reasons rather than being saved as apparent evidence.
 
+### Retest the evaluator workflow with a screen reader
+
+Use a test account with two assigned evaluations. Leave one unscheduled and set the other appointment in the past so the tester can submit a report. Use sample data and a test inbox. Record the browser, screen reader and language.
+
+Start on the Evaluations Dashboard. Give the tester these tasks one at a time without naming the controls.
+
+1. Find the person who needs an appointment.
+2. Schedule an afternoon appointment. Confirm who it is for and when it will happen.
+3. Find the other person’s appointment and start the report.
+4. Record a product the person tried, add a recommendation and submit the report.
+5. Return to the Evaluations Dashboard.
+
+Repeat the report task as the assigned administrator. Try both provider choices. Select another evaluator, cause a validation error and check that the selection remains editable. Verify the correct names for the evaluator and submitter after saving.
+
+Note what the tester hears and where focus goes. Check whether the headings and links make sense on their own, the time instructions repeat, and the tester can find the confirmation without searching. Ask who can read the working notes and the recommendations. Record any step that required a hint.
+
 ## When something fails
 
 Reproduce the single file or test name first; for order-dependent failures, keep the reported seed and rerun the group with `--seed`. `log/test.log` and, for browser failures, the screenshot and saved HTML under `tmp/capybara/` show what the test actually reached — often a different page than assumed. Setup is worth checking before timeouts: the right user, the required policy rows, current assets, the expected frame or modal.

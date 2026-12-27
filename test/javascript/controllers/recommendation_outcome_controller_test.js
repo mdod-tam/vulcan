@@ -1,18 +1,22 @@
 import { Application } from "@hotwired/stimulus"
 import RecommendationOutcomeController from "controllers/evaluators/recommendation_outcome_controller"
+import ReportProviderController from "controllers/forms/report_provider_controller"
 import EquipmentAddressController from "controllers/forms/equipment_address_controller"
 
 describe("RecommendationOutcomeController", () => {
   let application
   let form
 
-  async function restore({ catalog = false, tried = false, source = "direct_assessment" } = {}) {
+  async function restore({ catalog = false, tried = false, provider = "self" } = {}) {
     document.body.innerHTML = `
       <form data-controller="recommendation-outcome" data-action="change->recommendation-outcome#update">
-        <select data-recommendation-outcome-target="source">
-          <option value="direct_assessment" ${source === "direct_assessment" ? "selected" : ""}>Direct assessment</option>
-          <option value="outside_specialist" ${source === "outside_specialist" ? "selected" : ""}>Outside specialist</option>
-        </select>
+        <div data-controller="report-provider" data-action="change->report-provider#update">
+          <input type="radio" name="evaluation[provider_choice]" value="self" ${provider === "self" ? "checked" : ""}>
+          <input type="radio" name="evaluation[provider_choice]" value="other" ${provider === "other" ? "checked" : ""}>
+          <div data-report-provider-target="picker">
+            <select data-report-provider-target="select" name="evaluation[provider_id]"><option value="7">Jordan</option></select>
+          </div>
+        </div>
         <input name="evaluation[location]" value="Restored location" data-recommendation-outcome-target="location">
         <span data-recommendation-outcome-target="locationRequired">Required location</span>
         <span data-recommendation-outcome-target="triedRequired">Required trial</span>
@@ -29,6 +33,7 @@ describe("RecommendationOutcomeController", () => {
     `
     application = Application.start()
     application.register("recommendation-outcome", RecommendationOutcomeController)
+    application.register("report-provider", ReportProviderController)
     application.register("equipment-address", EquipmentAddressController)
     form = document.querySelector("form")
     await new Promise(resolve => setTimeout(resolve, 0))
@@ -63,16 +68,20 @@ describe("RecommendationOutcomeController", () => {
     expect(new FormData(form).get("evaluation[recommended_product_ids][]")).toBe("31")
   })
 
-  test("restored trials and recommendation selections survive source changes", async () => {
-    await restore({ catalog: true, tried: true, source: "outside_specialist" })
-    const source = form.querySelector("select")
+  test("restored trials and recommendation selections survive provider changes", async () => {
+    await restore({ catalog: true, tried: true, provider: "other" })
+    const provider = form.querySelector("select")
     const location = form.querySelector("[name='evaluation[location]']")
     expect(location.required).toBe(false)
-    change(source, "direct_assessment")
+    expect(provider.required).toBe(true)
+    form.querySelector('[value="self"]').click()
+    expect(provider.disabled).toBe(true)
+    expect(new FormData(form).has("evaluation[provider_id]")).toBe(false)
     expect(location.required).toBe(true)
     expect(location.getAttribute("aria-required")).toBe("true")
     expect(form.querySelector('[data-recommendation-outcome-target="triedRequired"]')).not.toHaveClass("hidden")
-    change(source, "outside_specialist")
+    form.querySelector('[value="other"]').click()
+    expect(new FormData(form).get("evaluation[provider_id]")).toBe("7")
     change(location, "")
     expect(location.required).toBe(false)
     expect(form.querySelector("#tried").checked).toBe(true)

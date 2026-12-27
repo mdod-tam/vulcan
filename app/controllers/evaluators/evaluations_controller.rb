@@ -188,6 +188,9 @@ module Evaluators
       @evaluation_form_values ||= {}
       @evaluation_form_errors ||= {}
       @can_manage_evaluation = assigned_evaluator?
+      if @evaluation.can_report_for_another?(current_user) && (@evaluation.status_requested? || @evaluation.can_complete?)
+        @providers = User.assignable_for(:can_evaluate).where.not(id: current_user.id).order(:last_name, :first_name, :id)
+      end
       @contact_context = ::Applications::ContactContext.new(application: @evaluation.application)
       @activity_logs = ::Evaluations::AuditLogBuilder.new(@evaluation).build
       @evaluation.recommended_products.load
@@ -224,7 +227,7 @@ module Evaluators
       errors.each_with_object({}) do |error, form_errors|
         field = FORM_ERROR_FIELD_ALIASES.fetch(error.attribute, error.attribute)
         field = :base unless FORM_ERROR_FIELDS.fetch(action).include?(field)
-        (form_errors[field] ||= []) << error.full_message
+        (form_errors[field] ||= []) << (%i[provider_choice provider_id].include?(field) ? error.message : error.full_message)
       end
     end
 

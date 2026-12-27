@@ -45,9 +45,9 @@
       <dl>
         <% if @evaluation.status_completed? %>
           <div class="bg-white px-4 py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
-            <dt class="text-sm font-medium text-gray-500"><%= t('evaluators.evaluations.forms.assessment_source') %></dt>
+            <dt class="text-sm font-medium text-gray-500"><%= t('evaluators.evaluations.details.provider') %></dt>
             <dd class="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
-              <%= @evaluation.assessment_source_outside_specialist? ? t('evaluators.evaluations.details.specialist') : t('evaluators.evaluations.details.direct') %>
+              <%= @evaluation.provider.full_name %>
             </dd>
           </div>
           <% [
@@ -105,10 +105,12 @@
         <% end %>
 
         <div class="bg-white px-4 py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
-          <dt class="text-sm font-medium text-gray-500"><%= t('evaluators.evaluations.details.assigned') %></dt>
+          <dt class="text-sm font-medium text-gray-500">
+            <%= t(@evaluation.status_completed? ? :submitter : :assigned, scope: 'evaluators.evaluations.details') %>
+          </dt>
           <dd class="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
             <%= link_to @evaluation.evaluator.full_name,
-                        evaluators_evaluations_path(scope: current_user.admin? ? "all" : "mine"),
+                        evaluators_evaluations_path(scope: current_user.admin? ? 'all' : 'mine'),
                         class: 'text-primary-600 hover:text-primary-900' %>
           </dd>
         </div>

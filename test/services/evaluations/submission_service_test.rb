@@ -435,14 +435,15 @@ module Evaluations
       assert_equal 'catalog_products', @evaluation.recommendation_outcome
     end
 
-    test 'assigned administrator records outside consultation from requested without an invented appointment or trials' do
+    test 'assigned administrator records another evaluator on a requested visit without an invented appointment or trials' do
       admin = create(:admin)
       @evaluation.update!(evaluator: admin, status: :requested, evaluation_date: nil, location: nil)
       parameters = submission_params
-      parameters[:evaluation][:assessment_source] = 'outside_specialist'
+      provider = create(:evaluator)
+      parameters[:evaluation].merge!(provider_choice: 'other', provider_id: provider.id)
       parameters[:evaluation][:location] = ''
       parameters[:evaluation][:products_tried_inputs] = {}
-      parameters[:evaluation][:notes] = 'Recommendations from the outside specialist consultation and written assessment.'
+      parameters[:evaluation][:notes] = 'Recommendations from another evaluator.'
 
       travel_to(Time.current.change(usec: 0)) do
         parameters[:evaluation][:appointment_completed_at] = 2.days.ago
@@ -454,7 +455,8 @@ module Evaluations
 
         @evaluation.reload
         assert_equal 'completed', @evaluation.status
-        assert_equal 'outside_specialist', @evaluation.assessment_source
+        assert_equal provider, @evaluation.provider
+        assert_equal admin, @evaluation.evaluator
         assert_nil @evaluation.evaluation_date
         assert_empty @evaluation.products_tried
         assert_equal 2.days.ago, @evaluation.appointment_completed_at
@@ -465,14 +467,16 @@ module Evaluations
         assert_equal 1, need.remaining_quantity
         assert_equal @evaluation.id, need.source_evaluation_id
         event = Event.find_by!(action: 'evaluation_completed', auditable: @evaluation)
-        assert_equal 'outside_specialist', event.metadata['assessment_source']
+        assert_equal provider.id, event.metadata['provider_id']
+        assert_equal admin, event.user
         assert_equal admin.id, event.user_id
       end
     end
 
-    test 'ordinary evaluator cannot forge outside specialist source even for a scheduled evaluation' do
+    test 'ordinary evaluator cannot submit for another evaluator even for a scheduled evaluation' do
       parameters = submission_params
-      parameters[:evaluation][:assessment_source] = 'outside_specialist'
+      provider = create(:evaluator)
+      parameters[:evaluation].merge!(provider_choice: 'other', provider_id: provider.id)
       parameters[:evaluation][:products_tried_inputs] = {}
 
       assert_no_difference(['EquipmentNeed.count', 'Event.where(action: "evaluation_completed").count']) do
@@ -482,15 +486,16 @@ module Evaluations
         assert_includes result.message, 'assigned administrator'
       end
 
-      assert_equal 'direct_assessment', @evaluation.reload.assessment_source
+      assert_nil @evaluation.reload.provider
       assert_equal 'scheduled', @evaluation.status
     end
 
-    test 'outside consultation still needs written context and an actual completion time' do
+    test 'another evaluator’s report still needs written context and an actual completion time' do
       admin = create(:admin)
       @evaluation.update!(evaluator: admin, status: :requested, evaluation_date: nil)
       parameters = submission_params
-      parameters[:evaluation][:assessment_source] = 'outside_specialist'
+      provider = create(:evaluator)
+      parameters[:evaluation].merge!(provider_choice: 'other', provider_id: provider.id)
       parameters[:evaluation][:notes] = ''
       parameters[:evaluation][:appointment_completed_at] = nil
       parameters[:evaluation][:products_tried_inputs] = {}
@@ -506,13 +511,14 @@ module Evaluations
       assert_nil @evaluation.application.reload.equipment_needs_initialized_at
     end
 
-    test 'reassigned away administrator cannot complete a stale outside consultation' do
+    test 'reassigned away administrator cannot complete a stale report for someone else' do
       admin = create(:admin)
       @evaluation.update!(evaluator: admin, status: :requested, evaluation_date: nil)
       stale_evaluation = Evaluation.find(@evaluation.id)
       @evaluation.update!(evaluator: create(:admin))
       parameters = submission_params
-      parameters[:evaluation][:assessment_source] = 'outside_specialist'
+      provider = create(:evaluator)
+      parameters[:evaluation].merge!(provider_choice: 'other', provider_id: provider.id)
 
       assert_no_difference(['EquipmentNeed.count', 'Event.where(action: "evaluation_completed").count']) do
         result = SubmissionService.new(stale_evaluation, parameters, actor: admin).call

@@ -10,7 +10,7 @@ module Reports
 
     def appointments
       visits = Evaluation.status_completed.where(appointment_completed_at: period.range)
-                         .pluck(:evaluator_id, :appointment_completed_at)
+                         .pluck(:provider_id, :appointment_completed_at)
       sessions = trainings.pluck(:trainer_id, :completed_at, :duration_hours)
       {
         visits_by_month: period.monthly(visits.map { |_staff, date| [date, 1] }),
@@ -35,7 +35,7 @@ module Reports
 
     def devices
       recommendations = submitted_reports.joins(:recommended_products).distinct
-                                         .group(:evaluator_id, 'products.id').count(:id)
+                                         .group(:provider_id, 'products.id').count(:id)
       {
         recommended: named_products(recommendations),
         trained: named_products(trained_product_counts),

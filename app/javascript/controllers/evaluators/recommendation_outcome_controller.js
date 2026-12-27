@@ -3,7 +3,7 @@ import { setVisible } from "../../utils/visibility"
 
 export default class extends Controller {
   static targets = [
-    "catalog", "outcome", "catalogGroup", "notes", "triedRequired", "notesRequired", "source", "location",
+    "catalog", "outcome", "catalogGroup", "notes", "triedRequired", "notesRequired", "location",
     "locationRequired", "group", "search", "showAll", "productRow", "shipping"
   ]
 
@@ -29,11 +29,12 @@ export default class extends Controller {
     const catalog = outcome === "catalog_products"
     this.catalogGroupTarget.hidden = !catalog
     this.catalogGroupTarget.disabled = !catalog
-    const outsideSpecialist = this.hasSourceTarget && this.sourceTarget.value !== "direct_assessment"
+    const provider = this.element.elements.namedItem("evaluation[provider_choice]")
+    const personal = !provider || provider.value === "self"
     const needsDetails = !!outcome && !catalog
     this.notesTarget.required = needsDetails
     this.notesTarget.setAttribute("aria-required", String(needsDetails))
-    setVisible(this.triedRequiredTarget, catalog && !outsideSpecialist)
+    setVisible(this.triedRequiredTarget, catalog && personal)
     setVisible(this.notesRequiredTarget, needsDetails)
     if (this.hasShippingTarget) {
       const showShipping = catalog && this.catalogTargets.some(input => input.checked)
@@ -42,9 +43,9 @@ export default class extends Controller {
     }
 
     if (this.hasLocationTarget) {
-      this.locationTarget.required = !outsideSpecialist
-      this.locationTarget.setAttribute("aria-required", String(!outsideSpecialist))
-      setVisible(this.locationRequiredTarget, !outsideSpecialist)
+      this.locationTarget.required = personal
+      this.locationTarget.setAttribute("aria-required", String(personal))
+      setVisible(this.locationRequiredTarget, personal)
     }
   }
 }

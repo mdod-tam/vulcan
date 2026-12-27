@@ -1,0 +1,11 @@
+en:
+  report_provider:
+    self: "I did"
+    other: "Someone else"
+    admin: "Administrator"
+    help: "You’ll still be listed as the person who submitted this report."
+    evaluator:
+      question: "Who did the evaluation?"
+      label: "Evaluator’s name"
+      title: "Evaluator"
+      prompt: "Select an evaluator"

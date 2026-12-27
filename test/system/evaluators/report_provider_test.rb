@@ -3,11 +3,12 @@
 require 'application_system_test_case'
 
 module Evaluators
-  class OutsideSpecialistReportTest < ApplicationSystemTestCase
+  class ReportProviderTest < ApplicationSystemTestCase
     include EvaluatorSystemAssertions
 
-    test 'assigned administrator records a requested outside consultation through validation retry' do
+    test 'assigned administrator records a requested evaluation for someone else through validation retry' do
       admin = create(:admin)
+      provider = create(:evaluator, first_name: 'Jordan', last_name: 'Lee')
       product = create(:product, name: 'Consultation Device')
       replacement = create(:product, name: 'Corrected Consultation Device')
       evaluation = create(:evaluation, evaluator: admin, status: :requested, evaluation_date: nil, location: nil)
@@ -15,13 +16,13 @@ module Evaluators
       visit evaluators_evaluation_path(evaluation)
       assert_selector '#schedule-evaluation-form'
       assert_selector '#complete-evaluation-form'
-      take_screenshot('outside-specialist-requested', html: true, full: true)
+      take_screenshot('evaluation-provider-requested', html: true, full: true)
 
       invalid_time = 1.day.from_now.strftime('%Y-%m-%dT%H:%M')
       within '#complete-evaluation-form' do
-        select 'Outside-specialist consultation', from: 'Assessment source'
+        select 'Jordan Lee (Evaluator)', from: 'Evaluator’s name'
         fill_appointment(invalid_time)
-        fill_in 'Internal report notes', with: 'Recommendations supplied in the outside specialist written consultation.'
+        fill_in 'Internal report notes', with: 'Recommendations supplied in the evaluator.'
         replace_product_selection('products_tried_inputs')
         replace_product_selection('recommended_product_ids', product)
         choose 'Ship to the constituent'
@@ -31,9 +32,9 @@ module Evaluators
 
       assert_single_action_error('submit-report-errors')
       within '#complete-evaluation-form' do
-        assert_selector :select, 'Assessment source', selected: 'Outside-specialist consultation'
+        assert_field 'complete_evaluation_provider_id', with: provider.id.to_s
         assert_appointment(invalid_time)
-        assert_field 'Internal report notes', with: 'Recommendations supplied in the outside specialist written consultation.'
+        assert_field 'Internal report notes', with: 'Recommendations supplied in the evaluator.'
         assert_selector "input[name='evaluation[recommended_product_ids][]'][value='#{product.id}']:checked"
         assert_no_selector "input[name^='evaluation[products_tried_inputs]'][type='checkbox']:checked"
         click_button 'Submit completed report'
@@ -41,7 +42,7 @@ module Evaluators
       assert_single_action_error('submit-report-errors')
       assert_equal 'requested', evaluation.reload.status
       page.current_window.resize_to(390, 844)
-      take_screenshot('outside-specialist-restored-mobile', html: true, full: true)
+      take_screenshot('evaluation-provider-restored-mobile', html: true, full: true)
       page.current_window.resize_to(1200, 800)
 
       actual_time = 2.days.ago.strftime('%Y-%m-%dT%H:%M')
@@ -60,17 +61,18 @@ module Evaluators
         fill_in 'Other Attendees', with: 'Specialist consultation interpreter'
         fill_in 'Other Attendees', with: ''
         fill_appointment(actual_time)
-        fill_in 'Internal report notes', with: 'Corrected written specialist recommendation and consultation context.'
+        fill_in 'Internal report notes', with: 'Corrected written recommendation from the evaluator.'
         replace_product_selection('recommended_product_ids', replacement)
         choose 'Ship to the constituent'
       end
-      take_screenshot('outside-specialist-corrected-inputs', html: true, full: true)
+      take_screenshot('evaluation-provider-corrected-inputs', html: true, full: true)
       within '#complete-evaluation-form' do
         click_button 'Submit completed report'
       end
 
       assert_text 'Evaluation submitted successfully.'
-      assert_text 'Outside-specialist consultation'
+      assert_text 'Evaluation by'
+      assert_text provider.full_name
       assert_no_selector '#complete-evaluation-form'
       assert_equal 'completed', evaluation.reload.status
       assert_nil evaluation.evaluation_date
@@ -80,25 +82,28 @@ module Evaluators
       assert_empty evaluation.attendees
       assert_equal '', evaluation.recommendation_notes
       assert_equal [replacement.id], evaluation.recommended_product_ids
-      assert_equal 'Corrected written specialist recommendation and consultation context.', evaluation.notes
+      assert_equal 'Corrected written recommendation from the evaluator.', evaluation.notes
       assert_equal [replacement.id], evaluation.application.equipment_needs.pluck(:product_id)
-      take_screenshot('outside-specialist-completed', html: true, full: true)
+      take_screenshot('evaluation-provider-completed', html: true, full: true)
     ensure
       page.current_window.resize_to(1200, 800)
     end
 
-    test 'scheduled administrator can switch restored assessment source without weakening direct report requirements' do
+    test 'scheduled administrator can switch the restored provider without weakening direct report requirements' do
       admin = create(:admin)
+      provider = create(:evaluator, first_name: 'Jordan', last_name: 'Lee')
       product = create(:product, name: 'Source Switch Device')
       evaluation = create(:evaluation, evaluator: admin, status: :scheduled)
       system_test_sign_in(admin, bypass_mfa_enrollment: true)
       visit evaluators_evaluation_path(evaluation)
 
       within '#complete-evaluation-form' do
-        select 'Outside-specialist consultation', from: 'Assessment source'
+        choose 'Someone else'
+        select 'Jordan Lee (Evaluator)', from: 'Evaluator’s name'
+        take_screenshot('evaluation-someone-else', html: true, full: true)
         fill_appointment(1.day.from_now.strftime('%Y-%m-%dT%H:%M'))
         fill_in 'Location', with: ''
-        fill_in 'Internal report notes', with: 'Outside specialist written consultation context.'
+        fill_in 'Internal report notes', with: 'Jordan tested a captioning device.'
         replace_product_selection('recommended_product_ids', product)
         choose 'Ship to the constituent'
         replace_product_selection('products_tried_inputs')
@@ -107,7 +112,8 @@ module Evaluators
       assert_single_action_error('submit-report-errors')
 
       within '#complete-evaluation-form' do
-        select 'Direct assessment', from: 'Assessment source'
+        choose 'I did'
+        assert_selector '#complete_evaluation_provider_id[disabled]:not([required])', visible: :all
         assert_selector '#complete_evaluation_location[required][aria-required="true"]'
         fill_in 'Location', with: 'Assessment office'
         fill_appointment(1.hour.ago.strftime('%Y-%m-%dT%H:%M'))
@@ -115,29 +121,31 @@ module Evaluators
       end
       assert_single_action_error('submit-report-errors')
       assert_selector '#submit-report-errors', text: "Products tried can't be blank"
-      assert_selector :select, 'Assessment source', selected: 'Direct assessment'
-      take_screenshot('assessment-source-direct-restored', html: true, full: true)
+      assert_checked_field 'I did'
+      take_screenshot('evaluation-provider-direct-restored', html: true, full: true)
 
       within '#complete-evaluation-form' do
         replace_product_selection('products_tried_inputs', product)
         assert_selector "#trial-#{product.id}:checked"
       end
-      take_screenshot('assessment-source-direct-trial-selected-full', html: true, full: true)
+      take_screenshot('evaluation-provider-direct-trial-selected-full', html: true, full: true)
 
       within '#complete-evaluation-form' do
         replace_product_selection('products_tried_inputs')
         assert_no_selector "input[name^='evaluation[products_tried_inputs]'][type='checkbox']:checked"
-        select 'Outside-specialist consultation', from: 'Assessment source'
+        choose 'Someone else'
+        select 'Jordan Lee (Evaluator)', from: 'Evaluator’s name'
         fill_in 'Location', with: ''
         assert_selector '#complete_evaluation_location:not([required])[aria-required="false"]'
-        assert_field 'Internal report notes', with: 'Outside specialist written consultation context.'
+        assert_field 'Internal report notes', with: 'Jordan tested a captioning device.'
         click_button 'Submit completed report'
       end
       assert_text 'Evaluation submitted successfully.'
-      assert_equal 'outside_specialist', evaluation.reload.assessment_source
+      assert_equal provider, evaluation.reload.provider
+      assert_equal admin, evaluation.evaluator
       assert_empty evaluation.products_tried
       assert_equal '', evaluation.location
-      take_screenshot('assessment-source-outside-completed', html: true, full: true)
+      take_screenshot('evaluation-provider-outside-completed', html: true, full: true)
     end
   end
 end

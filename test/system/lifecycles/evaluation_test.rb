@@ -14,8 +14,13 @@ module Evaluators
       day = Date.new(Date.current.year + 1, 3, 7).next_occurring(:sunday)
       within '#schedule-evaluation-form' do
         find_field(type: 'date').set(day.iso8601)
+        assert_unchecked_field 'AM'
+        assert_unchecked_field 'PM'
         fill_in 'evaluation[appointment_time]', with: '2:30'
-        choose 'AM'
+        page.driver.browser.keyboard.type(:tab)
+        assert_selector '#schedule_evaluation_appointment_period_am:focus'
+        page.driver.browser.keyboard.type(:space)
+        assert_checked_field 'AM'
         fill_in 'Lugar', with: 'Biblioteca'
         click_button 'Programar evaluación'
       end
@@ -28,7 +33,10 @@ module Evaluators
         assert_checked_field 'AM'
         assert_field 'Lugar', with: 'Biblioteca'
         fill_in 'evaluation[appointment_time]', with: '2:45'
-        choose 'PM'
+        page.driver.browser.keyboard.type(:tab, :right)
+        assert_selector '#schedule_evaluation_appointment_period_pm:checked:focus'
+        page.driver.browser.keyboard.type(:tab)
+        assert_selector '#schedule_evaluation_location:focus'
         click_button 'Programar evaluación'
       end
 

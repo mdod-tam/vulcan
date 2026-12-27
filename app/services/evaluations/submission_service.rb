@@ -3,7 +3,7 @@
 module Evaluations
   class SubmissionService < BaseService
     REPORT_PARAMETERS = [
-      :assessment_source, :appointment_completed_at, :location, :notes, :attendees_field,
+      :provider_choice, :provider_id, :appointment_completed_at, :location, :notes, :attendees_field,
       :recommendation_outcome, :recommendation_notes, :shipping_destination, :shipping_confirmed,
       :shipping_care_of, :shipping_address_1, :shipping_address_2, :shipping_city, :shipping_state, :shipping_zip_code,
       { program_disability_groups: [].freeze, recommended_product_ids: [].freeze, products_tried_inputs: [%i[selected].freeze].freeze }.freeze
@@ -27,7 +27,12 @@ module Evaluations
 
     def call
       attributes = self.class.report_params(@params)
-      @evaluation.with_actor_and_application_lock(@actor) do
+      choice = attributes.delete(:provider_choice)
+      provider_id = attributes.delete(:provider_id)
+      provider = other_evaluator(provider_id) if choice == 'other'
+      @evaluation.with_actor_and_application_lock(@actor, provider:) do |locked_provider|
+        assign_provider!(choice, locked_provider)
+        validate_status!
         prepare_evaluation(attributes)
         save_evaluation!
         EquipmentNeeds::Writer.initialize_from!(@evaluation, actor: @actor)
@@ -54,7 +59,6 @@ module Evaluations
       @evaluation.errors.clear
       validate_recommendation_outcome!(attributes)
       @evaluation.appointment_completed_at = attributes[:appointment_completed_at]
-      validate_status!(attributes[:assessment_source])
       shipping_errors = save_equipment_profile!(attributes)
       @evaluation.assign_attributes(attributes)
       @evaluation.status = :completed
@@ -112,15 +116,37 @@ module Evaluations
       address
     end
 
-    def validate_status!(source)
-      @evaluation.require_approved_application!
-      if source == 'outside_specialist' && !@evaluation.outside_specialist_report_allowed?(@actor)
-        raise ArgumentError, 'Outside-specialist reports are only available to the assigned administrator.'
+    def other_evaluator(id)
+      return unless @actor.admin? && id.to_s.match?(/\A[1-9]\d*\z/)
+
+      User.assignable_for(:can_evaluate).where.not(id: @actor.id).find_by(id:)
+    end
+
+    def assign_provider!(choice, provider)
+      can_select = @evaluation.can_report_for_another?(@actor)
+      if choice == 'other'
+        raise ArgumentError, 'Only the assigned administrator can submit for someone else.' unless can_select
+
+        invalid_provider!(:provider_id, :choose_provider) unless provider
+      elsif can_select && @evaluation.status_requested?
+        invalid_provider!(:provider_id, :choose_provider)
+      elsif choice != 'self' && (can_select || choice.present?)
+        invalid_provider!(:provider_choice, :choose_person)
       end
 
-      return if @evaluation.report_completion_allowed?(actor: @actor, source: source)
+      @evaluation.provider = provider || @actor
+    end
+
+    def validate_status!
+      @evaluation.require_approved_application!
+      return if @evaluation.can_complete? || (@evaluation.status_requested? && @evaluation.performed_by_someone_else?)
 
       raise ArgumentError, 'Only scheduled or confirmed evaluations can be completed.'
+    end
+
+    def invalid_provider!(field, key)
+      @evaluation.errors.add(field, I18n.t("evaluators.evaluations.forms.#{key}"))
+      raise ActiveRecord::RecordInvalid, @evaluation
     end
 
     def save_evaluation!
@@ -135,7 +161,7 @@ module Evaluations
         metadata: {
           evaluation_id: @evaluation.id,
           application_id: @evaluation.application_id,
-          assessment_source: @evaluation.assessment_source,
+          provider_id: @evaluation.provider_id,
           evaluation_date: @evaluation.evaluation_date&.iso8601,
           appointment_completed_at: @evaluation.appointment_completed_at&.iso8601,
           report_submitted_at: @evaluation.report_submitted_at&.iso8601,
@@ -151,11 +177,6 @@ module Evaluations
     end
 
     def validate_recommendation_outcome!(attributes)
-      attributes[:assessment_source] = 'direct_assessment' unless attributes.key?(:assessment_source)
-      unless Evaluation.assessment_sources.key?(attributes[:assessment_source])
-        @evaluation.errors.add(:assessment_source, I18n.t('evaluators.evaluations.forms.select'))
-        raise ActiveRecord::RecordInvalid, @evaluation
-      end
       attributes[:recommended_product_ids] = Array(attributes[:recommended_product_ids]).compact_blank
       outcome = attributes[:recommendation_outcome]
       unless Evaluation.recommendation_outcomes.key?(outcome)

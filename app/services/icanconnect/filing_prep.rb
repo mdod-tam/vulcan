@@ -230,7 +230,7 @@ module Icanconnect
       if @categories.include?('assessment')
         evaluations = Evaluation.arel_table
         source = coalesce_date(evaluations[:funding_service_on], local_date(evaluations[:appointment_completed_at]), local_date(evaluations[:created_at]))
-        result.concat(period_scope(Evaluation.all, source).includes({ application: :user }, :evaluator, FINANCIAL_PRELOADS).to_a)
+        result.concat(period_scope(Evaluation.all, source).includes({ application: :user }, :evaluator, :provider, FINANCIAL_PRELOADS).to_a)
       end
       if @categories.include?('training')
         sessions = TrainingSession.arel_table
@@ -331,7 +331,7 @@ module Icanconnect
     def csv_service_provider(record)
       case record
       when TrainingSession, TrainingTrip then record.trainer.full_name
-      when Evaluation then record.evaluator.full_name
+      when Evaluation then record.service_evaluator.full_name
       end
     end
 

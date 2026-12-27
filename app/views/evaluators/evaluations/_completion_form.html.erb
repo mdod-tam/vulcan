@@ -1,10 +1,9 @@
 <%# locals: (evaluation:, available_products:, recommendation_products:) -%>
 <% form_values = @evaluation_form_values.fetch(:submit_report, {}) # rubocop:disable Lint/UselessAssignment -- Used by later ERB fragments. %>
 <% trial_inputs = (form_values.empty? ? evaluation.products_tried_inputs : form_values.fetch(:products_tried_inputs, {})).with_indifferent_access # rubocop:disable Lint/UselessAssignment -- ERB local. %>
-<% outside_specialist = evaluation.status_requested? || form_values[:assessment_source] == 'outside_specialist' # rubocop:disable Lint/UselessAssignment -- ERB local. %>
 <% confirmed_groups = Array(form_values.fetch(:program_disability_groups, evaluation.application.program_disability_groups)).compact_blank.uniq # rubocop:disable Lint/UselessAssignment -- ERB local. %>
 <% selected_ids = form_values.fetch(:recommended_product_ids, evaluation.recommended_product_ids) # rubocop:disable Lint/UselessAssignment -- ERB local. %>
-<% location_required = !outside_specialist && !evaluation.outside_specialist_report_allowed?(current_user) # rubocop:disable Lint/UselessAssignment -- ERB local. %>
+<% location_required = !@providers || form_values[:provider_choice] == 'self' # rubocop:disable Lint/UselessAssignment %>
 <div class="card">
   <div class="px-4 py-5 sm:p-6">
     <h2 id="report-heading" tabindex="-1" class="text-lg font-semibold text-gray-900 mb-4">
@@ -30,32 +29,20 @@
             heading: evaluation_action_error_heading(:submit_report),
             field_targets: evaluation_report_error_targets
           ) %>
-      <% if evaluation.outside_specialist_report_allowed?(current_user) %>
-        <div>
-          <%= f.label :assessment_source, t('evaluators.evaluations.forms.assessment_source'), class: 'form-label' %>
-          <%= f.select :assessment_source, evaluation_assessment_source_options(evaluation),
-                       { include_blank: t('evaluators.evaluations.forms.select_source'),
-                         selected: form_values.fetch(:assessment_source, evaluation.status_requested? ? nil : 'direct_assessment') },
-                       required: true,
-                       class: 'form-input mt-1',
-                       aria: action_form_field_aria(:submit_report, :assessment_source, describedby: 'assessment-source-help', form_errors: @evaluation_form_errors),
-                       data: { recommendation_outcome_target: 'source', action: 'recommendation-outcome#update' } %>
-          <p id="assessment-source-help" class="form-hint">
-            <%= t('evaluators.evaluations.forms.specialist_help') %>
-          </p>
-          <%= render 'shared/field_errors', action: :submit_report, attribute: :assessment_source, form_errors: @evaluation_form_errors %>
-        </div>
+      <% if @providers %>
+        <%= render 'shared/report_provider', form: f, action: :submit_report, values: form_values, form_errors: @evaluation_form_errors,
+                                             providers: @providers, role: :evaluator, other_only: evaluation.status_requested? %>
       <% end %>
       <%= render(
             'appointment',
             form: f, action: :submit_report, field: :appointment_completed_at,
-            label: t(evaluation.outside_specialist_report_allowed?(current_user) ? :consultation_date : :appointment_date, scope: 'evaluators.evaluations.forms'),
+            label: t('evaluators.evaluations.forms.evaluation_date'),
             suggested: (evaluation.evaluation_date if evaluation.evaluation_date&.past?)
           ) %>
       <div>
         <%= f.label :location, class: 'form-label' do %>
           <%= t('evaluators.evaluations.forms.location') %>
-          <span data-recommendation-outcome-target="locationRequired" class="<%= 'hidden' if outside_specialist %>">
+          <span data-recommendation-outcome-target="locationRequired" class="<%= 'hidden' unless location_required %>">
             <span class="text-danger-600">*</span><span class="sr-only"> <%= t('evaluators.evaluations.forms.required') %></span>
           </span>
         <% end %>

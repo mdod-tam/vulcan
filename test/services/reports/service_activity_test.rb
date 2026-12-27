@@ -4,6 +4,17 @@ require 'test_helper'
 
 module Reports
   class ServiceActivityTest < ActiveSupport::TestCase
+    test 'the evaluator gets visit and device credit while the admin gets submission credit' do
+      admin = create(:admin)
+      provider = create(:evaluator)
+      create(:evaluation, :completed, evaluator: admin, provider:)
+      report = ServiceActivity.new(Period.new(3))
+
+      assert_equal({ provider.full_name => 1 }, report.appointments.fetch(:visits_by_staff))
+      assert_equal [provider.full_name], report.devices.fetch(:recommended).map(&:first).uniq
+      assert_equal [admin.full_name], report.timing.fetch(:reports_by_month).keys
+    end
+
     test 'outstanding counts separate assignment, booking, and report work' do
       approved = create(:application, :approved, :with_all_proofs)
       approved.update!(training_requested_at: 4.months.ago, evaluation_requested_at: 4.months.ago)

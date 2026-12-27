@@ -45,6 +45,7 @@ import TrainingEquipmentController from "./forms/training_equipment_controller"
 import VoucherRedemptionController from "./forms/voucher_redemption_controller"
 
 // Review Controllers
+import ReportProviderController from "./forms/report_provider_controller"
 import RecommendationOutcomeController from "./evaluators/recommendation_outcome_controller"
 import W9ReviewController from "./reviews/w9_review_controller"
 
@@ -110,6 +111,7 @@ application.register("training-equipment", TrainingEquipmentController)
 application.register("voucher-redemption", VoucherRedemptionController)
 
 // Review Controllers
+application.register("report-provider", ReportProviderController)
 application.register("recommendation-outcome", RecommendationOutcomeController)
 application.register("w9-review", W9ReviewController)
 

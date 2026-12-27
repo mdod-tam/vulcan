@@ -6,6 +6,7 @@ class Evaluation < ApplicationRecord
   include Icanconnect::ServiceCost
 
   belongs_to :evaluator, class_name: 'User'
+  belongs_to :provider, class_name: 'User', optional: true
   belongs_to :constituent, class_name: 'Users::Constituent'
   belongs_to :application
   has_many :notifications, as: :notifiable, dependent: :destroy
@@ -14,8 +15,6 @@ class Evaluation < ApplicationRecord
   has_and_belongs_to_many :recommended_products, class_name: 'Product', join_table: 'evaluations_products'
 
   enum :evaluation_type, { initial: 0, renewal: 1, special: 2 }
-  enum :assessment_source, { direct_assessment: 'direct_assessment', outside_specialist: 'outside_specialist' },
-       prefix: true, validate: true
   enum :recommendation_outcome,
        { catalog_products: 'catalog_products', outside_catalog: 'outside_catalog', no_suitable_product: 'no_suitable_product' },
        prefix: true, validate: true
@@ -36,14 +35,15 @@ class Evaluation < ApplicationRecord
 
   # Conditional validations for completed status
   validates :notes, presence: true, if: :status_completed?
-  validates :evaluation_date, :location, presence: true, if: -> { status_completed? && assessment_source_direct_assessment? }
+  validates :evaluation_date, :location, presence: true, if: -> { status_completed? && !performed_by_someone_else? }
   validates :recommended_products, presence: true, if: -> { status_completed? && recommendation_outcome_catalog_products? }
   validates :recommendation_notes, presence: true,
                                    if: -> { status_completed? && (recommendation_outcome_outside_catalog? || recommendation_outcome_no_suitable_product?) }
 
   validate :validate_products_tried_presence,
-           if: -> { status_completed? && assessment_source_direct_assessment? && recommendation_outcome_catalog_products? }
-  validate :outside_specialist_requires_admin, if: :assessment_source_outside_specialist?
+           if: -> { status_completed? && !performed_by_someone_else? && recommendation_outcome_catalog_products? }
+  before_validation :record_evaluator, if: :status_changed_to_completed?
+  validate :validate_provider, if: :status_changed_to_completed?
   validate :recommendations_match_outcome, if: :status_completed?
   validate :validate_available_recommendations, if: :status_changed_to_completed?
   validate :validate_attendees_structure, if: :status_completed?
@@ -113,14 +113,18 @@ class Evaluation < ApplicationRecord
   # Locks the acting user, then the application, then this evaluation, the order access changes use. Only the
   # locked row of the actor decides whether they still hold the evaluation: a request that loaded the user before
   # a capability change commits must not act on the stale copy.
-  def with_actor_and_application_lock(actor)
+  def with_actor_and_application_lock(actor, provider: nil)
     transaction do
-      actor = User.lock_for_merge_integrity!(actor).fetch(actor.id) if actor&.persisted?
+      if actor&.persisted?
+        people = User.lock_for_merge_integrity!(actor, provider)
+        actor = people.fetch(actor.id)
+        provider = people.fetch(provider.id) if provider
+      end
       application.with_lock do
         with_lock do
           raise ArgumentError, 'Only the assigned evaluator can update this evaluation.' unless assigned_to?(actor)
 
-          yield
+          yield provider
         end
       end
     end
@@ -135,12 +139,16 @@ class Evaluation < ApplicationRecord
     %w[requested scheduled confirmed cancelled no_show rescheduled].include?(status)
   end
 
-  def outside_specialist_report_allowed?(actor)
-    actor&.admin? && evaluator_id == actor.id
+  def can_report_for_another?(actor)
+    actor&.admin? && assigned_to?(actor)
   end
 
-  def report_completion_allowed?(actor:, source:)
-    can_complete? || (status_requested? && source == 'outside_specialist' && outside_specialist_report_allowed?(actor))
+  def performed_by_someone_else?
+    provider_id.present? && provider_id != evaluator_id
+  end
+
+  def service_evaluator
+    status_completed? ? provider : evaluator
   end
 
   def require_approved_application!
@@ -153,8 +161,15 @@ class Evaluation < ApplicationRecord
 
   private
 
-  def outside_specialist_requires_admin
-    errors.add(:assessment_source, 'is only available to an assigned administrator') unless evaluator&.admin?
+  def record_evaluator
+    self.provider_id ||= evaluator_id
+  end
+
+  def validate_provider
+    return unless performed_by_someone_else?
+    return if evaluator.admin? && provider&.assignable_evaluator?
+
+    errors.add(:provider_id, I18n.t('evaluators.evaluations.forms.choose_provider'))
   end
 
   def recommendations_match_outcome
