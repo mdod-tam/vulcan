@@ -719,6 +719,56 @@ module Applications
                    FilterService.new(scope, sort: 'next_action', direction: 'desc').apply_filters.data.map(&:next_action)
     end
 
+    test 'proof wait sorts outstanding handoffs before pagination and excludes undated and review rows' do
+      oldest = create(:application, status: :reminder_sent)
+      recent = create(:application, status: :awaiting_proof)
+      missing = create(:application, status: :awaiting_proof)
+      received = create(:application, :with_residency_proof, status: :awaiting_proof)
+      send_proof_email(oldest, 12.days.ago)
+      send_proof_email(oldest, 3.days.ago, kind: :residency_proof_resubmission)
+      send_proof_email(recent, 22.days.ago).origin.revoke!
+      send_proof_email(recent, 2.days.ago)
+      send_proof_email(received, 30.days.ago)
+      scope = Application.where(id: [oldest, recent, missing, received])
+      rows = FilterService.with_list_details(scope, sort: 'proof_wait')
+
+      assert_equal 4, rows.count
+      assert_equal [oldest.id, recent.id], rows.limit(2).map(&:id)
+      assert_equal [recent.id, oldest.id], FilterService.with_list_details(scope, sort: 'proof_wait', direction: 'asc').limit(2).map(&:id)
+      assert_equal 'Follow up on proof', rows.first.next_action
+      assert_equal 'Review proof', rows.find(received.id).next_action
+      assert_equal 'Request proof', rows.find(missing.id).next_action
+    end
+
+    test 'delivery problems override a dated wait and closed or unnecessary requests cannot restart it' do
+      waiting = create(:application, status: :awaiting_proof)
+      waiting.update!(income_proof_required: false)
+      send_proof_email(waiting, 12.days.ago, kind: :income_proof_resubmission)
+      failed = send_proof_email(waiting, 7.days.ago)
+      failed.update!(bounced_at: 6.days.ago)
+      send_proof_email(waiting, 4.days.ago, kind: :residency_proof_resubmission)
+      rows = FilterService.with_list_details(Application.where(id: waiting.id))
+
+      assert_equal 'Check delivery', rows.first.next_action
+      assert_nil rows.first.proof_requested_at
+      create(:secure_request_form, :submitted, application: waiting, kind: :id_proof_resubmission)
+      assert_equal 'Follow up on proof', rows.reload.first.next_action
+      assert_equal 'residency_proof_resubmission', SecureRequestForm.kinds.key(rows.first.requested_proof_kind)
+    end
+
+    test 'only postal handoff starts the wait for a letter' do
+      application = create(:application, status: :awaiting_proof)
+      form = create(:secure_request_form, application:, kind: :id_proof_resubmission, recipient_channel: :letter, sent_at: 22.days.ago)
+      item = create(:print_queue_item, application:, secure_request_form: form, constituent: application.user, released_at: 20.days.ago)
+      rows = FilterService.with_list_details(Application.where(id: application.id))
+
+      assert_equal 'printing', rows.first.proof_delivery
+      assert_nil rows.first.proof_requested_at
+      item.update!(mail_handoff_at: 14.days.ago)
+      assert_equal 'mailed', rows.reload.first.proof_delivery
+      assert_equal item.reload.mail_handoff_at, rows.first.proof_requested_at
+    end
+
     test 'list projection retains filtered joins and supports filtering its approval timestamp alias' do
       application = create(:application, user: create(:constituent, first_name: 'Projection', speech_disability: true))
       application.status_changes.create!(from_status: 'draft', to_status: 'in_progress', changed_at: 31.days.ago)
@@ -761,6 +811,16 @@ module Applications
         assert_equal bad_scope, service_result.data, 'Expected data to be the original scope on failure'
         assert_equal 'Error applying filters: Test error', service_result.message
       end
+    end
+
+    private
+
+    def send_proof_email(application, accepted_at, kind: :id_proof_resubmission)
+      request = create(:secure_request_form, application:, kind:, sent_at: accepted_at - 1.day)
+      EmailDeliveryAttempt.create!(application:, origin: request, destination: 'applicant@example.org',
+                                   correlation_id: SecureRandom.uuid, recipient_key: SecureRandom.hex(32), server_id: 'test-server',
+                                   mail_action: 'ApplicationNotificationsMailer#proof_requested',
+                                   attempted_at: accepted_at, accepted_at:, state: 'accepted')
     end
   end
 end

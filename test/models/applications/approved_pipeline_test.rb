@@ -43,6 +43,8 @@ module Applications
       rows = projection(unassigned, assigned).rows.index_by { |row| row.application.id }
 
       assert_equal :needs_evaluator, rows.fetch(unassigned.id).stage
+      assert_nil rows.fetch(unassigned.id).progress
+      assert_equal 'Assign evaluator', rows.fetch(unassigned.id).action_label
       assert_equal 9, rows.fetch(unassigned.id).days
       assert_equal :awaiting_report, rows.fetch(assigned.id).stage
       assert_equal evaluation, rows.fetch(assigned.id).evaluation

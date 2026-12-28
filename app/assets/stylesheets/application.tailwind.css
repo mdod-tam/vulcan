@@ -95,6 +95,18 @@
     @apply border-gray-300 bg-white text-gray-700 hover:bg-gray-50;
   }
 
+  .admin-view-links {
+    @apply grid gap-x-1 gap-y-2 sm:grid-cols-3 lg:flex lg:flex-wrap lg:border-b lg:border-gray-200;
+  }
+
+  .admin-view-links a {
+    @apply content-center rounded-md border border-gray-300 bg-white px-3 py-2 text-center text-sm text-gray-700 hover:bg-primary-50 hover:text-primary-800 lg:-mb-px lg:rounded-b-none;
+  }
+
+  .admin-view-links a[aria-current="page"] {
+    @apply border-b-2 border-b-primary-600 pb-[7px] font-semibold text-primary-700;
+  }
+
   .btn-success {
     @apply bg-success-700 text-white hover:bg-success-800;
   }

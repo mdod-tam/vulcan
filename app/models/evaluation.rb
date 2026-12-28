@@ -1,13 +1,12 @@
 # frozen_string_literal: true
 
 class Evaluation < ApplicationRecord
-  TRIAL_REACTIONS = %w[Satisfied Neutral Dissatisfied].freeze
-
   has_many :email_delivery_attempts, as: :origin, dependent: :nullify
   include StatusManagement
   include Icanconnect::ServiceCost
 
   belongs_to :evaluator, class_name: 'User'
+  belongs_to :provider, class_name: 'User', optional: true
   belongs_to :constituent, class_name: 'Users::Constituent'
   belongs_to :application
   has_many :notifications, as: :notifiable, dependent: :destroy
@@ -16,8 +15,6 @@ class Evaluation < ApplicationRecord
   has_and_belongs_to_many :recommended_products, class_name: 'Product', join_table: 'evaluations_products'
 
   enum :evaluation_type, { initial: 0, renewal: 1, special: 2 }
-  enum :assessment_source, { direct_assessment: 'direct_assessment', outside_specialist: 'outside_specialist' },
-       prefix: true, validate: true
   enum :recommendation_outcome,
        { catalog_products: 'catalog_products', outside_catalog: 'outside_catalog', no_suitable_product: 'no_suitable_product' },
        prefix: true, validate: true
@@ -38,14 +35,15 @@ class Evaluation < ApplicationRecord
 
   # Conditional validations for completed status
   validates :notes, presence: true, if: :status_completed?
-  validates :evaluation_date, :location, presence: true, if: -> { status_completed? && assessment_source_direct_assessment? }
+  validates :evaluation_date, :location, presence: true, if: -> { status_completed? && !performed_by_someone_else? }
   validates :recommended_products, presence: true, if: -> { status_completed? && recommendation_outcome_catalog_products? }
   validates :recommendation_notes, presence: true,
                                    if: -> { status_completed? && (recommendation_outcome_outside_catalog? || recommendation_outcome_no_suitable_product?) }
 
   validate :validate_products_tried_presence,
-           if: -> { status_completed? && assessment_source_direct_assessment? && recommendation_outcome_catalog_products? }
-  validate :outside_specialist_requires_admin, if: :assessment_source_outside_specialist?
+           if: -> { status_completed? && !performed_by_someone_else? && recommendation_outcome_catalog_products? }
+  before_validation :record_evaluator, if: :status_changed_to_completed?
+  validate :validate_provider, if: :status_changed_to_completed?
   validate :recommendations_match_outcome, if: :status_completed?
   validate :validate_available_recommendations, if: :status_changed_to_completed?
   validate :validate_attendees_structure, if: :status_completed?
@@ -93,7 +91,7 @@ class Evaluation < ApplicationRecord
 
   def products_tried_inputs
     Array(products_tried).to_h do |trial|
-      [trial['product_id'].to_s, { 'selected' => '1', 'reaction' => trial['reaction'] }]
+      [trial['product_id'].to_s, { 'selected' => '1' }]
     end
   end
 
@@ -108,21 +106,25 @@ class Evaluation < ApplicationRecord
       values = values.with_indifferent_access
       next unless ActiveModel::Type::Boolean.new.cast(values[:selected])
 
-      { 'product_id' => id.to_s, 'reaction' => values[:reaction].to_s.strip.presence }
+      { 'product_id' => id.to_s }
     end
   end
 
   # Locks the acting user, then the application, then this evaluation, the order access changes use. Only the
   # locked row of the actor decides whether they still hold the evaluation: a request that loaded the user before
   # a capability change commits must not act on the stale copy.
-  def with_actor_and_application_lock(actor)
+  def with_actor_and_application_lock(actor, provider: nil)
     transaction do
-      actor = User.lock_for_merge_integrity!(actor).fetch(actor.id) if actor&.persisted?
+      if actor&.persisted?
+        people = User.lock_for_merge_integrity!(actor, provider)
+        actor = people.fetch(actor.id)
+        provider = people.fetch(provider.id) if provider
+      end
       application.with_lock do
         with_lock do
           raise ArgumentError, 'Only the assigned evaluator can update this evaluation.' unless assigned_to?(actor)
 
-          yield
+          yield provider
         end
       end
     end
@@ -137,12 +139,16 @@ class Evaluation < ApplicationRecord
     %w[requested scheduled confirmed cancelled no_show rescheduled].include?(status)
   end
 
-  def outside_specialist_report_allowed?(actor)
-    actor&.admin? && evaluator_id == actor.id
+  def can_report_for_another?(actor)
+    actor&.admin? && assigned_to?(actor)
   end
 
-  def report_completion_allowed?(actor:, source:)
-    can_complete? || (status_requested? && source == 'outside_specialist' && outside_specialist_report_allowed?(actor))
+  def performed_by_someone_else?
+    provider_id.present? && provider_id != evaluator_id
+  end
+
+  def service_evaluator
+    status_completed? ? provider : evaluator
   end
 
   def require_approved_application!
@@ -155,8 +161,15 @@ class Evaluation < ApplicationRecord
 
   private
 
-  def outside_specialist_requires_admin
-    errors.add(:assessment_source, 'is only available to an assigned administrator') unless evaluator&.admin?
+  def record_evaluator
+    self.provider_id ||= evaluator_id
+  end
+
+  def validate_provider
+    return unless performed_by_someone_else?
+    return if evaluator.admin? && provider&.assignable_evaluator?
+
+    errors.add(:provider_id, I18n.t('evaluators.evaluations.forms.choose_provider'))
   end
 
   def recommendations_match_outcome
@@ -193,22 +206,14 @@ class Evaluation < ApplicationRecord
     return true unless status_completed?
 
     valid = products_tried.is_a?(Array) && products_tried.all? do |product|
-      product.is_a?(Hash) && product['product_id'].present? && (@products_tried_inputs_assigned || product['reaction'].present?)
+      product.is_a?(Hash) && product['product_id'].present?
     end
     unless valid
       errors.add(:products_tried,
-                 'must be an array of products tried with product_id and reaction when evaluation is completed')
+                 'must be an array of products tried with product_id when evaluation is completed')
       return
     end
-    validate_trial_reactions if @products_tried_inputs_assigned
     validate_trial_products if @products_tried_inputs_assigned || status_changed_to_completed? || will_save_change_to_products_tried?
-  end
-
-  def validate_trial_reactions
-    errors.add(:products_tried, 'requires a satisfaction rating for each selected product') if products_tried.any? { |trial| trial['reaction'].blank? }
-    return unless products_tried.any? { |trial| trial['reaction'].present? && TRIAL_REACTIONS.exclude?(trial['reaction']) }
-
-    errors.add(:products_tried, 'must use Satisfied, Neutral, or Dissatisfied for each selected product')
   end
 
   def validate_trial_products
@@ -229,13 +234,13 @@ class Evaluation < ApplicationRecord
   def scheduled_time_must_be_future
     return unless evaluation_date.present? && evaluation_date <= Time.current
 
-    errors.add(:evaluation_date, 'must be in the future')
+    errors.add(:evaluation_date, I18n.t('evaluators.evaluations.forms.future'))
   end
 
   def appointment_time_must_not_be_future
     return unless appointment_completed_at&.future?
 
-    errors.add(:appointment_completed_at, 'cannot be in the future')
+    errors.add(:appointment_completed_at, I18n.t('evaluators.evaluations.forms.past'))
   end
 
   def status_changed_to_completed?

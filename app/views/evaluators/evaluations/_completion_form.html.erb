@@ -1,15 +1,14 @@
 <%# locals: (evaluation:, available_products:, recommendation_products:) -%>
 <% form_values = @evaluation_form_values.fetch(:submit_report, {}) # rubocop:disable Lint/UselessAssignment -- Used by later ERB fragments. %>
 <% trial_inputs = (form_values.empty? ? evaluation.products_tried_inputs : form_values.fetch(:products_tried_inputs, {})).with_indifferent_access # rubocop:disable Lint/UselessAssignment -- ERB local. %>
-<% outside_specialist = evaluation.status_requested? || form_values[:assessment_source] == 'outside_specialist' # rubocop:disable Lint/UselessAssignment -- ERB local. %>
 <% confirmed_groups = Array(form_values.fetch(:program_disability_groups, evaluation.application.program_disability_groups)).compact_blank.uniq # rubocop:disable Lint/UselessAssignment -- ERB local. %>
 <% selected_ids = form_values.fetch(:recommended_product_ids, evaluation.recommended_product_ids) # rubocop:disable Lint/UselessAssignment -- ERB local. %>
-<% location_required = !outside_specialist && !evaluation.outside_specialist_report_allowed?(current_user) # rubocop:disable Lint/UselessAssignment -- ERB local. %>
+<% location_required = !@providers || form_values[:provider_choice] == 'self' # rubocop:disable Lint/UselessAssignment %>
 <div class="card">
   <div class="px-4 py-5 sm:p-6">
-    <h3 class="text-lg leading-6 font-medium text-gray-900 mb-4">
-      Complete evaluation report
-    </h3>
+    <h2 id="report-heading" tabindex="-1" class="text-lg font-semibold text-gray-900 mb-4">
+      <%= t('evaluators.evaluations.forms.report_for', name: evaluation.constituent.full_name) %>
+    </h2>
     <p class="text-sm text-gray-600 mb-4">
       <%= t('evaluators.evaluations.forms.report_help') %>
     </p>
@@ -17,13 +16,12 @@
     <%= form_with(
           model: evaluation,
           namespace: 'complete',
-          url: submit_report_evaluators_evaluation_path(evaluation),
+          url: submit_report_evaluators_evaluation_path(evaluation, **evaluation_list_filters),
           method: :post,
           local: true,
           id: 'complete-evaluation-form',
           class: 'space-y-4',
-          data: { controller: 'recommendation-outcome', action: 'change->recommendation-outcome#update',
-                  recommendation_outcome_conflict_value: t('evaluators.evaluations.recommendations.conflict') }
+          data: { controller: 'recommendation-outcome', action: 'change->recommendation-outcome#update' }
         ) do |f| %>
       <%= render(
             'shared/action_errors',
@@ -31,49 +29,22 @@
             heading: evaluation_action_error_heading(:submit_report),
             field_targets: evaluation_report_error_targets
           ) %>
-      <% if evaluation.outside_specialist_report_allowed?(current_user) %>
-        <div>
-          <%= f.label :assessment_source, 'Assessment source', class: 'form-label' %>
-          <%= f.select :assessment_source, evaluation_assessment_source_options(evaluation),
-                       { include_blank: 'Select assessment source',
-                         selected: form_values.fetch(:assessment_source, evaluation.status_requested? ? nil : 'direct_assessment') },
-                       required: true,
-                       class: 'form-input mt-1',
-                       aria: action_form_field_aria(:submit_report, :assessment_source, describedby: 'assessment-source-help', form_errors: @evaluation_form_errors),
-                       data: { recommendation_outcome_target: 'source', action: 'recommendation-outcome#update' } %>
-          <p id="assessment-source-help" class="form-hint">
-            Add internal staff-facing notes to document the constituent's experience during the evaluation. Only list products the applicant tried.
-          </p>
-          <%= render 'shared/field_errors', action: :submit_report, attribute: :assessment_source, form_errors: @evaluation_form_errors %>
-        </div>
+      <% if @providers %>
+        <%= render 'shared/report_provider', form: f, action: :submit_report, values: form_values, form_errors: @evaluation_form_errors,
+                                             providers: @providers, role: :evaluator, other_only: evaluation.status_requested? %>
       <% end %>
-      <div>
-        <%= f.label :appointment_completed_at, class: 'form-label' do %>
-          <%= if evaluation.outside_specialist_report_allowed?(current_user)
-                'Assessment or consultation date and time'
-              else
-                t('evaluators.evaluations.forms.appointment_date_time')
-              end %> <span class="text-danger-600">*</span><span class="sr-only"> (required)</span>
-        <% end %>
-        <%= f.datetime_local_field(
-              :appointment_completed_at,
-              value: form_values.fetch(
-                :appointment_completed_at,
-                evaluation.evaluation_date&.past? ? evaluation.evaluation_date.strftime('%Y-%m-%dT%H:%M') : nil
-              ),
-              class: 'form-input mt-1',
-              required: true,
-              aria: action_form_field_aria(:submit_report, :appointment_completed_at, describedby: 'complete-time-help', form_errors: @evaluation_form_errors)
-            ) %>
-        <p id="complete-time-help" class="form-hint">
-          <%= t('evaluators.evaluations.forms.appointment_time_help') %>
-          <%= t('date_time_input.hint', zone: date_time_zone_label) %>
-        </p>
-        <%= render 'shared/field_errors', action: :submit_report, attribute: :appointment_completed_at, form_errors: @evaluation_form_errors %>
-      </div>
+      <%= render(
+            'appointment',
+            form: f, action: :submit_report, field: :appointment_completed_at,
+            label: t('evaluators.evaluations.forms.evaluation_date'),
+            suggested: (evaluation.evaluation_date if evaluation.evaluation_date&.past?)
+          ) %>
       <div>
         <%= f.label :location, class: 'form-label' do %>
-          Location <span data-recommendation-outcome-target="locationRequired" class="<%= 'hidden' if outside_specialist %>"><span class="text-danger-600">*</span><span class="sr-only"> (required)</span></span>
+          <%= t('evaluators.evaluations.forms.location') %>
+          <span data-recommendation-outcome-target="locationRequired" class="<%= 'hidden' unless location_required %>">
+            <span class="text-danger-600">*</span><span class="sr-only"> <%= t('evaluators.evaluations.forms.required') %></span>
+          </span>
         <% end %>
         <%= f.text_field(
               :location,
@@ -88,29 +59,29 @@
 
       <div>
         <%= f.label :attendees_field, class: 'form-label' do %>
-          Other Attendees <span class="text-gray-500 font-normal">(optional)</span>
+          <%= t('evaluators.evaluations.forms.other_attendees') %> <span class="text-gray-500 font-normal"><%= t('evaluators.evaluations.forms.optional') %></span>
         <% end %>
         <%= f.text_field(
               :attendees_field,
               value: form_values.fetch(:attendees_field, evaluation.attendees_field),
               class: 'form-input mt-1',
-              placeholder: 'e.g., family friend, interpreter, Jane Doe',
+              placeholder: t('evaluators.evaluations.forms.attendees_example'),
               aria: action_form_field_aria(:submit_report, :attendees_field, describedby: 'complete-attendees-help', form_errors: @evaluation_form_errors)
             ) %>
-        <p id="complete-attendees-help" class="form-hint">If anyone else attended the session, include them here. Separate multiple attendees with commas.</p>
+        <p id="complete-attendees-help" class="form-hint"><%= t('evaluators.evaluations.forms.attendees_help') %></p>
         <%= render 'shared/field_errors', action: :submit_report, attribute: :attendees_field, form_errors: @evaluation_form_errors %>
       </div>
 
       <fieldset id="program-groups-group" class="rounded border border-gray-300 p-4" tabindex="-1">
-        <legend class="form-label">Program eligibility groups</legend>
-        <p class="form-hint">Select each group the applicant qualifies for.</p>
+        <legend class="form-label"><%= t('evaluators.evaluations.forms.groups') %></legend>
+        <p class="form-hint"><%= t('evaluators.evaluations.forms.groups_help') %></p>
         <%= hidden_field_tag 'evaluation[program_disability_groups][]', '', id: nil %>
         <div class="grid gap-3 sm:grid-cols-2">
           <% (Product::PROGRAM_GROUPS.keys | Array(confirmed_groups)).each do |group| %>
             <label class="flex items-center gap-2">
               <%= check_box_tag 'evaluation[program_disability_groups][]', group, confirmed_groups.include?(group),
                                 id: "report-program-group-#{group}", data: { recommendation_outcome_target: 'group' } %>
-              <%= Product::PROGRAM_GROUPS.fetch(group, "#{group} (invalid group)") %>
+              <%= Product::PROGRAM_GROUPS.key?(group) ? t("service_dashboard.groups.#{group}") : t('evaluators.evaluations.forms.invalid_group', group: group) %>
             </label>
           <% end %>
         </div>
@@ -120,13 +91,12 @@
       <fieldset id="products-tried-group" tabindex="-1" class="rounded-md"
                 <%= tag.attributes(aria: action_form_field_aria(
                       :submit_report, :products_tried_inputs,
-                      describedby: 'products-tried-help',
                       form_errors: @evaluation_form_errors
                     )) %>>
         <legend class="form-label">
-          Products Tried
+          <%= t('evaluators.evaluations.forms.products_tried') %>
           <span data-recommendation-outcome-target="triedRequired" class="hidden">
-            <span class="text-danger-600">*</span><span class="sr-only"> (required)</span>
+            <span class="text-danger-600">*</span><span class="sr-only"> <%= t('evaluators.evaluations.forms.required') %></span>
           </span>
         </legend>
         <p id="products-tried-help" class="form-hint"><%= t('evaluators.evaluations.recommendations.tried_help') %></p>
@@ -134,54 +104,60 @@
         <div class="mt-2 space-y-3 border border-gray-300 rounded-md p-3 bg-white">
           <% available_products.group_by(&:category).each do |category, products| %>
             <details open class="rounded border border-gray-200 p-3">
-              <summary class="font-medium"><%= Product::CATEGORIES.fetch(category, category) %></summary>
+              <summary class="font-medium"><%= t("evaluators.evaluations.categories.#{category}", default: category) %></summary>
               <% products.each do |product| %>
-            <% trial = trial_inputs.fetch(product.id.to_s, {}).with_indifferent_access # rubocop:disable Lint/UselessAssignment -- ERB local. %>
-            <div class="space-y-2" data-recommendation-outcome-target="trialRow">
-              <div class="flex items-start gap-3">
-                <%= hidden_field_tag "evaluation[products_tried_inputs][#{product.id}][selected]", '0', id: nil %>
-                <%= check_box_tag "evaluation[products_tried_inputs][#{product.id}][selected]", '1', trial[:selected] == '1',
-                                  id: "trial-#{product.id}", class: 'mt-1 h-4 w-4 rounded border-gray-300 text-primary-600',
-                                  data: { trial_choice: true } %>
-                <%= label_tag "trial-#{product.id}", product.catalog_label, class: 'form-label' %>
-              </div>
-              <div class="ml-7" data-trial-rating <%= 'hidden' unless trial[:selected] == '1' %>>
-                <%= label_tag "trial-#{product.id}-reaction", "Satisfaction with #{product.name}", class: 'form-label' %>
-                <%= select_tag "evaluation[products_tried_inputs][#{product.id}][reaction]",
-                               options_for_select(Evaluation::TRIAL_REACTIONS, trial[:reaction]),
-                               include_blank: 'Select satisfaction', id: "trial-#{product.id}-reaction",
-                               class: 'form-input mt-1', disabled: trial[:selected] != '1', required: trial[:selected] == '1',
-                               aria: action_form_field_aria(:submit_report, :products_tried_inputs, form_errors: @evaluation_form_errors),
-                               data: { trial_reaction: true } %>
-              </div>
-            </div>
+                <% trial = trial_inputs.fetch(product.id.to_s, {}).with_indifferent_access # rubocop:disable Lint/UselessAssignment -- ERB local. %>
+                <div class="flex items-start gap-3">
+                  <%= hidden_field_tag "evaluation[products_tried_inputs][#{product.id}][selected]", '0', id: nil %>
+                  <%= check_box_tag "evaluation[products_tried_inputs][#{product.id}][selected]", '1', trial[:selected] == '1',
+                                    id: "trial-#{product.id}", class: 'mt-1 h-4 w-4 rounded border-gray-300 text-primary-600' %>
+                  <%= label_tag "trial-#{product.id}", product.catalog_label, class: 'form-label' %>
+                </div>
               <% end %>
             </details>
           <% end %>
         </div>
       </fieldset>
 
-      <fieldset id="catalog-recommendations-group" tabindex="-1"
+      <fieldset id="recommendation-outcome-group" tabindex="-1" class="rounded border border-gray-300 p-4"
+                <%= tag.attributes(aria: action_form_field_aria(:submit_report, :recommendation_outcome,
+                                                                describedby: 'outcome-help', form_errors: @evaluation_form_errors)) %>>
+        <legend class="form-label"><%= t('evaluators.evaluations.recommendations.question') %> <span class="text-danger-600" aria-hidden="true">*</span></legend>
+        <% Evaluation.recommendation_outcomes.each_key do |outcome| %>
+          <label class="flex items-center gap-2 py-1">
+            <%= f.radio_button(
+                  :recommendation_outcome, outcome,
+                  required: true, checked: form_values[:recommendation_outcome] == outcome,
+                  class: 'h-4 w-4 text-primary-600', data: { recommendation_outcome_target: 'outcome' }
+                ) %>
+            <%= t("evaluators.evaluations.recommendations.choices.#{outcome}") %>
+          </label>
+        <% end %>
+        <p id="outcome-help" class="form-hint"><%= t('evaluators.evaluations.recommendations.outcome_help') %></p>
+        <%= render 'shared/field_errors', action: :submit_report, attribute: :recommendation_outcome, form_errors: @evaluation_form_errors %>
+      </fieldset>
+
+      <fieldset id="catalog-recommendations-group" tabindex="-1" data-recommendation-outcome-target="catalogGroup"
                 class="rounded-md"
                 <%= tag.attributes(aria: action_form_field_aria(:submit_report, :recommended_product_ids, form_errors: @evaluation_form_errors)) %>>
         <legend class="form-label"><%= t('evaluators.evaluations.recommendations.catalog_heading') %></legend>
         <%= render 'shared/field_errors', action: :submit_report, attribute: :recommended_product_ids, form_errors: @evaluation_form_errors %>
         <div class="my-3 flex flex-col gap-3 sm:flex-row sm:items-center">
           <div class="grow">
-            <%= label_tag 'report-catalog-search', 'Search manufacturer or model', class: 'form-label' %>
+            <%= label_tag 'report-catalog-search', t('evaluators.evaluations.recommendations.search'), class: 'form-label' %>
             <%= search_field_tag nil, nil, id: 'report-catalog-search', class: 'form-input', autocomplete: 'off',
                                            data: { recommendation_outcome_target: 'search', action: 'input->recommendation-outcome#filter' } %>
           </div>
           <label class="flex items-center gap-2">
             <%= check_box_tag 'catalog_show_all', '1', false, data: { recommendation_outcome_target: 'showAll', action: 'recommendation-outcome#filter' } %>
-            Show all active products
+            <%= t('evaluators.evaluations.recommendations.all_products') %>
           </label>
         </div>
-        <p class="form-hint">You may select another group if the applicant qualifies.</p>
+        <p class="form-hint"><%= t('evaluators.evaluations.recommendations.groups_help') %></p>
         <div class="mt-2 space-y-3">
           <% recommendation_products.group_by(&:category).each do |category, products| %>
             <details open class="rounded border border-gray-300 p-3">
-              <summary class="font-medium"><%= Product::CATEGORIES.fetch(category, category) %></summary>
+              <summary class="font-medium"><%= t("evaluators.evaluations.categories.#{category}", default: category) %></summary>
               <%= f.collection_check_boxes :recommended_product_ids, products, :id, :catalog_label,
                                            checked: selected_ids do |box| %>
                 <div class="mt-3 flex items-start gap-3 <%= 'hidden' unless evaluation_recommendation_visible?(box.object, confirmed_groups, selected_ids) %>"
@@ -191,7 +167,7 @@
                   <%= box.check_box class: 'mt-1 h-4 w-4 rounded border-gray-300 text-primary-600', data: { recommendation_outcome_target: 'catalog' } %>
                   <div>
                     <%= box.label class: 'font-medium text-gray-700' %>
-                    <% unless box.object.available? %><p class="text-danger-700">This product is unavailable. Uncheck it before submitting the report.</p><% end %>
+                    <% unless box.object.available? %><p class="text-danger-700"><%= t('evaluators.evaluations.recommendations.unavailable') %></p><% end %>
                   </div>
                 </div>
               <% end %>
@@ -204,11 +180,10 @@
                                        catalog_selected: selected_ids.compact_blank.any? %>
 
       <div class="rounded-lg border border-info-200 p-4">
-        <%= badge(t('shared.notes.shared_with_constituent'), :info, class: 'mb-2') %>
-        <%= f.label :recommendation_notes, class: 'form-label' do %>
+        <%= f.label :recommendation_notes, class: 'block text-base font-semibold text-gray-900' do %>
           <%= t('evaluators.evaluations.recommendations.details') %>
           <span data-recommendation-outcome-target="notesRequired" class="hidden">
-            <span class="text-danger-600">*</span><span class="sr-only"> (required)</span>
+            <span class="text-danger-600">*</span><span class="sr-only"> <%= t('evaluators.evaluations.forms.required') %></span>
           </span>
         <% end %>
         <p id="recommendation-notes-help" class="form-hint"><%= t('evaluators.evaluations.recommendations.details_help') %></p>
@@ -226,26 +201,10 @@
         <%= render 'shared/field_errors', action: :submit_report, attribute: :recommendation_notes, form_errors: @evaluation_form_errors %>
       </div>
 
-      <div id="recommendation-outcome-group" tabindex="-1" class="rounded-md">
-        <div class="flex items-start gap-3">
-          <%= hidden_field_tag 'evaluation[no_suitable_product]', '0', id: nil %>
-          <%= check_box_tag 'evaluation[no_suitable_product]', '1', form_values[:no_suitable_product] == '1',
-                            id: 'complete_evaluation_no_suitable_product',
-                            class: 'mt-1 h-4 w-4 rounded border-gray-300 text-primary-600',
-                            aria: action_form_field_aria(
-                              :submit_report, :no_suitable_product, describedby: 'no-suitable-product-help', form_errors: @evaluation_form_errors
-                            ),
-                            data: { recommendation_outcome_target: 'noSuitable' } %>
-          <%= f.label :no_suitable_product, t('evaluators.evaluations.recommendations.no_suitable_product_label'), class: 'form-label' %>
-        </div>
-        <p id="no-suitable-product-help" class="form-hint"><%= t('evaluators.evaluations.recommendations.no_suitable_product_help') %></p>
-        <%= render 'shared/field_errors', action: :submit_report, attribute: :no_suitable_product, form_errors: @evaluation_form_errors %>
-      </div>
-
       <div class="rounded-lg border border-gray-200 bg-gray-50 p-4">
-        <%= badge(t('shared.notes.staff_only'), :neutral, class: 'mb-2') %>
-        <%= f.label :notes, class: 'form-label' do %>
-          <%= t('evaluators.evaluations.forms.report_internal_notes') %> <span class="text-danger-600">*</span><span class="sr-only"> (required)</span>
+        <%= f.label :notes, class: 'block text-base font-semibold text-gray-900' do %>
+          <%= t('evaluators.evaluations.forms.report_internal_notes') %>
+          <span class="text-danger-600">*</span><span class="sr-only"> <%= t('evaluators.evaluations.forms.required') %></span>
         <% end %>
         <p id="complete-internal-notes-help" class="form-hint"><%= t('evaluators.evaluations.forms.report_internal_notes_help') %></p>
         <%= f.text_area(
@@ -259,9 +218,12 @@
         <%= render 'shared/field_errors', action: :submit_report, attribute: :notes, form_errors: @evaluation_form_errors %>
       </div>
 
-      <%= f.submit 'Submit completed report',
-                   data: { turbo_submits_with: 'Submitting report...' },
+      <%= f.submit t('evaluators.evaluations.forms.submit_report'),
+                   data: { turbo_submits_with: t('evaluators.evaluations.forms.submitting') },
                    class: 'btn btn-success w-full' %>
     <% end %>
+    <div class="mt-4">
+      <%= render 'return_links', style: 'text-sm text-primary-700 underline' %>
+    </div>
   </div>
 </div>

@@ -113,7 +113,7 @@
                     <span class="block text-gray-600"><%= row.record.other_cost_category %>: <%= number_to_currency(row.record.other_cost) %></span>
                   <% end %>
                 <% elsif row.record.is_a?(Evaluation) %>
-                  <span class="block text-gray-600">Evaluator: <%= row.record.evaluator.full_name %></span>
+                  <span class="block text-gray-600">Evaluator: <%= row.record.service_evaluator.full_name %></span>
                 <% elsif row.record.is_a?(TrainingTrip) %>
                   <span class="block text-gray-600"><%= row.record.trainer.full_name %></span>
                   <span class="block text-gray-600"><%= row.record.origin %> → <%= row.record.destination %></span>

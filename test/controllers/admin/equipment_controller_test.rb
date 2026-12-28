@@ -173,10 +173,9 @@ module Admin
       get admin_applications_path
       assert_response :success
       assert_select 'nav[aria-label="Equipment sections"]', count: 0
-      assert_select 'nav[aria-label="Return navigation"]' do
-        assert_select 'a[href=?]', admin_dashboard_path, text: 'Back to Dashboard'
-        assert_select 'a', text: 'Back to Applications', count: 0
-      end
+      assert_select 'a[href=?]', admin_dashboard_path, text: 'Back to Admin Dashboard'
+      assert_select 'a[href=?]', evaluators_dashboard_path, text: 'Evaluations Dashboard'
+      assert_select 'a', text: 'Back to Applications', count: 0
     end
 
     test 'per request stock coverage distinguishes full partial empty and bid reserved quantities' do

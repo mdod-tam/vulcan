@@ -9,7 +9,7 @@
    active = can_upload ? secure_request_forms.select { |form| proof_request_delivery_active?(form) } : [] # rubocop:disable Lint/UselessAssignment
    requestable = show_secure_proof_resubmission_button?(@application, proof_type, secure_request_forms: secure_request_forms) # rubocop:disable Lint/UselessAssignment
    history_id = "#{proof_type}ProofHistoryModal" # rubocop:disable Lint/UselessAssignment %>
-<section id="<%= proof_type %>-proof" aria-labelledby="<%= proof_type %>-proof-title" class="py-4 first:pt-0 last:pb-0 space-y-3 break-words">
+<section id="<%= proof_type %>-proof" tabindex="-1" aria-labelledby="<%= proof_type %>-proof-title" class="py-4 first:pt-0 last:pb-0 space-y-3 break-words">
   <%= render 'document_summary', title: title, proof_type: proof_type, history_id: history_id,
                                  status: document_card_badge(@application, proof_type, state),
                                  requests: document_request_labels(active), recent: recent_proof_activity(@application, activities) do %>

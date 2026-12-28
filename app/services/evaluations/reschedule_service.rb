@@ -17,7 +17,7 @@ module Evaluations
         create_event!(old_evaluation_date)
       end
 
-      success('Evaluation rescheduled successfully.', { evaluation: @evaluation })
+      success(I18n.t('evaluators.evaluations.forms.rescheduled'), { evaluation: @evaluation })
     rescue ActiveRecord::RecordInvalid => e
       Rails.logger.error("Error rescheduling evaluation: #{e.class.name}")
       failure(e.message)
@@ -39,15 +39,15 @@ module Evaluations
       raise ArgumentError, 'Only scheduled, confirmed, cancelled, or no-show evaluations can be rescheduled.' unless @evaluation.can_reschedule?
 
       if required_fields_missing?
-        @evaluation.errors.add(:evaluation_date, 'is required') if @params[:evaluation_date].blank?
-        @evaluation.errors.add(:reschedule_reason, 'is required') if @params[:reschedule_reason].blank?
+        @evaluation.errors.add(:evaluation_date, I18n.t('evaluators.evaluations.forms.missing')) if @params[:evaluation_date].blank?
+        @evaluation.errors.add(:reschedule_reason, I18n.t('evaluators.evaluations.forms.missing')) if @params[:reschedule_reason].blank?
         raise ArgumentError, 'evaluation_date and reschedule_reason are required'
       end
 
       date_error = if evaluation_date.nil?
-                     'must be a valid date/time'
+                     I18n.t('evaluators.evaluations.forms.invalid')
                    elsif evaluation_date <= Time.current
-                     'must be in the future'
+                     I18n.t('evaluators.evaluations.forms.future')
                    end
       return if date_error.nil?
 

@@ -4,6 +4,8 @@ require 'test_helper'
 
 module Admin
   class EmailTemplatesControllerTest < ActionDispatch::IntegrationTest
+    include PdfTextHelper
+
     setup do
       @admin = create(:admin)
       sign_in_for_integration_test(@admin, bypass_mfa_enrollment: true)
@@ -1256,7 +1258,7 @@ module Admin
       assert_equal 'application/pdf', response.media_type
       assert_match(/attachment.*sample-postal-letter-#{template.locale}\.pdf/, response.headers.fetch('Content-Disposition'))
       assert_private_preview_policy
-      PDF::Reader.new(StringIO.new(response.body)).pages.map(&:text).join("\n")
+      extracted_pdf_text(response.body)
     end
 
     def assert_private_preview_policy(draft: false)

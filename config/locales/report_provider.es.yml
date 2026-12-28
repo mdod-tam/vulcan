@@ -1,0 +1,11 @@
+es:
+  report_provider:
+    self: "Yo"
+    other: "Otra persona"
+    admin: "Administrador"
+    help: "Su nombre seguirá figurando como la persona que envió este informe."
+    evaluator:
+      question: "¿Quién realizó la evaluación?"
+      label: "Nombre del evaluador"
+      title: "Evaluador"
+      prompt: "Seleccione un evaluador"

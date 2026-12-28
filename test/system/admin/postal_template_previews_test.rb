@@ -4,6 +4,8 @@ require 'application_system_test_case'
 
 module Admin
   class PostalTemplatePreviewsTest < ApplicationSystemTestCase
+    include PdfTextHelper
+
     test 'staff see the body source in the editor and can download the localized samples' do
       names = [Letters::PostalBody::CERTIFICATION_REMINDER, Letters::PostalBody::TRAINING_COMPLETION]
       load_seeded_email_templates(*names)
@@ -57,7 +59,7 @@ module Admin
       path.binwrite(pdf)
       path.sub_ext('.json').write(JSON.pretty_generate(generated_at: Time.current.iso8601, test_class: self.class.name, test_name: name,
                                                        label: label, artifact_usable_for_llm_qa: true, unusable_reasons: [], pdf_path: path.to_s))
-      PDF::Reader.new(StringIO.new(pdf)).pages.map(&:text).join("\n")
+      extracted_pdf_text(pdf)
     end
   end
 end

@@ -3,16 +3,16 @@
 <div class="card">
   <div class="px-4 py-5 sm:p-6">
     <h3 class="text-lg leading-6 font-medium text-gray-900 mb-4" id="no-show-evaluation-heading">
-      Mark as No-Show
+      <%= t('evaluators.evaluations.forms.no_show') %>
     </h3>
     <p class="text-sm text-gray-600 mb-4">
-      Use this if the applicant did not attend the scheduled evaluation session.
+      <%= t('evaluators.evaluations.forms.no_show_help') %>
     </p>
 
     <%= form_with(
           model: evaluation,
           namespace: 'no-show',
-          url: no_show_evaluators_evaluation_path(evaluation),
+          url: no_show_evaluators_evaluation_path(evaluation, **evaluation_list_filters),
           method: :post,
           local: true,
           id: 'no-show-evaluation-form',
@@ -24,13 +24,13 @@
             heading: evaluation_action_error_heading(:no_show)
           ) %>
       <div>
-        <%= f.label :notes, "No-Show Notes (optional)", class: 'form-label' %>
+        <%= f.label :notes, t('evaluators.evaluations.forms.no_show_notes'), class: 'form-label' %>
         <%= f.text_area(
               :notes,
               value: form_values.fetch(:notes, ''),
               rows: 3,
               class: 'form-input mt-1',
-              placeholder: 'Optional notes about the no-show...',
+              placeholder: t('evaluators.evaluations.forms.no_show_hint'),
               aria: action_form_field_aria(:no_show, :notes, describedby: 'no-show-notes-help', form_errors: @evaluation_form_errors)
             ) %>
         <p id="no-show-notes-help" class="form-hint">
@@ -38,8 +38,8 @@
         </p>
         <%= render 'shared/field_errors', action: :no_show, attribute: :notes, form_errors: @evaluation_form_errors %>
       </div>
-      <%= f.submit 'Mark as No-Show',
-                   data: { turbo_submits_with: 'Recording no-show...' },
+      <%= f.submit t('evaluators.evaluations.forms.no_show'),
+                   data: { turbo_submits_with: t('evaluators.evaluations.forms.no_show_saving') },
                    class: 'btn btn-danger w-full' %>
     <% end %>
   </div>

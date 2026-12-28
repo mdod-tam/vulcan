@@ -8,7 +8,7 @@ module Equipment
     Result = Data.define(:stage, :entered_at, :progress, :action, :secondary, :action_context)
 
     DEFINITIONS = [
-      Definition.new(:needs_evaluator, 'Assign evaluator', 'Assign evaluator'),
+      Definition.new(:needs_evaluator, 'Awaiting evaluator assignment', 'Assign evaluator'),
       Definition.new(:awaiting_report, 'Evaluation in progress', 'View evaluation'),
       Definition.new(:needs_fulfillment, 'Equipment to fulfill', 'Enter bid number'),
       Definition.new(:awaiting_bid_award, 'Enter PO details', 'Enter PO details'),
@@ -230,7 +230,7 @@ module Equipment
     end
 
     def progress(stage)
-      return 'Ready for evaluator assignment' if stage == :needs_evaluator
+      return if stage == :needs_evaluator
       return 'Review equipment' if stage == :needs_fulfillment && application.equipment_catalog_product_pending?
       return 'No equipment needed' if stage == :no_equipment
 

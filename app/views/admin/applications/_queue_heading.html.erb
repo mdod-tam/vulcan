@@ -1,0 +1,9 @@
+<%# locals: (label:, count:, path:, data:, selected: false, unit: 'application') -%>
+<h3>
+  <%= link_to path, class: 'summary-card-content rounded-t-lg text-primary-700 hover:underline',
+                    aria: { current: ('page' if selected) }, data: data do %>
+    <span class="block summary-card-title text-primary-700"><%= label %></span>
+    <span class="summary-card-count"><%= count %></span>
+    <span class="text-xs text-gray-600"><%= unit.pluralize(count) %></span>
+  <% end %>
+</h3>

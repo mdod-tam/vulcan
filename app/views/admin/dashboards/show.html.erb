@@ -141,21 +141,21 @@
                 </svg>
                 <div class="text-left">
                   <div class="font-semibold text-sm">Evaluations</div>
-                  <div class="text-xs text-gray-600">Review evaluations</div>
+                  <div class="text-xs text-gray-600">Schedule evaluations and enter reports</div>
                 </div>
               </div>
             <% end %>
             
             <%= link_to admin_reports_path,
                 class: "btn btn-outline group justify-start",
-                aria: { label: "View detailed system reports and pain point analysis" } do %>
+                aria: { label: 'Program reports and statistics' } do %>
               <div class="flex items-center gap-3">
                 <svg class="h-6 w-6 flex-shrink-0 text-primary-600 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
                 </svg>
                 <div class="text-left">
-                  <div class="font-semibold text-sm">Reports</div>
-                  <div class="text-xs text-gray-600">Analytics & insights</div>
+                  <div class="font-semibold text-sm">Program reports</div>
+                  <div class="text-xs text-gray-600">Program statistics and trends</div>
                 </div>
               </div>
             <% end %>
@@ -324,9 +324,8 @@
           </ul>
           <div class="mt-2">
             <%= link_to admin_applications_path(view: 'pipeline'),
-                        class: 'inline-flex min-h-6 items-center text-sm font-medium text-primary-700 underline hover:text-primary-900',
-                        aria: { label: 'Open approved pipeline' } do %>
-              <span>Open approved pipeline</span>
+                        class: 'inline-flex min-h-6 items-center text-sm font-medium text-primary-700 underline hover:text-primary-900' do %>
+              <span>View approved applications</span>
               <svg class="ml-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
               </svg>

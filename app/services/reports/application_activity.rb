@@ -63,7 +63,7 @@ module Reports
                            .where.not(id: ProofReview.status_rejected.where(rejection_reason_code: 'none_provided').select(:id))
       proofs = reviews.where(proof_type: ProofReview.reviewable_proof_types).group(:admin_id).count
       certifications = reviews.proof_type_disability_certification.group(:admin_id).count
-      evaluations = Evaluation.status_completed.where(appointment_completed_at: @period.range).group(:evaluator_id).count
+      evaluations = Evaluation.status_completed.where(appointment_completed_at: @period.range).group(:provider_id).count
       ids = proofs.keys | certifications.keys | evaluations.keys
       names = StaffNames.for(ids)
       ids.map { |id| [names.fetch(id), proofs.fetch(id, 0), certifications.fetch(id, 0), evaluations.fetch(id, 0)] }
