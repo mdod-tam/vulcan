@@ -66,6 +66,18 @@ module Trainers
       assert_field 'follow_up_reschedule_reason', with: ''
       assert_no_horizontal_overflow
       take_screenshot('trainer-requested-cancelled-follow-up-blank', html: true, full: true)
+
+      current = create(:training_session, :scheduled, application: @application, trainer: @trainer, created_at: Time.current)
+      visit trainers_training_sessions_path
+      historical_link = find_link('View training session', href: trainers_training_session_path(@session, scope: 'mine'))
+      take_screenshot('trainer-historical-session-link', html: true, full: true)
+      historical_link.send_keys(:enter)
+      assert_link 'Open appointment: Session #2', href: trainers_training_session_path(current)
+      assert_no_field 'follow_up_scheduled_for'
+      assert_no_link 'Go to session actions'
+      take_screenshot('trainer-superseded-cancellation', html: true, full: true)
+      click_link 'Open appointment: Session #2'
+      assert_selector '#report-heading'
     ensure
       page.current_window.resize_to(1200, 900)
     end

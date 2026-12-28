@@ -306,7 +306,8 @@ class NotificationComposer
   def training_session_message(key)
     return default_message unless @notifiable.is_a?(TrainingSession)
 
-    trainer_name = @actor&.full_name.presence || @metadata['trainer_name'].presence || preloaded_trainer_name || translate('a_trainer')
+    trainer_name = @actor&.full_name.presence unless @action == 'training_completed'
+    trainer_name ||= metadata_value('trainer_name').presence || preloaded_trainer_name || translate('a_trainer')
     name = notifiable_application&.constituent_full_name.presence || @notifiable.constituent&.full_name.presence || translate('constituent')
     translate(key, trainer: trainer_name, name: name, application: sentence_application_reference)
   end
@@ -324,9 +325,8 @@ class NotificationComposer
   end
 
   def preloaded_trainer_name
-    return unless @notifiable.association(:trainer).loaded?
-
-    @notifiable.trainer&.full_name.presence
+    trainer = @notifiable.association(@action == 'training_completed' ? :provider : :trainer)
+    trainer.target&.full_name.presence if trainer.loaded?
   end
 
   # Rails escapes interpolations in _html translations while preserving generated links.

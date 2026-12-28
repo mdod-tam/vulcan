@@ -679,6 +679,20 @@ module Trainers
       assert_not_includes assigns(:training_sessions), superseded
     end
 
+    test 'all sessions distinguish historical outcomes from the latest follow-up' do
+      previous = new_session(:cancelled)
+      latest = create(:training_session, :no_show, application: previous.application, trainer: @trainer)
+      get trainers_training_sessions_path
+
+      assert_response :success
+      assert_select 'a[href=?]', trainers_training_session_path(previous, scope: 'mine'), text: 'View training session'
+      assert_select 'a[href=?]', trainers_training_session_path(latest, scope: 'mine', anchor: 'session-actions'), text: 'View follow-up options'
+      get trainers_training_session_path(previous)
+      assert_select '#follow_up_scheduled_for', count: 0
+      get trainers_training_session_path(latest)
+      assert_select '#follow_up_scheduled_for'
+    end
+
     test 'only eligible staff can be credited and the assigned trainer keeps the session' do
       path = complete_trainers_training_session_path(@session)
       colleague = create(:admin, first_name: @admin.first_name, last_name: @admin.last_name)

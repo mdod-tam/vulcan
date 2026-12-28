@@ -20,20 +20,20 @@ module Trainers
       params.permit(:scope, :status, :trainer_id, :page).to_h.symbolize_keys
     end
 
-    def training_session_link(session, number:, filters: {})
-      action, anchor = training_session_destination(session)
+    def training_session_link(session, number:, filters: {}, latest_followup: false)
+      action, anchor = training_session_destination(session, latest_followup:)
       label = t("trainer_workflow.list.actions.#{action}")
       name = t('trainer_workflow.list.action_name', action: label, name: session.application.constituent_full_name, number:)
 
       link_to label, trainers_training_session_path(session, **filters, anchor:), class: 'text-primary-700 underline', aria: { label: name }
     end
 
-    def training_session_destination(session)
+    def training_session_destination(session, latest_followup:)
       return [:view_report, 'session-heading'] if session.status_completed?
       return [:view_details, nil] unless session.assigned_to?(current_user)
       return [:view_schedule, 'session-actions'] if session.status_requested?
       return [:complete_report, 'report-heading'] if session.can_complete?
-      return [:follow_up_link, 'session-actions'] if session.needs_followup?
+      return [:follow_up_link, 'session-actions'] if latest_followup
 
       [:view_details, nil]
     end
@@ -74,7 +74,7 @@ module Trainers
 
     def training_next_action(session, can_manage:, actor:)
       return unless can_manage
-      return :follow_up if session.needs_followup?
+      return :follow_up if session.needs_followup? && session.application.latest_training_follow_up_session&.id == session.id
       return :schedule_additional if session.application.additional_training_session_eligible?(session, actor: actor)
 
       nil
@@ -82,8 +82,7 @@ module Trainers
 
     def training_next_action_unavailable_reason(session, can_manage:, actor:)
       return unless can_manage && (session.status_completed? || session.needs_followup?)
-      return unless session.application.latest_training_session&.id == session.id
-      return if training_next_action(session, can_manage: can_manage, actor: actor)
+      return if session.status_completed? && session.application.latest_training_session&.id != session.id
 
       session.application.new_training_work_eligibility_error(actor: actor, source: session)
     end

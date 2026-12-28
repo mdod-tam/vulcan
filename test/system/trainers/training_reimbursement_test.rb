@@ -86,6 +86,19 @@ module Trainers
         assert_field 'complete_constituent_summary', with: 'We practiced using the device.'
         assert page.evaluate_script('document.documentElement.scrollWidth <= window.innerWidth')
         take_screenshot('trainer-confirm-icc-visit-retry', html: true, full: true)
+        choose 'Someone else'
+        select "#{@admin.full_name} (Administrator) (#{@admin.id})", from: 'complete_provider_id'
+        assert_no_field 'complete_trip_choice'
+        assert_no_selector '#complete-errors, #complete-trip-mileage-error', visible: :all
+        assert_no_selector '#complete_trip_mileage[aria-invalid], #complete_trip_mileage[aria-describedby]', visible: :all
+        assert_field 'complete_constituent_summary', with: 'We practiced using the device.'
+        assert_selector '#complete_submit:enabled'
+        take_screenshot('trainer-provider-change-clears-travel-errors', html: true, full: true)
+        choose 'I did'
+        select 'Log a new trip', from: 'complete_trip_choice'
+        assert_field 'complete_trip_origin', with: 'Office'
+        assert_field 'complete_trip_destination', with: 'Library'
+        assert_no_text 'Business miles are required for a new trip'
         page.current_window.resize_to(1200, 900)
         fill_in 'complete_trip_mileage', with: '14'
         assert_selector 'output', text: 'Training time: 1 hour'

@@ -11,7 +11,7 @@
   <% if @confirmation && (@confirmation == 'complete' ? @training_session.status_completed? : @training_session.can_complete?) %>
     <%= render 'confirmation', session: @training_session %>
   <% end %>
-  <% if @can_manage_training_session && !@training_session.status_completed? %>
+  <% if @available_actions.any? || @next_action == :follow_up %>
     <div class="mb-4 flex flex-wrap gap-4 text-primary-700 underline">
       <% if @training_session.can_complete? %>
         <%= link_to t('trainer_workflow.list.actions.complete_report'), '#report-heading' %>

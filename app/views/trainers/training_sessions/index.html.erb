@@ -80,7 +80,12 @@
               <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                 <%= session.application.constituent_full_name %>
                 <p class="text-xs text-gray-600"><%= t('trainer_workflow.list.session', number:) %></p>
-                <%= training_session_link(session, number:, filters: filters.merge(status: @current_status, page: params[:page])) %>
+                <%= training_session_link(
+                      session,
+                      number:,
+                      latest_followup: @latest_followup_ids.include?(session.id),
+                      filters: filters.merge(status: @current_status, page: params[:page])
+                    ) %>
               </td>
               <td class="px-6 py-4 whitespace-nowrap">
                 <span class="<%= badge_class_for(:training_session, session.status) %>">

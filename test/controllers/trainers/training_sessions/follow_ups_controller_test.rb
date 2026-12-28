@@ -55,12 +55,28 @@ module Trainers
       end
 
       test 'the existing open appointment blocks another follow-up even below quota' do
-        create(:training_session, :scheduled, application: @application, trainer: @trainer)
+        current = create(:training_session, :scheduled, application: @application, trainer: @trainer)
+        get trainers_training_session_path(@source)
+        assert_response :success
+        assert_select '#follow_up_scheduled_for, a[href="#session-actions"]', count: 0
+        assert_select 'a[href=?]', trainers_training_session_path(current), text: /Open appointment/
+
         assert_no_difference ['TrainingSession.count', 'Event.count'] do
           post trainers_training_session_follow_up_path(@source), params: valid_params
         end
         assert_response :unprocessable_content
+        assert_select '#follow_up_scheduled_for', count: 0
+        assert_select '#follow-up-errors', text: /Record the outcome of the open appointment first/
         assert_equal 1, @application.training_sessions.assigned_or_scheduled.count
+      end
+
+      test 'a current cancellation explains an exhausted session allowance without offering another appointment' do
+        Policy.stubs(:max_training_sessions).returns(1)
+        create(:training_session, :completed, application: @application, trainer: @trainer, created_at: 5.days.ago, completed_at: 4.days.ago)
+        get trainers_training_session_path(@source)
+        assert_response :success
+        assert_select '#follow_up_scheduled_for', count: 0
+        assert_select '#session-actions', text: /The training session quota has been reached/
       end
 
       test 'a removed trainer cannot schedule from their historical cancellation' do

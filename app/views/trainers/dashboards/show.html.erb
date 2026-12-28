@@ -416,7 +416,7 @@
                     </span>
                   </td>
                   <td class="px-4 py-3 whitespace-nowrap text-sm font-medium">
-                    <%= training_session_link(session, number: @appointment_numbers.fetch(session.id)) %>
+                    <%= training_session_link(session, number: @appointment_numbers.fetch(session.id), latest_followup: true) %>
                   </td>
                 </tr>
               <% end %>

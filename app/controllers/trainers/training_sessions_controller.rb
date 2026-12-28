@@ -271,7 +271,13 @@ module Trainers
       query = filtered_status(query, @current_status)
       @pagy, @training_sessions = paginate_or_first_page(query.includes(application: :user))
       @appointment_numbers = TrainingSession.appointment_numbers(@training_sessions)
+      @latest_followup_ids = latest_followup_ids(@training_sessions)
       render :index
+    end
+
+    def latest_followup_ids(sessions)
+      outcomes = sessions.select(&:needs_followup?)
+      TrainingSession.latest_followup_per_application.where(application_id: outcomes.map(&:application_id), id: outcomes.map(&:id)).ids
     end
 
     def filtered_status(query, status)
