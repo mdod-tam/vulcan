@@ -472,7 +472,7 @@ module Admin
       load_attachment_data
       load_evaluation_assignment
 
-      @training_history = @application.training_sessions.includes(:trainer, :product_trained_on).order(:created_at, :id)
+      @training_history = @application.training_sessions.includes(:trainer, :provider, :product_trained_on).order(:created_at, :id)
       @training_balances = TrainingSessions::Capacity.new(@application).balances_for(@application)
       load_provider_info_request_data(@application)
       load_certification_delivery_data

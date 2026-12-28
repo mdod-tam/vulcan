@@ -25,6 +25,10 @@ es:
               travel_cost_required: "Ingrese las millas o el tiempo de viaje"
   trainer_workflow:
     billing:
+      start_time: "Hora de inicio"
+      start_period: "Inicio AM o PM"
+      end_time: "Hora de finalización"
+      end_period: "Fin AM o PM"
       duration:
         one: "Tiempo de capacitación: %{hours} hora"
         other: "Tiempo de capacitación: %{hours} horas"
@@ -40,10 +44,8 @@ es:
       trip_hours_required: "son obligatorias para un viaje nuevo"
       planned_minutes: "Duración prevista en minutos"
       planned_minutes_help: "Opcional. La hora prevista y la duración pueden completar ambas horas al confirmar la visita."
-      started_at: "Inicio de la capacitación (%{zone})"
-      ended_at: "Fin de la capacitación (%{zone})"
+      started_at: "Fecha de inicio"
       time_help: "Verifique las horas reales de inicio y fin. Incluya solo el tiempo de capacitación."
-      confirm: "Confirmar visita"
       travel: "Viaje reembolsable"
       trip: "Viaje"
       no_travel: "Sin viaje reembolsable"

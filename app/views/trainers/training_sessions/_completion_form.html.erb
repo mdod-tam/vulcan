@@ -1,18 +1,20 @@
 <%# locals: (training_session:) -%>
 <% icc = training_session.funding_source == 'icanconnect' # rubocop:disable Lint/UselessAssignment %>
 <% complete_action = icc ? 'training-equipment:visit->training-visit#updateVisit' : 'submit->training-duration-confirmation#confirm' # rubocop:disable Lint/UselessAssignment %>
-<% time_actions = %w[input->training-equipment#change change->training-equipment#change] # rubocop:disable Lint/UselessAssignment %>
 <% status_scope = icc && @completion_equipment_items.empty? ? 'trainer_workflow.billing' : 'equipment_deliveries' # rubocop:disable Lint/UselessAssignment %>
 <% delivery_product = @equipment_for_delivery.map(&:product).uniq.one? ? @equipment_for_delivery.first.product : nil # rubocop:disable Lint/UselessAssignment %>
 <% delivery_group_id = 'complete-delivered-devices' # rubocop:disable Lint/UselessAssignment %>
-<div class="mt-4">
-  <h3 class="text-lg font-semibold"><%= t('trainer_workflow.forms.completion_heading') %></h3>
-  <%= form_with url: complete_trainers_training_session_path(training_session), namespace: :complete, class: 'mt-4 space-y-4',
+<div class="card mb-6 p-6">
+  <h3 id="report-heading" tabindex="-1" class="text-xl font-semibold">
+    <%= t('trainer_workflow.forms.completion_heading', name: @constituent.full_name) %>
+  </h3>
+  <%= form_with url: complete_trainers_training_session_path(training_session, **training_list_filters), namespace: :complete, class: 'mt-4 space-y-4',
                 data: { controller: "training-equipment #{icc ? 'training-visit' : 'training-duration-confirmation'}",
                         action: "submit->training-equipment#preventWhileChecking #{complete_action}",
                         training_equipment_url_value: equipment_choices_trainers_training_session_path(training_session),
                         training_equipment_enter_time_value: t("#{status_scope}.enter_visit_time"),
                         training_equipment_checking_value: t("#{status_scope}.checking_choices"),
+                        training_equipment_removed_value: t('trainer_workflow.forms.removed'),
                         training_equipment_updated_value: t("#{status_scope}.choices_updated"),
                         training_equipment_unavailable_value: t("#{status_scope}.choices_unavailable"),
                         training_equipment_incomplete_value: (t('trainer_workflow.billing.duration_missing') if icc),
@@ -20,40 +22,51 @@
     <%= render 'shared/action_errors', action: :complete, form: f, form_errors: @training_form_errors,
                                        field_targets: { delivered_equipment_item_ids: (delivery_group_id if @equipment_for_delivery.any?) },
                                        heading: t('trainer_workflow.error_heading') %>
-    <% if icc %>
-      <div>
-        <%= f.label :actual_started_at, training_required_label(t('trainer_workflow.billing.started_at', zone: date_time_zone_label)), class: 'form-label' %>
-        <%= f.datetime_local_field :actual_started_at,
-                                   value: @visit_start_value,
-                                   data: { training_equipment_target: 'start', action: 'change->training-equipment#change' },
-                                   required: true, class: 'form-input',
-                                   aria: training_form_aria(:complete, :actual_started_at, form_errors: @training_form_errors) %>
-        <%= render 'shared/field_errors', action: :complete, attribute: :actual_started_at, form_errors: @training_form_errors %>
-      </div>
-    <% end %>
-    <div>
-      <%= f.label :completed_at,
-                  training_required_label(t(icc ? 'trainer_workflow.billing.ended_at' : 'trainer_workflow.fields.completed_at', zone: date_time_zone_label)),
-                  class: 'form-label' %>
-      <p id="complete-time-help" class="form-hint"><%= t(icc ? 'trainer_workflow.billing.time_help' : 'trainer_workflow.forms.completed_at_help') %></p>
-      <%= f.datetime_local_field :completed_at,
-                                 value: @completion_time_value,
-                                 data: { training_equipment_target: 'time', action: time_actions.join(' ') },
-                                 required: true,
+    <%= render 'shared/report_provider', form: f, action: :complete, values: @training_form_values.fetch(:complete, {}),
+                                         form_errors: @training_form_errors, providers: @providers, role: :trainer,
+                                         on_change: ('change->training-equipment#change' if icc) %>
 
-                                 class: 'form-input mt-1',
-                                 aria: training_form_aria(:complete,
-                                                          :completed_at,
-                                                          describedby: 'complete-time-help',
-                                                          form_errors: @training_form_errors) %>
-      <%= render 'shared/field_errors', action: :complete, attribute: :completed_at, form_errors: @training_form_errors %>
-    </div>
+    <h4 class="text-lg font-semibold"><%= t('trainer_workflow.forms.details') %></h4>
+    <% if icc %>
+      <%= render 'shared/appointment', form: f, action: :complete, field: :actual_started_at, suggested: @visit_start,
+                                       label: t('trainer_workflow.billing.started_at'), time_field: :start_time, period_field: :start_period,
+                                       time_label: t('trainer_workflow.billing.start_time'), period_label: t('trainer_workflow.billing.start_period'),
+                                       group: { training_equipment_target: 'start', action: 'change->training-equipment#change' },
+                                       form_values: @training_form_values, form_errors: @training_form_errors %>
+    <% end %>
+    <%= render 'shared/appointment', form: f, action: :complete, field: :completed_at, suggested: @completion_time,
+                                     label: t('trainer_workflow.fields.completed_at'), hint: (t('trainer_workflow.billing.time_help') if icc),
+                                     time_label: t('trainer_workflow.billing.end_time'), period_label: t('trainer_workflow.billing.end_period'),
+                                     group: { training_equipment_target: 'time', action: 'change->training-equipment#change' },
+                                     form_values: @training_form_values, form_errors: @training_form_errors %>
     <% if icc %>
       <output class="block font-medium" for="<%= f.field_id(:actual_started_at) %> <%= f.field_id(:completed_at) %>"
               data-training-visit-target="duration"><%= @visit_duration_text %></output>
+    <% else %>
+      <div>
+        <%= f.label :duration_hours, training_required_label(t('trainer_workflow.fields.duration')), class: 'form-label' %>
+        <%= f.number_field :duration_hours, data: { training_duration_confirmation_target: 'duration' },
+                                            value: training_form_value(:complete,
+                                                                       :duration_hours,
+                                                                       training_session.duration_hours,
+                                                                       form_values: @training_form_values),
+                                            min: 0.01,
+                                            step: 0.01,
+                                            required: true,
+                                            class: 'form-input mt-1',
+                                            aria: action_form_field_aria(:complete,
+                                                                         :duration_hours,
+                                                                         describedby: 'duration_hours_hint',
+                                                                         form_errors: @training_form_errors) %>
+        <p id="duration_hours_hint" class="form-hint"><%= t('trainer_workflow.forms.duration_help') %></p>
+        <%= render 'shared/field_errors', action: :complete, attribute: :duration_hours, form_errors: @training_form_errors %>
+      </div>
     <% end %>
+
+    <h4 class="text-lg font-semibold"><%= t('trainer_workflow.forms.equipment') %></h4>
     <div>
       <%= f.label :product_trained_on_id, training_required_label(t('trainer_workflow.fields.product')), class: 'form-label' %>
+      <p id="device-help" class="form-hint"><%= t('trainer_workflow.forms.device_help') %></p>
       <%= f.collection_select :product_trained_on_id,
                               @available_products,
                               :id,
@@ -65,9 +78,9 @@
                                                               form_values: @training_form_values) },
                               { required: true,
                                 class: 'form-input mt-1',
-                                aria: training_form_aria(:complete,
-                                                         :product_trained_on_id,
-                                                         form_errors: @training_form_errors) } %>
+                                aria: action_form_field_aria(:complete,
+                                                             :product_trained_on_id,
+                                                             describedby: 'device-help', form_errors: @training_form_errors) } %>
       <%= render 'shared/field_errors', action: :complete, attribute: :product_trained_on_id, form_errors: @training_form_errors %>
     </div>
     <% if icc || @completion_equipment_items.any? %>
@@ -80,8 +93,9 @@
         <% selected = Array(training_form_value(:complete, :delivered_equipment_item_ids, [], form_values: @training_form_values)).map(&:to_s) # rubocop:disable Lint/UselessAssignment %>
         <fieldset id="<%= delivery_group_id %>" tabindex="-1" class="min-w-0 rounded border border-gray-300 px-4 pb-1"
                   data-training-equipment-target="group"
-                  <%= tag.attributes(aria: training_form_aria(:complete, :delivered_equipment_item_ids, form_errors: @training_form_errors)) %>>
+                  <%= tag.attributes(aria: action_form_field_aria(:complete, :delivered_equipment_item_ids, form_errors: @training_form_errors)) %>>
           <legend class="font-semibold"><%= t('equipment_deliveries.report_heading') %></legend>
+          <p class="form-hint"><%= t('trainer_workflow.forms.delivered_help') %></p>
           <%= render 'shared/field_errors', action: :complete, attribute: :delivered_equipment_item_ids, form_errors: @training_form_errors %>
           <% @equipment_for_delivery.each do |item| %>
             <%= render 'equipment_option', item: item, purpose: :delivered, has_visit_time: @completion_time.present?,
@@ -105,29 +119,9 @@
     <% end %>
     <% if icc %>
       <%= render 'trip_fields', form: f, options: @travel_options %>
-    <% else %>
-    <div>
-      <%= f.label :duration_hours, training_required_label(t('trainer_workflow.fields.duration')), class: 'form-label' %>
-      <%= f.number_field :duration_hours, data: { training_duration_confirmation_target: 'duration' },
-                                          value: training_form_value(:complete,
-                                                                     :duration_hours,
-                                                                     training_session.duration_hours,
-                                                                     form_values: @training_form_values),
-                                          min: 0.01,
-                                          step: 0.01,
-
-                                          required: true,
-                                          class: 'form-input mt-1',
-                                          aria: training_form_aria(:complete,
-                                                                   :duration_hours,
-                                                                   describedby: 'duration_hours_hint',
-                                                                   form_errors: @training_form_errors) %>
-      <p id="duration_hours_hint" class="form-hint"><%= t('trainer_workflow.forms.duration_help') %></p>
-      <%= render 'shared/field_errors', action: :complete, attribute: :duration_hours, form_errors: @training_form_errors %>
-    </div>
     <% end %>
     <div class="space-y-4 rounded-lg border border-info-200 p-4">
-      <%= badge(t('shared.notes.shared_with_constituent'), :info) %>
+      <h4 class="mb-3 text-lg font-semibold"><%= t('trainer_workflow.forms.shared_heading') %></h4>
       <div>
         <%= f.label :constituent_summary, training_required_label(t('trainer_workflow.fields.summary')), class: 'form-label' %>
         <p id="complete-summary-help" class="form-hint"><%= t('trainer_workflow.forms.summary_help') %></p>
@@ -139,10 +133,10 @@
                         required: true,
 
                         class: 'form-input mt-1',
-                        aria: training_form_aria(:complete,
-                                                 :constituent_summary,
-                                                 describedby: 'complete-summary-help',
-                                                 form_errors: @training_form_errors) %>
+                        aria: action_form_field_aria(:complete,
+                                                     :constituent_summary,
+                                                     describedby: 'complete-summary-help',
+                                                     form_errors: @training_form_errors) %>
         <%= render 'shared/field_errors', action: :complete, attribute: :constituent_summary, form_errors: @training_form_errors %>
       </div>
       <div>
@@ -160,16 +154,15 @@
                                                      form_values: @training_form_values) },
                      { required: true,
                        class: 'form-input mt-1',
-                       aria: training_form_aria(:complete,
-                                                :summary_locale,
-                                                describedby: 'complete-summary-language-help',
-                                                form_errors: @training_form_errors) } %>
+                       aria: action_form_field_aria(:complete,
+                                                    :summary_locale,
+                                                    describedby: 'complete-summary-language-help',
+                                                    form_errors: @training_form_errors) } %>
         <%= render 'shared/field_errors', action: :complete, attribute: :summary_locale, form_errors: @training_form_errors %>
       </div>
     </div>
     <div class="rounded-lg border border-gray-200 bg-gray-50 p-4">
-      <%= badge(t('shared.notes.staff_only'), :neutral, class: 'mb-2') %>
-      <%= f.label :internal_notes, t('trainer_workflow.fields.observations'), class: 'form-label' %>
+      <h4 class="mb-3 text-lg font-semibold"><%= f.label :internal_notes, t('trainer_workflow.fields.private_notes_optional') %></h4>
       <p id="complete-observations-help" class="form-hint"><%= t('trainer_workflow.forms.observations_help') %></p>
       <%= f.text_area :internal_notes,
                       value: training_form_value(:complete,
@@ -179,10 +172,10 @@
 
                       rows: 4,
                       class: 'form-input mt-1',
-                      aria: training_form_aria(:complete,
-                                               :internal_notes,
-                                               describedby: 'complete-observations-help',
-                                               form_errors: @training_form_errors) %>
+                      aria: action_form_field_aria(:complete,
+                                                   :internal_notes,
+                                                   describedby: 'complete-observations-help',
+                                                   form_errors: @training_form_errors) %>
       <%= render 'shared/field_errors', action: :complete, attribute: :internal_notes, form_errors: @training_form_errors %>
     </div>
     <% unless icc %>
@@ -201,7 +194,7 @@
         </div>
       </dialog>
     <% end %>
-    <%= f.submit t(icc ? 'trainer_workflow.billing.confirm' : 'trainer_workflow.forms.save_report'),
+    <%= f.submit t('trainer_workflow.forms.save_report'),
                  id: 'complete_submit', class: 'btn btn-success',
                  data: { turbo_submits_with: t('trainer_workflow.forms.saving_report'),
                          training_duration_confirmation_target: 'submitButton', training_equipment_target: 'submit' } %>

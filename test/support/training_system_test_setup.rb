@@ -1,6 +1,26 @@
 # frozen_string_literal: true
 
+module TrainingAppointmentInputs
+  def fill_training_time(id, value)
+    time = Time.zone.parse(value)
+    prefix = id.delete_suffix('_scheduled_for').delete_suffix('_completed_at')
+    fill_in id, with: time.to_date.iso8601
+    fill_in "#{prefix}_appointment_time", with: time.strftime('%-I:%M')
+    choose "#{prefix}_appointment_period_#{time.strftime('%P')}"
+    find_by_id("#{prefix}_appointment_time").send_keys(:tab)
+  end
+
+  def assert_training_time(id, value)
+    time = Time.zone.parse(value)
+    prefix = id.delete_suffix('_scheduled_for').delete_suffix('_completed_at')
+    assert_field id, with: time.to_date.iso8601
+    assert_field "#{prefix}_appointment_time", with: time.strftime('%-I:%M')
+    assert_checked_field "#{prefix}_appointment_period_#{time.strftime('%P')}"
+  end
+end
+
 module TrainingSystemTestSetup
+  include TrainingAppointmentInputs
   extend ActiveSupport::Concern
 
   included do

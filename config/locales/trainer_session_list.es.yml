@@ -1,10 +1,11 @@
 es:
   trainer_workflow:
     list:
+      filter_heading: "Filtrar sesiones de capacitación"
       skip: "Saltar al contenido principal"
-      back: "Volver al panel"
+      back: "Volver al panel de capacitación"
       titles:
-        requested: "Asignadas, pendientes de programación"
+        requested: "Sesiones de capacitación por programar"
         scheduled: "Sesiones de capacitación programadas"
         completed: "Sesiones de capacitación completadas"
         follow_up: "Sesiones de capacitación pendientes de seguimiento"
@@ -31,8 +32,10 @@ es:
       duration: "Duración: %{duration}"
       session: "Sesión n.º %{number}"
       actions:
-        view_schedule: "Programar cita"
-        complete_report: "Completar informe"
-        view_details: "Ver detalles"
+        view_report: "Ver informe de capacitación"
+        follow_up_link: "Ver opciones de seguimiento"
+        view_schedule: "Programar capacitación"
+        complete_report: "Ingresar informe de capacitación"
+        view_details: "Ver sesión de capacitación"
       action_name: "%{action} de %{name}, sesión %{number}"
       empty: "No se encontraron sesiones de capacitación."

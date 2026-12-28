@@ -36,16 +36,6 @@ module Evaluators
       params.permit(:scope, :status).to_h.symbolize_keys
     end
 
-    def evaluation_appointment_fields(values, field, suggested)
-      return values if values.key?(:appointment_time) || values.key?(:appointment_period) || values[field].to_s.match?(/\A\d{4}-\d{2}-\d{2}\z/)
-
-      value = values.fetch(field, suggested)
-      time = value.is_a?(String) ? Time.zone.parse(value) : value
-      { field => time&.to_date, appointment_time: time&.strftime('%-I:%M'), appointment_period: time&.strftime('%p') }
-    rescue ArgumentError
-      {}
-    end
-
     def evaluation_action_error_heading(action)
       t(
         "evaluators.evaluations.forms.error_headings.#{action}",

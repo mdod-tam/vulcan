@@ -168,7 +168,7 @@ module Evaluators
 
       keys = [field, :appointment_time, :appointment_period]
       @appointment_fields = values.slice(*keys).permit(*keys).to_h
-      appointment = ::Evaluations::AppointmentTime.parse(*@appointment_fields.values_at(*keys))
+      appointment = AppointmentTime.parse(@appointment_fields, field)
       values[field] = appointment.value
       values.delete(:appointment_time)
       values.delete(:appointment_period)
@@ -180,8 +180,7 @@ module Evaluators
                     when :reschedule then reschedule_params
                     when :submit_report then report_form_params
                     end
-      target = appointment.error_field == :date ? field : appointment.error_field
-      render_failed_form(action, form_values, target => [t("evaluators.evaluations.forms.errors.#{appointment.error}")])
+      render_failed_form(action, form_values, appointment.error_field => [t("appointment.errors.#{appointment.error}")])
     end
 
     def prepare_show_context
@@ -189,7 +188,7 @@ module Evaluators
       @evaluation_form_errors ||= {}
       @can_manage_evaluation = assigned_evaluator?
       if @evaluation.can_report_for_another?(current_user) && (@evaluation.status_requested? || @evaluation.can_complete?)
-        @providers = User.assignable_for(:can_evaluate).where.not(id: current_user.id).order(:last_name, :first_name, :id)
+        @providers = ReportProviders.new(:can_evaluate, excluding: current_user).options
       end
       @contact_context = ::Applications::ContactContext.new(application: @evaluation.application)
       @activity_logs = ::Evaluations::AuditLogBuilder.new(@evaluation).build

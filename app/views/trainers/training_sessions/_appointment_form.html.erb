@@ -12,22 +12,9 @@
   <%= form_with url: training_action_url(action, training_session), namespace: action, class: 'mt-4 space-y-4' do |f| %>
     <%= render 'shared/action_errors', action: action, form: f, form_errors: @training_form_errors,
                                        heading: t('trainer_workflow.error_heading') %>
-    <div>
-      <%= f.label :scheduled_for, training_required_label(t('trainer_workflow.fields.scheduled_for')), class: 'form-label' %>
-      <p id="<%= action %>-time-help" class="form-hint"><%= t('date_time_input.hint', zone: date_time_zone_label) %></p>
-      <%= f.datetime_local_field :scheduled_for,
-                                 value: training_form_value(action,
-                                                            :scheduled_for,
-                                                            form_values: @training_form_values),
-                                 required: true,
-
-                                 class: 'form-input mt-1',
-                                 aria: training_form_aria(action,
-                                                          :scheduled_for,
-                                                          describedby: "#{action}-time-help",
-                                                          form_errors: @training_form_errors) %>
-      <%= render 'shared/field_errors', action: action, attribute: :scheduled_for, form_errors: @training_form_errors %>
-    </div>
+    <%= render 'shared/appointment', form: f, field: :scheduled_for, action:, suggested: nil,
+                                     label: t('trainer_workflow.fields.scheduled_for'), form_values: @training_form_values,
+                                     form_errors: @training_form_errors %>
     <% if training_session.funding_source == 'icanconnect' %>
       <div>
         <%= f.label :planned_minutes, t('trainer_workflow.billing.planned_minutes'), class: 'form-label' %>
@@ -35,7 +22,7 @@
         <%= f.number_field :planned_minutes,
                            min: 1, max: 1440, step: 1, class: 'form-input',
                            value: training_form_value(action, :planned_minutes, training_session.planned_minutes, form_values: @training_form_values),
-                           aria: training_form_aria(action, :planned_minutes, describedby: "#{action}-planned-minutes-help", form_errors: @training_form_errors) %>
+                           aria: action_form_field_aria(action, :planned_minutes, describedby: "#{action}-planned-minutes-help", form_errors: @training_form_errors) %>
         <%= render 'shared/field_errors', action: action, attribute: :planned_minutes, form_errors: @training_form_errors %>
       </div>
     <% end %>
@@ -49,10 +36,10 @@
                                                   form_values: @training_form_values),
 
                        class: 'form-input mt-1',
-                       aria: training_form_aria(action,
-                                                :location,
-                                                describedby: "#{action}-location-help",
-                                                form_errors: @training_form_errors) %>
+                       aria: action_form_field_aria(action,
+                                                    :location,
+                                                    describedby: "#{action}-location-help",
+                                                    form_errors: @training_form_errors) %>
       <%= render 'shared/field_errors', action: action, attribute: :location, form_errors: @training_form_errors %>
     </div>
     <% if action == :reschedule || action == :follow_up %>
@@ -68,9 +55,9 @@
                         rows: 3,
 
                         class: 'form-input mt-1',
-                        aria: training_form_aria(action,
-                                                 :reschedule_reason,
-                                                 form_errors: @training_form_errors) %>
+                        aria: action_form_field_aria(action,
+                                                     :reschedule_reason,
+                                                     form_errors: @training_form_errors) %>
         <%= render 'shared/field_errors', action: action, attribute: :reschedule_reason, form_errors: @training_form_errors %>
       </div>
     <% end %>
@@ -85,10 +72,10 @@
                                                    form_values: @training_form_values),
                         rows: 3,
                         class: 'form-input mt-1',
-                        aria: training_form_aria(action,
-                                                 :internal_notes,
-                                                 describedby: "#{action}-private-notes-help",
-                                                 form_errors: @training_form_errors) %>
+                        aria: action_form_field_aria(action,
+                                                     :internal_notes,
+                                                     describedby: "#{action}-private-notes-help",
+                                                     form_errors: @training_form_errors) %>
         <%= render 'shared/field_errors', action: action, attribute: :internal_notes, form_errors: @training_form_errors %>
       </div>
     <% end %>

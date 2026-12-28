@@ -7,13 +7,12 @@ export default class extends Controller {
     enterTime: String,
     checking: String,
     updated: String,
+    removed: String,
     unavailable: String,
     incomplete: String
   }
 
   connect() {
-    this.visitTime = this.timeTarget.value
-    this.visitStart = this.startTargetValue
     if (this.hasStatusTarget && this.submitTarget.disabled) this.refresh()
   }
 
@@ -22,29 +21,20 @@ export default class extends Controller {
   }
 
   change() {
-    if (!this.hasStatusTarget) return
-
-    if (this.timeTarget.value !== this.visitTime || this.startTargetValue !== this.visitStart) this.refresh()
+    if (this.hasStatusTarget) this.refresh()
   }
 
   retry() {
-    this.timeTarget.focus()
+    this.timeTarget.querySelector("input").focus()
     this.refresh()
-  }
-
-  get startTargetValue() {
-    return this.hasStartTarget ? this.startTarget.value : ""
   }
 
   async refresh() {
     this.request?.abort()
-    const visitTime = this.timeTarget.value
-    this.visitTime = visitTime
-    this.visitStart = this.startTargetValue
     this.retryTarget.hidden = true
-
-    if (!visitTime) {
-      this.applyChoices({ delivered: [], used: [] })
+    const fields = [...this.timeTarget.querySelectorAll("input")]
+    if (fields.some(input => !input.validity.valid)) {
+      this.applyChoices({ delivered: [], used: [] }, false)
       if (this.hasStartTarget) {
         this.dispatch("visit", { detail: {
           duration: this.incompleteValue,
@@ -63,18 +53,29 @@ export default class extends Controller {
 
     try {
       const url = new URL(this.urlValue, window.location.origin)
-      url.searchParams.set("completed_at", visitTime)
-      if (this.hasStartTarget) url.searchParams.set("actual_started_at", this.visitStart)
+      const inputs = new FormData(this.element)
+      for (const key of ["completed_at", "appointment_time", "appointment_period", "actual_started_at", "start_time", "start_period", "provider_choice", "provider_id"]) {
+        if (inputs.has(key)) url.searchParams.set(key, inputs.get(key))
+      }
       const response = await fetch(url, { headers: { Accept: "application/json" }, signal: request.signal })
       if (!response.ok) throw new Error("Equipment choices unavailable")
 
       const choices = await response.json()
       if (request.signal.aborted) return
 
-      this.applyChoices(choices)
+      if (choices.invalid_time) {
+        this.setBlocked(false)
+        this.announce(choices.invalid_time)
+        return
+      }
+      const removed = this.applyChoices(choices)
       if (choices.travel) this.dispatch("visit", { detail: choices })
       this.setBlocked(false)
-      this.announce(this.updatedValue, true)
+      if (removed.length) {
+        this.announce(this.removedValue + " " + removed.join(", "))
+      } else {
+        this.announce(this.updatedValue, true)
+      }
     } catch {
       if (request.signal.aborted) return
 
@@ -90,16 +91,23 @@ export default class extends Controller {
     event.stopImmediatePropagation()
   }
 
-  applyChoices({ delivered, used }) {
+  applyChoices({ delivered, used }, complete = true) {
+    const removed = []
     const choices = { delivered: new Set(delivered.map(String)), used: new Set(used.map(String)) }
     for (const option of this.optionTargets) {
       const checkbox = option.querySelector("input")
       checkbox.disabled = !choices[option.dataset.purpose].has(checkbox.value)
-      const afterVisit = Boolean(this.visitTime && checkbox.disabled)
-      if (afterVisit) checkbox.checked = false
+      const afterVisit = complete && checkbox.disabled
+      if (afterVisit && checkbox.checked) {
+        checkbox.checked = false
+        const group = option.closest("fieldset").querySelector("legend").textContent
+        const name = document.getElementById(checkbox.getAttribute("aria-labelledby")).textContent
+        removed.push(group + " – " + name)
+      }
 
       option.querySelector("[data-after-visit]").hidden = !afterVisit
     }
+    return removed
   }
 
   setBlocked(blocked) {

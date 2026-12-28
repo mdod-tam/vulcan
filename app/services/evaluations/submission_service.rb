@@ -117,9 +117,9 @@ module Evaluations
     end
 
     def other_evaluator(id)
-      return unless @actor.admin? && id.to_s.match?(/\A[1-9]\d*\z/)
+      return unless @actor.admin?
 
-      User.assignable_for(:can_evaluate).where.not(id: @actor.id).find_by(id:)
+      ReportProviders.new(:can_evaluate, excluding: @actor).find_other(id)
     end
 
     def assign_provider!(choice, provider)

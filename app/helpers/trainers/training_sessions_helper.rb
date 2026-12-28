@@ -6,22 +6,36 @@ module Trainers
       form_values.fetch(action, {}).fetch(field, default)
     end
 
-    def training_form_aria(action, field, form_errors:, describedby: nil)
-      action_form_field_aria(action, field, form_errors: form_errors, describedby: describedby)
-    end
-
     def training_required_label(text)
       safe_join([text, tag.span(t('trainer_workflow.forms.required'), class: 'text-sm font-normal')], ' ')
     end
 
-    def training_completion_time_default(session)
-      scheduled_end = if session.funding_source == 'icanconnect'
-                        session.scheduled_for + session.planned_minutes.minutes if session.scheduled_for && session.planned_minutes
-                      elsif session.scheduled_for&.past?
-                        session.scheduled_for
-                      end
-      completed_at = session.completed_at || scheduled_end
-      completed_at&.strftime('%Y-%m-%dT%H:%M')
+    def training_filter_link(label, filters, selected)
+      css = class_names('rounded-md border px-3 py-2 text-sm font-medium',
+                        selected ? 'bg-primary-50 text-primary-800 border-primary-600' : 'bg-white border-gray-300 hover:bg-gray-50')
+      link_to label, trainers_training_sessions_path(**filters), class: css, aria: { current: ('true' if selected) }
+    end
+
+    def training_list_filters
+      params.permit(:scope, :status, :trainer_id, :page).to_h.symbolize_keys
+    end
+
+    def training_session_link(session, number:, filters: {})
+      action, anchor = training_session_destination(session)
+      label = t("trainer_workflow.list.actions.#{action}")
+      name = t('trainer_workflow.list.action_name', action: label, name: session.application.constituent_full_name, number:)
+
+      link_to label, trainers_training_session_path(session, **filters, anchor:), class: 'text-primary-700 underline', aria: { label: name }
+    end
+
+    def training_session_destination(session)
+      return [:view_report, 'session-heading'] if session.status_completed?
+      return [:view_details, nil] unless session.assigned_to?(current_user)
+      return [:view_schedule, 'session-actions'] if session.status_requested?
+      return [:complete_report, 'report-heading'] if session.can_complete?
+      return [:follow_up_link, 'session-actions'] if session.needs_followup?
+
+      [:view_details, nil]
     end
 
     def training_delivery_status(item, trainer)
@@ -39,13 +53,12 @@ module Trainers
 
     def training_action_url(action, session)
       case action
-      when :schedule then schedule_trainers_training_session_path(session)
-      when :complete then complete_trainers_training_session_path(session)
-      when :cancel then cancel_trainers_training_session_path(session)
-      when :no_show then no_show_trainers_training_session_path(session)
-      when :reschedule then reschedule_trainers_training_session_path(session)
-      when :schedule_additional then schedule_additional_trainers_training_session_path(session)
-      when :follow_up then trainers_training_session_follow_up_path(session)
+      when :schedule then schedule_trainers_training_session_path(session, **training_list_filters)
+      when :cancel then cancel_trainers_training_session_path(session, **training_list_filters)
+      when :no_show then no_show_trainers_training_session_path(session, **training_list_filters)
+      when :reschedule then reschedule_trainers_training_session_path(session, **training_list_filters)
+      when :schedule_additional then schedule_additional_trainers_training_session_path(session, **training_list_filters)
+      when :follow_up then trainers_training_session_follow_up_path(session, **training_list_filters)
       end
     end
 
@@ -59,15 +72,9 @@ module Trainers
       actions
     end
 
-    def training_outcome_options(session, can_manage:)
-      training_available_actions(session, can_manage: can_manage).map do |action|
-        [t("trainer_workflow.actions.#{action}"), action]
-      end
-    end
-
     def training_next_action(session, can_manage:, actor:)
       return unless can_manage
-      return :follow_up if session.application.latest_training_follow_up_session&.id == session.id
+      return :follow_up if session.needs_followup?
       return :schedule_additional if session.application.additional_training_session_eligible?(session, actor: actor)
 
       nil

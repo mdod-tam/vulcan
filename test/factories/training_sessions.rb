@@ -32,6 +32,7 @@ FactoryBot.define do
     end
 
     trait :completed do
+      provider { trainer }
       status { :completed }
       completed_at { 1.day.ago }
       created_at { (completed_at || Time.current) - 1.day }

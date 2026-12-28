@@ -37,7 +37,7 @@ module Trainers
       within 'section[aria-labelledby="overdue-training-heading"]' do
         assert_text 'Tiene 11 citas pasadas por actualizar. Cuéntenos qué pasó.'
         assert_text 'Se muestran 10 de 11 citas.'
-        assert_link 'Ver su lista de citas', href: trainers_training_sessions_path(status: 'scheduled')
+        assert_link 'Ver sesiones programadas', href: trainers_training_sessions_path(status: 'scheduled')
       end
       assert_text 'No hay próximas sesiones de capacitación programadas.'
       assert_text 'No hay sesiones de capacitación pendientes de seguimiento.'
@@ -56,10 +56,12 @@ module Trainers
       take_screenshot('trainer-dashboard-spanish-activity-scroll-narrow', html: true, full: true)
 
       within 'section[aria-labelledby="overdue-training-heading"]' do
-        click_link 'Ver su lista de citas'
+        click_link 'Ver sesiones programadas'
       end
       assert_selector 'h1', text: 'Sesiones de capacitación programadas'
-      overdue.each { |session| assert_link href: trainers_training_session_path(session) }
+      overdue.each do |session|
+        assert_link href: trainers_training_session_path(session, scope: 'mine', status: 'scheduled', anchor: 'report-heading')
+      end
       assert_no_text 'Confirmed'
       assert_no_text 'Scheduled'
     ensure

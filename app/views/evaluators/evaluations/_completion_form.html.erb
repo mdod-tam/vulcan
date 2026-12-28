@@ -34,7 +34,8 @@
                                              providers: @providers, role: :evaluator, other_only: evaluation.status_requested? %>
       <% end %>
       <%= render(
-            'appointment',
+            'shared/appointment',
+            form_values: @evaluation_form_values, form_errors: @evaluation_form_errors,
             form: f, action: :submit_report, field: :appointment_completed_at,
             label: t('evaluators.evaluations.forms.evaluation_date'),
             suggested: (evaluation.evaluation_date if evaluation.evaluation_date&.past?)

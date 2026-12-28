@@ -1,0 +1,15 @@
+<%# locals: (session:) -%>
+<% report = @confirmation == 'complete' # rubocop:disable Lint/UselessAssignment %>
+<% time = report ? session.completed_at : session.scheduled_for # rubocop:disable Lint/UselessAssignment %>
+<%= render 'shared/appointment_confirmation', id: 'training-confirmation',
+                                              heading: t("trainer_workflow.confirmation.#{@confirmation}", name: @constituent.full_name),
+                                              time: time, detail: (report ? training_duration_hours_label(session.duration_hours) : session.location) do %>
+  <% if report %>
+    <div class="mt-3 flex flex-wrap gap-4 underline">
+      <%= link_to t('trainer_workflow.list.actions.view_report'), '#session-heading' %>
+      <% if @next_action == :schedule_additional %>
+        <%= link_to t('trainer_workflow.actions.schedule_additional'), '#session-actions' %>
+      <% end %>
+    </div>
+  <% end %>
+<% end %>

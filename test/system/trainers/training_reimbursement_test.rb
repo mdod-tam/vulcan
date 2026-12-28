@@ -4,10 +4,12 @@ require 'application_system_test_case'
 
 module Trainers
   class TrainingReimbursementTest < ApplicationSystemTestCase
+    include TrainingAppointmentInputs
     include IcanconnectTestSupport
 
     test 'dated trainer terms control trip inputs and confirmed visits calculate actual hours' do
-      @admin = create(:admin)
+      @admin = create(:admin, first_name: 'Casey', last_name: 'Davis')
+      create(:admin, first_name: @admin.first_name, last_name: @admin.last_name)
       trainer = create(:trainer)
       start_icanconnect!
       planned_start = 2.days.from_now.change(hour: 12, min: 0)
@@ -34,15 +36,25 @@ module Trainers
       travel_to(planned_start + 2.days) do
         system_test_switch_user(trainer, bypass_mfa_enrollment: true)
         visit trainers_training_session_path(visit_record)
-        select 'Complete training', from: 'training-outcome'
-        assert_field 'complete_actual_started_at', with: planned_start.strftime('%Y-%m-%dT%H:%M')
-        assert_field 'complete_completed_at', with: (planned_start + 90.minutes).strftime('%Y-%m-%dT%H:%M')
+        choose 'complete_provider_choice_self'
+        assert_field 'complete_actual_started_at', with: planned_start.to_date.iso8601
+        assert_field 'complete_start_time', with: '12:00'
+        assert_checked_field 'complete_start_period_pm'
+        assert_training_time 'complete_completed_at', (planned_start + 90.minutes).strftime('%Y-%m-%dT%H:%M')
         assert_selector 'output', text: 'Training time: 1.5 hours'
-        select "Link trip ##{existing_trip.id} · Office → Community center", from: 'complete_trip_choice'
+        trip_label = "Link trip ##{existing_trip.id} · Office → Community center"
+        assert_select 'complete_trip_choice', with_options: [trip_label]
+        choose 'Someone else'
+        assert_selector '#complete_provider_id[required]:enabled'
+        select "#{@admin.full_name} (Administrator) (#{@admin.id})", from: 'complete_provider_id'
+        assert_no_field 'complete_trip_choice'
+        choose 'I did'
+        assert_no_field 'complete_provider_id'
+        select trip_label, from: 'complete_trip_choice'
         fill_in 'complete_completed_at', with: ''
         assert_no_field 'complete_trip_choice'
         assert_selector 'output', text: /Enter the start and end/
-        fill_in 'complete_completed_at', with: (planned_start + 90.minutes).strftime('%Y-%m-%dT%H:%M')
+        fill_training_time 'complete_completed_at', (planned_start + 90.minutes).strftime('%Y-%m-%dT%H:%M')
         assert_selector "#complete_trip_choice option[value='#{existing_trip.id}']:checked"
         assert_selector '#complete_trip_origin[disabled], fieldset[disabled] #complete_trip_origin', visible: :all
         select 'Log a new trip', from: 'complete_trip_choice'
@@ -50,10 +62,10 @@ module Trainers
         assert_no_field 'complete_trip_hours'
         assert_selector '#complete_trip_hours[disabled]', visible: :all
         assert_no_selector 'fieldset[data-training-visit-target="mileage"], fieldset[data-training-visit-target="travelTime"]', visible: :all
-        fill_in 'complete_completed_at', with: (planned_start + 1.day + 1.hour).strftime('%Y-%m-%dT%H:%M')
+        fill_training_time 'complete_completed_at', (planned_start + 1.day + 1.hour).strftime('%Y-%m-%dT%H:%M')
         assert_no_field 'complete_trip_choice'
         assert_selector '#complete_trip_mileage[disabled]', visible: :all
-        fill_in 'complete_completed_at', with: (planned_start + 1.hour).strftime('%Y-%m-%dT%H:%M')
+        fill_training_time 'complete_completed_at', (planned_start + 1.hour).strftime('%Y-%m-%dT%H:%M')
         select 'Log a new trip', from: 'complete_trip_choice'
         assert_field 'complete_trip_mileage', disabled: false
         assert_selector 'output', text: 'Training time: 1 hour'
@@ -65,7 +77,7 @@ module Trainers
         select 'English', from: 'complete_summary_locale'
         assert_selector '#complete_trip_origin[required][aria-required="true"]'
         page.current_window.resize_to(375, 812)
-        click_button 'Confirm visit'
+        click_button 'Submit training report'
         assert_selector '#complete-errors:focus'
         find('#complete-errors a[href="#complete_trip_mileage"]').send_keys(:enter)
         assert_selector '#complete_trip_mileage[aria-invalid="true"][aria-describedby]:focus'
@@ -77,9 +89,9 @@ module Trainers
         page.current_window.resize_to(1200, 900)
         fill_in 'complete_trip_mileage', with: '14'
         assert_selector 'output', text: 'Training time: 1 hour'
-        click_button 'Confirm visit'
+        click_button 'Submit training report'
 
-        assert_text 'Training session completed successfully.'
+        assert_text 'Training report submitted for'
         assert_equal 100, visit_record.reload.actual_service_cost
         assert_equal [unit.id], visit_record.equipment_item_ids
         assert_equal BigDecimal('10.15'), visit_record.training_trip.mileage_cost

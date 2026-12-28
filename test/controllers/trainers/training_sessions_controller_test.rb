@@ -67,23 +67,23 @@ module Trainers
       assert_select '#preparation-heading', text: 'Preparation and coordinating contact'
       assert_select "a[href='mailto:#{@application.user.email}']"
       assert_select "a[href='#{admin_application_path(@application)}']", count: 0
-      assert_select '#training-outcome option[value=complete]'
-      assert_select '#training-outcome option[value=cancel]'
-      assert_select '#training-outcome option[value=reschedule]'
-      assert_select '#training-outcome option[value=no_show]', count: 0
+      assert_select '#report-heading[tabindex="-1"]', text: /Training report for/
+      assert_select 'details summary', text: 'Cancel appointment'
+      assert_select 'details summary', text: 'Reschedule at constituent request'
+      assert_select '#no_show_no_show_notes', count: 0
       assert_select "form[action='#{schedule_additional_trainers_training_session_path(@session)}']", count: 0
       assert_select '#complete_internal_notes', text: 'Private preparation retained'
       assert_select_value '#complete_product_trained_on_id', ''
       assert_select '#complete_completed_at[value]', count: 0
       assert_select '#complete_duration_hours[aria-describedby=duration_hours_hint]'
-      assert_select '#duration_hours_hint', text: 'Enter total time spent training, in hours.'
-      assert_select 'h2#session-actions-heading', text: 'What happened?'
-      assert_select '[data-training-outcome-target=status][role=status][aria-live=polite][aria-atomic=true]', text: ''
+      assert_select '#duration_hours_hint', text: 'For 1 hour and 30 minutes, enter 1.5.'
+      assert_select '#other-actions', text: 'Other appointment actions'
+      assert_select '#complete_provider_choice_self[required]:not([checked])'
       assert_select 'h2#training-capacity-heading', text: 'Training session allowance'
       assert_operator response.body.index('id="session-actions"'), :<, response.body.index('id="preparation-heading"')
-      assert_select 'label[for=complete_completed_at]', text: 'Training end date and time (Eastern time) (required)'
-      assert_select '#complete_completed_at[aria-describedby=complete-time-help]'
-      assert_select '#complete-time-help', text: 'If you see the scheduled time, change it to when training ended.'
+      assert_select 'label[for=complete_completed_at]', text: /Training end date/
+      assert_select '#complete_appointment_time[aria-describedby=complete_time_help]'
+      assert_select '#complete_time_help', text: /Eastern time/
       assert_select 'label[for=complete_constituent_summary] span', text: '(required)'
       assert_select '#complete_constituent_summary[aria-describedby=complete-summary-help]'
       assert_select '#complete_internal_notes[aria-describedby=complete-observations-help]'
@@ -162,7 +162,7 @@ module Trainers
 
       post session_path, params: all_deliveries.merge(equipment_item_ids: [unit.id.to_s, linked_only.id.to_s])
 
-      assert_redirected_to trainers_training_session_path(@session)
+      assert_redirected_to trainers_training_session_path(@session, anchor: 'training-confirmation')
       assert_predicate @session.reload, :status_completed?
       assert_equal [unit.id, linked_only.id].sort, @session.equipment_item_ids.sort
       delivery_ids = @session.training_session_equipment_items.delivered_during_visit.pluck(:equipment_item_id)
@@ -185,12 +185,12 @@ module Trainers
                                                 trainer_handoff_planned_at: 1.day.ago, trainer_handed_off_at: 10.minutes.ago)
       path = complete_trainers_training_session_path(@session)
       choices_path = equipment_choices_trainers_training_session_path(@session)
-      get choices_path, params: { completed_at: completion_params[:completed_at] }
+      get choices_path, params: completion_params.slice(:completed_at, :appointment_time, :appointment_period)
       assert_response :success
       assert_equal({ 'delivered' => [first.id], 'used' => [first.id] }, response.parsed_body)
       assert_includes response.headers['Cache-Control'], 'no-store'
 
-      get choices_path, params: { completed_at: 5.minutes.ago.strftime('%Y-%m-%dT%H:%M') }
+      get choices_path, params: appointment_params(:completed_at, 5.minutes.ago)
       assert_response :success
       assert_equal [first.id, late.id].sort, response.parsed_body.fetch('delivered').sort
 
@@ -207,7 +207,7 @@ module Trainers
 
       post path, params: completion_params.merge(delivered_equipment_item_ids: [first.id.to_s])
 
-      assert_redirected_to trainers_training_session_path(@session)
+      assert_redirected_to trainers_training_session_path(@session, anchor: 'training-confirmation')
       assert_empty @session.reload.equipment_item_ids
       assert_equal first.id, @session.training_session_equipment_items.delivered_during_visit.sole.equipment_item_id
       assert_equal @session.completed_at.to_date, first.reload.delivered_on
@@ -221,7 +221,7 @@ module Trainers
         get trainers_training_session_path(@session)
 
         assert_response :success
-        assert_input_value '#complete_completed_at', @session.scheduled_for.strftime('%Y-%m-%dT%H:%M')
+        assert_input_value '#complete_completed_at', ''
         assert_select_value '#complete_product_trained_on_id', @product.id.to_s
         assert_select '#complete_duration_hours' do |fields|
           assert_equal BigDecimal('1.5'), BigDecimal(fields.sole['value'])
@@ -299,7 +299,7 @@ module Trainers
       assert_select '#schedule_scheduled_for[value]', count: 0
       assert_select 'details:not([open]) summary', text: 'Cancel this unscheduled appointment'
       assert_select "form[action='#{cancel_trainers_training_session_path(session)}'][data-turbo-confirm]"
-      assert_select '#schedule_scheduled_for[aria-describedby=schedule-time-help]'
+      assert_select '#schedule_appointment_time[aria-describedby=schedule_time_help]'
       assert_select 'h2#session-actions-heading', text: 'Session actions'
       assert_select "form[action='#{complete_trainers_training_session_path(session)}']", count: 0
     end
@@ -348,7 +348,7 @@ module Trainers
       assert_select 'h2', text: 'Previous completed reports', count: 0
 
       assert_no_difference ['TrainingSession.count', 'Event.count'] do
-        post schedule_additional_trainers_training_session_path(report), params: { scheduled_for: 2.days.from_now }
+        post schedule_additional_trainers_training_session_path(report), params: appointment_params(:scheduled_for, 2.days.from_now)
       end
       assert_redirected_to trainers_training_session_path(report)
       assert_equal I18n.t('trainers.training_sessions.flash.assigned_trainer_only'), flash[:alert]
@@ -359,11 +359,11 @@ module Trainers
     test 'early visit completion stores deliberate shared content and actual occurrence separately from submission' do
       actual_time = 2.hours.ago.change(sec: 0)
       assert_difference "Event.where(action: 'training_completed').count", 1 do
-        post complete_trainers_training_session_path(@session), params: completion_params.merge(completed_at: actual_time)
+        post complete_trainers_training_session_path(@session), params: completion_params.merge(appointment_params(:completed_at, actual_time))
       end
 
       assert_response :see_other
-      assert_redirected_to trainers_training_session_path(@session)
+      assert_redirected_to trainers_training_session_path(@session, anchor: 'training-confirmation')
       @session.reload
       assert @session.status_completed?
       assert_equal actual_time, @session.completed_at
@@ -379,13 +379,13 @@ module Trainers
       assert_not_includes event.metadata.to_json, 'Private report observations'
       assert_not_includes event.metadata.to_json, 'Shared practice and next steps'
       follow_redirect!
-      assert_select '[data-testid=flash-notice][role=status][aria-live=polite][aria-atomic=true]', text: 'Training session completed successfully.'
+      assert_select '#training-confirmation[autofocus]', text: /Training report submitted for/
       assert_select '#activity-history-heading + div td', text: /Product: #{Regexp.escape(@product.name)}/
       assert_select '#activity-history-heading + div td', text: /Product ID:/, count: 0
     end
 
     test 'invalid completion retains all independent fields then unchanged and corrected retries remain truthful' do
-      attempted = completion_params.merge(completed_at: 1.day.from_now.strftime('%Y-%m-%dT%H:%M'),
+      attempted = completion_params.merge(**appointment_params(:completed_at, 1.day.from_now),
                                           duration_hours: '1.75', internal_notes: 'Attempted private notes',
                                           constituent_summary: 'Attempted authored summary')
       2.times do
@@ -398,12 +398,12 @@ module Trainers
         assert_completion_values(attempted)
         assert_select '#complete-errors[role=alert][tabindex="-1"][data-controller=error-summary]'
         assert_select '#complete_completed_at[aria-invalid=true]'
-        assert_select 'select#training-outcome option[value=complete][selected]'
-        assert_select '[data-training-outcome-target=status]', text: ''
+        assert_select '#complete_provider_choice_self[checked]'
+        assert_select '#complete_provider_id[disabled]'
       end
 
       post complete_trainers_training_session_path(@session),
-           params: attempted.merge(completed_at: 1.hour.ago.strftime('%Y-%m-%dT%H:%M'), internal_notes: '')
+           params: attempted.merge(**appointment_params(:completed_at, 1.hour.ago), internal_notes: '')
       assert_response :see_other
       assert @session.reload.status_completed?
       assert_equal '', @session.internal_notes
@@ -444,7 +444,7 @@ module Trainers
 
     test 'new appointments accept only scheduling fields and preserve invalid submitted date location and private notes' do
       session = new_session(:requested)
-      attempted = { scheduled_for: 1.day.ago.strftime('%Y-%m-%dT%H:%M'), location: 'Attempted community room', internal_notes: 'Attempted preparation' }
+      attempted = { **appointment_params(:scheduled_for, 1.day.ago), location: 'Attempted community room', internal_notes: 'Attempted preparation' }
       2.times do
         post schedule_trainers_training_session_path(session), params: attempted
         assert_response :unprocessable_content
@@ -453,8 +453,8 @@ module Trainers
         assert_select '#schedule_internal_notes', text: attempted[:internal_notes]
         assert session.reload.status_requested?
       end
-      agreed = 2.days.from_now.strftime('%Y-%m-%dT%H:%M')
-      post schedule_trainers_training_session_path(session), params: attempted.merge(scheduled_for: agreed, location: '', internal_notes: '', status: 'completed', constituent_summary: 'Forged summary')
+      agreed = 2.days.from_now
+      post schedule_trainers_training_session_path(session), params: attempted.merge(**appointment_params(:scheduled_for, agreed), location: '', internal_notes: '', status: 'completed', constituent_summary: 'Forged summary')
 
       assert_response :see_other
       assert session.reload.status_scheduled?
@@ -501,14 +501,14 @@ module Trainers
       assert_select '#cancel_cancellation_reason', text: 'Participant requested cancellation'
       assert @session.reload.status_scheduled?
 
-      post reschedule_trainers_training_session_path(@session), params: { scheduled_for: 3.days.from_now, location: 'Attempted room', reschedule_reason: '' }
+      post reschedule_trainers_training_session_path(@session), params: { **appointment_params(:scheduled_for, 3.days.from_now), location: 'Attempted room', reschedule_reason: '' }
       assert_response :unprocessable_content
       assert_select '#reschedule_reschedule_reason[aria-invalid=true]'
       assert_select '#reschedule-errors a[href="#reschedule_reschedule_reason"]'
       assert_input_value '#reschedule_location', 'Attempted room'
       assert @session.reload.status_scheduled?
 
-      post reschedule_trainers_training_session_path(@session), params: { scheduled_for: @session.scheduled_for.strftime('%Y-%m-%dT%H:%M'), reschedule_reason: 'Same agreement submitted again' }
+      post reschedule_trainers_training_session_path(@session), params: { **appointment_params(:scheduled_for, @session.scheduled_for), reschedule_reason: 'Same agreement submitted again' }
       assert_response :unprocessable_content
       assert_select '#reschedule_scheduled_for[aria-invalid=true]'
       assert_select '#reschedule-errors a[href="#reschedule_scheduled_for"]'
@@ -531,8 +531,8 @@ module Trainers
       travel_to 2.days.from_now do
         sign_in_for_controller_test(@trainer, bypass_mfa_enrollment: true)
         get trainers_training_session_path(@session)
-        assert_select '#training-outcome option[value=no_show]'
-        assert_select '#training-outcome option[value=reschedule]'
+        assert_select 'details summary', text: 'Record no-show'
+        assert_select 'details summary', text: 'Reschedule at constituent request'
         post no_show_trainers_training_session_path(@session), params: { no_show_notes: '' }
         assert_response :unprocessable_content
         assert_select '#no_show_no_show_notes', text: ''
@@ -549,7 +549,7 @@ module Trainers
     end
 
     test 'rescheduling requires a different future agreed date and retains rejected submitted state' do
-      attempted = { scheduled_for: @session.scheduled_for.strftime('%Y-%m-%dT%H:%M'), location: 'Attempted new location', reschedule_reason: 'Constituent requested a change' }
+      attempted = { **appointment_params(:scheduled_for, @session.scheduled_for), location: 'Attempted new location', reschedule_reason: 'Constituent requested a change' }
       attempted[:scheduled_for] = ''
       2.times do
         post reschedule_trainers_training_session_path(@session), params: attempted
@@ -558,7 +558,7 @@ module Trainers
         assert_input_value '#reschedule_location', attempted[:location]
         assert_select '#reschedule_reschedule_reason', text: attempted[:reschedule_reason]
       end
-      post reschedule_trainers_training_session_path(@session), params: attempted.merge(scheduled_for: 3.days.from_now.strftime('%Y-%m-%dT%H:%M'), location: '')
+      post reschedule_trainers_training_session_path(@session), params: attempted.merge(**appointment_params(:scheduled_for, 3.days.from_now), location: '')
       assert_response :see_other
       assert_equal '', @session.reload.location
       assert_equal 'Private preparation retained', @session.internal_notes
@@ -567,7 +567,7 @@ module Trainers
 
     test 'additional appointments start only from the current latest completed outcome and preserve invalid fields' do
       assert_no_difference 'TrainingSession.count' do
-        post schedule_additional_trainers_training_session_path(@session), params: { scheduled_for: 2.days.from_now }
+        post schedule_additional_trainers_training_session_path(@session), params: appointment_params(:scheduled_for, 2.days.from_now)
       end
       assert_response :unprocessable_content
       report = new_session(:completed)
@@ -582,14 +582,14 @@ module Trainers
         assert_select '#schedule_additional_internal_notes', text: attempted[:internal_notes]
       end
       assert_difference 'TrainingSession.count', 1 do
-        post schedule_additional_trainers_training_session_path(report), params: attempted.merge(scheduled_for: 3.days.from_now, internal_notes: '')
+        post schedule_additional_trainers_training_session_path(report), params: attempted.merge(**appointment_params(:scheduled_for, 3.days.from_now), internal_notes: '')
       end
       created = report.application.training_sessions.assigned_or_scheduled.sole
-      assert_redirected_to trainers_training_session_path(created)
+      assert_redirected_to trainers_training_session_path(created, anchor: 'training-confirmation')
       assert_equal '', created.internal_notes
       assert report.reload.status_completed?
       assert_no_difference ['TrainingSession.count', 'Event.count'] do
-        post schedule_additional_trainers_training_session_path(report), params: { scheduled_for: 4.days.from_now }
+        post schedule_additional_trainers_training_session_path(report), params: appointment_params(:scheduled_for, 4.days.from_now)
       end
       assert_response :unprocessable_content
     end
@@ -679,6 +679,77 @@ module Trainers
       assert_not_includes assigns(:training_sessions), superseded
     end
 
+    test 'only eligible staff can be credited and the assigned trainer keeps the session' do
+      path = complete_trainers_training_session_path(@session)
+      colleague = create(:admin, first_name: @admin.first_name, last_name: @admin.last_name)
+      get trainers_training_session_path(@session)
+      [@admin, colleague].each do |person|
+        assert_select "#complete_provider_id option[value='#{person.id}']", text: "#{person.full_name} (Administrator) (#{person.id})"
+      end
+      [@trainer, @application.user].each { |person| assert_select "#complete_provider_id option[value='#{person.id}']", count: 0 }
+
+      post path, params: completion_params.except(:provider_choice)
+      assert_response :unprocessable_content
+      assert_select '#complete-errors a[href="#complete_provider_choice"]'
+      attempted = completion_params.merge(provider_choice: 'other', provider_id: @application.user.id)
+      post path, params: attempted
+      assert_response :unprocessable_content
+      assert_select '#complete-errors a[href="#complete_provider_id"]'
+      assert_select '#complete_provider_choice_other[checked]'
+      assert_select '#complete_provider_id[required]:not([disabled])'
+      assert_predicate @session.reload, :status_scheduled?
+
+      post path, params: attempted.merge(provider_id: "#{@admin.id}x")
+      assert_response :unprocessable_content
+      assert_select '#complete-errors a[href="#complete_provider_id"]'
+
+      post path, params: attempted.merge(provider_id: @admin.id)
+      assert_response :see_other
+      assert_equal @admin, @session.reload.provider
+      assert_equal @trainer, @session.trainer
+      assert_equal @trainer, @application.reload.assigned_trainer
+      event = Event.find_by!(auditable: @session, action: 'training_completed')
+      assert_equal @trainer, event.user
+      assert_equal @admin.id, event.metadata['provider_id']
+      follow_redirect!
+      assert_select '#session-heading ~ dl dd', text: @admin.full_name
+      assert_select '#schedule_additional_scheduled_for'
+    end
+
+    test 'ICC credits the actual provider without revealing or reusing their other trips' do
+      travel_to Time.zone.local(2026, 12, 11, 15) do
+        reset!
+        sign_in_for_controller_test(@trainer, bypass_mfa_enrollment: true)
+        start_icanconnect!
+        application = approved_deafblind_application(assigned_trainer: @trainer)
+        session = create(:training_session, :scheduled, application:, trainer: @trainer, funding_source: 'icanconnect', created_at: 4.hours.ago)
+        TrainerBillingTerm.create!(trainer: @admin, effective_on: 3.days.ago.to_date, billing_method: 'hourly_with_mileage', labor_rate: '90')
+        TrainerBillingTerm.create!(trainer: @trainer, effective_on: 3.days.ago.to_date, billing_method: 'inclusive_hourly', labor_rate: '50')
+        MileageRate.create!(effective_on: 3.days.ago.to_date, dollars_per_mile: '0.725')
+        trip = TrainingTrip.create!(trainer: @admin, service_date: Date.current, origin: 'Private', destination: 'Office',
+                                    mileage: 4, mileage_rate: '0.725')
+        visit = { provider_choice: 'other', provider_id: @admin.id,
+                  actual_started_at: Date.current.iso8601, start_time: '1:00', start_period: 'PM',
+                  completed_at: Date.current.iso8601, appointment_time: '2:30', appointment_period: 'PM' }
+        get equipment_choices_trainers_training_session_path(session), params: visit
+        assert_equal({ 'mileage' => true, 'travel_time' => false, 'trips' => [] }, response.parsed_body.fetch('travel'))
+        path = complete_trainers_training_session_path(session)
+        report = completion_params.merge(visit)
+        post path, params: report.merge(trip_choice: trip.id)
+        assert_response :unprocessable_content
+        assert_predicate session.reload, :status_scheduled?
+        assert_not_includes response.body, 'Private → Office'
+
+        post path, params: report.merge(trip_choice: 'new', trip_origin: 'Office', trip_destination: 'Library', trip_mileage: '10')
+        assert_response :see_other
+        assert_equal @admin, session.reload.provider
+        assert_equal @admin, session.training_trip.trainer
+        assert_equal BigDecimal('135'), session.actual_service_cost
+        assert_equal BigDecimal('7.25'), session.training_trip.mileage_cost
+        assert Icanconnect::FilingWriter.separate_admin_required?(session, actor: @admin)
+      end
+    end
+
     test 'ICC visit captures actual times and snapshots the terms and mileage policy for that date' do
       travel_to Time.zone.local(2026, 12, 11, 15) do
         reset!
@@ -695,12 +766,17 @@ module Trainers
         path = complete_trainers_training_session_path(session)
 
         get trainers_training_session_path(session)
-        assert_input_value '#complete_actual_started_at', '2026-12-11T15:30'
-        assert_input_value '#complete_completed_at', '2026-12-11T17:00'
+        assert_input_value '#complete_actual_started_at', '2026-12-11'
+        assert_input_value '#complete_start_time', '3:30'
+        assert_select '#complete_start_period_pm[checked]'
+        assert_input_value '#complete_completed_at', '2026-12-11'
+        assert_input_value '#complete_appointment_time', '5:00'
+        assert_select '#complete_appointment_period_pm[checked]'
         assert_select '#complete_duration_hours', count: 0
         assert_select 'fieldset[aria-describedby=training-used-equipment-help]', count: 0
         assert_no_match(/91\.40|0\.725/, response.body)
-        attempted = completion_params.merge(actual_started_at: '2026-12-11T13:00', completed_at: '2026-12-11T14:30',
+        attempted = completion_params.merge(actual_started_at: '2026-12-11', start_time: '1:00', start_period: 'PM',
+                                            completed_at: '2026-12-11', appointment_time: '2:30', appointment_period: 'PM',
                                             trip_choice: 'new', trip_origin: 'Office', trip_destination: 'Library',
                                             trip_mileage: '21.5', trip_hours: '0.75', hourly_rate: '999')
         assert_no_difference 'TrainingTrip.count' do
@@ -713,7 +789,7 @@ module Trainers
         assert_difference 'TrainingTrip.count' do
           post path, params: attempted
         end
-        assert_redirected_to trainers_training_session_path(session)
+        assert_redirected_to trainers_training_session_path(session, anchor: 'training-confirmation')
         assert_equal BigDecimal('137.10'), session.reload.actual_service_cost
         trip = session.training_trip
         assert_equal BigDecimal('15.59'), trip.mileage_cost
@@ -726,7 +802,7 @@ module Trainers
         assert_no_difference 'TrainingTrip.count' do
           post complete_trainers_training_session_path(next_session), params: attempted.merge(trip_choice: trip.id)
         end
-        assert_redirected_to trainers_training_session_path(next_session)
+        assert_redirected_to trainers_training_session_path(next_session, anchor: 'training-confirmation')
         assert_equal [session.id, next_session.id].sort, trip.training_sessions.ids.sort
       end
     end
@@ -740,7 +816,8 @@ module Trainers
         application = approved_deafblind_application(assigned_trainer: @trainer)
         session = create(:training_session, :scheduled, application:, trainer: @trainer, funding_source: 'icanconnect', created_at: 4.hours.ago)
         TrainerBillingTerm.create!(trainer: @trainer, effective_on: Date.yesterday, billing_method: 'hourly_with_mileage', labor_rate: 100)
-        report = completion_params.merge(actual_started_at: '2026-12-11T13:00', completed_at: '2026-12-11T14:30',
+        report = completion_params.merge(actual_started_at: '2026-12-11', start_time: '1:00', start_period: 'PM',
+                                         completed_at: '2026-12-11', appointment_time: '2:30', appointment_period: 'PM',
                                          trip_choice: 'new', trip_origin: '', trip_destination: 'Biblioteca')
         assert_no_difference 'TrainingTrip.count' do
           post complete_trainers_training_session_path(session), params: report
@@ -768,13 +845,14 @@ module Trainers
         application = approved_deafblind_application(assigned_trainer: @trainer)
         session = create(:training_session, :scheduled, application:, trainer: @trainer, funding_source: 'icanconnect',
                                                         created_at: Time.zone.local(2026, 3, 8))
-        times = { actual_started_at: '2026-03-08T01:30', completed_at: '2026-03-08T03:30' }
+        times = { actual_started_at: '2026-03-08', start_time: '1:30', start_period: 'AM',
+                  completed_at: '2026-03-08', appointment_time: '3:30', appointment_period: 'AM', provider_choice: 'self' }
         get equipment_choices_trainers_training_session_path(session), params: times
         assert_response :success
         assert_equal 'Training time: 1 hour', response.parsed_body.fetch('duration')
 
         post complete_trainers_training_session_path(session), params: completion_params.merge(times)
-        assert_redirected_to trainers_training_session_path(session)
+        assert_redirected_to trainers_training_session_path(session, anchor: 'training-confirmation')
         assert_equal 1, session.reload.duration_hours
       end
     end
@@ -787,10 +865,11 @@ module Trainers
         application = approved_deafblind_application(assigned_trainer: @trainer)
         session = create(:training_session, :scheduled, application:, trainer: @trainer, funding_source: 'icanconnect', created_at: 4.hours.ago)
         TrainerBillingTerm.create!(trainer: @trainer, effective_on: Date.yesterday, billing_method: 'fixed_visit', labor_rate: '125.50')
-        get equipment_choices_trainers_training_session_path(session), params: { completed_at: '2026-12-11T14:30' }
+        get equipment_choices_trainers_training_session_path(session), params: { completed_at: '2026-12-11', appointment_time: '2:30', appointment_period: 'PM', provider_choice: 'self' }
         assert_equal({ 'mileage' => false, 'travel_time' => false, 'trips' => [] }, response.parsed_body.fetch('travel'))
 
-        report = completion_params.merge(actual_started_at: '2026-12-11T13:00', completed_at: '2026-12-11T14:30')
+        report = completion_params.merge(actual_started_at: '2026-12-11', start_time: '1:00', start_period: 'PM',
+                                         completed_at: '2026-12-11', appointment_time: '2:30', appointment_period: 'PM')
         assert_no_difference 'TrainingTrip.count' do
           post complete_trainers_training_session_path(session), params: report.merge(trip_choice: 'new', trip_mileage: '8')
         end
@@ -798,7 +877,7 @@ module Trainers
         assert_select 'fieldset[data-training-visit-target="travel"][hidden][disabled]'
 
         post complete_trainers_training_session_path(session), params: report
-        assert_redirected_to trainers_training_session_path(session)
+        assert_redirected_to trainers_training_session_path(session, anchor: 'training-confirmation')
         assert_equal BigDecimal('125.50'), session.reload.actual_service_cost
         assert_equal BigDecimal('1.5'), session.duration_hours
         assert_nil session.mileage
@@ -812,10 +891,14 @@ module Trainers
       create(:training_session, status, application: application, trainer: @trainer, **attributes)
     end
 
+    def appointment_params(field, time)
+      { field => time.to_date.iso8601, appointment_time: time.strftime('%-I:%M'), appointment_period: time.strftime('%p') }
+    end
+
     def completion_params
-      { completed_at: 1.hour.ago.strftime('%Y-%m-%dT%H:%M'), product_trained_on_id: @product.id.to_s,
-        duration_hours: '1.25', constituent_summary: 'Shared practice and next steps', summary_locale: 'es',
-        internal_notes: 'Private report observations' }
+      { **appointment_params(:completed_at, 1.hour.ago), provider_choice: 'self', product_trained_on_id: @product.id.to_s,
+                                                         duration_hours: '1.25', constituent_summary: 'Shared practice and next steps', summary_locale: 'es',
+                                                         internal_notes: 'Private report observations' }
     end
 
     def assert_input_value(selector, expected)

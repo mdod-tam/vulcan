@@ -33,7 +33,7 @@
                                                   value: Equipment::WaitTime.days_since(@evaluation_request_dates.fetch(@oldest_evaluation_request.id))) %>
                 </p>
                 <%= link_to "#evaluation-request-#{@oldest_evaluation_request.id}", class: 'block text-primary-700 underline' do %>
-                  <%= evaluation_applicant_label(@oldest_evaluation_request) %>
+                  <%= service_applicant_label(@oldest_evaluation_request) %>
                 <% end %>
               <% else %>
                 <p><%= t('evaluator_workflow.dashboard.date_unavailable') %></p>
@@ -124,7 +124,7 @@
                           t('evaluator_workflow.dashboard.date_unavailable')
                         end %>
                   </td>
-                  <td class="px-4 py-3 text-sm"><%= evaluation_applicant_label(application) %></td>
+                  <td class="px-4 py-3 text-sm"><%= service_applicant_label(application) %></td>
                   <td class="px-4 py-3 text-sm">
                     <% if !application.service_window_active? %>
                       <p class="text-sm text-gray-600"><%= t('evaluator_workflow.dashboard.assignment_window_ended') %></p>

@@ -31,11 +31,11 @@ module Trainers
         end
         original = @source.reload.attributes
         assert_difference ['TrainingSession.count', "Event.where(action: 'training_followup_scheduled').count"], 1 do
-          post trainers_training_session_follow_up_path(@source), params: attempted.merge(scheduled_for: 3.days.from_now, internal_notes: '')
+          post trainers_training_session_follow_up_path(@source), params: attempted.merge(scheduled_for: 3.days.from_now.to_date.iso8601, appointment_time: '2:30', appointment_period: 'PM', internal_notes: '')
         end
         created = @application.training_sessions.assigned_or_scheduled.sole
         assert_response :see_other
-        assert_redirected_to trainers_training_session_path(created)
+        assert_redirected_to trainers_training_session_path(created, anchor: 'training-confirmation')
         assert_equal '', created.internal_notes
         assert_equal 'Attempted library', created.location
         assert_equal 'Agreed follow-up', created.reschedule_reason
@@ -44,8 +44,8 @@ module Trainers
       end
 
       test 'a missing follow-up reason has a linked field error and preserves the agreed date' do
-        date = 3.days.from_now.strftime('%Y-%m-%dT%H:%M')
-        post trainers_training_session_follow_up_path(@source), params: { scheduled_for: date, reschedule_reason: '' }
+        date = 3.days.from_now.to_date.iso8601
+        post trainers_training_session_follow_up_path(@source), params: { scheduled_for: date, appointment_time: '2:30', appointment_period: 'PM', reschedule_reason: '' }
 
         assert_response :unprocessable_content
         assert_select '#follow_up_reschedule_reason[aria-invalid=true]'
@@ -89,7 +89,7 @@ module Trainers
       private
 
       def valid_params
-        { scheduled_for: 3.days.from_now, reschedule_reason: 'Agreed follow-up' }
+        { scheduled_for: 3.days.from_now.to_date.iso8601, appointment_time: '2:30', appointment_period: 'PM', reschedule_reason: 'Agreed follow-up' }
       end
     end
   end

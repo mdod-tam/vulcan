@@ -21,8 +21,8 @@
             action: :reschedule, form: f, form_errors: @evaluation_form_errors,
             heading: evaluation_action_error_heading(:reschedule)
           ) %>
-      <%= render 'appointment', form: f, action: :reschedule, field: :evaluation_date,
-                                label: t('evaluators.evaluations.forms.new_date'), suggested: suggested_date %>
+      <%= render 'shared/appointment', form_values: @evaluation_form_values, form_errors: @evaluation_form_errors, form: f, action: :reschedule, field: :evaluation_date,
+                                       label: t('evaluators.evaluations.forms.new_date'), suggested: suggested_date %>
 
       <div>
         <%= f.label :location, t('evaluators.evaluations.forms.location'), class: 'form-label' %>

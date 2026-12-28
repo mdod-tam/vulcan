@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_27_193000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_27_203000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -1157,10 +1157,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_27_193000) do
     t.integer "planned_minutes"
     t.datetime "actual_started_at"
     t.decimal "fixed_visit_fee", precision: 12, scale: 2
+    t.bigint "provider_id"
     t.index ["application_id"], name: "index_training_sessions_on_application_id"
     t.index ["application_id"], name: "index_training_sessions_one_open_per_application", unique: true, where: "(status = ANY (ARRAY[0, 1, 2]))"
     t.index ["icc_claimed_by_id"], name: "index_training_sessions_on_icc_claimed_by_id"
     t.index ["product_trained_on_id"], name: "index_training_sessions_on_product_trained_on_id"
+    t.index ["provider_id"], name: "index_training_sessions_on_provider_id"
     t.index ["trainer_id"], name: "index_training_sessions_on_trainer_id"
     t.index ["training_trip_id"], name: "index_training_sessions_on_training_trip_id"
     t.check_constraint "billable_hours IS NULL OR billable_hours >= 0::numeric", name: "training_sessions_billable_hours_nonnegative"
@@ -1530,6 +1532,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_27_193000) do
   add_foreign_key "training_sessions", "products", column: "product_trained_on_id"
   add_foreign_key "training_sessions", "training_trips"
   add_foreign_key "training_sessions", "users", column: "icc_claimed_by_id"
+  add_foreign_key "training_sessions", "users", column: "provider_id"
   add_foreign_key "training_sessions", "users", column: "trainer_id"
   add_foreign_key "training_trips", "users", column: "icc_claimed_by_id"
   add_foreign_key "training_trips", "users", column: "trainer_id"

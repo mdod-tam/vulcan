@@ -1,8 +1,11 @@
 # frozen_string_literal: true
 
 require 'test_helper'
+require 'active_record/testing/query_assertions'
 
 class TrainingSessionTest < ActiveSupport::TestCase
+  include ActiveRecord::Assertions::QueryAssertions
+
   test 'requested appointments do not need an agreed date or a report' do
     session = build(:training_session)
 
@@ -143,8 +146,12 @@ class TrainingSessionTest < ActiveSupport::TestCase
     first = create(:training_session, :completed, application: application, trainer: trainer, created_at: timestamp)
     second = create(:training_session, :completed, application: application, trainer: trainer, created_at: timestamp)
     current = create(:training_session, application: application, trainer: trainer, created_at: timestamp)
-    create(:training_session, :completed)
+    unrelated = create(:training_session, :completed)
 
+    assert_queries_count(1) do
+      numbers = TrainingSession.appointment_numbers([current, unrelated])
+      assert_equal [3, 1], numbers.values_at(current.id, unrelated.id)
+    end
     assert_equal [1, 2, 3], [first, second, current].map(&:appointment_number)
     assert_equal [second.id, first.id], current.previous_completed_sessions.pluck(:id)
   end

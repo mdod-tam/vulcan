@@ -1,6 +1,6 @@
 <%# locals: (form:, options:) -%>
 <% reading = ->(field) { training_form_value(:complete, field, form_values: @training_form_values) } # rubocop:disable Lint/UselessAssignment %>
-<% field_aria = ->(field) { training_form_aria(:complete, field, form_errors: @training_form_errors) } # rubocop:disable Lint/UselessAssignment %>
+<% field_aria = ->(field) { action_form_field_aria(:complete, field, form_errors: @training_form_errors) } # rubocop:disable Lint/UselessAssignment %>
 <% allow_trip = options[:mileage] || options[:travel_time] # rubocop:disable Lint/UselessAssignment %>
 <% new_trip = allow_trip && reading.call(:trip_choice) == 'new' # rubocop:disable Lint/UselessAssignment %>
 <fieldset class="min-w-0 space-y-3 rounded border border-gray-300 px-4 pb-4 [&[hidden]]:hidden"

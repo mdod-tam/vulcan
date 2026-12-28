@@ -8,8 +8,9 @@ module TrainingSessions
       ((completed_at - started_at).to_d / 3600).round(2)
     end
 
-    def initialize(session, service_date)
+    def initialize(session, service_date, provider_id: session.provider_id)
       @session = session
+      @provider_id = provider_id
       @date = service_date
     end
 
@@ -46,15 +47,17 @@ module TrainingSessions
     end
 
     def terms
-      return unless @session.funding_source == 'icanconnect' && @date
+      return unless @session.funding_source == 'icanconnect' && @date && @provider_id
 
       return @terms if defined?(@terms)
 
-      @terms = TrainerBillingTerm.effective_for(@session.trainer_id, @date)
+      @terms = TrainerBillingTerm.effective_for(@provider_id, @date)
     end
 
     def available_trips
-      trips = TrainingTrip.where(trainer_id: @session.trainer_id, service_date: @date, icc_claimed_at: nil)
+      return TrainingTrip.none unless @provider_id == @session.trainer_id
+
+      trips = TrainingTrip.where(trainer_id: @provider_id, service_date: @date, icc_claimed_at: nil)
       trips = trips.where(mileage: nil) unless terms.pays_mileage?
       trips = trips.where(travel_hours: nil) unless terms.pays_travel_time?
       trips.order(:id)
@@ -90,7 +93,7 @@ module TrainingSessions
     end
 
     def new_trip!(params)
-      trip = TrainingTrip.new(trainer_id: @session.trainer_id, service_date: @date,
+      trip = TrainingTrip.new(trainer_id: @provider_id, service_date: @date,
                               origin: params[:trip_origin], destination: params[:trip_destination])
       if terms.pays_mileage? && params[:trip_mileage].present?
         trip.mileage = params[:trip_mileage]

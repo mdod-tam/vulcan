@@ -5,7 +5,8 @@ module Icanconnect
     def self.separate_admin_required?(record, actor:, proposed_funding_source: nil)
       return false unless record.is_a?(TrainingTrip) || record.is_a?(TrainingSession)
 
-      record.trainer_id == actor.id && [record.funding_source, proposed_funding_source].include?('icanconnect')
+      involved = record.trainer_id == actor.id || (record.is_a?(TrainingSession) && record.provider_id == actor.id)
+      involved && [record.funding_source, proposed_funding_source].include?('icanconnect')
     end
 
     def initialize(actor:)

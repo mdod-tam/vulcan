@@ -30,9 +30,6 @@ en:
           no_show: "Failed to mark evaluation as no-show: correct the following before saving."
           save_working_notes: "Failed to save working notes: correct the following before saving."
           supplemental_notes: "Failed to update evaluation: correct the following supplemental notes before saving."
-        time: "Time"
-        period: "Time of day"
-        time_hint: "Enter the time, then select AM or PM. All times are in %{zone}."
         schedule: "Schedule evaluation"
         date: "Evaluation date"
         location: "Location"
@@ -68,13 +65,6 @@ en:
         no_show_notes: "No-Show Notes (optional)"
         no_show_hint: "Optional notes about the no-show..."
         no_show_saving: "Recording no-show..."
-        errors:
-          missing_date: "Enter a date."
-          invalid_date: "Enter a valid date."
-          missing_time: "Enter a time."
-          invalid_time: "Enter a valid time, such as 2:30."
-          missing_period: "Choose AM or PM."
-          clock_change: "This time does not exist because the clocks move forward. Choose another time."
         scheduled: "Evaluation scheduled successfully."
         rescheduled: "Evaluation rescheduled successfully."
         submitted: "Evaluation submitted successfully."
@@ -213,4 +203,3 @@ en:
   time:
     formats:
       evaluation_visit: "%B %d, %Y at %I:%M %p %Z"
-      evaluation_confirmation: "%A, %B %-d, %Y at %-I:%M %p %Z"

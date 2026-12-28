@@ -123,7 +123,7 @@ class TrainingSessionNotificationsMailer < ApplicationMailer
   def training_completed(training_session, notification = nil)
     @application = training_session.application
     constituent = training_session.constituent
-    trainer = training_session.trainer
+    trainer = training_session.provider
     locale = resolve_template_locale(recipient: constituent)
     @notification_locale = locale
     template_name = 'training_session_notifications_training_completed'

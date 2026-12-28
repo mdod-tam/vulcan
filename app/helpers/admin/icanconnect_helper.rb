@@ -29,7 +29,7 @@ module Admin
     end
 
     def icc_training_details(session)
-      details = ["Trainer: #{session.trainer.full_name}", "Product: #{session.product_trained_on&.name}", "Duration: #{session.duration_hours} hours"]
+      details = ["Trainer: #{session.service_trainer.full_name}", "Product: #{session.product_trained_on&.name}", "Duration: #{session.duration_hours} hours"]
       details << "Billed: #{session.billable_hours} hours at #{number_to_currency(session.hourly_rate)}/hour" if session.hourly_rate && session.billable_hours
       details << "Fixed visit fee: #{number_to_currency(session.fixed_visit_fee)}" if session.fixed_visit_fee
       if session.mileage
