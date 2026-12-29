@@ -44,13 +44,13 @@
                 <div>
                   <dt class="text-sm font-medium text-gray-500">Email</dt>
                   <dd class="mt-1 text-sm text-gray-900">
-                    <%= @dependent.email.present? ? mail_to(@dependent.email) : "Not provided" %>
+                    <%= @dependent.real_email? ? mail_to(@dependent.email) : 'Not provided' %>
                   </dd>
                 </div>
                 <div>
                   <dt class="text-sm font-medium text-gray-500">Phone</dt>
                   <dd class="mt-1 text-sm text-gray-900">
-                    <% if @dependent.phone.present? %>
+                    <% if @dependent.real_phone? %>
                       <%= @dependent.phone %>
                       <% if @dependent.phone_type.present? %>
                         (<%= @dependent.phone_type %>)

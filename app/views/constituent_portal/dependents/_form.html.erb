@@ -6,12 +6,12 @@
 <% use_guardian_email_checked = @use_guardian_email.nil? ? dependent_user.email.blank? : @use_guardian_email %>
 <% use_guardian_phone_checked = @use_guardian_phone.nil? ? dependent_user.phone.blank? : @use_guardian_phone %>
 <%= form_with(model: dependent_user,
-    url: dependent_user.new_record? ? constituent_portal_dependents_path : constituent_portal_dependent_path(dependent_user),
-      local: true,
-      scope: :dependent,
-      class: "space-y-6",
-      "aria-labelledby": "form-title",
-      data: { controller: "dependent-fields" }) do |form| %>
+              url: dependent_user.new_record? ? constituent_portal_dependents_path : constituent_portal_dependent_path(dependent_user),
+              local: true,
+              scope: :dependent,
+              class: 'space-y-6',
+              'aria-labelledby': 'form-title',
+              data: { controller: ('dependent-fields' if dependent_user.new_record?) }) do |form| %>
 
   <%# Identifies this submission so the server can tell a retransmitted request -- double click,
       lost response, browser retry -- from a guardian deliberately adding another person. Generated
@@ -51,29 +51,29 @@
             required: true %>
       </div>
 
+      <% if dependent_user.new_record? %>
+        <p class="form-hint md:col-span-2"><%= t('constituent_portal.dependents.form.correspondence') %></p>
         <div class="space-y-3 md:col-span-2">
-          <% if dependent_user.new_record? %>
-            <div class="flex items-start">
-              <%= check_box_tag :use_guardian_email, "1", use_guardian_email_checked,
-                  id: "use_guardian_email_checkbox",
-                  class: "mt-1 h-4 w-4 text-primary-600 border-gray-300 rounded",
-                  data: {
-                    dependent_fields_target: "sameEmailCheckbox",
-                    action: "change->dependent-fields#toggleEmailField"
-                  },
-                  "aria-controls": "dependent_email_field",
-                  "aria-describedby": "use_guardian_email_help" %>
-              <label for="use_guardian_email_checkbox" class="ml-2">
-                <span class="block text-sm font-medium text-gray-700"><%= t('constituent_portal.dependents.form.use_email') %></span>
-                <span id="use_guardian_email_help" class="block text-xs text-gray-500"><%= t('constituent_portal.dependents.form.use_email_help') %></span>
-              </label>
-            </div>
-          <% end %>
+          <div class="flex items-start">
+            <%= check_box_tag :use_guardian_email, '1', use_guardian_email_checked,
+                              id: 'use_guardian_email_checkbox',
+                              class: 'mt-1 h-4 w-4 text-primary-600 border-gray-300 rounded',
+                              data: {
+                                dependent_fields_target: 'sameEmailCheckbox',
+                                action: 'change->dependent-fields#toggleEmailField'
+                              },
+                              'aria-controls': 'dependent_email_field',
+                              'aria-describedby': 'use_guardian_email_help' %>
+            <label for="use_guardian_email_checkbox" class="ml-2">
+              <span class="block text-sm font-medium text-gray-700"><%= t('constituent_portal.dependents.form.use_email') %></span>
+              <span id="use_guardian_email_help" class="block text-xs text-gray-500"><%= t('constituent_portal.dependents.form.use_email_help') %></span>
+            </label>
+          </div>
 
           <div id="dependent_email_field"
                data-dependent-fields-target="emailFieldContainer"
-               class="<%= 'hidden' if dependent_user.new_record? && use_guardian_email_checked %>"
-               aria-hidden="<%= dependent_user.new_record? && use_guardian_email_checked %>">
+               class="<%= 'hidden' if use_guardian_email_checked %>"
+               aria-hidden="<%= use_guardian_email_checked %>">
             <%= form.label :email, t('constituent_portal.dependents.form.email'), class: 'form-label' %>
             <%= form.email_field :email,
                 class: "form-input mt-1",
@@ -83,42 +83,30 @@
                 "aria-describedby": "dependent_email_help" %>
             <p id="dependent_email_help" class="form-hint"><%= t('constituent_portal.dependents.form.email_help') %></p>
 
-            <div class="mt-3">
-              <div class="flex items-start">
-                <%= form.check_box :newsletter_signup,
-                    id: "dependent_newsletter_signup",
-                    class: "mt-1 h-4 w-4 text-primary-600 border-gray-300 rounded" %>
-                <%= form.label :newsletter_signup,
-                               t('constituent_portal.dependents.form.newsletter'),
-                    class: "ml-2 block text-sm text-gray-700" %>
-              </div>
-            </div>
           </div>
         </div>
 
         <div class="space-y-3 md:col-span-2">
-          <% if dependent_user.new_record? %>
-            <div class="flex items-start">
-              <%= check_box_tag :use_guardian_phone, "1", use_guardian_phone_checked,
-                  id: "use_guardian_phone_checkbox",
-                  class: "mt-1 h-4 w-4 text-primary-600 border-gray-300 rounded",
-                  data: {
-                    dependent_fields_target: "samePhoneCheckbox",
-                    action: "change->dependent-fields#togglePhoneField"
-                  },
-                  "aria-controls": "dependent_phone_field",
-                  "aria-describedby": "use_guardian_phone_help" %>
-              <label for="use_guardian_phone_checkbox" class="ml-2">
-                <span class="block text-sm font-medium text-gray-700"><%= t('constituent_portal.dependents.form.use_phone') %></span>
-                <span id="use_guardian_phone_help" class="block text-xs text-gray-500"><%= t('constituent_portal.dependents.form.use_phone_help') %></span>
-              </label>
-            </div>
-          <% end %>
+          <div class="flex items-start">
+            <%= check_box_tag :use_guardian_phone, '1', use_guardian_phone_checked,
+                              id: 'use_guardian_phone_checkbox',
+                              class: 'mt-1 h-4 w-4 text-primary-600 border-gray-300 rounded',
+                              data: {
+                                dependent_fields_target: 'samePhoneCheckbox',
+                                action: 'change->dependent-fields#togglePhoneField'
+                              },
+                              'aria-controls': 'dependent_phone_field',
+                              'aria-describedby': 'use_guardian_phone_help' %>
+            <label for="use_guardian_phone_checkbox" class="ml-2">
+              <span class="block text-sm font-medium text-gray-700"><%= t('constituent_portal.dependents.form.use_phone') %></span>
+              <span id="use_guardian_phone_help" class="block text-xs text-gray-500"><%= t('constituent_portal.dependents.form.use_phone_help') %></span>
+            </label>
+          </div>
 
           <div id="dependent_phone_field"
                data-dependent-fields-target="phoneFieldContainer"
-               class="<%= 'hidden' if dependent_user.new_record? && use_guardian_phone_checked %>"
-               aria-hidden="<%= dependent_user.new_record? && use_guardian_phone_checked %>">
+               class="<%= 'hidden' if use_guardian_phone_checked %>"
+               aria-hidden="<%= use_guardian_phone_checked %>">
             <%= form.label :phone, t('constituent_portal.dependents.form.phone'), class: 'form-label' %>
             <%= form.telephone_field :phone,
                 class: "form-input mt-1",
@@ -130,37 +118,37 @@
           </div>
         </div>
 
-      <div>
-        <%= form.label :phone_type, t('constituent_portal.dependents.form.phone_type'), class: 'form-label mb-2' %>
-        <div role="radiogroup" class="space-y-2">
-          <div class="flex items-center">
-            <%= form.radio_button :phone_type, "voice", id: "dependent_phone_type_voice",
-                   class: "h-4 w-4 text-primary-600 border-gray-300" %>
-            <%= form.label :phone_type_voice, t('constituent_portal.dependents.form.voice'), for: 'dependent_phone_type_voice', class: 'ml-3 text-sm text-gray-700' %>
-          </div>
-          <div class="flex items-center">
-            <%= form.radio_button :phone_type, "videophone", id: "dependent_phone_type_videophone",
-                   class: "h-4 w-4 text-primary-600 border-gray-300" %>
-            <%= form.label :phone_type_videophone, t('constituent_portal.dependents.form.videophone'),
-                           for: 'dependent_phone_type_videophone', class: 'ml-3 text-sm text-gray-700' %>
-          </div>
-          <div class="flex items-center">
-            <%= form.radio_button :phone_type, "text", id: "dependent_phone_type_text",
-                   class: "h-4 w-4 text-primary-600 border-gray-300" %>
-            <%= form.label :phone_type_text, t('constituent_portal.dependents.form.text'), for: 'dependent_phone_type_text', class: 'ml-3 text-sm text-gray-700' %>
+        <div>
+          <%= form.label :phone_type, t('constituent_portal.dependents.form.phone_type'), class: 'form-label mb-2' %>
+          <div role="radiogroup" class="space-y-2">
+            <div class="flex items-center">
+              <%= form.radio_button :phone_type, 'voice', id: 'dependent_phone_type_voice', class: 'h-4 w-4 text-primary-600 border-gray-300' %>
+              <%= form.label :phone_type_voice, t('constituent_portal.dependents.form.voice'), for: 'dependent_phone_type_voice', class: 'ml-3 text-sm text-gray-700' %>
+            </div>
+            <div class="flex items-center">
+              <%= form.radio_button :phone_type, 'videophone', id: 'dependent_phone_type_videophone', class: 'h-4 w-4 text-primary-600 border-gray-300' %>
+              <%= form.label :phone_type_videophone, t('constituent_portal.dependents.form.videophone'),
+                             for: 'dependent_phone_type_videophone', class: 'ml-3 text-sm text-gray-700' %>
+            </div>
+            <div class="flex items-center">
+              <%= form.radio_button :phone_type, 'text', id: 'dependent_phone_type_text', class: 'h-4 w-4 text-primary-600 border-gray-300' %>
+              <%= form.label :phone_type_text, t('constituent_portal.dependents.form.text'), for: 'dependent_phone_type_text', class: 'ml-3 text-sm text-gray-700' %>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div>
-        <%= form.label :date_of_birth, t('shared.date_of_birth.label'), class: 'form-label' %>
-        <%= date_of_birth_text_field form,
-            value: date_of_birth_input_value(dependent_user),
-            "aria-describedby": "dependent-date-of-birth-hint",
-            class: "form-input mt-1",
-            required: true %>
-        <p id="dependent-date-of-birth-hint" class="form-hint"><%= t('shared.date_of_birth.hint') %></p>
-      </div>
+        <div>
+          <%= form.label :date_of_birth, t('shared.date_of_birth.label'), class: 'form-label' %>
+          <%= date_of_birth_text_field form,
+                                       value: date_of_birth_input_value(dependent_user),
+                                       'aria-describedby': 'dependent-date-of-birth-hint',
+                                       class: 'form-input mt-1',
+                                       required: true %>
+          <p id="dependent-date-of-birth-hint" class="form-hint"><%= t('shared.date_of_birth.hint') %></p>
+        </div>
+      <% else %>
+        <p class="form-hint md:col-span-2"><%= t('constituent_portal.dependents.form.staff_corrections') %></p>
+      <% end %>
     </div>
   </section>
 

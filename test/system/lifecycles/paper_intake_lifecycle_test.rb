@@ -65,15 +65,23 @@ class PaperIntakeLifecycleTest < ApplicationSystemTestCase
     find_field('application[annual_income]').send_keys(:tab)
     click_button 'Reject (Income Over Threshold)'
     assert_selector 'dialog#rejection-modal[open]'
-    within('dialog#rejection-modal') { click_button 'Cancel' }
+    within 'dialog#rejection-modal' do
+      assert_field 'Recipient email', with: applicant_email
+      check 'rejection_recipient_confirmed'
+      click_button 'Cancel'
+    end
     assert_no_selector 'dialog#rejection-modal[open]'
     assert_field 'constituent[email]', with: applicant_email
 
     assert_no_difference 'Application.count' do
       click_button 'Reject (Income Over Threshold)'
       within 'dialog#rejection-modal' do
+        assert_field 'Recipient email', with: applicant_email
+        assert_unchecked_field 'rejection_recipient_confirmed'
         choose 'communication_preference_email'
         fill_in 'additional_notes', with: 'Income exceeds the current program threshold.'
+        check 'rejection_recipient_confirmed'
+        take_screenshot('paper-rejection-confirmed', full: true, html: true)
         click_button 'Send Notification'
       end
       assert_current_path admin_applications_path

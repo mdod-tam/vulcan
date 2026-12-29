@@ -38,12 +38,14 @@
           <span>Edit User</span>
         <% end %>
         <%= link_to 'Security-key recovery requests', admin_recovery_requests_path, class: 'btn btn-secondary' %>
-        <%= button_to mfa_tokens_admin_user_path(@user),
-            method: :delete,
-            form: { class: "inline-flex", data: { turbo_confirm: "Are you sure?" } },
-            class: "btn btn-danger-outline",
-            aria: { label: "Delete MFA tokens for #{@user.full_name}" } do %>
-          <span>Delete MFA Tokens</span>
+        <% unless @user.admin? || @user.system_audit_account? %>
+          <%= button_to mfa_tokens_admin_user_path(@user),
+                        method: :delete,
+                        form: { class: 'inline-flex', data: { turbo_confirm: 'Are you sure?' } },
+                        class: 'btn btn-danger-outline',
+                        aria: { label: "Delete MFA tokens for #{@user.full_name}" } do %>
+            <span>Delete MFA Tokens</span>
+          <% end %>
         <% end %>
         <% unless @user.login_status_change_refusal_reason(actor: current_user) %>
           <% if @user.inactive? || @user.suspended? %>

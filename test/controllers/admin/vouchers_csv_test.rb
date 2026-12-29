@@ -23,9 +23,10 @@ module Admin
 
       assert_response :success
       rows = CSV.parse(response.body, headers: true)
-      assert_equal ['Code', 'Status', 'Initial Value', 'Remaining Value', 'Vendor', 'Created At', 'Expiration Date', 'Last Transaction'], rows.headers
+      assert_equal ['Voucher ID', 'Status', 'Initial Value', 'Remaining Value', 'Vendor', 'Created At', 'Expiration Date', 'Last Transaction'], rows.headers
       assert_equal 1, rows.size
-      assert_equal "'#{voucher.code}", rows.sole['Code']
+      assert_equal voucher.id.to_s, rows.sole['Voucher ID']
+      assert_not_includes response.body, voucher.code
       assert_equal "'#{vendor_name}", rows.sole['Vendor']
       assert_equal BigDecimal('125.50'), rows.sole['Initial Value'].to_d
       assert_equal BigDecimal('75.25'), rows.sole['Remaining Value'].to_d

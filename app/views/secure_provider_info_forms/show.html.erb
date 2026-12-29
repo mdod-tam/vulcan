@@ -20,6 +20,10 @@
       <h2 id="error-summary-title" class="text-base font-semibold text-danger-900"><%= t('.error_summary') %></h2>
       <ul class="mt-2 list-disc pl-5 text-sm text-danger-800">
         <% errors.each do |error| %>
+          <% if error.attribute == :base %>
+            <li><%= error.message %></li>
+            <% next %>
+          <% end %>
           <% field_label = secure_provider_info_field_label(error.attribute) %>
           <li>
             <a class="underline"

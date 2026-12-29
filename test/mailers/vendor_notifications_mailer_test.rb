@@ -224,6 +224,11 @@ class VendorNotificationsMailerTest < ActionMailer::TestCase
     assert_includes text, 'Private Tax Vendor'
     assert_includes text, @invoice.invoice_number
     assert_not_includes text, '123456789'
+    @transactions.each do |transaction|
+      code = transaction.voucher.code
+      assert_not_includes text, code
+      assert_includes text, "***#{code.last(3)}"
+    end
   end
 
   test 'payment_issued renders a real Liquid text template' do

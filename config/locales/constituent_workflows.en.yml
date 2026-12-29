@@ -30,6 +30,8 @@ en:
         first_name: "First Name"
         last_name: "Last Name"
         use_email: "Use my email address"
+        correspondence: "Contact details are for correspondence only. Contact the MAT team for independent portal access."
+        staff_corrections: "Contact the MAT team to correct contact details or a date of birth."
         use_email_help: "Program communications for this dependent will go to you."
         email: "Dependent Email"
         email_help: "Leave blank to use your email address."

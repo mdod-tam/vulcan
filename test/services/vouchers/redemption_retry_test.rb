@@ -10,9 +10,11 @@ module Vouchers
       Policy.stubs(:voucher_minimum_redemption_amount).returns(BigDecimal('10'))
       @vendor = create(:vendor, :approved)
       @voucher = create(:voucher, :active, initial_value: 100, remaining_value: 100, vendor: nil)
-      @session = { verified_vouchers: [@voucher.id] }
+      @session = {}
+      @login = create_test_session(@vendor)
+      @access = VoucherAccess.new(@session, session_record: @login, token: @login.session_token)
       @product = create(:product)
-      @submission_id = SecureRandom.uuid
+      @submission_id = @access.verify(@voucher, @vendor)
     end
 
     test 'a repeated submission returns the original purchase and charges nothing again' do
@@ -56,9 +58,35 @@ module Vouchers
       assert_equal BigDecimal('60'), @voucher.reload.remaining_value
     end
 
-    test 'a new submission is a new purchase' do
-      assert redeem('40.00').success?
+    test 'a different submission and an expired grant require a fresh verification' do
+      original = @submission_id
       @submission_id = SecureRandom.uuid
+      assert_equal :identity_verification_required, redeem('40').data[:error_type]
+      @submission_id = original
+      travel 11.minutes do
+        assert_equal :identity_verification_required, redeem('40').data[:error_type]
+      end
+      assert_empty @voucher.transactions
+    end
+
+    {
+      'revocation' => -> { Session.find(@login.id).destroy! },
+      'expiry' => -> { Session.find(@login.id).update!(expires_at: 1.second.ago) },
+      'token rotation' => -> { Session.find(@login.id).rotate_after_authentication!(user: @vendor) },
+      'a credential change' => -> { User.find(@vendor.id).advance_security_version! }
+    }.each do |change, invalidate|
+      test "a request authenticated before #{change} cannot spend using its stale grant" do
+        instance_exec(&invalidate)
+        assert_no_difference ['VoucherTransaction.count', 'VoucherTransactionProduct.count'] do
+          assert_equal :identity_verification_required, redeem('40').data[:error_type]
+        end
+        assert_equal BigDecimal('100'), @voucher.reload.remaining_value
+      end
+    end
+
+    test 'reverification allows a new purchase' do
+      assert redeem('40.00').success?
+      @submission_id = @access.verify(@voucher, @vendor)
 
       assert redeem('40.00').success?
       assert_equal 2, @voucher.transactions.count
@@ -94,7 +122,7 @@ module Vouchers
 
     def redeem(amount, product_ids: [@product.id])
       RedemptionService.call(voucher: Voucher.find(@voucher.id), vendor: @vendor, amount: amount, product_ids: product_ids,
-                             session: @session, submission_id: @submission_id)
+                             access: @access, submission_id: @submission_id)
     end
   end
 end

@@ -4,13 +4,13 @@
 # counted per voucher and vendor in VoucherVerificationThrottle; the session only carries the
 # resulting grant.
 class VoucherVerificationService
-  attr_reader :voucher, :vendor, :submitted_dob_str, :session, :max_attempts
+  attr_reader :voucher, :vendor, :submitted_dob_str, :access, :max_attempts
 
-  def initialize(voucher, submitted_dob_str, session, vendor:)
+  def initialize(voucher, submitted_dob_str, access:, vendor:)
     @voucher = voucher
     @vendor = vendor
     @submitted_dob_str = submitted_dob_str
-    @session = session
+    @access = access
     @max_attempts = (Policy.get('voucher_verification_max_attempts') || 3).to_i
   end
 
@@ -23,6 +23,8 @@ class VoucherVerificationService
       # Unreadable input is a typing problem, not a wrong answer, so it does not use an attempt.
       if throttle.locked?
         locked_result(throttle)
+      elsif (retry_at = VoucherVerificationThrottle.aggregate_lock(voucher, max_attempts))
+        locked_result(throttle, retry_at)
       elsif !valid_dob_format?
         remaining_result(throttle, 'dob_verification_invalid_format')
       elsif dobs_match?
@@ -59,13 +61,16 @@ class VoucherVerificationService
   def handle_successful_verification(throttle)
     attempt_number = throttle.failed_attempts + 1
     throttle.destroy!
-    verified_vouchers << voucher.id
+    access.verify(voucher, vendor)
 
     VerificationResult.new(success: true, message_key: 'dob_verification_success', attempt_number: attempt_number)
   end
 
   def handle_failed_verification(throttle)
     throttle.record_failure!(max_attempts)
+    retry_at = VoucherVerificationThrottle.aggregate_lock(voucher, max_attempts)
+    return locked_result(throttle, retry_at) if retry_at
+
     throttle.locked? ? locked_result(throttle) : remaining_result(throttle, 'dob_verification_failed')
   end
 
@@ -78,18 +83,14 @@ class VoucherVerificationService
     )
   end
 
-  def locked_result(throttle)
+  def locked_result(throttle, retry_at = throttle.locked_until)
     VerificationResult.new(
       success: false,
       message_key: 'dob_verification_too_many_attempts',
       attempts_left: 0,
       attempt_number: throttle.failed_attempts,
-      retry_at: throttle.locked_until
+      retry_at: retry_at
     )
-  end
-
-  def verified_vouchers
-    session[:verified_vouchers] ||= []
   end
 
   class VerificationResult

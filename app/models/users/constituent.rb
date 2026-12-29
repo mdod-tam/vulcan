@@ -79,6 +79,9 @@ module Users
       return if real_email? || real_phone?
       return if dependent_with_deliverable_contact_email?
       return if PhoneNumber.real?(dependent_phone)
+      # A non-login profile can rely entirely on the live relationship. After
+      # revocation it can have no delivery route until staff verify a new one.
+      return if communication_preference.nil? && User.system_generated_email?(email) && PhoneNumber.synthetic?(phone) && was_address_only_contact?
 
       unless deliver_via_letter?
         errors.add(:communication_preference, 'must be letter when no email or phone is on file')

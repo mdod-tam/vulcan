@@ -43,7 +43,7 @@
                   transaction: txn,
                   timestamp: txn.processed_at,
                   action: 'voucher_redeemed',
-                  voucher_code: txn.voucher.code,
+                  voucher_id: txn.voucher_id,
                   amount: txn.amount,
                   vendor_name: txn.vendor&.business_name
                 }
@@ -85,14 +85,15 @@
                           when "voucher_assigned" %>
                             <%= voucher_assignment_detail(item[:metadata], fallback_time: item[:timestamp]) %>
                           <% when "voucher_redeemed" %>
-                            Voucher <%= item[:metadata]['voucher_code'] %> redeemed for <%= number_to_currency(item[:metadata]['amount']) %> at <%= item[:metadata]['vendor_name'] %>
+                            Voucher <%= item[:metadata]['voucher_id'] %> redeemed for <%= number_to_currency(item[:metadata]['amount']) %>
+                            at <%= item[:metadata]['vendor_name'] %>
                           <% when "voucher_expired" %>
-                            Voucher <%= item[:metadata]['voucher_code'] %> expired with unused value <%= number_to_currency(item[:metadata]['unused_value']) %>
+                            Voucher <%= item[:metadata]['voucher_id'] %> expired with unused value <%= number_to_currency(item[:metadata]['unused_value']) %>
                           <% when "voucher_cancelled" %>
-                            Voucher <%= item[:metadata]['voucher_code'] %> cancelled
+                            Voucher <%= item[:metadata]['voucher_id'] %> cancelled
                           <% end %>
                       <% elsif item[:type] == :transaction %>
-                        Voucher <%= item[:voucher_code] %> redeemed for <%= number_to_currency(item[:amount]) %> at <%= item[:vendor_name] %>
+                        Voucher <%= item[:voucher_id] %> redeemed for <%= number_to_currency(item[:amount]) %> at <%= item[:vendor_name] %>
                       <% end %>
                     </p>
                   </div>

@@ -174,6 +174,8 @@ module Applications
       raise Refused, :needs_managing_guardian unless relationships.one?
 
       application.update!(managing_guardian_id: relationships.first.guardian_id)
+      AuditEventService.log(action: 'managing_guardian_assigned', actor: @context.actor, auditable: application,
+                            metadata: { guardian_id: application.managing_guardian_id, operation_id: SecureRandom.uuid })
     end
 
     def open_requests_for(recipient_id)

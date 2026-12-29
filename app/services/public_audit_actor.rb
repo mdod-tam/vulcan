@@ -6,6 +6,7 @@
 module PublicAuditActor
   SYSTEM_AUDIT_EMAIL = 'system@mdmat.org'
   PUBLIC_AUDIT_ACTOR_METADATA = 'public_unauthenticated'
+  ALERT_KEY = 'public_audit_failure'
 
   module_function
 
@@ -19,9 +20,7 @@ module PublicAuditActor
     actor = system_audit_actor
     return actor if actor
 
-    ActiveSupport::Notifications.instrument('system_audit_actor_missing', purpose: purpose)
-    Rails.logger.error("PublicAuditActor: #{purpose} not recorded; no configured system audit actor (#{SYSTEM_AUDIT_EMAIL})")
-    nil
+    report_failure('system_audit_actor_missing', purpose)
   end
 
   class MissingSystemActor < StandardError; end
@@ -32,22 +31,41 @@ module PublicAuditActor
   end
 
   def log_audit(action:, auditable: nil, metadata: {})
-    actor = system_audit_actor
-    unless actor
-      Rails.logger.warn(
-        "PublicAuditActor: skipped audit '#{action}' — no configured system audit actor (#{SYSTEM_AUDIT_EMAIL})"
-      )
-      return nil
-    end
+    actor = system_audit_actor_or_report(action)
+    return unless actor
 
-    AuditEventService.log(
-      action: action,
-      actor: actor,
-      auditable: auditable,
-      metadata: metadata.reverse_merge(public_audit_actor: PUBLIC_AUDIT_ACTOR_METADATA)
-    )
+    # A failed optional insert must not leave its caller's PostgreSQL transaction aborted.
+    Event.transaction(requires_new: true) do
+      AuditEventService.log(
+        action: action,
+        actor: actor,
+        auditable: auditable,
+        metadata: metadata.reverse_merge(public_audit_actor: PUBLIC_AUDIT_ACTOR_METADATA)
+      )
+    end
   rescue StandardError => e
-    Rails.logger.warn("PublicAuditActor: unable to log audit '#{action}' (#{e.class})")
+    report_write_failure(action, e)
+  end
+
+  def report_write_failure(action, error)
+    report_failure('public_audit_write_failed', action, error)
+  end
+
+  def recent_failure?
+    Rails.cache.read(ALERT_KEY) == true
+  end
+
+  # An ordinary notification needs the very actor that may be missing. Keep one shared warning
+  # and an independent log signal, including when a mandatory audit rolls its transaction back.
+  def report_failure(reason, purpose, error = nil)
+    details = { purpose: purpose, error_class: error&.class&.name }.compact
+    Rails.logger.error(details.merge(event: ALERT_KEY, reason: reason).to_json)
+    ActiveSupport::Notifications.instrument(reason, details)
+    Rails.cache.write(ALERT_KEY, true, expires_in: 1.hour)
+    nil
+  rescue StandardError => e
+    Rails.logger.error("Public audit alert unavailable (#{e.class})")
     nil
   end
+  private_class_method :report_failure
 end

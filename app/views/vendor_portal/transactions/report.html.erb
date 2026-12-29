@@ -111,7 +111,7 @@
                   <%= transaction.processed_at.strftime("%B %d, %Y %I:%M %p") %>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                  <%= transaction.voucher.code %>
+                  <%= masked_voucher_code(transaction.voucher.code) %>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                   <%= number_to_currency(transaction.amount) %>

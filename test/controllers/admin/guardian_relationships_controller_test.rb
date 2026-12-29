@@ -23,7 +23,12 @@ module Admin
       assert_not GuardianRelationship.exists?(@relationship.id)
       assert GuardianRelationship.exists?(@other_relationship.id)
       @application.reload
-      assert_equal [@dependent.id, @guardian.id], [@application.user_id, @application.managing_guardian_id]
+      assert_equal @dependent.id, @application.user_id
+      assert_nil @application.managing_guardian_id
+      assert @application.accessible_by?(@dependent)
+      assert_not @application.accessible_by?(@guardian)
+      assert_not Application.accessible_by(@guardian).exists?(@application.id)
+      assert Event.exists?(action: 'guardian_relationship_removed', user: @admin, auditable: @dependent)
       assert User.exists?(@guardian.id)
       assert User.exists?(@dependent.id)
 

@@ -18,7 +18,7 @@
           <div class="flex justify-between items-start">
             <div>
               <h3 class="text-lg font-medium text-gray-900">
-                Voucher Code: <span class="font-mono"><%= voucher.code %></span>
+                Voucher Code: <span class="font-mono"><%= masked_voucher_code(voucher.code) %></span>
               </h3>
               <div class="mt-2 grid grid-cols-2 gap-4">
                 <div>

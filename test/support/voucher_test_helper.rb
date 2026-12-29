@@ -5,8 +5,10 @@ module VoucherTestHelper
   def open_voucher_redemption(voucher, date_of_birth:)
     fill_in 'Voucher Code', with: voucher.code
     click_button 'Verify Voucher'
-    assert_current_path verify_vendor_portal_voucher_path(voucher.code)
+    assert_current_path verify_vendor_portal_voucher_path(voucher)
     assert_text 'Identity Verification'
+    assert_no_text voucher.code
+    assert_no_text voucher.application.constituent_full_name
     fill_in 'date_of_birth', with: date_of_birth.strftime('%m/%d/%Y')
     click_button 'Verify Identity'
     assert_text 'Voucher Redemption'

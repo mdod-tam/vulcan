@@ -69,7 +69,7 @@ module VendorPortal
     end
 
     def transaction_csv_row(transaction)
-      [transaction.processed_at.strftime('%Y-%m-%d %H:%M'), transaction.voucher&.code, transaction.amount,
+      [transaction.processed_at.strftime('%Y-%m-%d %H:%M'), helpers.masked_voucher_code(transaction.voucher&.code), transaction.amount,
        transaction.status.humanize, transaction.reference_number, transaction.voucher&.application&.user&.full_name,
        transaction.invoice&.invoice_number, billing_label(transaction)]
     end

@@ -1179,6 +1179,20 @@ module Admin
                     "No residency proof for #{RejectionReason::PREVIEW_ADDRESS}."
     end
 
+    test 'rejection notices require confirmation and a matching constituent identity' do
+      person = create(:constituent)
+      data = { id: person.id, first_name: person.first_name, last_name: person.last_name,
+               email: person.email, household_size: '2', annual_income: '100000', communication_preference: 'email' }
+      [data, data.merge(id: @admin.id, recipient_confirmed: '1'),
+       data.merge(email: '', recipient_confirmed: '1'),
+       data.merge(email: 'different@example.test', recipient_confirmed: '1')].each do |details|
+        assert_no_enqueued_emails do
+          post send_rejection_notification_admin_paper_applications_path, headers: default_headers, params: details
+        end
+        assert_match(/Confirm the applicant/, flash[:alert])
+      end
+    end
+
     test 'should send rejection notification' do
       def @controller.redirect_to(*args)
         flash[:notice] = 'Rejection notification has been sent'
@@ -1186,6 +1200,7 @@ module Admin
       end
 
       post send_rejection_notification_admin_paper_applications_path, headers: default_headers, params: {
+        recipient_confirmed: '1',
         first_name: 'John',
         last_name: 'Doe', date_of_birth: '01/15/1980',
         email: 'john.doe@example.com',
@@ -1203,9 +1218,9 @@ module Admin
     test 'recipient preference lookup is case-insensitive for primary email' do
       recipient = create(:constituent, email: "Lookup.Primary.#{SecureRandom.hex(4)}@Example.COM")
 
-      get recipient_preference_admin_paper_applications_path,
-          headers: default_headers,
-          params: { email: recipient.email.upcase }
+      post recipient_preference_admin_paper_applications_path,
+           headers: default_headers,
+           params: { email: recipient.email.upcase }
 
       assert_response :success
       payload = response.parsed_body
@@ -1213,18 +1228,18 @@ module Admin
       assert_equal recipient.id, payload['recipient_id']
     end
 
-    test 'recipient preference lookup supports dependent_email fallback' do
+    test 'recipient preference lookup does not identify accounts by correspondence email' do
       recipient = create(:constituent, email: "lookup-dependent-#{SecureRandom.hex(4)}@example.com")
       recipient.update!(dependent_email: "Dependent.Lookup.#{SecureRandom.hex(4)}@Example.COM")
 
-      get recipient_preference_admin_paper_applications_path,
-          headers: default_headers,
-          params: { email: recipient.dependent_email.upcase }
+      post recipient_preference_admin_paper_applications_path,
+           headers: default_headers,
+           params: { email: recipient.dependent_email.upcase }
 
       assert_response :success
       payload = response.parsed_body
-      assert_equal true, payload['found']
-      assert_equal recipient.id, payload['recipient_id']
+      assert_equal false, payload['found']
+      assert_nil payload['recipient_id']
     end
 
     test 'send rejection notification falls back to dependent_email when email is blank' do
@@ -1236,6 +1251,7 @@ module Admin
       end.returns(stub(deliver_later: true))
 
       post send_rejection_notification_admin_paper_applications_path, headers: default_headers, params: {
+        recipient_confirmed: '1',
         first_name: 'Dependent',
         last_name: 'Recipient', date_of_birth: '01/15/1980',
         email: '',
@@ -1253,9 +1269,10 @@ module Admin
 
     test 'the rejection letter receipt shows preparation and links the admitted letter' do
       recipient_email = "john.doe.#{SecureRandom.hex(4)}@example.com"
-      create(:constituent, email: recipient_email, phone: '555-123-4567')
+      create(:constituent, first_name: 'John', last_name: 'Doe', email: recipient_email, phone: '555-123-4567')
 
       post send_rejection_notification_admin_paper_applications_path, headers: default_headers, params: {
+        recipient_confirmed: '1',
         first_name: 'John',
         last_name: 'Doe', date_of_birth: '01/15/1980',
         email: recipient_email,
@@ -1284,6 +1301,7 @@ module Admin
 
       assert_no_enqueued_jobs(only: EmailDelivery::MailDeliveryJob) do
         post send_rejection_notification_admin_paper_applications_path, headers: default_headers, params: {
+          recipient_confirmed: '1',
           first_name: recipient.first_name, last_name: recipient.last_name, email: recipient.email,
           household_size: '2', annual_income: '100000', communication_preference: 'letter'
         }
@@ -1304,6 +1322,7 @@ module Admin
     test 'a preparation error can be resolved by recording manual mailing once' do
       recipient = create(:constituent, first_name: 'สวัสดี')
       post send_rejection_notification_admin_paper_applications_path, headers: default_headers, params: {
+        recipient_confirmed: '1',
         first_name: recipient.first_name, last_name: recipient.last_name, email: recipient.email,
         household_size: '2', annual_income: '100000', communication_preference: 'letter'
       }
@@ -1337,6 +1356,7 @@ module Admin
       EmailDelivery::ControlWriter.set(name: EmailDelivery.category_control(:application), enabled: false, actor: @admin, operation_id: SecureRandom.uuid)
 
       post send_rejection_notification_admin_paper_applications_path, headers: default_headers, params: {
+        recipient_confirmed: '1',
         first_name: recipient.first_name, last_name: recipient.last_name, email: recipient.email,
         household_size: '2', annual_income: '100000', communication_preference: 'letter'
       }
@@ -1349,6 +1369,7 @@ module Admin
 
       assert_no_difference -> { Event.where(action: 'income_threshold_rejection_no_application').count } do
         post send_rejection_notification_admin_paper_applications_path, headers: default_headers, params: {
+          recipient_confirmed: '1',
           first_name: 'John', last_name: 'Doe', date_of_birth: '01/15/1980', email: 'john@example.com',
           communication_preference: 'email'
         }
@@ -1361,6 +1382,7 @@ module Admin
     test 'sending a rejection notification records who sent it and why' do
       assert_difference -> { Event.where(action: 'income_threshold_rejection_no_application').count }, 1 do
         post send_rejection_notification_admin_paper_applications_path, headers: default_headers, params: {
+          recipient_confirmed: '1',
           first_name: 'John', last_name: 'Doe', email: 'john.doe@example.com',
           household_size: '2', annual_income: '100000', communication_preference: 'email'
         }
@@ -1381,6 +1403,7 @@ module Admin
 
       assert_no_difference -> { Event.where(action: 'income_threshold_rejection_no_application').count } do
         post send_rejection_notification_admin_paper_applications_path, headers: default_headers, params: {
+          recipient_confirmed: '1',
           first_name: 'No', last_name: 'Account', email: "no-account-#{SecureRandom.hex(4)}@example.com",
           household_size: '2', annual_income: '100000', communication_preference: 'letter'
         }

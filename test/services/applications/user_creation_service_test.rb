@@ -13,7 +13,7 @@ module Applications
       teardown_paper_application_context
     end
 
-    test 'finds existing user by phone when email is absent' do
+    test 'refuses to reuse an existing user by phone when email is absent' do
       existing = nil
       Current.paper_context = true
       begin
@@ -34,7 +34,8 @@ module Applications
       Current.paper_context = true
       begin
         result = UserCreationService.new(
-          { first_name: 'Other', last_name: 'Person', phone: existing.phone, hearing_disability: '1' },
+          { first_name: 'Other', last_name: 'Person', phone: existing.phone, date_of_birth: Date.new(1950, 1, 1),
+            physical_address_1: '123 Main St', city: 'Baltimore', state: 'MD', zip_code: '21201', hearing_disability: '1' },
           is_managing_adult: true,
           skip_email_validation: true
         ).call
@@ -42,8 +43,8 @@ module Applications
         Current.reset
       end
 
-      assert result.success?
-      assert_equal existing, result.data[:user]
+      assert_not result.success?
+      assert_nil result.data[:user]
     end
 
     test 'does not reuse unrelated user by phone when primary email is system-generated' do
@@ -76,10 +77,6 @@ module Applications
       }
 
       service = UserCreationService.new(attrs)
-      found = service.send(:find_existing_user)
-
-      assert_nil found, 'Expected no user lookup when primary email is system-generated'
-
       Current.paper_context = true
       begin
         result = service.call
@@ -91,7 +88,7 @@ module Applications
       assert_not_equal existing, result.data[:user]
     end
 
-    test 'find_existing_user returns existing user without creating duplicate' do
+    test 'refuses to reuse an unrelated existing user by email' do
       phone = "410-555-#{SecureRandom.random_number(9000) + 1000}"
       existing = create(:constituent, email: "existing-#{SecureRandom.hex(4)}@example.com", phone: phone)
 
@@ -102,7 +99,7 @@ module Applications
             first_name: 'Other',
             last_name: 'Person',
             email: existing.email,
-            phone: existing.phone,
+            phone: existing.phone, date_of_birth: Date.new(1950, 1, 1),
             physical_address_1: '123 Main St',
             city: 'Baltimore',
             state: 'MD',
@@ -115,9 +112,8 @@ module Applications
         Current.reset
       end
 
-      assert result.success?
-      assert result.data[:existing_user]
-      assert_equal existing.id, result.data[:user].id
+      assert_not result.success?
+      assert_nil result.data[:user]
       assert_nil result.data[:email_backed_portal_created_user_id]
       assert_not_includes result.data, :temp_password
     end
@@ -129,8 +125,7 @@ module Applications
         existing = UserCreationService.new(
           phone_only_attrs(phone),
           is_managing_adult: true,
-          skip_email_validation: true,
-          skip_user_lookup: true
+          skip_email_validation: true
         ).call.data[:user]
 
         result = UserCreationService.new(
@@ -153,8 +148,7 @@ module Applications
         result = UserCreationService.new(
           phone_only_attrs(phone),
           is_managing_adult: true,
-          skip_email_validation: true,
-          skip_user_lookup: true
+          skip_email_validation: true
         ).call
       ensure
         Current.reset
@@ -179,8 +173,7 @@ module Applications
       begin
         result = UserCreationService.new(
           phone_only_attrs(phone).merge(email: email),
-          is_managing_adult: true,
-          skip_user_lookup: true
+          is_managing_adult: true
         ).call
       ensure
         Current.reset
@@ -202,8 +195,7 @@ module Applications
           address_only_attrs,
           is_managing_adult: true,
           skip_email_validation: true,
-          skip_phone_validation: true,
-          skip_user_lookup: true
+          skip_phone_validation: true
         ).call
       ensure
         Current.reset
@@ -225,8 +217,7 @@ module Applications
       begin
         result = UserCreationService.new(
           address_only_attrs.merge(email: "phone-required-#{SecureRandom.hex(4)}@example.com"),
-          is_managing_adult: true,
-          skip_user_lookup: true
+          is_managing_adult: true
         ).call
       ensure
         Current.reset
@@ -242,8 +233,7 @@ module Applications
         result = UserCreationService.new(
           address_only_attrs,
           is_managing_adult: true,
-          skip_email_validation: true,
-          skip_user_lookup: true
+          skip_email_validation: true
         ).call
       ensure
         Current.reset

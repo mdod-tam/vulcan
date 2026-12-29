@@ -6,7 +6,7 @@ module Vouchers
   # under the voucher lock, so a replayed submission returns its original purchase even after the
   # balance or status has changed.
   class RedemptionService < BaseService
-    attr_reader :voucher, :vendor, :amount, :product_ids, :notes, :session, :submission_id
+    attr_reader :voucher, :vendor, :amount, :product_ids, :notes, :access, :submission_id
 
     # @param voucher [Voucher] The voucher to redeem
     # @param vendor [User] The vendor processing the redemption
@@ -14,14 +14,14 @@ module Vouchers
     # @param product_ids [Array<String>] Array of product IDs
     # @param submission_id [String] Identifier of this redemption form submission
     # @param notes [String] Optional notes about the redemption
-    # @param session [ActionDispatch::Request::Session] The session for identity verification check
+    # @param access [VoucherAccess] The grant bound to the authenticated vendor login
     # @return [Result] Success or failure result with transaction data or error message
-    def self.call(voucher:, vendor:, amount:, product_ids:, session:, submission_id:, notes: nil) # rubocop:disable Metrics/ParameterLists
-      new(voucher: voucher, vendor: vendor, amount: amount, product_ids: product_ids, notes: notes, session: session,
+    def self.call(voucher:, vendor:, amount:, product_ids:, access:, submission_id:, notes: nil) # rubocop:disable Metrics/ParameterLists
+      new(voucher: voucher, vendor: vendor, amount: amount, product_ids: product_ids, notes: notes, access: access,
           submission_id: submission_id).call
     end
 
-    def initialize(voucher:, vendor:, amount:, product_ids:, session:, submission_id:, notes: nil) # rubocop:disable Metrics/ParameterLists
+    def initialize(voucher:, vendor:, amount:, product_ids:, access:, submission_id:, notes: nil) # rubocop:disable Metrics/ParameterLists
       super()
       @voucher = voucher
       @vendor = vendor
@@ -29,22 +29,19 @@ module Vouchers
       @amount = MoneyInput.parse(amount)
       @product_ids = Array(product_ids).compact_blank
       @notes = notes
-      @session = session
+      @access = access
       @submission_id = submission_id.to_s.strip.presence
     end
 
     def call
       return failure('Voucher functionality is currently disabled') unless FeatureFlag.enabled?(:vouchers_enabled)
-      return failure(I18n.t('alerts.vendor_not_approved_for_vouchers')) unless vendor.can_process_vouchers?
-      return failure('Identity verification is required before redemption', { error_type: :identity_verification_required }) unless identity_verified?
 
-      problem = input_problem
-      return failure(problem, { error_type: :invalid_input }) if problem
+      Users::Vendor.transaction do
+        @vendor = Users::Vendor.lock.find_by(id: vendor.id)
+        next failure(I18n.t('alerts.vendor_not_approved_for_vouchers')) unless vendor&.public_login_active? && vendor.can_process_vouchers?
 
-      transaction = voucher.redeem!(amount, vendor, build_product_data, notes: notes, submission_id: submission_id)
-      return failure(refusal_message, { error_type: :refused }) unless transaction
-
-      success('Voucher successfully processed', { transaction: transaction, voucher: voucher })
+        complete_purchase
+      end
     rescue Voucher::SubmissionConflict
       failure('This form was already used for a different purchase. Start a new redemption.', { error_type: :submission_conflict })
     rescue ActiveRecord::RecordInvalid => e
@@ -57,6 +54,18 @@ module Vouchers
     end
 
     private
+
+    def complete_purchase
+      return failure('Identity verification is required before redemption', { error_type: :identity_verification_required }) unless identity_verified?
+
+      problem = input_problem
+      return failure(problem, { error_type: :invalid_input }) if problem
+
+      transaction = voucher.redeem!(amount, vendor, build_product_data, notes: notes, submission_id: submission_id)
+      return failure(refusal_message, { error_type: :refused }) unless transaction
+
+      success('Voucher successfully processed', { transaction: transaction, voucher: voucher })
+    end
 
     def input_problem
       return 'Reload the redemption form and try again.' if submission_id.blank?
@@ -79,8 +88,8 @@ module Vouchers
     end
 
     def identity_verified?
-      session[:verified_vouchers].present? &&
-        session[:verified_vouchers].include?(voucher.id)
+      verified = access.live_submission(voucher, vendor)
+      verified.present? && (submission_id.nil? || submission_id == verified)
     end
 
     # The form collects product IDs without quantities, so each product has quantity 1.

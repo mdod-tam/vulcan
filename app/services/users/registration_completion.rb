@@ -56,7 +56,7 @@ module Users
     end
 
     def record_duplicate_review!(detection)
-      actor = PublicAuditActor.system_audit_actor
+      actor = PublicAuditActor.system_audit_actor_or_report('registration duplicate review')
       raise RequiredReviewUnavailable unless actor
 
       candidates = detection.matched_users.map do |candidate|

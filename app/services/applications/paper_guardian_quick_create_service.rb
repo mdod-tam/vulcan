@@ -35,7 +35,7 @@ module Applications
           flags = PaperContactFlags.new(@request_params, scope: :guardian)
           creation = Current.set(user: @admin) do
             UserCreationService.new(
-              flags.apply_to(@attrs), is_managing_adult: true, skip_user_lookup: true,
+              flags.apply_to(@attrs), is_managing_adult: true,
                                       skip_email_validation: flags.skip_email_validation?, skip_phone_validation: flags.skip_phone_validation?
             ).call
           end

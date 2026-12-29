@@ -13,10 +13,15 @@ module Equipment
 
       initial_send = !order.sent_at?
       issued = PurchaseOrder.transaction do
+        vendor = Users::Vendor.find_by(email: User.normalize_email(attributes[:recipient_email]))
+        vendor&.lock!
         release!(order, expected_version)
+        candidate = PurchaseOrderShippingRequest.new(purchase_order: order, recipient_email: attributes[:recipient_email])
+        raise Conflict, 'Use the approved vendor account email and registered business name.' unless candidate.eligible_vendor?(vendor)
+
         request = SecureFormReplacement.replace!(
           open: order.shipping_requests.open, actor: @actor,
-          attributes: attributes.merge(purchase_order: order, expires_at: PurchaseOrderShippingRequest::LINK_LIFETIME.from_now)
+          attributes: attributes.merge(purchase_order: order, vendor: vendor, expires_at: PurchaseOrderShippingRequest::LINK_LIFETIME.from_now)
         )
         Mutation.audit!(order, actor: @actor, action: 'equipment_vendor_link_issued', changes: {}, **request.secure_request_form.audit_metadata)
         request

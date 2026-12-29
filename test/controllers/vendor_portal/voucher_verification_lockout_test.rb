@@ -13,16 +13,17 @@ module VendorPortal
       Policy.stubs(:get).with('voucher_verification_max_attempts').returns(3)
       Policy.stubs(:get).with('voucher_validity_period_months').returns(6)
       sign_in_for_integration_test(@vendor, bypass_mfa_enrollment: true)
+      post vendor_portal_vouchers_path, params: { code: @voucher.code }
     end
 
     test 'reloading the form between failures does not reset the count' do
       2.times do
-        get verify_vendor_portal_voucher_path(@voucher.code)
+        get verify_vendor_portal_voucher_path(@voucher)
         post_dob('10/09/1980')
-        assert_redirected_to verify_vendor_portal_voucher_path(@voucher.code)
+        assert_redirected_to verify_vendor_portal_voucher_path(@voucher)
       end
 
-      get verify_vendor_portal_voucher_path(@voucher.code)
+      get verify_vendor_portal_voucher_path(@voucher)
       post_dob('10/09/1980')
 
       assert_redirected_to vendor_portal_vouchers_path
@@ -32,7 +33,7 @@ module VendorPortal
     test 'the form is refused during the lockout, even for the right date' do
       3.times { post_dob('10/09/1980') }
 
-      get verify_vendor_portal_voucher_path(@voucher.code)
+      get verify_vendor_portal_voucher_path(@voucher)
       assert_redirected_to vendor_portal_vouchers_path
 
       post_dob('09/10/1980')
@@ -45,6 +46,7 @@ module VendorPortal
 
       reset!
       sign_in_for_integration_test(@vendor, bypass_mfa_enrollment: true)
+      post vendor_portal_vouchers_path, params: { code: @voucher.code }
       post_dob('09/10/1980')
 
       assert_redirected_to vendor_portal_vouchers_path
@@ -61,7 +63,7 @@ module VendorPortal
     test 'a correct date redirects to redemption' do
       post_dob('9/10/1980')
 
-      assert_redirected_to redeem_vendor_portal_voucher_path(@voucher.code)
+      assert_redirected_to redeem_vendor_portal_voucher_path(@voucher)
     end
 
     test 'an owner with no date of birth on file sends the vendor to the MAT Team' do
@@ -77,7 +79,7 @@ module VendorPortal
     private
 
     def post_dob(value)
-      post verify_dob_vendor_portal_voucher_path(@voucher.code), params: { date_of_birth: value }
+      post verify_dob_vendor_portal_voucher_path(@voucher), params: { date_of_birth: value }
     end
   end
 end

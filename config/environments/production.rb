@@ -29,14 +29,8 @@ Rails.application.configure do
   # S3 or Bucketeer credentials come from config/storage.yml.
   config.active_storage.service = :s3
 
-  # An SSL-terminating reverse proxy receives all requests.
-  config.assume_ssl = true
-
-  # Also turns on Strict-Transport-Security and secure cookies.
+  # Heroku forwards both schemes. Preserve X-Forwarded-Proto so Rails redirects HTTP.
   config.force_ssl = true
-
-  # Do not redirect the /up health check to HTTPS.
-  # config.ssl_options = { redirect: { exclude: ->(request) { request.path == "/up" } } }
 
   config.log_tags = [:request_id]
   config.logger   = ActiveSupport::TaggedLogging.logger($stdout)
@@ -67,12 +61,6 @@ Rails.application.configure do
 
   config.active_record.attributes_for_inspect = [:id]
 
-  # Protect against DNS rebinding and other `Host` header attacks.
-  # config.hosts = [
-  #   "example.com",     # Allow requests from example.com
-  #   /.*\.example\.com/ # Allow requests from subdomains like `www.example.com`
-  # ]
-  #
-  # Skip host authorization for the /up health check.
-  # config.host_authorization = { exclude: ->(request) { request.path == "/up" } }
+  # Heroku must forward the canonical public host, including on health checks.
+  config.hosts = [config.action_mailer.default_url_options.fetch(:host)]
 end

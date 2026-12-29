@@ -69,6 +69,7 @@ External integrations are Postmark for email, Twilio for SMS, DocuSeal for signi
 - Ruby from [`.ruby-version`](.ruby-version) and Bundler.
 - PostgreSQL 18, which production and development use and CI tests against. A `pg_dump` used for backups or schema work must have a major version at least equal to the server's.
 - Node.js 24.x (see [`.node-version`](.node-version)) and Corepack. `packageManager` in [package.json](package.json) selects Yarn 4.12.0; [`.yarnrc.yml`](.yarnrc.yml) retains the `node-modules` linker.
+- Poppler for PDF assertions in the test suite. Run `brew install poppler` on macOS or `sudo apt-get install poppler-utils` on Ubuntu.
 - libvips for Active Storage image representations: `brew install vips` on macOS, or `sudo apt-get install libvips42t64` on Ubuntu 24.04/26.04. The `image_processing` and `ruby-vips` gems use this native library; Bundler does not install it. See [image processing setup](docs/infrastructure/active_storage_s3_setup.md#image-processing-prerequisites).
 - Chrome or Chromium when running browser tests.
 - The team credentials key, or an isolated development/test credentials setup as described below.
@@ -227,6 +228,8 @@ Development boots without scanner credentials. Testing real uploads requires bot
 ## Deployment
 
 ### Heroku-style deployment
+
+Production accepts requests only for the hostname in `APPLICATION_HOST`. Supply a bare hostname. Check the custom domain, health checks and webhook destinations before routing traffic. The release migration binds new shipping requests to vendor accounts. Reissue any outstanding unbound shipping links through the PO screen.
 
 The checked-in [Procfile](Procfile) defines web, worker, and release processes. Start with a Heroku app and attached Postgres database; [Heroku's Rails guide](https://devcenter.heroku.com/articles/getting-started-with-rails8#create-a-heroku-app) covers provisioning. Set the [production configuration](#production-essentials), including storage and integration credentials.
 

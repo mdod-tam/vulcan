@@ -2,6 +2,8 @@
 
 ## Dependency and deployment order
 
+Every transactional message sets `TrackOpens` to `false` and `TrackLinks` to `None` at Postmark handoff. Delivery, bounce and complaint feedback still use the provider message ID and delivery metadata. Secure links go directly to the application.
+
 This feature builds on PR 217 at `d66a14b70d49ea390c268c1fd08447216efad9f6` plus the reviewed 32-path correction snapshot `c779a8b63728`. The snapshot includes routing, secure-request outcome, locale and print-identity repairs. Deploy those corrections with this feature; the new visibility code assumes their channel and local-outcome contracts. The implementation worktree records the verified dependency inventory separately from the feature delta. No provider configuration or live send is part of implementation verification.
 
 1. Apply prerequisite migrations through `20260928150000`, then `20260929180000_create_email_delivery_attempts`. The additive migration creates attempts and minimal event receipts; it does not backfill provider IDs or infer historical success. Configure stable Active Record encryption credentials and the application's stable secret key before accepting traffic. Destination addresses are encrypted; recipient lookup keys use a keyed digest derived from the application key generator.

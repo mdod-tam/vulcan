@@ -153,7 +153,7 @@ class Application < ApplicationRecord
   scope :blocking_new_submission, -> { where.not(status: %i[archived rejected]) }
 
   scope :managed_by, lambda { |guardian_user|
-    where(managing_guardian_id: guardian_user.id)
+    where(managing_guardian_id: guardian_user.id, user_id: GuardianRelationship.where(guardian_id: guardian_user.id).select(:dependent_id))
   }
 
   scope :for_dependents_of, lambda { |guardian_user|
@@ -174,8 +174,7 @@ class Application < ApplicationRecord
   # Applications an unmanaged applicant or a managing guardian controls, for viewing and editing alike.
   # Callers must also require draft status before allowing an edit.
   scope :accessible_by, lambda { |user|
-    where('(applications.user_id = :user_id AND applications.managing_guardian_id IS NULL)
-           OR applications.managing_guardian_id = :user_id', user_id: user.id)
+    where(user_id: user.id, managing_guardian_id: nil).or(managed_by(user))
   }
 
   # Completion requires a submitted application, approved income/residency proofs, and at least one voucher, all redeemed.
@@ -623,7 +622,9 @@ class Application < ApplicationRecord
   def accessible_by?(user)
     return false unless user&.id
 
-    (user_id == user.id && managing_guardian_id.nil?) || managing_guardian_id == user.id
+    return user_id == user.id if managing_guardian_id.nil?
+
+    managing_guardian_id == user.id && GuardianRelationship.exists?(guardian_id: user.id, dependent_id: user_id)
   end
 
   private
@@ -718,7 +719,7 @@ class Application < ApplicationRecord
     relationships = GuardianRelationship.where(dependent_id: user_id)
     if managing_guardian_id.present?
       errors.add(:managing_guardian, :invalid) unless relationships.exists?(guardian_id: managing_guardian_id)
-    elsif relationships.limit(2).many?
+    elsif (new_record? || will_save_change_to_user_id?) && relationships.limit(2).many?
       errors.add(:managing_guardian, :selection_required)
     end
   end

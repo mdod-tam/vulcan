@@ -90,6 +90,21 @@ module Applications
       data
     end
 
+    # Keep guardian-supplied correspondence out of the unique login and recovery columns.
+    def portal_profile(attributes)
+      phone = PhoneNumber.synthetic?(attributes[:phone]) ? attributes[:phone] : unique_synthetic_phone
+      return unless phone
+
+      profile = attributes.merge(email: synthetic_email, phone: phone)
+      # Shared contact follows the live relationship, never a copied guardian address.
+      if params[:email_strategy] == 'guardian'
+        profile[:dependent_email] = nil
+        profile[:communication_preference] = nil
+      end
+      profile[:dependent_phone] = nil if params[:phone_strategy] == 'guardian'
+      profile
+    end
+
     # Controllers use this when users and relationships are created separately.
     def create_guardian_relationship(relationship_type)
       return false unless @guardian_user && @dependent_user
@@ -126,7 +141,7 @@ module Applications
     end
 
     def create_dependent?(applicant_data)
-      result = UserCreationService.new(applicant_data, is_managing_adult: false, skip_user_lookup: true).call
+      result = UserCreationService.new(applicant_data, is_managing_adult: false).call
       return false unless result.success?
 
       @dependent_user = result.data[:user]
@@ -182,13 +197,14 @@ module Applications
     end
 
     def create_relationship_record!(relationship_type)
-      GuardianRelationship.create!(
+      relationship = GuardianRelationship.create!(
         guardian_user: @guardian_user,
         dependent_user: @dependent_user,
         relationship_type: relationship_type,
         portal_creation_key: params[:portal_creation_key].presence,
         portal_creation_fingerprint: params[:portal_creation_fingerprint].presence
       )
+      relationship.log_change!('guardian_relationship_created', @actor || Current.user || @guardian_user)
     end
 
     def relationship_participant_error
@@ -211,9 +227,9 @@ module Applications
         # login column; the guardian's address, when present, carries the correspondence (dependent_email).
         if @guardian_user&.email.present?
           data[:dependent_email] = @guardian_user.email
-          data[:email] = "dependent-#{SecureRandom.uuid}@system.matvulcan.local"
+          data[:email] = synthetic_email
         else
-          data[:email] = "dependent-#{SecureRandom.uuid}@system.matvulcan.local"
+          data[:email] = synthetic_email
           data[:dependent_email] = data[:email]
         end
         data[:communication_preference] = @guardian_user&.communication_preference
@@ -274,6 +290,10 @@ module Applications
     def apply_phone_strategy_with(strategy, data)
       @params[:phone_strategy] = strategy
       apply_phone_strategy(data)
+    end
+
+    def synthetic_email
+      "dependent-#{SecureRandom.uuid}@system.matvulcan.local"
     end
 
     def unique_synthetic_phone

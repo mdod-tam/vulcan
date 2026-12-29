@@ -187,7 +187,7 @@ class VoucherTest < ActiveSupport::TestCase
     event = Event.where(action: 'voucher_assigned').last
     assert_equal application.id, event.metadata['application_id']
     assert_not_nil event.metadata['voucher_id']
-    assert_not_nil event.metadata['voucher_code']
+    assert_not event.metadata.key?('voucher_code')
     assert_not_nil event.metadata['initial_value']
     assert_not_nil event.metadata['issued_at']
     assert_equal 'manual', event.metadata['assignment_method']

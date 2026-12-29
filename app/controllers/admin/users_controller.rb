@@ -189,7 +189,7 @@ module Admin
     rescue ContactChangeRequest::Refused
       @user.reload
       @user.assign_attributes(admin_user_params)
-      @user.errors.add(:base, 'Contact changes require another administrator, verified identity and new-contact association, and a verification method/reference.')
+      @user.errors.add(:base, 'Administrators must update their own contact details. Other changes require identity and contact verification with a reference.')
       render :edit, status: :unprocessable_content
     rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique
       @user.reload
@@ -226,6 +226,13 @@ module Admin
         current_session.require_recent_authentication!(token: presented_session_token, user: actor)
         raise Session::AuthenticationRequired unless actor.admin?
 
+        if @user.admin?
+          AuditEventService.log(action: 'admin_user_mfa_tokens_blocked', actor: actor, auditable: @user,
+                                metadata: { reason: 'admin_target', operation_id: SecureRandom.uuid })
+          redirect_to admin_user_path(@user), alert: 'Use the supervised recovery process for administrator accounts.'
+          next
+        end
+
         credential_counts = mfa_credential_counts(@user)
         sessions_count = @user.sessions.count
         @user.advance_security_version!
@@ -247,6 +254,8 @@ module Admin
           )
         )
       end
+
+      return if performed?
 
       if credential_counts.values.sum.positive?
         redirect_to admin_user_path(@user), notice: "Deleted MFA tokens for #{@user.full_name}."

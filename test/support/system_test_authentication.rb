@@ -225,7 +225,7 @@ module SystemTestAuthentication
     return unless page&.driver&.browser
 
     page.driver.browser.cookies.clear
-  rescue Ferrum::PendingConnectionsError => e
+  rescue Ferrum::NavigationTimeoutError => e
     debug_puts "Warning: Failed to clear pending connections: #{e.message}"
   rescue StandardError => e
     debug_puts "Warning: Failed to clear browser state: #{e.message}"
@@ -398,7 +398,7 @@ module SystemTestAuthentication
       assert_selector 'body', wait: 10
       success = true
       break
-    rescue Ferrum::PendingConnectionsError => e
+    rescue Ferrum::NavigationTimeoutError => e
       debug_puts "Visit attempt #{attempt + 1}: Pending connections error: #{e.message}"
       if attempt < max_retries - 1
         debug_puts 'Retrying after clearing sessions...'

@@ -4,7 +4,7 @@
 # or cache: signing out must not reset it, and the row lock serializes parallel guesses.
 #
 # Failures count within a window that starts at the first one. Reaching the limit locks this
-# vendor out of this voucher for PERIOD; other vendors are unaffected, so no vendor can lock a
+# vendor out of this voucher for PERIOD; no single vendor can lock a
 # constituent out everywhere.
 class VoucherVerificationThrottle < ApplicationRecord
   PERIOD = 30.minutes
@@ -13,12 +13,23 @@ class VoucherVerificationThrottle < ApplicationRecord
   belongs_to :vendor, class_name: 'User'
 
   def self.locked_until_for(voucher, vendor, now: Time.current)
-    find_by(voucher: voucher, vendor: vendor)&.locked_until&.then { |time| time if time > now }
+    limit = (Policy.get('voucher_verification_max_attempts') || 3).to_i
+    individual = find_by(voucher: voucher, vendor: vendor)&.locked_until
+    [individual, aggregate_lock(voucher, limit, now: now)].compact.select { |time| time > now }.max
   end
 
-  # Yields this pair's row, locked for the rest of the transaction, with an expired window cleared.
+  # A vendor can spend only one third of the shared budget before its own lock.
+  # Serialize all increments on the parent voucher.
+  def self.aggregate_lock(voucher, limit, now: Time.current)
+    recent = where(voucher: voucher).where('window_started_at > ?', now - PERIOD)
+    return if recent.sum(:failed_attempts) < limit * 3
+
+    recent.minimum(:window_started_at)&.since(PERIOD)
+  end
+
   def self.with_row_lock(voucher, vendor, now: Time.current)
     transaction do
+      Voucher.lock.find(voucher.id)
       throttle = create_or_find_by!(voucher: voucher, vendor: vendor)
       throttle.lock!
       throttle.clear_window if throttle.window_expired?(now)

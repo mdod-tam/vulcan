@@ -47,8 +47,7 @@ module Applications
     def find_existing_application
       # An explicit ID must select an application owned or managed by current_user.
       # If the lookup fails, autosave must not substitute another draft.
-      current_user.applications.find_by(id: params[:id]) ||
-        current_user.managed_applications.find_by(id: params[:id])
+      Application.accessible_by(current_user).find_by(id: params[:id])
     end
 
     # Without an ID, this method selects the applicant.

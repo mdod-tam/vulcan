@@ -3,11 +3,14 @@
 class VendorNotificationsMailer < ApplicationMailer
   include ActionView::Helpers::NumberHelper
 
+  helper VoucherHelper
+
   def equipment_order(shipping_request, secure_url)
     number = shipping_request.purchase_order.number
     @order_url = secure_url
     @order_intro = "Your bid was accepted for purchase order #{number}."
-    @order_instructions = 'Open the order for the items and shipping instructions. Use the same link to enter tracking after each package ships.'
+    @order_instructions = 'Sign in to your approved MAT vendor account, then open this link to enter tracking for each package. ' \
+                          'The link expires in 48 hours or once all packages have shipped.'
     @order_link_label = 'View purchase order and enter tracking'
     @order_help = "For help or a new link, contact #{ProgramContact.support_email}."
     mail(to: shipping_request.recipient_email, subject: "MAT purchase order #{number}", message_stream: 'notifications') do |format|
@@ -292,16 +295,18 @@ class VendorNotificationsMailer < ApplicationMailer
   end
 
   def render_transactions_html(transactions)
+    view = view_context
     rows = transactions.map do |t|
-      "<tr><td>#{t.processed_at.strftime('%Y-%m-%d')}</td><td>#{t.voucher.code}</td><td>#{number_to_currency(t.amount)}</td></tr>"
+      "<tr><td>#{t.processed_at.strftime('%Y-%m-%d')}</td><td>#{view.masked_voucher_code(t.voucher.code)}</td><td>#{number_to_currency(t.amount)}</td></tr>"
     end.join
 
     "<table><thead><tr><th>Date</th><th>Voucher</th><th>Amount</th></tr></thead><tbody>#{rows}</tbody></table>"
   end
 
   def render_transactions_text(transactions)
+    view = view_context
     transactions.map do |t|
-      "#{t.processed_at.strftime('%Y-%m-%d')} | #{t.voucher.code} | #{number_to_currency(t.amount)}"
+      "#{t.processed_at.strftime('%Y-%m-%d')} | #{view.masked_voucher_code(t.voucher.code)} | #{number_to_currency(t.amount)}"
     end.join("\n")
   end
 
@@ -328,6 +333,7 @@ class VendorNotificationsMailer < ApplicationMailer
   end
 
   def generate_invoice_pdf(invoice, vendor, transactions)
+    view = view_context
     pdf = Prawn::Document.new do |pdf|
       pdf.text 'INVOICE', size: 24, style: :bold, align: :center
       pdf.move_down 20
@@ -349,7 +355,7 @@ class VendorNotificationsMailer < ApplicationMailer
       transactions.each do |transaction|
         pdf.text [
           transaction.processed_at&.strftime('%Y-%m-%d'),
-          transaction.voucher&.code,
+          view.masked_voucher_code(transaction.voucher&.code),
           number_to_currency(transaction.amount)
         ].join(' / ')
       end

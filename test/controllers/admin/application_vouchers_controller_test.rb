@@ -19,6 +19,15 @@ module Admin
       )
       @application = create(:application, :completed, :voucher_fulfillment, user: applicant)
       sign_in_for_integration_test(@admin, bypass_mfa_enrollment: true)
+      freshly_authenticated_session(@admin, record: @admin.sessions.order(:id).last)
+    end
+
+    test 'manual issuance requires recent authentication with MFA' do
+      @issued_test_session.reload.update!(mfa_verified_security_version: nil)
+      assert_no_difference('Voucher.count') do
+        post assign_voucher_admin_application_path(@application)
+      end
+      assert_redirected_to new_reauthentication_path(return_to: admin_application_path(@application))
     end
 
     test 'issuing through the application records a voucher and its actor then refuses duplicate issuance' do

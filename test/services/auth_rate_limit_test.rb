@@ -12,6 +12,14 @@ class AuthRateLimitTest < ActiveSupport::TestCase
     set_policy('account_access_rate_period', 1)
   end
 
+  test 'the account budget follows the user across networks and identifiers' do
+    set_policy('account_access_rate_limit_user', 1)
+    AuthRateLimit.check!(action: :account_access, scope: :user, request: @request, user_id: 11)
+    @request.remote_ip = '203.0.113.20'
+    assert_raises(AuthRateLimit::ExceededError) { AuthRateLimit.check!(action: :account_access, scope: :user, request: @request, user_id: 11) }
+    AuthRateLimit.check!(action: :account_access, scope: :user, request: @request, user_id: 12)
+  end
+
   test 'contact keys normalize email and phone without storing the raw identifier' do
     assert_equal AuthRateLimit.contact_digest(' User@Example.com '), AuthRateLimit.contact_digest('user@example.com')
     assert_equal AuthRateLimit.contact_digest('4105550198'), AuthRateLimit.contact_digest('410-555-0198')

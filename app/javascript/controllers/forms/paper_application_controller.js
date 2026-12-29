@@ -13,10 +13,7 @@ import {
 export default class extends Controller {
   static values = { incompleteMessage: String };
   static targets = [
-    "submitButton", "rejectionButton", "status", "applicantLocale", "languagePreferenceNotice",
-    "rejectionFirstName", "rejectionLastName", "rejectionRecipientId", "rejectionEmail",
-    "rejectionDependentEmail", "rejectionPhone", "rejectionHouseholdSize", "rejectionAnnualIncome",
-    "rejectionExistingPreferenceNotice", "rejectionExistingPreferenceValue"
+    "submitButton", "rejectionButton", "status", "applicantLocale", "languagePreferenceNotice"
   ];
 
   connect() {
@@ -263,7 +260,7 @@ export default class extends Controller {
       return;
     }
 
-    this._populateRejectionModalFields();
+    this._populateRejectionModalFields(dialog);
 
     if (dialog.tagName === 'DIALOG') {
       dialog.showModal();
@@ -302,80 +299,61 @@ export default class extends Controller {
   /**
    * @private
    */
-  _populateRejectionModalFields() {
-    const firstName = this.element.querySelector('[name="constituent[first_name]"]')?.value ||
-                      this.element.querySelector('[name="guardian_attributes[first_name]"]')?.value || '';
-    const lastName = this.element.querySelector('[name="constituent[last_name]"]')?.value ||
-                     this.element.querySelector('[name="guardian_attributes[last_name]"]')?.value || '';
-    const dependentEmail = this.element.querySelector('[name="constituent[dependent_email]"]')?.value || '';
-    const email = this.element.querySelector('[name="constituent[email]"]')?.value ||
-                  dependentEmail ||
-                  this.element.querySelector('[name="guardian_attributes[email]"]')?.value || '';
-    const phone = this.element.querySelector('[name="constituent[phone]"]')?.value ||
-                  this.element.querySelector('[name="guardian_attributes[phone]"]')?.value || '';
-    const recipientId = this.element.querySelector('[name="dependent_id"]')?.value || '';
-    const householdSize = this.element.querySelector('[name="application[household_size]"]')?.value || '';
-    const annualIncome = this.element.querySelector('[name="application[annual_income]"]')?.value || '';
-
-    if (this.hasRejectionFirstNameTarget) this.rejectionFirstNameTarget.value = firstName;
-    if (this.hasRejectionLastNameTarget) this.rejectionLastNameTarget.value = lastName;
-    if (this.hasRejectionRecipientIdTarget) this.rejectionRecipientIdTarget.value = recipientId;
-    if (this.hasRejectionEmailTarget) this.rejectionEmailTarget.value = email;
-    if (this.hasRejectionDependentEmailTarget) this.rejectionDependentEmailTarget.value = dependentEmail;
-    if (this.hasRejectionPhoneTarget) this.rejectionPhoneTarget.value = phone;
-    if (this.hasRejectionHouseholdSizeTarget) this.rejectionHouseholdSizeTarget.value = householdSize;
-    if (this.hasRejectionAnnualIncomeTarget) this.rejectionAnnualIncomeTarget.value = annualIncome;
-
-    this._loadExistingRecipientPreference({ recipientId, email });
-
-    if (process.env.NODE_ENV !== 'production') {
-      console.log('Populated rejection modal fields:', {
-        firstName, lastName, recipientId, email, dependentEmail, phone, householdSize, annualIncome
-      });
+  _populateRejectionModalFields(dialog) {
+    // The dialog owns a separate form outside this controller. Only read enabled
+    // fields from the active applicant section, never a previous selection.
+    const form = dialog.querySelector("form");
+    form.reset();
+    const input = new FormData(this.element);
+    const fields = form.elements;
+    const dependent = input.get("applicant_type") === "dependent";
+    const recipientId = input.get(dependent ? "dependent_id" : "existing_constituent_id") || "";
+    const dependentEmail = dependent ? input.get("constituent[dependent_email]") || "" : "";
+    const email = input.get("constituent[email]") || dependentEmail || "";
+    fields.namedItem("id").value = recipientId;
+    fields.namedItem("email").value = email;
+    fields.namedItem("dependent_email").value = dependentEmail;
+    for (const key of ["first_name", "last_name", "phone"]) {
+      fields.namedItem(key).value = input.get("constituent[" + key + "]") || "";
     }
+    for (const key of ["household_size", "annual_income"]) {
+      fields.namedItem(key).value = input.get("application[" + key + "]") || "";
+    }
+    dialog.querySelector("#rejection-applicant").textContent = [fields.first_name.value, fields.last_name.value].join(" ").trim();
+    const confirmation = dialog.querySelector("#rejection_recipient_confirmed");
+    confirmation.checked = false;
+    form.onchange = event => {
+      if (event.target.name === "communication_preference") confirmation.checked = false;
+    };
+    this._loadExistingRecipientPreference(dialog, recipientId, email);
   }
 
-  async _loadExistingRecipientPreference({ recipientId, email }) {
-    if (!this.hasRejectionExistingPreferenceNoticeTarget || !this.hasRejectionExistingPreferenceValueTarget) return;
+  async _loadExistingRecipientPreference(dialog, id, email) {
+    const notice = dialog.querySelector("#rejection-existing-preference");
+    notice.classList.add("hidden");
+    this.preferenceRequest?.abort();
+    if (!id && !email) return;
 
-    this.rejectionExistingPreferenceNoticeTarget.classList.add('hidden');
-    this.rejectionExistingPreferenceValueTarget.textContent = '';
-
-    if (!recipientId && !email) return;
-
-    const query = new URLSearchParams();
-    if (recipientId) query.set('id', recipientId);
-    if (email) query.set('email', email.trim().toLowerCase());
-
+    const request = new AbortController();
+    this.preferenceRequest = request;
     try {
-      const response = await fetch(`/admin/paper_applications/recipient_preference?${query.toString()}`, {
-        headers: { Accept: 'application/json' },
-        credentials: 'same-origin'
+      const response = await fetch("/admin/paper_applications/recipient_preference", {
+        method: "POST",
+        body: new URLSearchParams({ id, email }),
+        headers: { Accept: "application/json", "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]')?.content || "" },
+        signal: request.signal
       });
       if (!response.ok) return;
 
       const data = await response.json();
-      if (!data.found) return;
+      const preference = data.communication_preference;
+      if (request.signal.aborted || !data.found || !["email", "letter"].includes(preference)) return;
 
-      if (data.recipient_id && this.hasRejectionRecipientIdTarget) {
-        this.rejectionRecipientIdTarget.value = data.recipient_id;
-      }
-
-      const preference = (data.communication_preference || '').toString().toLowerCase();
-      if (!['email', 'letter'].includes(preference)) return;
-
-      this._setNotificationPreferenceRadio(preference);
-
-      this.rejectionExistingPreferenceValueTarget.textContent =
-        preference === 'letter' ? 'Printed Letter' : 'Email';
-      this.rejectionExistingPreferenceNoticeTarget.classList.remove('hidden');
+      // Advise staff without silently changing a delivery method they already confirmed.
+      dialog.querySelector("#rejection-preference-value").textContent = preference === "letter" ? "Printed Letter" : "Email";
+      notice.classList.remove("hidden");
     } catch (_error) {
       // Preference lookup failure must not prevent modal use.
     }
-  }
-
-  _setNotificationPreferenceRadio(preference) {
-    const radio = this.element.querySelector(`input[name="communication_preference"][value="${preference}"]`);
-    if (radio) radio.checked = true;
   }
 }

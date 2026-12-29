@@ -15,21 +15,27 @@ class HotwireFormFeedbackTest < ApplicationSystemTestCase
     assert application.can_create_voucher?
     recovery = create(:recovery_request)
     credential = create(:webauthn_credential, user: recovery.user)
-    system_test_sign_in(create(:admin), bypass_mfa_enrollment: true)
+    sign_in_admin_with_totp(create(:admin))
 
     visit admin_recovery_requests_path
-    confirm_action('Approve Reset', accept: false)
+    assert_no_button 'Approve Reset'
     assert recovery.reload.pending?
     assert WebauthnCredential.exists?(credential.id)
     capture('hotwire-recovery-index-cancelled')
 
-    visit admin_recovery_request_path(recovery)
+    click_link 'Review identity verification'
+    assert_current_path admin_recovery_request_path(recovery)
+    select 'Staff-assisted identity check (no SMS)', from: 'Verification method'
+    select 'Identity verified', from: 'Verification result'
+    fill_in 'Nonsecret case or procedure reference', with: 'CASE-123 approved procedure'
+    check 'recovery_request_identity_check_completed'
     confirm_action('Approve Security Key Reset', accept: false)
     assert recovery.reload.pending?
     assert WebauthnCredential.exists?(credential.id)
     capture('hotwire-recovery-details-cancelled')
     confirm_action('Approve Security Key Reset', accept: true)
-    assert_current_path admin_recovery_requests_path
+    assert_text 'Security-key recovery approved'
+    assert_current_path admin_recovery_request_path(recovery)
     assert_equal 'approved', recovery.reload.status
     assert_not WebauthnCredential.exists?(credential.id)
     capture('hotwire-recovery-approved')
@@ -65,7 +71,7 @@ class HotwireFormFeedbackTest < ApplicationSystemTestCase
     fields = {
       business_name: 'Revised Business', business_tax_id: '123456789', website_url: 'ftp://example.com',
       physical_address_1: '42 New Street', physical_address_2: 'Suite 3', city: 'Baltimore', state: 'MD',
-      zip_code: '21201', phone: '410-555-1234', email: "revised-#{vendor.id}@example.com"
+      zip_code: '21201'
     }
     fill_profile(fields)
     page.execute_script(<<~JS)
@@ -92,7 +98,7 @@ class HotwireFormFeedbackTest < ApplicationSystemTestCase
     corrected = {
       business_name: 'Final Business', business_tax_id: '987654321', website_url: '',
       physical_address_1: '51 Final Street', physical_address_2: '', city: 'Alexandria', state: 'VA',
-      zip_code: '21204', phone: '410-555-9876', email: "final-#{vendor.id}@example.com"
+      zip_code: '21204'
     }
     fill_profile(corrected)
     attach_cleared_document 'Upload New W9', Rails.root.join('test/fixtures/files/sample_w9.pdf')

@@ -122,13 +122,7 @@ class VoucherTransaction < ApplicationRecord
   def generate_reference_number
     return if reference_number.present?
 
-    # Format: TX-[voucher-code-part]-[timestamp]-[random]
-    voucher_code = voucher&.code
-    voucher_part = voucher_code&.first(6)&.upcase || 'NOTX'
-    timestamp = Time.current.strftime('%y%m%d%H%M')
-    random = SecureRandom.hex(3).upcase
-
-    self.reference_number = "TX-#{voucher_part}-#{timestamp}-#{random}"
+    self.reference_number = "TX-#{SecureRandom.hex(10).upcase}"
   end
 
   # An approved, paid, or withdrawn invoice bills a fixed set of purchases. Withdrawing marks the

@@ -5,8 +5,10 @@ class PasswordsController < ApplicationController
   skip_before_action :enforce_required_mfa_enrollment
   # The reset link and form carry the locale, so declare this first to cover the callbacks' redirect messages too.
   around_action :with_public_request_locale
+  prepend_before_action :protect_password_page, only: %i[edit update]
   before_action :set_user_from_token, only: %i[edit]
   before_action :require_password_change_authorization, only: %i[edit update]
+  before_action :limit_challenges, only: :update
 
   def new; end
 
@@ -94,6 +96,20 @@ class PasswordsController < ApplicationController
     render :edit, status: :unprocessable_content
   end
 
+  def protect_password_page
+    response.headers['Cache-Control'] = 'no-store'
+    response.headers['Referrer-Policy'] = 'no-referrer'
+  end
+
+  def limit_challenges
+    return if params[:token].present? || !current_user
+
+    AuthRateLimit.check!(action: :password_change, scope: :user, user_id: current_user.id)
+  rescue AuthRateLimit::ExceededError
+    flash.now[:alert] = t('passwords.rate_limited')
+    render :edit, status: :too_many_requests
+  end
+
   def set_user_from_token
     return if params[:token].blank?
 
@@ -131,8 +147,8 @@ class PasswordsController < ApplicationController
   end
 
   def handle_account_access_request(user, delivery_method)
-    if user_account_access_rate_limited?(user)
-      log_account_access_attempt(user, delivery_method.presence || :none, 'rate_limited', rate_limit_scope: 'user_ip')
+    if (scope = %i[user_ip user].find { |key| account_access_auth_rate_limited?(key, user: user) })
+      log_account_access_attempt(user, delivery_method.presence || :none, 'rate_limited', rate_limit_scope: scope.to_s)
       return false
     end
 
@@ -152,10 +168,6 @@ class PasswordsController < ApplicationController
     return :contact_ip if contact.present? && account_access_auth_rate_limited?(:contact_ip, submitted_contact: contact)
 
     nil
-  end
-
-  def user_account_access_rate_limited?(user)
-    account_access_auth_rate_limited?(:user_ip, user: user)
   end
 
   def account_access_auth_rate_limited?(scope, submitted_contact: nil, user: nil)

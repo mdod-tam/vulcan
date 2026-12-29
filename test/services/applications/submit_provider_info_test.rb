@@ -37,6 +37,17 @@ module Applications
       assert_predicate @secure_request_form.reload, :submitted?
     end
 
+    test 'leaving the optional fax blank preserves the existing number' do
+      @application.update!(certifying_professional_fax: '410-555-0102')
+      result = SubmitProviderInfo.new(
+        application: @application, secure_request_form: @secure_request_form,
+        params: @params.merge(certifying_professional_fax: '')
+      ).call
+
+      assert_predicate result, :success?
+      assert_equal '410-555-0102', @application.reload.certifying_professional_fax
+    end
+
     test 'normalizes provider phone and fax before saving' do
       result = SubmitProviderInfo.new(
         application: @application,
@@ -195,7 +206,7 @@ module Applications
       ).call
 
       assert_predicate result, :success?
-      assert_equal '', @application.reload.certifying_professional_fax
+      assert_nil @application.reload.certifying_professional_fax
     end
 
     test 'does not mark secure request submitted or create audit event when application update rolls back' do
@@ -301,7 +312,7 @@ module Applications
       end
     end
 
-    test 'accepts a submission that replaces values on file and marks it for review' do
+    test 'refuses a replacement and leaves the form open' do
       @application.update_columns(certifying_professional_name: 'Dr. Admin Entered', certifying_professional_email: 'admin-entered@example.test')
 
       result = SubmitProviderInfo.new(
@@ -310,16 +321,10 @@ module Applications
         params: @params
       ).call
 
-      assert_predicate result, :success?
-      assert_equal 'Dr. Secure', @application.reload.certifying_professional_name
-
-      event = secure_form_change_event
-      assert_equal @system_audit_actor.id, event.user_id
-      assert event.metadata['review_required']
-      assert_equal %w[certifying_professional_email certifying_professional_name], event.metadata['overwritten_fields'].sort
-      assert_equal 'secure_request_form', event.metadata['submitted_via']
-      assert_equal @secure_request_form.id, event.metadata['secure_request_form_id']
-      assert_equal({ 'old' => 'D*** A*** E***', 'new' => 'D*** S***' }, event.metadata['changes']['certifying_professional_name'])
+      assert_not result.success?
+      assert_equal 'Dr. Admin Entered', @application.reload.certifying_professional_name
+      assert_equal 'admin-entered@example.test', @application.certifying_professional_email
+      assert_not @secure_request_form.reload.submitted?
       assert_nil @application.certifying_professional_change_source
     end
 

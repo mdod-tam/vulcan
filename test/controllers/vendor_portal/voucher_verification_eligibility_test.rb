@@ -21,15 +21,15 @@ module VendorPortal
       test "#{description} cannot open or submit DOB verification" do
         sign_in_for_integration_test(instance_exec(&build_vendor), bypass_mfa_enrollment: true)
 
-        get verify_vendor_portal_voucher_path(@voucher.code)
+        get verify_vendor_portal_voucher_path(@voucher)
         assert_redirected_to vendor_portal_dashboard_path
         assert_equal 'Your account is not approved for processing vouchers yet.', flash[:alert]
 
         assert_no_difference -> { Event.where(action: 'voucher_verification_attempt').count } do
-          post verify_dob_vendor_portal_voucher_path(@voucher.code), params: { date_of_birth: '09/10/1980' }
+          post verify_dob_vendor_portal_voucher_path(@voucher), params: { date_of_birth: '09/10/1980' }
         end
         assert_redirected_to vendor_portal_dashboard_path
-        assert_nil session[:verified_vouchers]
+        assert_nil session[:voucher_access]
       end
     end
 
@@ -47,10 +47,10 @@ module VendorPortal
       sign_in_for_integration_test(create(:vendor, :pending), bypass_mfa_enrollment: true)
 
       [@voucher.code, 'NO-SUCH-CODE'].each do |code|
-        get vendor_portal_vouchers_path(code: code)
+        post vendor_portal_vouchers_path, params: { code: code }
         assert_redirected_to vendor_portal_dashboard_path, code
 
-        [vendor_portal_voucher_path(code), redeem_vendor_portal_voucher_path(code)].each do |path|
+        [verify_vendor_portal_voucher_path(@voucher), redeem_vendor_portal_voucher_path(@voucher)].each do |path|
           get path
           assert_redirected_to vendor_portal_dashboard_path, path
         end
@@ -63,7 +63,7 @@ module VendorPortal
       Rails.logger.stubs(:warn)
       Rails.logger.expects(:warn).with("VendorPortal: refused vouchers#verify for vendor #{vendor.id}: not approved to process vouchers")
 
-      get verify_vendor_portal_voucher_path(@voucher.code)
+      get verify_vendor_portal_voucher_path(@voucher)
     end
 
     test 'an unapproved vendor still sees their voucher list, without the code form' do
@@ -101,9 +101,15 @@ module VendorPortal
     test 'an eligible vendor reaches verification' do
       sign_in_for_integration_test(create(:vendor, :approved), bypass_mfa_enrollment: true)
 
-      get verify_vendor_portal_voucher_path(@voucher.code)
-
+      get verify_vendor_portal_voucher_path(@voucher)
+      assert_redirected_to vendor_portal_vouchers_path
+      post vendor_portal_vouchers_path, params: { code: @voucher.code }
+      assert_redirected_to verify_vendor_portal_voucher_path(@voucher)
+      assert_not_includes response.location, @voucher.code
+      follow_redirect!
       assert_response :success
+      assert_not_includes response.body, @voucher.code
+      assert_not_includes response.body, @constituent.full_name
     end
   end
 end

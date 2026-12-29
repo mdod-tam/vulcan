@@ -38,8 +38,7 @@
 
           <div>
             <%= f.label :email, class: "form-label" %>
-            <%= f.email_field :email,
-                  class: "form-input mt-1" %>
+            <%= f.email_field :email, disabled: @user.admin?, class: 'form-input mt-1' %>
           </div>
 
           <%# Shown for every user so staff can add one before converting a user to a constituent.
@@ -56,15 +55,16 @@
 
           <div>
             <%= f.label :phone, class: "form-label" %>
-            <%= f.telephone_field :phone,
-                  class: "form-input mt-1",
-                  placeholder: "555-555-5555" %>
+            <%= f.telephone_field :phone, disabled: @user.admin?, class: 'form-input mt-1', placeholder: '555-555-5555' %>
           </div>
         </div>
 
+        <% if @user.admin? %>
+          <p class="form-hint">Administrators can change their own email or phone through verified account settings.</p>
+        <% else %>
         <fieldset class="border border-gray-300 rounded p-4 space-y-4">
           <legend class="font-medium">Verification for email or phone changes</legend>
-          <p class="text-sm">Complete the agency-approved verification process before changing these contacts. Confirm both identity and association with the exact new contact. Do not enter identity documents or secret codes. Another administrator must verify changes to your own account.</p>
+          <p class="text-sm">Complete the agency-approved verification process before changing these contacts. Confirm both identity and association with the exact new contact. Do not enter identity documents or secret codes.</p>
           <% if @pending_contact_change&.pending? %>
             <p class="text-sm">Pending <%= @pending_contact_change.kind %> request: <%= @pending_contact_change.proposed_value %>. Verify this value independently before entering it above.</p>
           <% end %>
@@ -108,6 +108,7 @@
             </div>
           </div>
         </div>
+        <% end %>
       </fieldset>
 
       <fieldset class="space-y-4 p-4 bg-gray-50 rounded">

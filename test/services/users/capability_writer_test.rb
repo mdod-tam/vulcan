@@ -182,6 +182,8 @@ module Users
       create(:role_capability, user: @evaluator, capability: 'can_train')
       create(:evaluation, evaluator: @evaluator, status: :requested)
 
+      assert_not write(@evaluator, Intent.change_role(Users::Administrator)).success?
+      @evaluator.totp_credentials.create!(secret: ROTP::Base32.random, nickname: 'Authenticator', last_used_at: Time.current)
       result = write(@evaluator, Intent.change_role(Users::Administrator))
 
       assert result.changed?, result.message

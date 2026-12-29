@@ -17,9 +17,9 @@ class Policy < ApplicationRecord
 
   TRAINING_LIMIT_KEYS = %w[max_training_sessions max_icc_training_sessions].freeze
 
-  RATE_LIMIT_ACTIONS = %i[proof_submission sign_in_attempt account_access account_recovery registration contact_change sms_verification].freeze
+  RATE_LIMIT_ACTIONS = %i[proof_submission sign_in_attempt password_change account_access account_recovery registration contact_change sms_verification].freeze
   PROOF_RATE_LIMIT_ACTIONS = %i[proof_submission].freeze
-  AUTH_RATE_LIMIT_ACTIONS = %i[sign_in_attempt account_access account_recovery registration contact_change sms_verification].freeze
+  AUTH_RATE_LIMIT_ACTIONS = %i[sign_in_attempt password_change account_access account_recovery registration contact_change sms_verification].freeze
   RATE_LIMIT_KEYS = %w[
     proof_submission_rate_limit_web
     proof_submission_rate_limit_email
@@ -28,6 +28,9 @@ class Policy < ApplicationRecord
     sign_in_attempt_rate_period
     account_access_rate_limit_ip
     account_access_rate_limit_contact_ip
+    password_change_rate_limit_user
+    password_change_rate_period
+    account_access_rate_limit_user
     account_access_rate_limit_user_ip
     account_access_rate_period
     account_recovery_rate_limit_contact_ip

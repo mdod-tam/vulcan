@@ -53,6 +53,18 @@ module Admin
         description: 'Limits requests for password-reset or account access instructions for the same matched account ' \
                      'from the same IP address, even if different contacts are entered. Uses the account access time window.'
       },
+      'account_access_rate_limit_user' => {
+        label: 'Account access requests per account', unit: 'requests per time window',
+        description: 'Limits access instructions for each account across all networks, emails and phones.'
+      },
+      'password_change_rate_limit_user' => {
+        label: 'Password change attempts per account', unit: 'attempts per time window',
+        description: 'Limits signed-in password changes across all sessions. Reset links have separate limits.'
+      },
+      'password_change_rate_period' => {
+        label: 'Password change time window', unit: 'hours',
+        description: 'The account counter resets this many hours after the first signed-in password change attempt.'
+      },
       'account_access_rate_period' => {
         label: 'Account access time window', unit: 'hours',
         description: 'Time window for requests for password-reset or account access instructions. ' \

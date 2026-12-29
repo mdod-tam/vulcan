@@ -200,7 +200,6 @@ module Applications
       result = UserCreationService.new(
         applicant_data,
         is_managing_adult: true,
-        skip_user_lookup: true,
         skip_email_validation: contact_flags.skip_email_validation?,
         skip_phone_validation: contact_flags.skip_phone_validation?
       ).call

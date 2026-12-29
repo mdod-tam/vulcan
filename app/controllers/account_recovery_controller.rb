@@ -50,6 +50,8 @@ class AccountRecoveryController < ApplicationController
       guarded_users.merge!(lock_recovery_notification_admins!(higher_admin_ids))
       notification_admins = admin_ids.filter_map { |id| guarded_users[id] }.select(&:admin?)
       next unless locked_user.public_login_active?
+
+      locked_user.recovery_requests.expire_stale!
       next if locked_user.recovery_requests.pending.exists?
 
       recovery_request = locked_user.recovery_requests.create!(

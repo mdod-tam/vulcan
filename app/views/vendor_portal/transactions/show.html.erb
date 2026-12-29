@@ -19,7 +19,7 @@
       </div>
       <div>
         <dt class="text-sm font-medium text-gray-500">Voucher</dt>
-        <dd class="text-sm text-gray-900"><%= @transaction.voucher.code %></dd>
+        <dd class="text-sm text-gray-900"><%= masked_voucher_code(@transaction.voucher.code) %></dd>
       </div>
       <div>
         <dt class="text-sm font-medium text-gray-500">Amount</dt>

@@ -62,6 +62,17 @@ class UserLockoutTest < ActiveSupport::TestCase
     assert_equal 2, @user.reload.failed_attempts
   end
 
+  test 'the initial pause is short and another failure escalates it' do
+    MAX.times { @user.record_failed_login! }
+    travel 6.minutes do
+      assert_not @user.account_locked?
+      @user.record_failed_login!
+    end
+    travel 20.minutes do
+      assert @user.reload.account_locked?
+    end
+  end
+
   test 'a failed attempt after the lock expires starts a fresh count' do
     @user.update_columns(failed_attempts: MAX, locked_at: expired_lock_time)
 

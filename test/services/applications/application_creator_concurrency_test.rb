@@ -244,6 +244,7 @@ module Applications
 
     test 'role conversion commits first: final submission fails the exact constituent-role recheck' do
       user = create(:constituent)
+      user.totp_credentials.create!(secret: ROTP::Base32.random, nickname: 'Authenticator', last_used_at: Time.current)
       draft = create(:application, :draft, user: user)
 
       holder_ready = Queue.new
@@ -288,6 +289,7 @@ module Applications
 
     test 'final submission commits first: later role conversion observes the serialized portal write' do
       user = create(:constituent)
+      user.totp_credentials.create!(secret: ROTP::Base32.random, nickname: 'Authenticator', last_used_at: Time.current)
       draft = create(:application, :draft, user: user)
 
       holder_ready = Queue.new

@@ -105,7 +105,7 @@ module Users
       User.transaction do
         lock_users!
         raise ContactChangeRequest::Refused unless @actor.admin? && @actor.id != @user.id
-        raise ContactChangeRequest::Refused if @user.merged? || @user.system_audit_account?
+        raise ContactChangeRequest::Refused if @user.merged? || @user.system_audit_account? || @user.admin?
 
         require_staff_proof!(verification)
         cancel_pending!

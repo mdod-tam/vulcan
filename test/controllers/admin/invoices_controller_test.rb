@@ -13,6 +13,18 @@ module Admin
       @vendor = create(:vendor, :approved, business_name: 'Ray Supply')
       @invoice = create(:invoice, :pending, :with_transactions, vendor: @vendor, transaction_count: 2, amount_per_transaction: 40)
       sign_in_for_integration_test(@admin, bypass_mfa_enrollment: true)
+      freshly_authenticated_session(@admin, record: @admin.sessions.order(:id).last)
+    end
+
+    test 'a stale session cannot approve or record payment' do
+      @issued_test_session.reload.update!(reauthenticated_at: 2.hours.ago)
+      patch approve_admin_invoice_path(@invoice), params: { expected_status: 'invoice_pending' }
+      assert_redirected_to new_reauthentication_path(return_to: admin_invoice_path(@invoice))
+      assert @invoice.reload.status_invoice_pending?
+      approve_invoice!(@invoice, actor: @admin)
+      patch record_payment_admin_invoice_path(@invoice), params: payment_form
+      assert_redirected_to new_reauthentication_path(return_to: admin_invoice_path(@invoice))
+      assert @invoice.reload.status_invoice_approved?
     end
 
     test 'approving and then recording a payment, each against the status the page showed' do

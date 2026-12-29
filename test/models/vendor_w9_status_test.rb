@@ -31,17 +31,19 @@ class VendorW9StatusTest < ActiveSupport::TestCase
 
     file = Rack::Test::UploadedFile.new(Rails.root.join('test/fixtures/files/sample_w9.pdf'), 'application/pdf')
     upload = scanned_upload(file, user: @vendor, purpose: :w9, slot: 'w9_form')
-    Vendors::ReplaceW9.call(vendor: @vendor, file: upload)
+    Vendors::ReplaceW9.call(vendor: @vendor, file: upload, attributes: { business_name: 'New vendor name' })
 
     assert_predicate @vendor.reload, :w9_status_pending_review?
+    assert_equal 'New vendor name', @vendor.business_name
   end
 
-  test 'a changed tax ID keeps vouchers working and flags the W9 for staff' do
+  test 'a changed tax ID suspends voucher use until a replacement W9 is approved' do
     force_w9_status(:approved)
 
     @vendor.update!(business_tax_id: '98-7654321', city: 'Annapolis')
 
-    assert_predicate @vendor.reload, :w9_status_approved?
+    assert_predicate @vendor.reload, :w9_status_not_submitted?
+    assert_not @vendor.can_process_vouchers?
     event = Event.find_by!(action: 'w9_details_changed', auditable: @vendor)
     assert_equal %w[business_tax_id city], event.metadata['changed_fields'].sort
     assert_not_includes event.metadata.to_json, '98-7654321'

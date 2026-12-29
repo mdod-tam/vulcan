@@ -77,17 +77,22 @@ module EmailDelivery
     private_class_method :mark_originating_notification
 
     def self.audit_actor(action, mail_action)
-      actor = PublicAuditActor.system_audit_actor
+      actor = PublicAuditActor.system_audit_actor_or_report(action)
       return actor if actor
 
       ActiveSupport::Notifications.instrument("#{AUDIT_ACTOR_MISSING}.email_delivery", action: action, mail_action: mail_action)
-      Rails.logger.error("EmailDelivery: #{action} for #{mail_action} not recorded: no configured system audit actor " \
-                         "(#{PublicAuditActor::SYSTEM_AUDIT_EMAIL})")
       nil
     end
     private_class_method :audit_actor
 
     def self.record_event(action:, actor:, metadata:)
+      persist_event(action: action, actor: actor, metadata: metadata)
+    rescue StandardError => e
+      PublicAuditActor.report_write_failure(action, e)
+    end
+    private_class_method :record_event
+
+    def self.persist_event(action:, actor:, metadata:)
       Event.transaction(requires_new: true) do
         AuditEventService.log(action: action, actor: actor, metadata: metadata)
       end
@@ -97,7 +102,7 @@ module EmailDelivery
 
       Event.where(action: action).with_metadata(:request_id, metadata.fetch(:request_id)).sole
     end
-    private_class_method :record_event
+    private_class_method :persist_event
 
     def self.log(decision, action, mail_action, request_id)
       level = decision.configuration_error? ? :error : :info

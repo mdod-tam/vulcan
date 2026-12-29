@@ -101,6 +101,16 @@ class AccountRecoveryControllerTest < ActionDispatch::IntegrationTest
     assert_equal 'Lost key; submitting phone on file for email-backed account', recovery_request.details
   end
 
+  test 'stale requests cannot be approved and do not prevent a new recovery request' do
+    stale = create(:recovery_request, user: @user, status: 'pending', created_at: 25.hours.ago)
+    assert_not stale.pending?
+    assert_difference('RecoveryRequest.count', 1) do
+      post request_security_key_reset_path, params: { contact: @user.email, details: 'Lost key' }
+    end
+    assert_equal 'expired', stale.reload.status
+    assert @user.recovery_requests.pending.sole.pending?
+  end
+
   test 'coalesces duplicate pending recovery requests without duplicate admin notifications' do
     create(:recovery_request, user: @user, status: 'pending')
 
@@ -231,7 +241,10 @@ class AccountRecoveryControllerTest < ActionDispatch::IntegrationTest
     end
 
     assert_redirected_to account_recovery_confirmation_path
-    assert_includes logs, "skipped audit 'security_key_recovery_request_rate_limited'"
+    assert_includes logs, '"event":"public_audit_failure"'
+    assert_includes logs, '"reason":"system_audit_actor_missing"'
+    assert_includes logs, '"purpose":"security_key_recovery_request_rate_limited"'
+    assert_predicate PublicAuditActor, :recent_failure?
     assert_not_includes logs, @user.email
   ensure
     Rails.cache = old_cache

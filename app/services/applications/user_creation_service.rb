@@ -1,17 +1,16 @@
 # frozen_string_literal: true
 
 module Applications
-  # Handles user creation and lookup for paper applications
+  # Creates a new constituent after the caller has resolved identity.
   class UserCreationService < BaseService
-    attr_reader :attrs, :is_managing_adult, :errors, :skip_user_lookup, :skip_email_validation,
+    attr_reader :attrs, :is_managing_adult, :errors, :skip_email_validation,
                 :skip_phone_validation
 
-    def initialize(attrs, is_managing_adult: false, skip_user_lookup: false, require_disability_validation: false,
+    def initialize(attrs, is_managing_adult: false, require_disability_validation: false,
                    skip_email_validation: false, skip_phone_validation: false)
       super()
       @attrs = attrs.with_indifferent_access
       @is_managing_adult = is_managing_adult
-      @skip_user_lookup = skip_user_lookup
       @require_disability_validation = require_disability_validation
       @skip_email_validation = skip_email_validation
       @skip_phone_validation = skip_phone_validation
@@ -19,25 +18,6 @@ module Applications
     end
 
     def call
-      unless skip_user_lookup
-        existing = find_existing_user
-        if existing
-          prepare_attributes
-          validate_email_presence
-          validate_phone_presence
-          return Result.new(success: false, message: @errors.join(', '), data: { errors: @errors }) if @errors.any?
-
-          return Result.new(
-            success: true,
-            data: {
-              user: existing,
-              email_backed_portal_created_user_id: nil,
-              existing_user: true
-            }
-          )
-        end
-      end
-
       user = create_new_user
 
       if user&.persisted?
@@ -54,19 +34,6 @@ module Applications
     end
 
     private
-
-    def find_existing_user
-      if attrs[:email].present? && !User.system_generated_email?(attrs[:email])
-        user = User.find_by_email(attrs[:email])
-        return user if user
-      end
-
-      # Dependents with guardian email strategy store synthetic primary email; phone lookup
-      # would match unrelated users sharing the dependent's real phone.
-      return if attrs[:email].present? && User.system_generated_email?(attrs[:email])
-
-      User.find_by_phone(attrs[:phone]) if attrs[:phone].present?
-    end
 
     def create_new_user
       prepare_attributes
@@ -112,7 +79,7 @@ module Applications
 
     def build_user
       user = Users::Constituent.new(attrs)
-      user.verified = true
+      user.verified = !User.system_generated_email?(user.email)
       user.require_disability_selection = true if @require_disability_validation
 
       if email_backed_portal_account_from_attrs?

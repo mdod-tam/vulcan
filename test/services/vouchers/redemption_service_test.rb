@@ -9,7 +9,6 @@ module Vouchers
       ensure_system_audit_actor!
       FeatureFlag.enable!(:vouchers_enabled)
       @voucher = create(:voucher, :active)
-      @session = { verified_vouchers: [@voucher.id] }
     end
 
     test 'an approved vendor whose W9 is not approved cannot redeem' do
@@ -27,7 +26,9 @@ module Vouchers
     private
 
     def redeem(vendor)
-      RedemptionService.call(voucher: @voucher, vendor: vendor, amount: 10, product_ids: [], session: @session,
+      login = create_test_session(vendor)
+      access = VoucherAccess.new({}, session_record: login, token: login.session_token)
+      RedemptionService.call(voucher: @voucher, vendor: vendor, amount: 10, product_ids: [], access: access,
                              submission_id: SecureRandom.uuid)
     end
   end

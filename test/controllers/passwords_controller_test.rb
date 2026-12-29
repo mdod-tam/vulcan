@@ -102,7 +102,9 @@ class PasswordsControllerTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to sign_in_path
     assert_equal account_access_confirmation_message, flash[:notice]
-    assert_includes logs, "skipped audit 'account_access_instructions_sent'"
+    assert_includes logs, '"event":"public_audit_failure"'
+    assert_includes logs, '"reason":"system_audit_actor_missing"'
+    assert_includes logs, '"purpose":"account_access_instructions_sent"'
     assert_not_includes logs, @user.email
   end
 
@@ -601,6 +603,17 @@ class PasswordsControllerTest < ActionDispatch::IntegrationTest
     }
 
     assert_redirected_to setup_two_factor_authentication_path
+  end
+
+  test 'password challenges share one account limit and the reset page is private' do
+    5.times { AuthRateLimit.check!(action: :password_change, scope: :user, user_id: @user.id) }
+    patch password_path, params: { password_challenge: 'password1234', password: 'NewValid*Password123',
+                                   password_confirmation: 'NewValid*Password123' }
+    assert_response :too_many_requests
+    assert_equal @original_password_digest, @user.reload.password_digest
+    get edit_password_path(token: @user.generate_token_for(:password_reset))
+    assert_includes response.headers.fetch('Cache-Control'), 'no-store'
+    assert_equal 'no-referrer', response.headers['Referrer-Policy']
   end
 
   def test_should_not_update_password_with_wrong_current_password

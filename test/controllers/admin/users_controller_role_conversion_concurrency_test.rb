@@ -52,7 +52,8 @@ module Admin
     end
 
     test 'role conversion commits first: the merge then correctly fails closed on the no-longer-constituent duplicate' do
-      admin, canonical, duplicate, review_case = build_fixtures
+      admin, canonical, duplicate, review_case = build_fixtures(email: "convert-#{SecureRandom.hex(4)}@example.test")
+      duplicate.totp_credentials.create!(secret: ROTP::Base32.random, nickname: 'Authenticator', last_used_at: Time.current)
 
       holder_ready = Queue.new
       release_holder = Queue.new
@@ -96,13 +97,13 @@ module Admin
 
     private
 
-    def build_fixtures
+    def build_fixtures(email: nil)
       admin = create(:admin)
       canonical = create(:constituent, email: "portal-#{SecureRandom.hex(3)}@example.com", phone: nil)
       duplicate = nil
       begin
         Current.paper_context = true
-        duplicate = create(:constituent, email: nil, phone: "555-#{rand(100..999)}-#{rand(1000..9999)}",
+        duplicate = create(:constituent, email: email, phone: "555-#{rand(100..999)}-#{rand(1000..9999)}",
                                          communication_preference: :letter)
       ensure
         Current.reset

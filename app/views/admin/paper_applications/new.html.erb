@@ -1,4 +1,4 @@
-<div class="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 py-8" data-controller="paper-application">
+<div class="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 py-8">
   <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
     <div class="card border border-slate-200 mb-6">
       <div class="px-6 py-4 border-b border-slate-200">
@@ -1168,14 +1168,16 @@
     </h3>
 
     <%= form_with(url: send_rejection_notification_admin_paper_applications_path, method: :post, local: false, data: { turbo: true }) do |form| %>
-      <%= form.hidden_field :id, id: "rejection_modal_recipient_id", data: { "paper-application-target": "rejectionRecipientId" } %>
-      <%= form.hidden_field :first_name, id: "rejection_modal_first_name", data: { "paper-application-target": "rejectionFirstName" } %>
-      <%= form.hidden_field :last_name, id: "rejection_modal_last_name", data: { "paper-application-target": "rejectionLastName" } %>
-      <%= form.hidden_field :email, id: "rejection_modal_email", data: { "paper-application-target": "rejectionEmail" } %>
-      <%= form.hidden_field :dependent_email, id: "rejection_modal_dependent_email", data: { "paper-application-target": "rejectionDependentEmail" } %>
-      <%= form.hidden_field :phone, id: "rejection_modal_phone", data: { "paper-application-target": "rejectionPhone" } %>
-      <%= form.hidden_field :household_size, id: "rejection_modal_household_size", data: { "paper-application-target": "rejectionHouseholdSize" } %>
-      <%= form.hidden_field :annual_income, id: "rejection_modal_annual_income", data: { "paper-application-target": "rejectionAnnualIncome" } %>
+      <%= form.hidden_field :id, id: 'rejection_modal_recipient_id' %>
+      <%= form.hidden_field :first_name, id: 'rejection_modal_first_name' %>
+      <%= form.hidden_field :last_name, id: 'rejection_modal_last_name' %>
+      <p class="mb-3">Applicant <strong id="rejection-applicant" class="break-words"></strong></p>
+      <%= form.label :email, 'Recipient email', for: 'rejection_modal_email', class: 'form-label' %>
+      <%= form.email_field :email, readonly: true, class: 'form-input', id: 'rejection_modal_email' %>
+      <%= form.hidden_field :dependent_email, id: 'rejection_modal_dependent_email' %>
+      <%= form.hidden_field :phone, id: 'rejection_modal_phone' %>
+      <%= form.hidden_field :household_size, id: 'rejection_modal_household_size' %>
+      <%= form.hidden_field :annual_income, id: 'rejection_modal_annual_income' %>
 
       <div class="mb-4 p-3 bg-danger-50 border border-danger-200 rounded-md">
         <p class="text-sm text-danger-800">
@@ -1184,12 +1186,12 @@
       </div>
 
       <div class="mb-4 hidden rounded-md border border-info-200 bg-info-50 p-3"
-           data-paper-application-target="rejectionExistingPreferenceNotice"
+           id="rejection-existing-preference"
            role="status"
            aria-live="polite">
         <p class="text-sm text-info-900">
           Existing profile preference:
-          <span class="font-semibold" data-paper-application-target="rejectionExistingPreferenceValue"></span>.
+          <span class="font-semibold" id="rejection-preference-value"></span>.
           You may override this for this notification.
         </p>
       </div>
@@ -1214,12 +1216,12 @@
         <%= form.text_area :additional_notes, rows: 3, class: "form-input" %>
       </div>
 
-      <div class="flex justify-end gap-3">
-        <button type="button"
-                class="btn btn-outline"
-                data-action="click->modal#close">
-          Cancel
-        </button>
+      <label class="mb-5 flex items-start gap-2">
+        <%= form.check_box :recipient_confirmed, required: true, id: 'rejection_recipient_confirmed', class: 'form-checkbox mt-1' %>
+        I verified the applicant and delivery address against the paper application.
+      </label>
+      <div class="flex flex-wrap justify-end gap-3">
+        <button type="button" class="btn btn-outline" data-action="click->modal#close">Cancel</button>
         <%= form.submit "Send Notification", class: "btn btn-danger" %>
       </div>
     <% end %>

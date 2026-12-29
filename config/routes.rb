@@ -166,7 +166,7 @@ Rails.application.routes.draw do
       collection do
         post :send_rejection_notification
         get :dependent_form
-        get :recipient_preference
+        post :recipient_preference
       end
     end
 
@@ -346,7 +346,7 @@ Rails.application.routes.draw do
       end
     end
 
-    resources :vouchers, only: %i[index show] do
+    resources :vouchers, only: %i[index show], constraints: { id: /\d+/ } do
       member do
         patch :cancel
       end
@@ -427,7 +427,7 @@ Rails.application.routes.draw do
   namespace :vendor_portal do
     resource :dashboard, only: [:show], controller: :dashboard
     resource :profile, only: %i[edit update], controller: :profiles
-    resources :vouchers, only: %i[index show], param: :code do
+    resources :vouchers, only: %i[index create] do
       member do
         get :verify
         post :verify_dob

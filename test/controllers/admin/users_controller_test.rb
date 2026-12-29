@@ -141,6 +141,18 @@ module Admin
       assert_no_match(/Reset Password/i, response.body)
     end
 
+    test 'an administrator cannot directly erase another administrator’s authentication' do
+      target = create(:admin)
+      factor = target.totp_credentials.create!(secret: ROTP::Base32.random, nickname: 'Authenticator')
+      record = create_test_session(target)
+      freshly_authenticated_session(@admin, record: @issued_test_session)
+      delete mfa_tokens_admin_user_path(target)
+      assert_redirected_to admin_user_path(target)
+      assert target.totp_credentials.exists?(factor.id)
+      assert target.sessions.exists?(record.id)
+      assert Event.exists?(auditable: target, action: 'admin_user_mfa_tokens_blocked')
+    end
+
     test 'admin can delete all mfa tokens for a user' do
       sign_in_with_fresh_staff_authentication
       user = create(:constituent)
