@@ -22,9 +22,9 @@
                                                      form_values: @training_form_values) },
                      { required: true,
                        class: 'form-input mt-1',
-                       aria: training_form_aria(action,
-                                                :cancellation_initiator,
-                                                form_errors: @training_form_errors) } %>
+                       aria: action_form_field_aria(action,
+                                                    :cancellation_initiator,
+                                                    form_errors: @training_form_errors) } %>
         <%= render 'shared/field_errors', action: action, attribute: :cancellation_initiator, form_errors: @training_form_errors %>
       </div>
       <div><%= f.label :cancellation_reason, training_required_label(t('trainer_workflow.fields.cancellation_reason')), class: 'form-label' %>
@@ -36,10 +36,10 @@
                         rows: 3,
 
                         class: 'form-input mt-1',
-                        aria: training_form_aria(action,
-                                                 :cancellation_reason,
-                                                 describedby: "#{action}-reason-help",
-                                                 form_errors: @training_form_errors) %>
+                        aria: action_form_field_aria(action,
+                                                     :cancellation_reason,
+                                                     describedby: "#{action}-reason-help",
+                                                     form_errors: @training_form_errors) %>
         <%= render 'shared/field_errors', action: action, attribute: :cancellation_reason, form_errors: @training_form_errors %>
       </div>
     <% else %>
@@ -52,10 +52,10 @@
                         rows: 3,
 
                         class: 'form-input mt-1',
-                        aria: training_form_aria(action,
-                                                 :no_show_notes,
-                                                 describedby: "#{action}-reason-help",
-                                                 form_errors: @training_form_errors) %>
+                        aria: action_form_field_aria(action,
+                                                     :no_show_notes,
+                                                     describedby: "#{action}-reason-help",
+                                                     form_errors: @training_form_errors) %>
         <%= render 'shared/field_errors', action: action, attribute: :no_show_notes, form_errors: @training_form_errors %>
       </div>
     <% end %>

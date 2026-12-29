@@ -25,6 +25,10 @@ en:
               travel_cost_required: "Enter mileage or travel time"
   trainer_workflow:
     billing:
+      start_time: "Start time"
+      start_period: "Start AM or PM"
+      end_time: "End time"
+      end_period: "End AM or PM"
       duration:
         one: "Training time: %{hours} hour"
         other: "Training time: %{hours} hours"
@@ -40,10 +44,8 @@ en:
       trip_hours_required: "are required for a new trip"
       planned_minutes: "Planned duration in minutes"
       planned_minutes_help: "Optional. The planned start and duration can fill in both times when you confirm the visit."
-      started_at: "Training started (%{zone})"
-      ended_at: "Training ended (%{zone})"
+      started_at: "Training start date"
       time_help: "Check the actual start and end. Include training time only."
-      confirm: "Confirm visit"
       travel: "Reimbursable travel"
       trip: "Trip"
       no_travel: "No reimbursable travel"

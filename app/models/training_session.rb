@@ -11,6 +11,7 @@ class TrainingSession < ApplicationRecord
 
   belongs_to :application
   belongs_to :trainer, class_name: 'User'
+  belongs_to :provider, class_name: 'User', optional: true
   belongs_to :training_trip, optional: true
   has_one :constituent, through: :application, source: :user
   belongs_to :product_trained_on, class_name: 'Product', optional: true
@@ -74,7 +75,7 @@ class TrainingSession < ApplicationRecord
 
   validates :cancellation_reason, presence: true, if: :status_cancelled?
   validates :no_show_notes, presence: true, if: :status_no_show?
-  validates :constituent_summary, :summary_locale, :completed_at, :report_submitted_at, :product_trained_on, presence: true, if: :status_completed?
+  validates :provider, :constituent_summary, :summary_locale, :completed_at, :report_submitted_at, :product_trained_on, presence: true, if: :status_completed?
   validates :summary_locale, inclusion: { in: ->(_session) { I18n.available_locales.map(&:to_s) } }, if: :status_completed?
   validate :actual_completion_within_request_lifetime, if: :status_completed?
   validate :visit_start_precedes_end, if: :actual_started_at?
@@ -113,6 +114,10 @@ class TrainingSession < ApplicationRecord
     fixed_visit_fee || super
   end
 
+  def service_trainer
+    status_completed? ? provider : trainer
+  end
+
   def previous_completed_sessions
     return self.class.none unless application && created_at
 
@@ -120,7 +125,7 @@ class TrainingSession < ApplicationRecord
                .completed_sessions
                .where.not(id: id)
                .where('training_sessions.created_at < :time OR (training_sessions.created_at = :time AND training_sessions.id < :id)', time: created_at, id: id)
-               .includes(:trainer, :product_trained_on)
+               .includes(:provider, :product_trained_on)
                .order(completed_at: :desc, created_at: :desc, id: :desc)
   end
 
@@ -132,12 +137,13 @@ class TrainingSession < ApplicationRecord
     scheduled_for || cancelled_at || updated_at
   end
 
-  def appointment_number
-    return unless persisted?
+  def self.appointment_numbers(sessions)
+    where(application_id: sessions.map(&:application_id).uniq)
+      .pluck(:id, Arel.sql('ROW_NUMBER() OVER (PARTITION BY application_id ORDER BY created_at, id)')).to_h
+  end
 
-    application.training_sessions
-               .where('created_at < :time OR (created_at = :time AND id <= :id)', time: created_at, id: id)
-               .count
+  def appointment_number
+    self.class.appointment_numbers([self])[id] if persisted?
   end
 
   # Locks the acting user, then the application, then this session, the order access changes use. The locked row

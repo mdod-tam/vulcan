@@ -5,6 +5,7 @@ export default class extends Controller {
 
   connect() {
     this.tripChoice = this.tripTarget.value
+    this.clearInactiveErrors()
   }
 
   updateVisit({ detail: { travel, duration } }) {
@@ -51,6 +52,23 @@ export default class extends Controller {
         input.removeAttribute("aria-required")
       }
     }
+    this.clearInactiveErrors()
+  }
+
+  clearInactiveErrors() {
+    const summary = this.element.querySelector('[data-controller~="error-summary"]')
+    for (const field of this.travelTarget.querySelectorAll(':disabled[aria-invalid="true"]')) {
+      field.removeAttribute("aria-invalid")
+      const hints = []
+      for (const id of field.getAttribute("aria-describedby")?.split(/\s+/) || []) {
+        if (id.endsWith("-error")) document.getElementById(id)?.remove()
+        else hints.push(id)
+      }
+      if (hints.length) field.setAttribute("aria-describedby", hints.join(" "))
+      else field.removeAttribute("aria-describedby")
+      summary?.querySelectorAll(`a[href="#${field.id}"]`).forEach(link => link.closest("li").remove())
+    }
+    if (summary && !summary.querySelector("li")) summary.remove()
   }
 
   setAmount(container, visible) {

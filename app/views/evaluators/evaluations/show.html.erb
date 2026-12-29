@@ -10,14 +10,9 @@
   </div>
 
   <% if @appointment_confirmation && @evaluation.evaluation_date %>
-    <section id="appointment-confirmation" tabindex="-1" autofocus aria-labelledby="confirmation-heading" aria-describedby="confirmation-details"
-             class="mb-6 rounded-lg border border-green-300 bg-green-50 p-4 text-green-900" data-turbo-temporary>
-      <h2 class="text-lg font-semibold" id="confirmation-heading"><%= @appointment_confirmation %> <%= @evaluation.constituent.full_name %></h2>
-      <p id="confirmation-details">
-        <time datetime="<%= @evaluation.evaluation_date.iso8601 %>"><%= l(@evaluation.evaluation_date, format: :evaluation_confirmation) %></time>
-        <%= " · #{@evaluation.location}" if @evaluation.location.present? %>
-      </p>
-    </section>
+    <%= render 'shared/appointment_confirmation', id: 'appointment-confirmation',
+                                                  heading: "#{@appointment_confirmation} #{@evaluation.constituent.full_name}",
+                                                  time: @evaluation.evaluation_date, detail: @evaluation.location %>
   <% end %>
 
   <section aria-labelledby="evaluation-details-heading" class="bg-white shadow-elevation-2 overflow-hidden sm:rounded-lg">

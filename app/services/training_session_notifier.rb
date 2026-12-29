@@ -23,7 +23,7 @@ class TrainingSessionNotifier
       scheduled_for: training_session.scheduled_for&.iso8601,
       completed_at: training_session.completed_at&.iso8601,
       cancellation_initiator: training_session.cancellation_initiator,
-      trainer_name: training_session.trainer.full_name,
+      trainer_name: training_session.service_trainer.full_name,
       location: training_session.location
     }
     # An assignment notice carries its operation, so the delivery guard can supersede it after a later transfer.

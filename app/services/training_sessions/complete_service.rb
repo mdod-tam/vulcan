@@ -16,7 +16,7 @@ module TrainingSessions
         raise OperationError, I18n.t('training_sessions.complete.invalid_status') unless @training_session.can_complete?
 
         attributes = {
-          status: :completed, completed_at: @params[:completed_at], report_submitted_at: Time.current,
+          status: :completed, provider: @provider, completed_at: @params[:completed_at], report_submitted_at: Time.current,
           constituent_summary: @params[:constituent_summary], summary_locale: @params[:summary_locale],
           product_trained_on_id: @params[:product_trained_on_id], duration_hours: @params[:duration_hours]
         }
@@ -32,7 +32,7 @@ module TrainingSessions
         record_equipment_deliveries!
         AuditEventService.log(
           actor: @actor, action: 'training_completed', auditable: @training_session,
-          metadata: { application_id: @training_session.application_id, training_session_id: @training_session.id,
+          metadata: { provider_id: @provider.id, application_id: @training_session.application_id, training_session_id: @training_session.id,
                       completed_at: @training_session.completed_at.iso8601, report_submitted_at: @training_session.report_submitted_at.iso8601,
                       duration_hours: @training_session.duration_hours.to_s('F'), product_trained_on_id: @training_session.product_trained_on_id,
                       product_trained_on_name: @training_session.product_trained_on.name,
@@ -66,10 +66,17 @@ module TrainingSessions
     end
 
     def with_completion_lock(&)
-      return @training_session.with_current_trainer_lock(@actor, &) if @delivery_ids.empty?
-
       ApplicationRecord.transaction do
-        actor = User.lock_for_merge_integrity!(@actor).fetch(@actor.id)
+        people = User.lock_for_merge_integrity!(@actor, @params[:provider_id])
+        actor = people.fetch(@actor.id)
+        @provider = people[@params.fetch(:provider_id, actor.id).to_i]
+        if @provider != actor && !@provider&.assignable_trainer?
+          @training_session.errors.add(:provider_id, I18n.t('trainer_workflow.forms.invalid_provider'))
+          raise ActiveRecord::RecordInvalid, @training_session
+        end
+
+        next @training_session.with_current_trainer_lock(actor, &) if @delivery_ids.empty?
+
         @delivery_items = Equipment::ConstituentDelivery.for_trainer(actor)
                                                         .where(application_id: @training_session.application_id, id: @delivery_ids).order(:id).to_a
         found_ids = @delivery_items.map { |item| item.id.to_s }

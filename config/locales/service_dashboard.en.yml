@@ -28,7 +28,6 @@ en:
     unknown_dates:
       one: "1 wait start not recorded."
       other: "%{count} wait starts not recorded."
-    disability_unknown: "Disability group not recorded"
     groups:
       deaf: "Deaf"
       deafblind: "DeafBlind"

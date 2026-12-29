@@ -31,7 +31,6 @@ es:
     unknown_dates:
       one: "1 inicio de espera no registrado."
       other: "%{count} inicios de espera no registrados."
-    disability_unknown: "Grupo de discapacidad no registrado"
     groups:
       deaf: "Sordera"
       deafblind: "Sordoceguera"

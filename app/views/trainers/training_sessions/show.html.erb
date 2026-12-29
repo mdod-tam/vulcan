@@ -6,19 +6,29 @@
 <div id="main-content" tabindex="-1" class="container mx-auto max-w-5xl px-4 py-8">
   <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
     <h1 class="text-2xl font-bold"><%= page_title %></h1>
-    <div class="flex flex-wrap gap-4">
-      <% if @current_training_access %><%= link_to t('trainer_workflow.show.jump_actions'), '#session-actions', class: 'text-primary-700 underline' %><% end %>
-      <%= link_to t('trainer_workflow.show.back'), trainers_training_sessions_path, class: 'text-primary-700 underline' %>
-    </div>
+    <%= render 'return_links' %>
   </div>
+  <% if @confirmation && (@confirmation == 'complete' ? @training_session.status_completed? : @training_session.can_complete?) %>
+    <%= render 'confirmation', session: @training_session %>
+  <% end %>
+  <% if @available_actions.any? || @next_action == :follow_up %>
+    <div class="mb-4 flex flex-wrap gap-4 text-primary-700 underline">
+      <% if @training_session.can_complete? %>
+        <%= link_to t('trainer_workflow.list.actions.complete_report'), '#report-heading' %>
+        <%= link_to t('trainer_workflow.show.other_actions'), '#other-actions' %>
+      <% else %>
+        <%= link_to t('trainer_workflow.show.jump_actions'), '#session-actions' %>
+      <% end %>
+    </div>
+  <% end %>
   <% if @failed_training_action &&
-        !training_available_actions(@training_session, can_manage: @can_manage_training_session).include?(@failed_training_action) &&
-        training_next_action(@training_session, can_manage: @can_manage_training_session, actor: current_user) != @failed_training_action %>
+        !@available_actions.include?(@failed_training_action) &&
+        @next_action != @failed_training_action %>
     <%= render 'shared/action_errors', action: @failed_training_action, form: nil, form_errors: @training_form_errors,
                                        heading: t('trainer_workflow.error_heading') %>
   <% end %>
   <section class="mb-6 card p-6" aria-labelledby="session-heading">
-    <h2 id="session-heading" class="text-lg font-semibold"><%= t('trainer_workflow.show.training_for', name: @constituent.full_name) %></h2>
+    <h2 id="session-heading" tabindex="-1" class="text-lg font-semibold"><%= t('trainer_workflow.show.training_for', name: @constituent.full_name) %></h2>
     <p class="mt-2"><%= training_session_status_badge(@training_session, label: t("trainer_workflow.statuses.#{@training_session.status}")) %></p>
     <dl class="mt-4 space-y-3">
       <div>
@@ -33,7 +43,7 @@
           <% end %>
         </dd>
       </div>
-      <div><dt class="font-medium"><%= t('trainer_workflow.show.trainer') %></dt>
+      <div><dt class="font-medium"><%= t(@training_session.status_completed? ? 'trainer_workflow.show.submitter' : 'trainer_workflow.show.trainer') %></dt>
         <dd><%= @training_session.trainer.full_name %></dd>
       </div>
       <% if @training_session.location.present? %><div><dt class="font-medium"><%= t('trainer_workflow.fields.location') %></dt>
@@ -43,6 +53,9 @@
         <dd><%= simple_format(@training_session.internal_notes) %></dd>
       </div><% end %>
       <% if @training_session.status_completed? %>
+        <div><dt class="font-medium"><%= t('trainer_workflow.show.provider') %></dt>
+          <dd><%= @training_session.provider.full_name %></dd>
+        </div>
         <div><dt class="font-medium"><%= t('trainer_workflow.show.actual_completion') %></dt>
         <dd><%= l(@training_session.completed_at, format: :long) %></dd>
       </div>
@@ -93,48 +106,33 @@
     <% end %>
     <section id="session-actions" class="mb-6" aria-labelledby="session-actions-heading" tabindex="-1">
       <h2 id="session-actions-heading" class="mb-4 text-xl font-semibold">
-        <%= if @training_session.status_scheduled? || @training_session.status_confirmed?
-              t('trainer_workflow.show.what_happened')
-            else
-              t('trainer_workflow.show.actions_heading')
-            end %>
+        <%= t('trainer_workflow.show.actions_heading') %>
       </h2>
       <% if @application.training_request_pending? %>
         <p class="mb-4 rounded-lg bg-info-50 p-4 font-medium"><%= t('trainer_workflow.show.request_pending') %></p>
       <% end %>
-    <% if @can_manage_training_session %>
-      <% if @training_session.status_requested? %>
-        <%= render 'appointment_form', action: :schedule, training_session: @training_session %>
-        <details class="mb-6 rounded-lg border border-gray-300 p-4" <%= 'open' if @failed_training_action == :cancel %>>
-          <summary class="cursor-pointer font-medium text-gray-700"><%= t('trainer_workflow.actions.cancel_requested') %></summary>
-          <%= render 'outcome_reason_form', action: :cancel, training_session: @training_session %>
-        </details>
-      <% elsif @training_session.status_scheduled? || @training_session.status_confirmed? %>
-        <section class="mb-6 card p-6" data-controller="training-outcome"
-                 data-training-outcome-message-value="<%= t('trainer_workflow.show.form_shown', action: '__ACTION__') %>">
-          <label for="training-outcome" class="mt-3 block font-medium"><%= t('trainer_workflow.show.choose_outcome') %></label>
-          <%= select_tag :training_outcome,
-                         options_for_select(training_outcome_options(@training_session, can_manage: @can_manage_training_session), @failed_training_action),
-                         include_blank: t('trainer_workflow.show.choose_action'), id: 'training-outcome', class: 'form-input mt-2',
-                         data: { training_outcome_target: 'selection', action: 'training-outcome#change' } %>
-          <p class="mt-2 text-sm text-gray-600" role="status" aria-live="polite" aria-atomic="true" data-training-outcome-target="status"></p>
-          <% training_available_actions(@training_session, can_manage: @can_manage_training_session).each do |action| %>
-            <fieldset class="min-w-0" data-training-outcome-target="panel" data-outcome="<%= action %>">
-              <% if action == :complete %><%= render 'completion_form', training_session: @training_session %>
-              <% elsif action == :reschedule %><%= render 'appointment_form', action: action, training_session: @training_session %>
-              <% else %><%= render 'outcome_reason_form', action: action, training_session: @training_session %><% end %>
-            </fieldset>
-          <% end %>
-        </section>
-      <% else %>
-        <% if training_next_action(@training_session, can_manage: @can_manage_training_session, actor: current_user) %>
-          <%= render 'appointment_form', action: training_next_action(@training_session, can_manage: @can_manage_training_session, actor: current_user),
-                                         training_session: @training_session %>
+      <% if @can_manage_training_session %>
+        <% if @training_session.status_requested? %>
+          <%= render 'appointment_form', action: :schedule, training_session: @training_session %>
+        <% elsif @training_session.can_complete? %>
+          <%= render 'completion_form', training_session: @training_session %>
+          <h3 id="other-actions" class="mb-3 text-lg font-semibold" tabindex="-1"><%= t('trainer_workflow.show.other_actions') %></h3>
+        <% elsif @next_action %>
+          <%= render 'appointment_form', action: @next_action, training_session: @training_session %>
         <% elsif (reason = training_next_action_unavailable_reason(@training_session, can_manage: @can_manage_training_session, actor: current_user)) %>
           <p class="mb-6 rounded-lg bg-info-50 p-4"><%= reason %></p>
         <% end %>
+        <% @available_actions.excluding(:schedule, :complete).each do |action| %>
+          <details class="mb-3 rounded-lg border border-gray-300 bg-white p-4" <%= 'open' if @failed_training_action == action %>>
+            <summary class="cursor-pointer font-medium text-primary-700">
+              <%= t(@training_session.status_requested? ? 'trainer_workflow.actions.cancel_requested' : "trainer_workflow.actions.#{action}") %>
+            </summary>
+            <%= render(action == :reschedule ? 'appointment_form' : 'outcome_reason_form', action:, training_session: @training_session) %>
+          </details>
+        <% end %>
+      <% else %>
+        <p class="mb-6"><%= t('trainer_workflow.show.read_only') %></p>
       <% end %>
-    <% else %><p class="mb-6"><%= t('trainer_workflow.show.read_only') %></p><% end %>
     </section>
     <section class="mb-6 card p-6" aria-labelledby="preparation-heading">
       <h2 id="preparation-heading" class="text-lg font-semibold"><%= t('trainer_workflow.show.preparation') %></h2>
@@ -157,12 +155,12 @@
       <section class="mb-6 card p-6">
         <h2 class="text-lg font-semibold"><%= t('trainer_workflow.history.heading') %></h2>
         <% @previous_training_sessions.each do |session| %>
-          <article class="mt-4 border-t pt-4">
-            <h3 class="font-medium"><%= t('trainer_workflow.history.session', number: session.appointment_number, trainer: session.trainer.full_name) %></h3>
+          <div class="mt-4 border-t pt-4">
+            <h3 class="font-medium"><%= t('trainer_workflow.history.session', number: session.appointment_number, trainer: session.provider.full_name) %></h3>
             <p><%= t('trainer_workflow.fields.private_notes') %></p><%= simple_format(session.internal_notes) %>
             <p><%= t('trainer_workflow.history.summary_language', language: t("trainer_workflow.languages.#{session.summary_locale}")) %></p>
             <div lang="<%= session.summary_locale %>"><%= simple_format(session.constituent_summary) %></div>
-          </article>
+          </div>
         <% end %>
       </section>
     <% end %>
@@ -189,4 +187,5 @@
                  region_id: dom_id(@training_session, :completed_product_resources), context_id: 'completed-trained-product-heading' %>
     </section>
   <% end %>
+  <%= render 'return_links' %>
 </div>

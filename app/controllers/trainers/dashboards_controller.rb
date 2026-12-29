@@ -98,10 +98,13 @@ module Trainers
       @upcoming_sessions_display = @upcoming_sessions.includes(:trainer).limit(10).load
       @my_scheduled_sessions_display = @my_upcoming_sessions.includes(:trainer).limit(10)
       @recent_completed_sessions = @completed_sessions
-                                   .includes(:trainer, application: :user)
+                                   .includes(:provider, application: :user)
                                    .order(completed_at: :desc)
                                    .limit(5)
       @recent_followup_sessions = @followup_sessions.limit(5)
+      displayed = @overdue_sessions_display + @requested_sessions_display + @upcoming_sessions_display +
+                  @my_scheduled_sessions_display + @recent_completed_sessions + @recent_followup_sessions
+      @appointment_numbers = TrainingSession.appointment_numbers(displayed)
     end
 
     def ordered_followup_sessions

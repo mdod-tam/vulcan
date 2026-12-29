@@ -9,3 +9,8 @@ en:
       label: "Evaluator’s name"
       title: "Evaluator"
       prompt: "Select an evaluator"
+    trainer:
+      question: "Who provided the training?"
+      label: "Trainer’s name"
+      title: "Trainer"
+      prompt: "Select a trainer"

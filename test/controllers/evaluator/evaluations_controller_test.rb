@@ -701,11 +701,14 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
   test 'the assigned admin must identify an eligible provider and can correct the choice' do
     admin = create(:admin)
     colleague = create(:admin, first_name: 'Jordan', last_name: 'Lee')
+    same_name = create(:admin, first_name: 'Jordan', last_name: 'Lee')
     @evaluation.update!(evaluator: admin)
     sign_in_for_controller_test(admin, bypass_mfa_enrollment: true)
     get evaluators_evaluation_path(@evaluation, locale: :es)
     assert_select 'legend', text: /¿Quién realizó la evaluación/
-    assert_select '#complete_evaluation_provider_id[disabled] option[value=?]', colleague.id.to_s, text: 'Jordan Lee (Administrador)'
+    [colleague, same_name].each do |person|
+      assert_select '#complete_evaluation_provider_id[disabled] option[value=?]', person.id.to_s, text: "Jordan Lee (Administrador) (#{person.id})"
+    end
     assert_select '#complete_evaluation_provider_id option[value=?]', @evaluation.constituent_id.to_s, count: 0
     path = submit_report_evaluators_evaluation_path(@evaluation)
     report = { appointment_completed_at: 1.hour.ago.strftime('%Y-%m-%dT%H:%M'), notes: 'Reviewed in person.',

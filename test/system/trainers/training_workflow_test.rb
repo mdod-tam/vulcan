@@ -14,8 +14,8 @@ module Trainers
                                                 trainer_handoff_planned_at: 1.day.ago, trainer_handed_off_at: 1.day.ago)
       @session.update!(status: :scheduled, scheduled_for: 1.day.from_now.change(sec: 0))
       visit trainers_training_session_path(@session)
-      select 'Complete training', from: 'training-outcome'
-      fill_in 'complete_completed_at', with: 5.minutes.ago.strftime('%Y-%m-%dT%H:%M')
+      choose 'complete_provider_choice_self'
+      fill_training_time 'complete_completed_at', 5.minutes.ago.strftime('%Y-%m-%dT%H:%M')
       select @product.name, from: 'complete_product_trained_on_id'
       fill_in 'complete_duration_hours', with: '1'
       fill_in 'complete_constituent_summary', with: 'We practised adjusting captions.'
@@ -24,9 +24,9 @@ module Trainers
       check "complete_equipment_item_ids_#{item.id}"
       take_screenshot('trainer-completion-equipment-delivery-checked', html: true, full: true)
 
-      click_button 'Save completed report'
+      click_button 'Submit training report'
 
-      assert_text 'Training session completed successfully.'
+      assert_text 'Training report submitted for'
       assert_equal @session.reload.completed_at.to_date, item.reload.delivered_on
       assert_equal [item.id], @session.equipment_item_ids
       assert_equal item.id, @session.training_session_equipment_items.delivered_during_visit.sole.equipment_item_id
@@ -66,6 +66,18 @@ module Trainers
       assert_field 'follow_up_reschedule_reason', with: ''
       assert_no_horizontal_overflow
       take_screenshot('trainer-requested-cancelled-follow-up-blank', html: true, full: true)
+
+      current = create(:training_session, :scheduled, application: @application, trainer: @trainer, created_at: Time.current)
+      visit trainers_training_sessions_path
+      historical_link = find_link('View training session', href: trainers_training_session_path(@session, scope: 'mine'))
+      take_screenshot('trainer-historical-session-link', html: true, full: true)
+      historical_link.send_keys(:enter)
+      assert_link 'Open appointment: Session #2', href: trainers_training_session_path(current)
+      assert_no_field 'follow_up_scheduled_for'
+      assert_no_link 'Go to session actions'
+      take_screenshot('trainer-superseded-cancellation', html: true, full: true)
+      click_link 'Open appointment: Session #2'
+      assert_selector '#report-heading'
     ensure
       page.current_window.resize_to(1200, 900)
     end
@@ -73,27 +85,26 @@ module Trainers
     test 'Spanish long-duration confirmation permits editing before validation and a corrected report' do
       page.current_window.resize_to(375, 900)
       @trainer.update!(locale: 'es')
+      provider = create(:trainer, first_name: 'Jordan', last_name: 'Reed')
       @session.update!(status: :scheduled, scheduled_for: 1.day.from_now.change(sec: 0))
       visit trainers_training_session_path(@session, locale: 'es')
-      assert_selector 'h2#session-actions-heading', text: '¿Qué ocurrió?'
-      assert_selector '[data-training-outcome-target="status"]:empty', visible: :all
-      find_by_id('training-outcome').click
-      select 'Completar capacitación', from: 'training-outcome'
-      assert_selector '#training-outcome:focus'
-      assert_selector '[data-training-outcome-target="status"]',
-                      text: 'Se abrió el formulario: Completar capacitación.'
-      assert_text 'Se comparte con el participante'
-      assert_text 'Solo para el personal'
+      assert_selector '#report-heading', text: 'Informe de capacitación de Morgan Learner'
+      assert_text 'Resumen para el solicitante o su tutor'
+      assert_text 'Notas de trabajo (opcional)'
+      choose 'complete_provider_choice_self'
+      assert_no_field 'complete_provider_id'
+      choose 'complete_provider_choice_other'
+      select "#{provider.full_name} (Capacitador)", from: 'complete_provider_id'
       take_screenshot('trainer-spanish-completion-revealed-accessible-feedback', html: true, full: true)
       future_time = 1.hour.from_now.strftime('%Y-%m-%dT%H:%M')
-      fill_in 'complete_completed_at', with: future_time
+      fill_training_time 'complete_completed_at', future_time
       select @product.name, from: 'complete_product_trained_on_id'
       fill_in 'complete_duration_hours', with: '3'
       fill_in 'complete_constituent_summary', with: 'Practicamos los subtítulos durante una visita prolongada.'
       select 'español', from: 'complete_summary_locale'
       fill_in 'complete_internal_notes', with: 'Observaciones privadas para el personal.'
       observe_native_submission
-      click_button 'Guardar informe completado'
+      click_button 'Enviar informe de capacitación'
       assert_selector 'dialog[open]', text: '¿Confirma 3 horas?'
       assert_selector '[data-training-duration-confirmation-target=noButton]:focus'
       assert page.evaluate_script("document.querySelector('dialog[open]').scrollWidth <= document.querySelector('dialog[open]').clientWidth")
@@ -106,27 +117,28 @@ module Trainers
       assert_equal 0, Event.where(auditable: @session, action: 'training_completed').count
 
       fill_in 'complete_duration_hours', with: '2.75'
-      click_button 'Guardar informe completado'
+      click_button 'Enviar informe de capacitación'
       assert_selector 'dialog[open]', text: '¿Confirma 2.75 horas?'
       within('dialog[open]') { find('[data-training-duration-confirmation-target=yesButton]').click }
       assert_action_error('complete', heading: 'Corrija los siguientes errores')
-      assert_selector '[data-training-outcome-target="status"]:empty', visible: :all
       assert_native_submission(I18n.t('trainer_workflow.forms.saving_report', locale: :es), submitter_id: 'complete_submit')
-      assert_field 'complete_completed_at', with: future_time
+      assert_checked_field 'complete_provider_choice_other'
+      assert_field 'complete_provider_id', with: provider.id.to_s
+      assert_training_time 'complete_completed_at', future_time
       assert_field 'complete_duration_hours', with: '2.75'
       assert_field 'complete_constituent_summary', with: 'Practicamos los subtítulos durante una visita prolongada.'
       assert_field 'complete_internal_notes', with: 'Observaciones privadas para el personal.'
       take_screenshot('trainer-spanish-confirmed-report-restored-error', html: true, full: true)
 
-      fill_in 'complete_completed_at', with: 1.hour.ago.strftime('%Y-%m-%dT%H:%M')
+      fill_training_time 'complete_completed_at', 1.hour.ago.strftime('%Y-%m-%dT%H:%M')
       observe_native_submission
-      click_button 'Guardar informe completado'
+      click_button 'Enviar informe de capacitación'
       assert_selector 'dialog[open]', text: '¿Confirma 2.75 horas?'
       within('dialog[open]') { find('[data-training-duration-confirmation-target=yesButton]').click }
-      assert_text 'La sesión de capacitación se marcó como completada correctamente.'
-      assert_selector '[data-testid="flash-notice"][role="status"][aria-live="polite"]',
-                      text: 'La sesión de capacitación se marcó como completada correctamente.'
+      assert_selector '#training-confirmation:focus', text: 'Se envió el informe de capacitación de Morgan Learner'
       assert @session.reload.status_completed?
+      assert_equal provider, @session.provider
+      assert_equal @trainer, @session.trainer
       assert_equal BigDecimal('2.75'), @session.duration_hours
       assert_equal 'es', @session.summary_locale
       assert_native_submission(I18n.t('trainer_workflow.forms.saving_report', locale: :es), submitter_id: 'complete_submit')
@@ -139,9 +151,9 @@ module Trainers
     test 'reschedule and no-show outcome retries retain their own editable reasons and blank next agreement' do
       @session.update!(status: :scheduled, scheduled_for: 30.minutes.from_now.change(sec: 0), location: 'Original library')
       visit trainers_training_session_path(@session)
-      select 'Reschedule at constituent request', from: 'training-outcome'
+      find('summary', text: 'Reschedule at constituent request').click
       assert_field 'reschedule_scheduled_for', with: ''
-      fill_in 'reschedule_scheduled_for', with: @session.scheduled_for.strftime('%Y-%m-%dT%H:%M')
+      fill_training_time 'reschedule_scheduled_for', @session.scheduled_for.strftime('%Y-%m-%dT%H:%M')
       fill_in 'reschedule_location', with: ''
       fill_in 'reschedule_reschedule_reason', with: 'Guardian requested a different agreed date.'
       click_button 'Reschedule at constituent request'
@@ -151,22 +163,22 @@ module Trainers
       assert_field 'reschedule_reschedule_reason', with: 'Guardian requested a different agreed date.'
       take_screenshot('trainer-reschedule-unchanged-date-restored', html: true, full: true)
       agreed_time = 1.hour.from_now.change(sec: 0)
-      fill_in 'reschedule_scheduled_for', with: agreed_time.strftime('%Y-%m-%dT%H:%M')
+      fill_training_time 'reschedule_scheduled_for', agreed_time.strftime('%Y-%m-%dT%H:%M')
       fill_in 'reschedule_location', with: 'New library'
       click_button 'Reschedule at constituent request'
-      assert_text 'Training session rescheduled successfully.'
+      assert_text 'Training rescheduled for'
       assert_equal agreed_time, @session.reload.scheduled_for
       assert_equal 'New library', @session.location
 
       travel_to(agreed_time + 1.hour) do
         switch_user(@trainer, bypass_mfa_enrollment: true)
         visit trainers_training_session_path(@session)
-        select 'Record no-show', from: 'training-outcome'
+        find('summary', text: 'Record no-show').click
         fill_in 'no_show_no_show_notes', with: '   '
         click_button 'Record no-show'
         assert_action_error('no_show')
         assert_field 'no_show_no_show_notes', with: '   '
-        assert_selector :select, 'training-outcome', selected: 'Record no-show'
+        assert_selector 'details[open] summary', text: 'Record no-show'
         take_screenshot('trainer-no-show-reason-restored', html: true, full: true)
         fill_in 'no_show_no_show_notes', with: 'The agreed appointment elapsed without attendance.'
         click_button 'Record no-show'
@@ -206,15 +218,15 @@ module Trainers
       requested = create(:training_session, :scheduled, application: managed, trainer: @trainer)
       switch_user(@trainer, bypass_mfa_enrollment: true)
       visit trainers_training_session_path(requested)
-      select 'Complete training', from: 'training-outcome'
-      fill_in 'complete_completed_at', with: 1.hour.ago.strftime('%Y-%m-%dT%H:%M')
+      choose 'complete_provider_choice_self'
+      fill_training_time 'complete_completed_at', 1.hour.ago.strftime('%Y-%m-%dT%H:%M')
       select @product.name, from: 'complete_product_trained_on_id'
       fill_in 'complete_duration_hours', with: '1'
       fill_in 'complete_constituent_summary', with: 'Practicamos los subtítulos y guardamos contactos.'
       select 'Spanish', from: 'complete_summary_locale'
       fill_in 'complete_internal_notes', with: 'PRIVATE GUARDIAN TRAINING OBSERVATIONS 1724'
-      click_button 'Save completed report'
-      assert_text 'Training session completed successfully.'
+      click_button 'Submit training report'
+      assert_text 'Training report submitted for'
       assert requested.reload.status_completed?
 
       switch_user(admin, bypass_mfa_enrollment: true)

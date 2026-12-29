@@ -92,3 +92,14 @@ HEADLESS=false SLOWMO=0.5 SYSTEM_TEST_WORKERS=1 bin/run-test test/system/registr
 `test/models` for model rules, `test/services` for workflow state and side effects, `test/controllers` and `test/integration` for access and responses, `test/system` for tasks a person completes in a browser, `test/javascript` for Stimulus controllers. Assertions target the observable result — saved state, response, audit event, queued delivery, visible behavior — and a regression test carries the condition that caused it, including what the unsuccessful attempt left behind.
 
 Related: [proof review](../features/proof_review_process_guide.md) · [service architecture](service_architecture.md) · [test support helpers](../../test/support)
+
+### Trainer keyboard and screen reader check
+
+Run in English and Spanish with an assigned trainer and an administrator viewing another trainer’s session.
+
+1. Use heading navigation on the Training Dashboard. Activate a summary link and verify focus lands on the matching heading. Check the action, participant and session number from the screen reader’s list of links.
+2. Schedule training using the keyboard. Check the Eastern time hint, AM/PM choice, invalid-time recovery and focused confirmation. Return to the filtered session list.
+3. Activate **Enter training report**. Verify the report heading receives focus and the next controls ask who provided training. Check both choices and tab past the hidden name field when **I did** is selected. Verify read-only staff see a view link.
+4. Try a future end time. Use the error summary to correct it. Keep all other values. For iCanConnect, verify start and end labels, duration, eligible devices and travel. Leave business miles blank on a new trip and submit. Switch to a trainer whose terms exclude travel. Verify the mileage error and its link disappear, any unrelated errors remain, and the other trainer’s trips stay private. Change the end date to exclude a checked device and listen for its name.
+5. Submit once. Check that focus moves to the confirmation, the applicant sees the shared summary and provider, and staff notes remain private. Verify the completion notification names the person who provided training. Use the return links to revisit the same list and dashboard.
+6. Open a cancellation or no-show after scheduling a newer appointment. Check that the historical session links to the open appointment and offers no follow-up form.

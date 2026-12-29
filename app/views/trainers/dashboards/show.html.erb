@@ -32,7 +32,7 @@
                 <%= t('service_dashboard.days', count: @needs_trainer_summary.oldest.days, value: @needs_trainer_summary.oldest.days) %>
               </p>
               <%= link_to "#training-request-#{@needs_trainer_summary.oldest.application.id}", class: 'block text-primary-700 underline' do %>
-                <%= @needs_trainer_summary.oldest.application.user.full_name %> — <%= service_dashboard_disabilities(@needs_trainer_summary.oldest.application) %>
+                <%= service_applicant_label(@needs_trainer_summary.oldest.application) %>
               <% end %>
             <% end %>
             <p class="text-xs text-gray-600">
@@ -43,7 +43,7 @@
             <% end %>
           </div>
           <div class="summary-card-actions">
-            <%= link_to t('trainer_workflow.dashboard.view_unassigned'), '#needs-trainer-section', class: 'btn btn-outline',
+            <%= link_to t('trainer_workflow.dashboard.view_unassigned'), '#needs-trainer-heading', class: 'btn btn-outline',
                                                                                                    aria: { label: t('trainer_workflow.dashboard.view_unassigned_aria') } %>
           </div>
         </li>
@@ -52,7 +52,7 @@
         <div class="summary-card-content">
           <div class="flex items-center justify-between gap-2">
             <h3 id="card-needs-scheduling" class="summary-card-title">
-              <%= t(current_user.admin? ? 'trainer_workflow.dashboard.needs_scheduling' : 'trainer_workflow.dashboard.appointments_to_schedule') %>
+              <%= t('trainer_workflow.dashboard.needs_scheduling') %>
             </h3>
             <p class="summary-card-count"><%= @needs_scheduling_count %><span class="sr-only"><%= t('trainer_workflow.dashboard.scheduling_count_suffix') %></span></p>
           </div>
@@ -62,8 +62,8 @@
                                                   oldest_path: training_dashboard_entry_path(@scheduling_summary.oldest, request_sessions: @pending_request_sessions),
                                                   average_label: t('service_dashboard.average_to_schedule'), sample_key: 'service_dashboard.recorded_schedules' %>
         <div class="summary-card-actions">
-          <%= link_to t('trainer_workflow.dashboard.view_requested'), trainers_dashboard_path(anchor: 'needs-scheduling-section'),
-                      class: 'btn btn-outline', aria: { label: t('trainer_workflow.dashboard.view_requested_aria') } %>
+          <%= link_to t('trainer_workflow.dashboard.view_requested'), trainers_dashboard_path(anchor: 'needs-scheduling-table-heading'),
+                      class: 'btn btn-outline' %>
         </div>
       </li>
 
@@ -90,7 +90,7 @@
         <li class="card summary-card summary-card-compact">
           <div class="summary-card-content">
             <div class="flex items-center justify-between gap-2">
-              <h3 id="card-scheduled" class="summary-card-title"><%= t('trainer_workflow.dashboard.upcoming_appointments') %></h3>
+              <h3 id="card-scheduled" class="summary-card-title"><%= t('trainer_workflow.dashboard.upcoming') %></h3>
               <p class="summary-card-count">
                 <%= @upcoming_sessions_count %><span class="sr-only"><%= t('trainer_workflow.dashboard.upcoming_count_suffix', count: @upcoming_sessions_count) %></span>
               </p>
@@ -104,7 +104,7 @@
             </div>
           <% end %>
           <div class="summary-card-actions">
-            <%= link_to t('trainer_workflow.dashboard.view_upcoming'), '#upcoming-sessions-section', class: 'btn btn-outline' %>
+            <%= link_to t('trainer_workflow.dashboard.view_upcoming'), '#upcoming-sessions-table-heading', class: 'btn btn-outline' %>
           </div>
         </li>
         <li class="card summary-card summary-card-compact">
@@ -118,7 +118,7 @@
           </div>
           <% if @overdue_sessions_count.positive? %>
             <div class="summary-card-actions">
-              <%= link_to t('trainer_workflow.dashboard.view_overdue'), '#overdue-training-section', class: 'btn btn-outline' %>
+              <%= link_to t('trainer_workflow.dashboard.view_overdue'), '#overdue-training-heading', class: 'btn btn-outline' %>
             </div>
           <% end %>
         </li>
@@ -134,7 +134,7 @@
         </div>
         <div class="summary-card-actions">
           <%= link_to t('trainer_workflow.dashboard.view_followup'), trainers_training_sessions_path(status: 'needs_followup'),
-                      class: 'btn btn-outline', aria: { label: t('trainer_workflow.dashboard.followup_aria') } %>
+                      class: 'btn btn-outline' %>
         </div>
       </li>
     </ul>
@@ -150,18 +150,16 @@
 
   <% if @overdue_sessions_count.positive? %>
     <section id="overdue-training-section" tabindex="-1" class="mb-6 rounded-lg border border-warning-300 bg-warning-50 p-4" aria-labelledby="overdue-training-heading">
-      <h2 id="overdue-training-heading" class="text-lg font-semibold"><%= t('trainer_workflow.dashboard.overdue_heading') %></h2>
+      <h2 id="overdue-training-heading" tabindex="-1" class="text-lg font-semibold"><%= t('trainer_workflow.dashboard.overdue_heading') %></h2>
       <p class="mt-2"><%= t('trainer_workflow.dashboard.overdue_count', count: @overdue_sessions_count) %></p>
       <% if @overdue_sessions_display.size < @overdue_sessions_count %>
         <p class="mt-2"><%= t('trainer_workflow.dashboard.overdue_preview', shown: @overdue_sessions_display.size, total: @overdue_sessions_count) %></p>
       <% end %>
       <% @overdue_sessions_display.each do |session| %>
         <p class="mt-2"><%= session.application.user.full_name %> —
-          <%= link_to t('trainer_workflow.dashboard.record_outcome'), trainers_training_session_path(session),
-                      class: 'text-primary-700 underline',
-                      aria: { label: t('trainer_workflow.dashboard.record_outcome_for', name: session.application.user.full_name) } %></p>
+          <%= training_session_link(session, number: @appointment_numbers.fetch(session.id)) %></p>
       <% end %>
-      <%= link_to t('trainer_workflow.dashboard.all_scheduled'), trainers_training_sessions_path(status: 'scheduled'),
+      <%= link_to t('trainer_workflow.dashboard.view_scheduled'), trainers_training_sessions_path(status: 'scheduled'),
                   class: 'mt-2 inline-block text-primary-700 underline' %>
     </section>
   <% end %>
@@ -170,7 +168,7 @@
     <%= render 'training_limit_queue', entries: @training_limits, trainers: @training_limit_trainers,
                                        selected_trainer: @training_limit_trainer_id %>
     <section id="needs-trainer-section" class="card p-4 mb-6" aria-labelledby="needs-trainer-heading" tabindex="-1">
-      <h2 id="needs-trainer-heading" class="text-lg font-semibold mb-4"><%= t('trainer_workflow.dashboard.needs_trainer') %></h2>
+      <h2 id="needs-trainer-heading" tabindex="-1" class="text-lg font-semibold mb-4"><%= t('trainer_workflow.dashboard.needs_trainer') %></h2>
       <% if @unassigned_training_requests.any? %>
         <div class="relative max-w-full overflow-x-auto" role="region" aria-labelledby="needs-trainer-heading" tabindex="0">
           <table class="min-w-full divide-y divide-gray-200" aria-labelledby="needs-trainer-heading">
@@ -183,7 +181,7 @@
               <% @unassigned_training_requests.each do |application| %>
                 <tr id="training-request-<%= application.id %>" tabindex="-1">
                   <td class="px-4 py-3 text-sm"><%= l(application.training_requested_at.to_date, format: :long) %></td>
-                  <td class="px-4 py-3 text-sm"><%= application.user.full_name %> — <%= service_dashboard_disabilities(application) %></td>
+                  <td class="px-4 py-3 text-sm"><%= service_applicant_label(application) %></td>
                   <td class="px-4 py-3 text-sm">
                     <% if !application.service_window_active? %>
                       <p class="text-sm text-gray-600"><%= t('trainer_workflow.dashboard.assignment_window_ended') %></p>
@@ -207,7 +205,7 @@
 
     <div id="needs-scheduling-section" class="card p-4 mb-6" tabindex="-1">
       <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
-        <h2 id="needs-scheduling-table-heading" class="text-lg font-semibold text-gray-900"><%= t('trainer_workflow.dashboard.needs_scheduling') %></h2>
+        <h2 id="needs-scheduling-table-heading" tabindex="-1" class="text-lg font-semibold text-gray-900"><%= t('trainer_workflow.dashboard.needs_scheduling') %></h2>
         <%= link_to t('trainer_workflow.dashboard.all_assigned_requests'), trainers_training_sessions_path(status: 'requested'),
                     class: 'text-primary-700 underline' %>
       </div>
@@ -267,9 +265,7 @@
                     </span>
                   </td>
                   <td class="px-4 py-3 whitespace-nowrap text-sm font-medium">
-                    <%= link_to t('trainer_workflow.dashboard.view_schedule'), trainers_training_session_path(session, anchor: 'session-actions'),
-                                class: 'btn btn-primary btn-sm',
-                                aria: { label: t('trainer_workflow.dashboard.view_schedule_for', name: session.application.constituent_full_name) } %>
+                    <%= training_session_link(session, number: @appointment_numbers.fetch(session.id)) %>
                   </td>
                 </tr>
               <% end %>
@@ -318,9 +314,7 @@
                       </span>
                     </td>
                     <td class="px-4 py-3 whitespace-nowrap text-sm font-medium">
-                      <%= link_to t('trainer_workflow.dashboard.view_details'), trainers_training_session_path(session),
-                                  class: 'btn btn-primary btn-sm',
-                                  aria: { label: t('trainer_workflow.dashboard.details_aria', name: session.application.constituent_full_name) } %>
+                      <%= training_session_link(session, number: @appointment_numbers.fetch(session.id)) %>
                     </td>
                   </tr>
                 <% end %>
@@ -335,8 +329,8 @@
 
     <div id="upcoming-sessions-section" class="card p-4 mb-6" tabindex="-1">
       <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
-        <h2 id="upcoming-sessions-table-heading" class="text-lg font-semibold text-gray-900"><%= t('trainer_workflow.dashboard.upcoming') %></h2>
-        <%= link_to t('trainer_workflow.dashboard.all_scheduled'), trainers_training_sessions_path(status: 'scheduled'),
+        <h2 id="upcoming-sessions-table-heading" tabindex="-1" class="text-lg font-semibold text-gray-900"><%= t('trainer_workflow.dashboard.upcoming') %></h2>
+        <%= link_to t('trainer_workflow.dashboard.view_scheduled'), trainers_training_sessions_path(status: 'scheduled'),
                     class: 'text-primary-700 underline' %>
       </div>
 
@@ -368,9 +362,7 @@
                     </span>
                   </td>
                   <td class="px-4 py-3 whitespace-nowrap text-sm font-medium">
-                    <%= link_to t('trainer_workflow.dashboard.view_details'), trainers_training_session_path(session),
-                                class: 'btn btn-primary btn-sm',
-                                aria: { label: t('trainer_workflow.dashboard.details_aria', name: session.application.constituent_full_name) } %>
+                    <%= training_session_link(session, number: @appointment_numbers.fetch(session.id)) %>
                   </td>
                 </tr>
               <% end %>
@@ -424,9 +416,7 @@
                     </span>
                   </td>
                   <td class="px-4 py-3 whitespace-nowrap text-sm font-medium">
-                    <%= link_to t('trainer_workflow.dashboard.view_details'), trainers_training_session_path(session),
-                                class: 'btn btn-primary btn-sm',
-                                aria: { label: t('trainer_workflow.dashboard.details_aria', name: session.application.constituent_full_name) } %>
+                    <%= training_session_link(session, number: @appointment_numbers.fetch(session.id), latest_followup: true) %>
                   </td>
                 </tr>
               <% end %>
@@ -453,7 +443,7 @@
             <div class="flex justify-between items-start">
               <div>
                 <p class="font-medium"><%= session.application.constituent_full_name %></p>
-                <p class="text-sm text-gray-600"><%= t('trainer_workflow.dashboard.trainer') %>: <%= session.trainer.full_name %></p>
+                <p class="text-sm text-gray-600"><%= t('trainer_workflow.dashboard.trainer') %>: <%= session.provider.full_name %></p>
                 <p class="text-sm text-gray-600">
                   <%= t('trainer_workflow.dashboard.completed_prefix') %> <%= l(session.completed_at.to_date, format: :long) %>
                 </p>
@@ -461,9 +451,7 @@
                   <%= t('trainer_workflow.dashboard.duration_prefix') %> <%= training_duration_hours_label(session.duration_hours) %>
                 </p>
               </div>
-              <%= link_to t('trainer_workflow.dashboard.view_details'), trainers_training_session_path(session),
-                          class: 'btn btn-primary btn-sm',
-                          aria: { label: t('trainer_workflow.dashboard.details_aria', name: session.application.constituent_full_name) } %>
+              <%= training_session_link(session, number: @appointment_numbers.fetch(session.id)) %>
             </div>
           </li>
         <% end %>

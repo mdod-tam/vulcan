@@ -2,14 +2,16 @@
 
 module Trainers
   class TrainingSessionsController < Trainers::BaseController
+    APPOINTMENT = %i[scheduled_for appointment_time appointment_period].freeze
+    VISIT = %i[completed_at appointment_time appointment_period actual_started_at start_time start_period provider_choice provider_id].freeze
     FORM_FIELDS = {
-      schedule: %i[scheduled_for planned_minutes location internal_notes],
-      schedule_additional: %i[scheduled_for planned_minutes location internal_notes],
-      follow_up: %i[scheduled_for planned_minutes location internal_notes reschedule_reason],
-      reschedule: %i[scheduled_for planned_minutes location reschedule_reason],
-      complete: [:completed_at, :actual_started_at, :product_trained_on_id, :duration_hours, :trip_choice, :trip_origin,
-                 :trip_destination, :trip_mileage, :trip_hours, :internal_notes, :constituent_summary, :summary_locale,
-                 { equipment_item_ids: [], delivered_equipment_item_ids: [] }],
+      schedule: APPOINTMENT + %i[planned_minutes location internal_notes],
+      schedule_additional: APPOINTMENT + %i[planned_minutes location internal_notes],
+      follow_up: APPOINTMENT + %i[planned_minutes location internal_notes reschedule_reason],
+      reschedule: APPOINTMENT + %i[planned_minutes location reschedule_reason],
+      complete: VISIT + [:product_trained_on_id, :duration_hours, :trip_choice, :trip_origin,
+                         :trip_destination, :trip_mileage, :trip_hours, :internal_notes, :constituent_summary, :summary_locale,
+                         { equipment_item_ids: [], delivered_equipment_item_ids: [] }],
       cancel: %i[cancellation_reason cancellation_initiator],
       no_show: %i[no_show_notes]
     }.freeze
@@ -44,6 +46,9 @@ module Trainers
     end
 
     def show
+      confirmation = flash[:training_confirmation]
+      @confirmation = confirmation['action'] if confirmation && confirmation['session_id'] == @training_session.id
+      flash.delete(:training_confirmation)
       prepare_show_context
     end
 
@@ -51,13 +56,16 @@ module Trainers
       no_store
       return head :unprocessable_content unless @training_session.can_complete?
 
-      completed_at = completion_time(params.expect(:completed_at))
-      return head :unprocessable_content unless completed_at
+      visit = params.permit(*VISIT)
+      parsed = appointment(visit, :completed_at)
+      return render json: { invalid_time: t("appointment.errors.#{parsed.error}") } if parsed.error
+
+      completed_at = parsed.value
 
       choices = visit_equipment_choices(@training_session.application, completed_at)
       if @training_session.funding_source == 'icanconnect'
-        choices[:travel] = ::TrainingSessions::Billing.new(@training_session, completed_at.to_date).options
-        choices[:duration] = visit_duration_text(completion_time(params[:actual_started_at]), completed_at)
+        choices[:travel] = travel_options(visit, completed_at)
+        choices[:duration] = visit_duration_text(appointment(visit, :actual_started_at).value, completed_at)
       end
       render json: choices
     end
@@ -90,19 +98,74 @@ module Trainers
 
     def run_training_command(action, service)
       attempted = params.permit(*FORM_FIELDS.fetch(action))
-      result = service.new(@training_session, current_user, attempted).call
+      attributes = attempted.to_h
+      errors = parse_appointment_fields(action, attributes)
+      return render_training_failure(action, attempted, errors:) if errors.any?
+
+      result = service.new(@training_session, current_user, attributes).call
       if result.success?
         outcome = result.data[:notification_outcome]
         flash[:alert] = t('training_feedback.save_warning') if outcome&.warning?
-        redirect_to trainers_training_session_path(result.data[:training_session] || @training_session),
-                    notice: result.message, status: :see_other
+        session = result.data[:training_session] || @training_session
+        if %i[cancel no_show].include?(action)
+          redirect_to trainers_training_session_path(session, **helpers.training_list_filters), notice: result.message, status: :see_other
+        else
+          confirmation = { complete: 'complete', reschedule: 'rescheduled' }.fetch(action, 'scheduled')
+          flash[:training_confirmation] = { 'action' => confirmation, 'session_id' => session.id }
+          redirect_to trainers_training_session_path(session, **helpers.training_list_filters, anchor: 'training-confirmation'), status: :see_other
+        end
       else
         render_training_failure(action, attempted, result.message, result.data&.[](:training_session))
       end
     end
 
-    def render_training_failure(action, attempted, message, result_record = nil)
-      errors = training_action_errors(action, result_record || @training_session)
+    def appointment(values, field)
+      return AppointmentTime.parse(values, field, :start_time, :start_period) if field == :actual_started_at
+
+      AppointmentTime.parse(values, field)
+    end
+
+    def parse_appointment_fields(action, attributes)
+      errors = {}
+      fields = []
+      fields << :scheduled_for if FORM_FIELDS.fetch(action).include?(:scheduled_for)
+      if action == :complete
+        fields << :actual_started_at if @training_session.funding_source == 'icanconnect'
+        fields << :completed_at
+        provider = report_provider(attributes)
+        if provider
+          attributes[:provider_id] = provider.id
+        elsif attributes[:provider_choice] == 'other'
+          errors[:provider_id] = [t('report_provider.trainer.prompt')]
+        else
+          errors[:provider_choice] = [t('trainer_workflow.forms.choose_provider_choice')]
+        end
+      end
+      fields.each do |field|
+        parsed = appointment(attributes, field)
+        attributes[field] = parsed.value
+        errors[parsed.error_field] = [t("appointment.errors.#{parsed.error}")] if parsed.error
+      end
+      errors
+    end
+
+    def other_trainers
+      ReportProviders.new(:can_train, excluding: current_user)
+    end
+
+    def report_provider(values)
+      case values[:provider_choice]
+      when 'self' then current_user
+      when 'other' then other_trainers.find_other(values[:provider_id])
+      end
+    end
+
+    def travel_options(values, time)
+      ::TrainingSessions::Billing.new(@training_session, time&.to_date, provider_id: report_provider(values)&.id).options
+    end
+
+    def render_training_failure(action, attempted, message = nil, result_record = nil, errors: nil)
+      errors ||= training_action_errors(action, result_record || @training_session)
       errors[:base] = [message] if errors.empty?
       @training_session.reload
       unless current_user.admin? || current_assignment? || @training_session.status_completed?
@@ -134,6 +197,8 @@ module Trainers
       @constituent = @application.user
       @session_number = @training_session.appointment_number
       @can_manage_training_session = current_assignment?
+      @available_actions = helpers.training_available_actions(@training_session, can_manage: @can_manage_training_session)
+      @next_action = helpers.training_next_action(@training_session, can_manage: @can_manage_training_session, actor: current_user)
       @current_training_access = current_user.admin? || @can_manage_training_session
       return unless @current_training_access
 
@@ -141,14 +206,14 @@ module Trainers
       capacity = ::TrainingSessions::Capacity.new(@application)
       @training_balance = capacity.balance_for(@application, @training_session.funding_source)
       @open_training_sessions = @application.training_sessions.assigned_or_scheduled.includes(:trainer).order(:created_at, :id)
-      @previous_training_sessions = @training_session.previous_completed_sessions.includes(:trainer, :product_trained_on)
+      @previous_training_sessions = @training_session.previous_completed_sessions
       @evaluation_recommendations = @application.evaluations.completed_sessions.by_report_submission.includes(:recommended_products).first
       @known_products = ::Applications::ProductHistory.new(applications: Application.where(id: @application.id)).products
       @available_products = @known_products.select(&:model_confirmed?) + Product.model_confirmed.order(:name, :id).where.not(id: @known_products.map(&:id)).to_a
       @equipment_for_delivery = Equipment::ConstituentDelivery.for_trainer(current_user)
                                                               .where(application_id: @application.id).includes(:product).order(:id).to_a
       @delivery_plan = Equipment::DeliveryPlan.new([@application]) if @can_manage_training_session && @training_session.open_status? && @application.status_approved?
-      prepare_completion_equipment if @training_session.can_complete?
+      prepare_completion_equipment if @can_manage_training_session && @training_session.can_complete?
       @activity_logs = ::TrainingSessions::AuditLogBuilder.new(@training_session).build
       @training_notifications = Notification.where(notifiable: @training_session).order(created_at: :desc, id: :desc)
       EmailDelivery::Visibility.preload(@training_notifications)
@@ -158,18 +223,20 @@ module Trainers
     def prepare_completion_equipment
       received = @application.equipment_items.received_by_constituent.includes(:product).to_a
       @completion_equipment_items = (received + @equipment_for_delivery).sort_by(&:id)
-      @completion_time_value = @training_form_values.fetch(:complete, {}).fetch(
-        :completed_at, helpers.training_completion_time_default(@training_session)
-      )
-      @completion_time = completion_time(@completion_time_value)
+      @providers = other_trainers.options
+      values = @training_form_values[:complete]
+      icc = @training_session.funding_source == 'icanconnect'
+      @visit_start = values ? appointment(values, :actual_started_at).value : @training_session.scheduled_for
+      @completion_time = if values
+                           appointment(values, :completed_at).value
+                         elsif icc && @visit_start && @training_session.planned_minutes
+                           @visit_start + @training_session.planned_minutes.minutes
+                         end
       @visit_equipment_choices = visit_equipment_choices(@application, @completion_time)
-      return unless @training_session.funding_source == 'icanconnect'
+      return unless icc
 
-      @travel_options = ::TrainingSessions::Billing.new(@training_session, @completion_time&.to_date).options
-      @visit_start_value = @training_form_values.fetch(:complete, {}).fetch(
-        :actual_started_at, @training_session.scheduled_for&.strftime('%Y-%m-%dT%H:%M')
-      )
-      @visit_duration_text = visit_duration_text(completion_time(@visit_start_value), @completion_time)
+      @travel_options = travel_options(values || {}, @completion_time)
+      @visit_duration_text = visit_duration_text(@visit_start, @completion_time)
     end
 
     def visit_duration_text(started_at, completed_at)
@@ -179,10 +246,6 @@ module Trainers
       return t('trainer_workflow.billing.duration_invalid') unless hours&.positive?
 
       t('trainer_workflow.billing.duration', count: hours.to_f, hours: helpers.number_with_precision(hours, precision: 2, strip_insignificant_zeros: true))
-    end
-
-    def completion_time(value)
-      TrainingSession.type_for_attribute('completed_at').cast(value)
     end
 
     def visit_equipment_choices(application, completed_at)
@@ -207,7 +270,14 @@ module Trainers
       query = query.where(trainer_id: @trainer_filter.id) if @trainer_filter
       query = filtered_status(query, @current_status)
       @pagy, @training_sessions = paginate_or_first_page(query.includes(application: :user))
+      @appointment_numbers = TrainingSession.appointment_numbers(@training_sessions)
+      @latest_followup_ids = latest_followup_ids(@training_sessions)
       render :index
+    end
+
+    def latest_followup_ids(sessions)
+      outcomes = sessions.select(&:needs_followup?)
+      TrainingSession.latest_followup_per_application.where(application_id: outcomes.map(&:application_id), id: outcomes.map(&:id)).ids
     end
 
     def filtered_status(query, status)
@@ -245,7 +315,7 @@ module Trainers
     end
 
     def current_assignment?
-      @training_session.trainer_id == current_user.id && @training_session.application.current_trainer?(current_user)
+      @training_session.assigned_to?(current_user)
     end
   end
 end

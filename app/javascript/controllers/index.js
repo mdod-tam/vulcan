@@ -39,7 +39,6 @@ import FinalSubmitGateController from "./forms/final_submit_gate_controller"
 import PaperApplicationController from "./forms/paper_application_controller"
 import RejectionFormController from "./forms/rejection_form_controller"
 import TrainingDurationConfirmationController from "./forms/training_duration_confirmation_controller"
-import TrainingOutcomeController from "./forms/training_outcome_controller"
 import TrainingVisitController from "./forms/training_visit_controller"
 import TrainingEquipmentController from "./forms/training_equipment_controller"
 import VoucherRedemptionController from "./forms/voucher_redemption_controller"
@@ -105,7 +104,6 @@ application.register("final-submit-gate", FinalSubmitGateController)
 application.register("paper-application", PaperApplicationController)
 application.register("rejection-form", RejectionFormController)
 application.register("training-duration-confirmation", TrainingDurationConfirmationController)
-application.register("training-outcome", TrainingOutcomeController)
 application.register("training-visit", TrainingVisitController)
 application.register("training-equipment", TrainingEquipmentController)
 application.register("voucher-redemption", VoucherRedemptionController)

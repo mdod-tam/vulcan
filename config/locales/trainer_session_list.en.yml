@@ -1,13 +1,14 @@
 en:
   trainer_workflow:
     list:
+      filter_heading: "Filter training sessions"
       skip: "Skip to main content"
-      back: "Back to Dashboard"
+      back: "Back to Training Dashboard"
       titles:
-        requested: "Assigned, Needs Scheduling"
-        scheduled: "Scheduled Training Sessions"
-        completed: "Completed Training Sessions"
-        follow_up: "Training Sessions Needing Follow-up"
+        requested: "Training sessions needing scheduling"
+        scheduled: "Scheduled training sessions"
+        completed: "Completed training sessions"
+        follow_up: "Training sessions needing follow-up"
         all: "Training Sessions"
       scopes:
         assigned_to_me: "Assigned to Me"
@@ -31,8 +32,10 @@ en:
       duration: "Duration: %{duration}"
       session: "Session #%{number}"
       actions:
-        view_schedule: "Schedule appointment"
-        complete_report: "Complete Report"
-        view_details: "View Details"
+        view_report: "View training report"
+        follow_up_link: "View follow-up options"
+        view_schedule: "Schedule training"
+        complete_report: "Enter training report"
+        view_details: "View training session"
       action_name: "%{action} for %{name}, session %{number}"
       empty: "No training sessions found."

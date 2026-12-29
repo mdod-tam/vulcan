@@ -9,3 +9,8 @@ es:
       label: "Nombre del evaluador"
       title: "Evaluador"
       prompt: "Seleccione un evaluador"
+    trainer:
+      question: "¿Quién impartió la capacitación?"
+      label: "Nombre del capacitador"
+      title: "Capacitador"
+      prompt: "Seleccione un capacitador"

@@ -214,12 +214,20 @@ class NotificationComposerTest < ActiveSupport::TestCase
         action,
         training_session,
         trainer,
-        { 'application_id' => @application.id }
+        { 'application_id' => @application.id, 'trainer_name' => 'Jordan Provider' }
       )
 
-      assert message.include?("Jane Trainer #{verb_phrase} for John Doe on")
+      expected_name = action == 'training_completed' ? 'Jordan Provider' : 'Jane Trainer'
+      assert message.include?("#{expected_name} #{verb_phrase} for John Doe on")
       assert message.include?(@application.id.to_s)
     end
+  end
+
+  test 'a completion without a name in metadata uses the loaded provider' do
+    provider = build(:trainer, first_name: 'Jordan', last_name: 'Provider')
+    session = build(:training_session, :completed, application: @application, trainer: @admin, provider: provider)
+
+    assert_includes NotificationComposer.generate('training_completed', session, @admin), 'Jordan Provider completed training'
   end
 
   test 'disability certification request messages end with periods' do
