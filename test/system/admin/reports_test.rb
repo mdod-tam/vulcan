@@ -23,6 +23,7 @@ module Admin
       visit admin_reports_path
       assert_chart 'review-backlog'
       assert_selector '#report-title', text: 'Applications'
+      assert_selector 'nav[aria-labelledby="report-categories"] a[aria-current="page"]', text: 'Applications'
       page.driver.browser.keyboard.type(:Tab)
       assert_selector 'a.skip-link:focus', text: 'Skip to reports'
       page.driver.browser.keyboard.type(:Enter)
@@ -117,7 +118,7 @@ module Admin
       visit admin_reports_path
       report_link 'Draft progress'
       assert_current_path admin_application_analytics_pain_points_path, ignore_query: true
-      assert_selector 'nav[aria-label="Reports"] a[aria-current="page"]', text: 'Draft progress'
+      assert_selector 'nav[aria-labelledby="report-categories"] a[aria-current="page"]', text: 'Draft progress'
       assert_selector 'th[scope="col"]', text: /Last field/i
       take_screenshot('admin-reports-draft-progress', html: true)
 
@@ -127,6 +128,7 @@ module Admin
       take_screenshot('admin-reports-outstanding-services', html: true)
       page.current_window.resize_to(390, 844)
       assert_operator page.evaluate_script('document.documentElement.scrollWidth'), :<=, 390
+      assert_selector 'nav[aria-labelledby="report-categories"] a', count: 6
       take_screenshot('admin-reports-outstanding-services-mobile', html: true)
     ensure
       page.current_window.resize_to(1200, 800)
@@ -184,7 +186,7 @@ module Admin
     private
 
     def report_link(label, heading: label)
-      within('nav[aria-label="Reports"]') { click_link label }
+      within('nav[aria-labelledby="report-categories"]') { click_link label }
       assert_selector '#report-title', text: heading
     end
 

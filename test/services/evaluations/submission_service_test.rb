@@ -59,33 +59,16 @@ module Evaluations
       assert_equal 'catalog_products', @evaluation.reload.recommendation_outcome
       assert_equal [@product.id], @evaluation.recommended_product_ids
       assert_equal 'Also consult an external communication specialist.', @evaluation.recommendation_notes
-      assert_equal [{ 'product_id' => @product.id.to_s, 'reaction' => 'Neutral' }], @evaluation.products_tried
+      assert_equal [{ 'product_id' => @product.id.to_s }], @evaluation.products_tried
       assert_equal [@product.id], @evaluation.application.equipment_needs.pluck(:product_id)
     end
 
-    test 'missing and invalid checked trial ratings roll back reports needs and audits' do
-      original = @evaluation.attributes
-      [nil, '', 'Not recorded', 'Unexpected'].each do |reaction|
-        parameters = submission_params
-        parameters[:evaluation][:products_tried_inputs][@product.id.to_s][:reaction] = reaction
-        assert_no_enqueued_jobs do
-          assert_no_difference ['EquipmentNeed.count', 'Event.count'] do
-            result = SubmissionService.new(@evaluation, parameters, actor: @evaluator).call
-            assert result.failure?
-            assert_includes @evaluation.errors[:products_tried].join, reaction.blank? ? 'requires a satisfaction rating' : 'must use Satisfied'
-          end
-        end
-        assert_equal original, @evaluation.reload.attributes
-        assert_nil @evaluation.application.reload.equipment_needs_initialized_at
-      end
-    end
-
-    test 'trial parameters permit only selected and reaction within numeric product rows' do
+    test 'trial parameters permit only selected within numeric product rows' do
       parameters = submission_params
       parameters[:evaluation][:products_tried_inputs][@product.id.to_s][:internal] = 'untrusted'
       permitted = SubmissionService.report_params(parameters).to_h
 
-      assert_equal({ @product.id.to_s => { 'selected' => '1', 'reaction' => 'Satisfied' } }, permitted['products_tried_inputs'])
+      assert_equal({ @product.id.to_s => { 'selected' => '1' } }, permitted['products_tried_inputs'])
     end
 
     test 'report completion preserves proof review bookkeeping while saving the explicit equipment profile' do
@@ -117,9 +100,9 @@ module Evaluations
         parameters = submission_params
         parameters[:evaluation].delete(:recommended_product_ids)
         if choice == :omitted
-          parameters[:evaluation].delete(:no_suitable_product)
+          parameters[:evaluation].delete(:recommendation_outcome)
         else
-          parameters[:evaluation][:no_suitable_product] = choice
+          parameters[:evaluation][:recommendation_outcome] = choice
         end
         original = @evaluation.reload.attributes
 
@@ -128,7 +111,7 @@ module Evaluations
             result = SubmissionService.new(@evaluation, parameters, actor: @evaluator).call
 
             assert result.failure?
-            assert_includes @evaluation.errors[:recommended_products].join, 'must be selected'
+            assert_includes @evaluation.errors[:recommendation_outcome].join, 'must be selected'
           end
         end
         assert_equal original, @evaluation.reload.attributes
@@ -336,7 +319,7 @@ module Evaluations
         )
         scheduled_time = evaluation.evaluation_date
         parameters = submission_params
-        parameters[:evaluation][:no_suitable_product] = outcome == 'no_suitable_product' ? '1' : '0'
+        parameters[:evaluation][:recommendation_outcome] = outcome
         parameters[:evaluation][:recommendation_notes] = 'Assessment reason and any external product details'
         parameters[:evaluation].delete(:recommended_product_ids)
         parameters[:evaluation][:products_tried_inputs] = {}
@@ -372,14 +355,14 @@ module Evaluations
     test 'no suitable product contradicts catalog recommendations and rolls back the report' do
       original_recommendations = @evaluation.recommended_product_ids
       parameters = submission_params
-      parameters[:evaluation][:no_suitable_product] = '1'
+      parameters[:evaluation][:recommendation_outcome] = 'no_suitable_product'
       parameters[:evaluation][:recommendation_notes] = 'External device recommendation'
 
       assert_no_difference('Event.where(action: "evaluation_completed").count') do
         result = SubmissionService.new(@evaluation, parameters, actor: @evaluator).call
 
         assert result.failure?
-        assert_includes @evaluation.errors[:no_suitable_product], 'cannot be combined with catalog recommendations'
+        assert_includes @evaluation.errors[:recommendation_outcome], 'cannot be combined with catalog recommendations'
       end
 
       @evaluation.reload
@@ -398,7 +381,7 @@ module Evaluations
       original_recommendations = @evaluation.recommended_product_ids
       original_tried = @evaluation.products_tried
       parameters = submission_params
-      parameters[:evaluation][:no_suitable_product] = '1'
+      parameters[:evaluation][:recommendation_outcome] = 'no_suitable_product'
       parameters[:evaluation][:recommendation_notes] = ''
       parameters[:evaluation].delete(:recommended_product_ids)
       parameters[:evaluation][:products_tried_inputs] = {}
@@ -421,25 +404,24 @@ module Evaluations
       assert_equal review_time, application.reload.needs_review_since
     end
 
-    test 'a submitted outcome cannot override the recommendation controls' do
+    test 'unknown recommendation outcomes are rejected before creating the report' do
       parameters = submission_params
       parameters[:evaluation][:recommendation_outcome] = 'unrecognized_outcome'
 
-      assert_difference('Event.where(action: "evaluation_completed").count', 1) do
+      assert_no_difference('Event.where(action: "evaluation_completed").count') do
         result = SubmissionService.new(@evaluation, parameters, actor: @evaluator).call
-
-        assert result.success?, result.message
+        assert result.failure?
+        assert_includes @evaluation.errors[:recommendation_outcome], 'must be selected'
       end
 
-      assert_equal 'completed', @evaluation.reload.status
-      assert_equal 'catalog_products', @evaluation.recommendation_outcome
-      assert @evaluation.report_submitted_at
+      assert_equal 'scheduled', @evaluation.reload.status
+      assert_nil @evaluation.report_submitted_at
     end
 
     test 'noncatalog report still rechecks current assignment before saving its outcome' do
       replacement = create(:evaluator)
       parameters = submission_params
-      parameters[:evaluation][:no_suitable_product] = '1'
+      parameters[:evaluation][:recommendation_outcome] = 'no_suitable_product'
       parameters[:evaluation][:recommendation_notes] = 'No suitable device'
       parameters[:evaluation].delete(:recommended_product_ids)
 
@@ -453,14 +435,15 @@ module Evaluations
       assert_equal 'catalog_products', @evaluation.recommendation_outcome
     end
 
-    test 'assigned administrator records outside consultation from requested without an invented appointment or trials' do
+    test 'assigned administrator records another evaluator on a requested visit without an invented appointment or trials' do
       admin = create(:admin)
       @evaluation.update!(evaluator: admin, status: :requested, evaluation_date: nil, location: nil)
       parameters = submission_params
-      parameters[:evaluation][:assessment_source] = 'outside_specialist'
+      provider = create(:evaluator)
+      parameters[:evaluation].merge!(provider_choice: 'other', provider_id: provider.id)
       parameters[:evaluation][:location] = ''
       parameters[:evaluation][:products_tried_inputs] = {}
-      parameters[:evaluation][:notes] = 'Recommendations from the outside specialist consultation and written assessment.'
+      parameters[:evaluation][:notes] = 'Recommendations from another evaluator.'
 
       travel_to(Time.current.change(usec: 0)) do
         parameters[:evaluation][:appointment_completed_at] = 2.days.ago
@@ -472,7 +455,8 @@ module Evaluations
 
         @evaluation.reload
         assert_equal 'completed', @evaluation.status
-        assert_equal 'outside_specialist', @evaluation.assessment_source
+        assert_equal provider, @evaluation.provider
+        assert_equal admin, @evaluation.evaluator
         assert_nil @evaluation.evaluation_date
         assert_empty @evaluation.products_tried
         assert_equal 2.days.ago, @evaluation.appointment_completed_at
@@ -483,14 +467,16 @@ module Evaluations
         assert_equal 1, need.remaining_quantity
         assert_equal @evaluation.id, need.source_evaluation_id
         event = Event.find_by!(action: 'evaluation_completed', auditable: @evaluation)
-        assert_equal 'outside_specialist', event.metadata['assessment_source']
+        assert_equal provider.id, event.metadata['provider_id']
+        assert_equal admin, event.user
         assert_equal admin.id, event.user_id
       end
     end
 
-    test 'ordinary evaluator cannot forge outside specialist source even for a scheduled evaluation' do
+    test 'ordinary evaluator cannot submit for another evaluator even for a scheduled evaluation' do
       parameters = submission_params
-      parameters[:evaluation][:assessment_source] = 'outside_specialist'
+      provider = create(:evaluator)
+      parameters[:evaluation].merge!(provider_choice: 'other', provider_id: provider.id)
       parameters[:evaluation][:products_tried_inputs] = {}
 
       assert_no_difference(['EquipmentNeed.count', 'Event.where(action: "evaluation_completed").count']) do
@@ -500,15 +486,16 @@ module Evaluations
         assert_includes result.message, 'assigned administrator'
       end
 
-      assert_equal 'direct_assessment', @evaluation.reload.assessment_source
+      assert_nil @evaluation.reload.provider
       assert_equal 'scheduled', @evaluation.status
     end
 
-    test 'outside consultation still needs written context and an actual completion time' do
+    test 'another evaluator’s report still needs written context and an actual completion time' do
       admin = create(:admin)
       @evaluation.update!(evaluator: admin, status: :requested, evaluation_date: nil)
       parameters = submission_params
-      parameters[:evaluation][:assessment_source] = 'outside_specialist'
+      provider = create(:evaluator)
+      parameters[:evaluation].merge!(provider_choice: 'other', provider_id: provider.id)
       parameters[:evaluation][:notes] = ''
       parameters[:evaluation][:appointment_completed_at] = nil
       parameters[:evaluation][:products_tried_inputs] = {}
@@ -524,13 +511,14 @@ module Evaluations
       assert_nil @evaluation.application.reload.equipment_needs_initialized_at
     end
 
-    test 'reassigned away administrator cannot complete a stale outside consultation' do
+    test 'reassigned away administrator cannot complete a stale report for someone else' do
       admin = create(:admin)
       @evaluation.update!(evaluator: admin, status: :requested, evaluation_date: nil)
       stale_evaluation = Evaluation.find(@evaluation.id)
       @evaluation.update!(evaluator: create(:admin))
       parameters = submission_params
-      parameters[:evaluation][:assessment_source] = 'outside_specialist'
+      provider = create(:evaluator)
+      parameters[:evaluation].merge!(provider_choice: 'other', provider_id: provider.id)
 
       assert_no_difference(['EquipmentNeed.count', 'Event.where(action: "evaluation_completed").count']) do
         result = SubmissionService.new(stale_evaluation, parameters, actor: admin).call
@@ -580,13 +568,13 @@ module Evaluations
     def submission_params
       ActionController::Parameters.new(
         evaluation: {
-          no_suitable_product: '0',
+          recommendation_outcome: 'catalog_products',
           notes: 'Completed evaluation',
           location: 'Main Office',
           appointment_completed_at: Time.current,
           recommended_product_ids: [@product.id],
           shipping_destination: 'constituent',
-          products_tried_inputs: { @product.id.to_s => { selected: '1', reaction: 'Satisfied' } },
+          products_tried_inputs: { @product.id.to_s => { selected: '1' } },
           attendees_field: 'Test Constituent'
         }
       )

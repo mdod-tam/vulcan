@@ -4,6 +4,8 @@ require 'application_system_test_case'
 
 module Trainers
   class EquipmentDeliveriesTest < ApplicationSystemTestCase
+    include TrainingAppointmentInputs
+
     test 'trainer schedules a delivery and records it in the existing training report' do
       trainer = create(:trainer, first_name: 'Riley', last_name: 'Wilson')
       constituent = create(:constituent, first_name: 'Jordan', last_name: 'Reed', email: 'jordan.reed@example.test')
@@ -56,19 +58,19 @@ module Trainers
         assert_text "Jitterbug Smart4 ##{incoming.id} · In transit to MAT"
         assert_no_text received.product.name
       end
-      fill_in 'schedule_scheduled_for', with: 1.day.from_now.strftime('%Y-%m-%dT%H:%M')
+      fill_training_time 'schedule_scheduled_for', 1.day.from_now.strftime('%Y-%m-%dT%H:%M')
       fill_in 'schedule_location', with: 'Constituent home'
       take_screenshot('trainer-delivery-schedule-training', html: true, full: true)
-      click_button 'Schedule appointment'
+      click_button 'Schedule training'
 
-      assert_text 'Training session scheduled successfully.'
+      assert_text 'Training scheduled for'
       assert_predicate visit_session.reload, :status_scheduled?
       visit trainers_equipment_deliveries_path
       assert_text 'Review the device list before scheduling or confirming the visit.'
       take_screenshot('trainer-equipment-delivery-visit-scheduled', html: true, full: true)
       click_link 'Open training appointment'
-      select 'Complete training', from: 'training-outcome'
-      assert_selector 'label[for=complete_product_trained_on_id]', text: 'Device trained on'
+      choose 'complete_provider_choice_self'
+      assert_selector 'label[for=complete_product_trained_on_id]', text: 'Device used for training'
       assert_selector 'select#complete_product_trained_on_id:not([multiple])'
       assert_no_text 'For a combined visit, wait until you have all the devices.'
       assert_selector 'legend', text: 'Devices delivered at this visit'
@@ -84,11 +86,11 @@ module Trainers
       assert_no_selector "input[name='delivered_equipment_item_ids[]'][value='#{incoming.id}']", visible: :all
       delivery_id = "complete_delivered_equipment_item_ids_#{item.id}"
       use_id = "complete_equipment_item_ids_#{received.id}"
-      fill_in 'complete_completed_at', with: 2.days.ago.strftime('%Y-%m-%dT%H:%M')
+      fill_training_time 'complete_completed_at', 2.days.ago.strftime('%Y-%m-%dT%H:%M')
       assert_selector "##{use_id}-status", text: /Arrived after this visit/
       assert_selector "##{delivery_id}[disabled]"
 
-      fill_in 'complete_completed_at', with: 5.minutes.ago.strftime('%Y-%m-%dT%H:%M')
+      fill_training_time 'complete_completed_at', 5.minutes.ago.strftime('%Y-%m-%dT%H:%M')
       assert_selector "##{delivery_id}:not(:disabled)"
       assert_selector "##{use_id}:not(:disabled)"
       assert_no_text 'Arrived after this visit'
@@ -99,7 +101,7 @@ module Trainers
       fill_in 'complete_duration_hours', with: '1'
       fill_in 'complete_constituent_summary', with: 'We practised with the demonstration model.'
       select 'English', from: 'complete_summary_locale'
-      click_button 'Save completed report'
+      click_button 'Submit training report'
 
       assert_selector '#complete-errors[role=alert]:focus', text: 'Confirm delivery for every device you had for this visit.'
       assert_selector '#complete-delivered-devices[aria-invalid=true][aria-describedby="complete-delivered-equipment-item-ids-error"]'
@@ -122,9 +124,9 @@ module Trainers
       assert_no_horizontal_overflow
       take_screenshot('trainer-delivery-training-report-narrow', html: true, full: true)
       page.current_window.resize_to(1200, 900)
-      click_button 'Save completed report'
+      click_button 'Submit training report'
 
-      assert_text 'Training session completed successfully.'
+      assert_text 'Training report submitted for'
       assert_equal Date.current, item.reload.delivered_on
       assert_nil item.shipped_at
       assert_nil item.tracking_number

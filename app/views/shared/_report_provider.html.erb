@@ -1,0 +1,35 @@
+<%# locals: (form:, action:, values:, form_errors:, providers:, role:, other_only: false, on_change: nil) -%>
+<% other = other_only || values[:provider_choice] == 'other' # rubocop:disable Lint/UselessAssignment %>
+<fieldset id="<%= form.field_id(:provider_choice) %>" tabindex="-1" data-controller="report-provider"
+          data-action="<%= ['change->report-provider#update', on_change].compact.join(' ') %>">
+  <legend class="form-label"><%= t("report_provider.#{role}.question") %> <span aria-hidden="true" class="text-danger-600">*</span></legend>
+  <% if other_only %>
+    <%= form.hidden_field :provider_choice, value: 'other', id: nil %>
+  <% else %>
+    <div class="flex flex-wrap gap-6">
+      <% %w[self other].each do |choice| %>
+        <label class="flex min-h-11 items-center gap-2">
+          <%= form.radio_button :provider_choice, choice, checked: values[:provider_choice] == choice, required: true,
+                                                          aria: action_form_field_aria(action, :provider_choice, form_errors:) %>
+          <%= t("report_provider.#{choice}") %>
+        </label>
+      <% end %>
+    </div>
+  <% end %>
+  <%= render 'shared/field_errors', action:, attribute: :provider_choice, form_errors: %>
+  <div data-report-provider-target="picker" <%= 'hidden' unless other %>>
+    <%= form.label :provider_id, class: 'form-label' do %>
+      <%= t("report_provider.#{role}.label") %> <span aria-hidden="true" class="text-danger-600">*</span>
+    <% end %>
+    <% labels = Reports::StaffNames.labels_for(providers) do |user| # rubocop:disable Lint/UselessAssignment -- Used in the next ERB tag.
+         title = user.admin? ? t('report_provider.admin') : t("report_provider.#{role}.title")
+         "#{user.full_name} (#{title})"
+       end %>
+    <%= form.collection_select :provider_id, labels.to_a, :first, :last,
+                               { include_blank: t("report_provider.#{role}.prompt"), selected: values[:provider_id] },
+                               { class: 'form-input mt-1', required: other, disabled: !other, data: { report_provider_target: 'select' },
+                                 aria: action_form_field_aria(action, :provider_id, describedby: form.field_id(:provider_help), form_errors:) } %>
+    <p class="form-hint" id="<%= form.field_id(:provider_help) %>"><%= t('report_provider.help') %></p>
+    <%= render 'shared/field_errors', action:, attribute: :provider_id, form_errors: %>
+  </div>
+</fieldset>

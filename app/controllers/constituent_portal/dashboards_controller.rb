@@ -72,7 +72,7 @@ module ConstituentPortal
       all_sessions = @active_application.training_sessions
       @completed_training_sessions = all_sessions.completed_sessions
                                                  .where(application: Application.accessible_by(current_user))
-                                                 .includes(:trainer, :product_trained_on)
+                                                 .includes(:provider, :product_trained_on)
                                                  .order(completed_at: :desc, id: :desc)
       @active_training_session = @active_application.active_training_session
 

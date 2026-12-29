@@ -39,12 +39,12 @@ import FinalSubmitGateController from "./forms/final_submit_gate_controller"
 import PaperApplicationController from "./forms/paper_application_controller"
 import RejectionFormController from "./forms/rejection_form_controller"
 import TrainingDurationConfirmationController from "./forms/training_duration_confirmation_controller"
-import TrainingOutcomeController from "./forms/training_outcome_controller"
 import TrainingVisitController from "./forms/training_visit_controller"
 import TrainingEquipmentController from "./forms/training_equipment_controller"
 import VoucherRedemptionController from "./forms/voucher_redemption_controller"
 
 // Review Controllers
+import ReportProviderController from "./forms/report_provider_controller"
 import RecommendationOutcomeController from "./evaluators/recommendation_outcome_controller"
 import W9ReviewController from "./reviews/w9_review_controller"
 
@@ -104,12 +104,12 @@ application.register("final-submit-gate", FinalSubmitGateController)
 application.register("paper-application", PaperApplicationController)
 application.register("rejection-form", RejectionFormController)
 application.register("training-duration-confirmation", TrainingDurationConfirmationController)
-application.register("training-outcome", TrainingOutcomeController)
 application.register("training-visit", TrainingVisitController)
 application.register("training-equipment", TrainingEquipmentController)
 application.register("voucher-redemption", VoucherRedemptionController)
 
 // Review Controllers
+application.register("report-provider", ReportProviderController)
 application.register("recommendation-outcome", RecommendationOutcomeController)
 application.register("w9-review", W9ReviewController)
 

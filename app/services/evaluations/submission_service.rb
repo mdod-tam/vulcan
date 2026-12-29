@@ -3,10 +3,10 @@
 module Evaluations
   class SubmissionService < BaseService
     REPORT_PARAMETERS = [
-      :assessment_source, :appointment_completed_at, :location, :notes, :attendees_field,
-      :no_suitable_product, :recommendation_notes, :shipping_destination, :shipping_confirmed,
+      :provider_choice, :provider_id, :appointment_completed_at, :location, :notes, :attendees_field,
+      :recommendation_outcome, :recommendation_notes, :shipping_destination, :shipping_confirmed,
       :shipping_care_of, :shipping_address_1, :shipping_address_2, :shipping_city, :shipping_state, :shipping_zip_code,
-      { program_disability_groups: [].freeze, recommended_product_ids: [].freeze, products_tried_inputs: [%i[selected reaction].freeze].freeze }.freeze
+      { program_disability_groups: [].freeze, recommended_product_ids: [].freeze, products_tried_inputs: [%i[selected].freeze].freeze }.freeze
     ].freeze
     REPORT_FIELDS = REPORT_PARAMETERS.flat_map { |parameter| parameter.is_a?(Hash) ? parameter.keys : parameter }.freeze
 
@@ -27,7 +27,12 @@ module Evaluations
 
     def call
       attributes = self.class.report_params(@params)
-      @evaluation.with_actor_and_application_lock(@actor) do
+      choice = attributes.delete(:provider_choice)
+      provider_id = attributes.delete(:provider_id)
+      provider = other_evaluator(provider_id) if choice == 'other'
+      @evaluation.with_actor_and_application_lock(@actor, provider:) do |locked_provider|
+        assign_provider!(choice, locked_provider)
+        validate_status!
         prepare_evaluation(attributes)
         save_evaluation!
         EquipmentNeeds::Writer.initialize_from!(@evaluation, actor: @actor)
@@ -37,7 +42,7 @@ module Evaluations
       # The submission is committed; a confirmation that cannot be queued does not undo it.
       notification = notify_constituent
 
-      success('Evaluation submitted successfully.', { evaluation: @evaluation, notification: notification })
+      success(I18n.t('evaluators.evaluations.forms.submitted'), { evaluation: @evaluation, notification: notification })
     rescue ActiveRecord::RecordInvalid => e
       Rails.logger.error "Evaluation submission failed for ID #{@evaluation&.id}: #{e.class.name}"
       failure(e.message)
@@ -52,9 +57,8 @@ module Evaluations
 
     def prepare_evaluation(attributes)
       @evaluation.errors.clear
-      assign_recommendation_outcome!(attributes)
+      validate_recommendation_outcome!(attributes)
       @evaluation.appointment_completed_at = attributes[:appointment_completed_at]
-      validate_status!(attributes[:assessment_source])
       shipping_errors = save_equipment_profile!(attributes)
       @evaluation.assign_attributes(attributes)
       @evaluation.status = :completed
@@ -112,15 +116,37 @@ module Evaluations
       address
     end
 
-    def validate_status!(source)
-      @evaluation.require_approved_application!
-      if source == 'outside_specialist' && !@evaluation.outside_specialist_report_allowed?(@actor)
-        raise ArgumentError, 'Outside-specialist reports are only available to the assigned administrator.'
+    def other_evaluator(id)
+      return unless @actor.admin?
+
+      ReportProviders.new(:can_evaluate, excluding: @actor).find_other(id)
+    end
+
+    def assign_provider!(choice, provider)
+      can_select = @evaluation.can_report_for_another?(@actor)
+      if choice == 'other'
+        raise ArgumentError, 'Only the assigned administrator can submit for someone else.' unless can_select
+
+        invalid_provider!(:provider_id, :choose_provider) unless provider
+      elsif can_select && @evaluation.status_requested?
+        invalid_provider!(:provider_id, :choose_provider)
+      elsif choice != 'self' && (can_select || choice.present?)
+        invalid_provider!(:provider_choice, :choose_person)
       end
 
-      return if @evaluation.report_completion_allowed?(actor: @actor, source: source)
+      @evaluation.provider = provider || @actor
+    end
+
+    def validate_status!
+      @evaluation.require_approved_application!
+      return if @evaluation.can_complete? || (@evaluation.status_requested? && @evaluation.performed_by_someone_else?)
 
       raise ArgumentError, 'Only scheduled or confirmed evaluations can be completed.'
+    end
+
+    def invalid_provider!(field, key)
+      @evaluation.errors.add(field, I18n.t("evaluators.evaluations.forms.#{key}"))
+      raise ActiveRecord::RecordInvalid, @evaluation
     end
 
     def save_evaluation!
@@ -135,7 +161,7 @@ module Evaluations
         metadata: {
           evaluation_id: @evaluation.id,
           application_id: @evaluation.application_id,
-          assessment_source: @evaluation.assessment_source,
+          provider_id: @evaluation.provider_id,
           evaluation_date: @evaluation.evaluation_date&.iso8601,
           appointment_completed_at: @evaluation.appointment_completed_at&.iso8601,
           report_submitted_at: @evaluation.report_submitted_at&.iso8601,
@@ -150,29 +176,21 @@ module Evaluations
       )
     end
 
-    def assign_recommendation_outcome!(attributes)
-      attributes[:assessment_source] = 'direct_assessment' unless attributes.key?(:assessment_source)
-      unless Evaluation.assessment_sources.key?(attributes[:assessment_source])
-        @evaluation.errors.add(:assessment_source, 'must be selected')
-        raise ActiveRecord::RecordInvalid, @evaluation
-      end
+    def validate_recommendation_outcome!(attributes)
       attributes[:recommended_product_ids] = Array(attributes[:recommended_product_ids]).compact_blank
-      no_suitable_product = ActiveModel::Type::Boolean.new.cast(attributes.delete(:no_suitable_product).presence)
-      if no_suitable_product && attributes[:recommended_product_ids].any?
-        @evaluation.errors.add(:no_suitable_product, 'cannot be combined with catalog recommendations')
+      outcome = attributes[:recommendation_outcome]
+      unless Evaluation.recommendation_outcomes.key?(outcome)
+        @evaluation.errors.add(:recommendation_outcome, I18n.t('evaluators.evaluations.forms.select'))
         raise ActiveRecord::RecordInvalid, @evaluation
       end
-      if !no_suitable_product && attributes[:recommended_product_ids].empty? && attributes[:recommendation_notes].blank?
-        @evaluation.errors.add(:recommended_products, 'must be selected, or enter another recommendation or choose no suitable product')
+      if outcome == 'catalog_products' && attributes[:recommended_product_ids].empty?
+        @evaluation.errors.add(:recommended_products, I18n.t('evaluators.evaluations.forms.select'))
         raise ActiveRecord::RecordInvalid, @evaluation
       end
-      attributes[:recommendation_outcome] = if no_suitable_product
-                                              'no_suitable_product'
-                                            elsif attributes[:recommended_product_ids].any?
-                                              'catalog_products'
-                                            else
-                                              'outside_catalog'
-                                            end
+      return if outcome == 'catalog_products' || attributes[:recommended_product_ids].empty?
+
+      @evaluation.errors.add(:recommendation_outcome, I18n.t('evaluators.evaluations.forms.incompatible'))
+      raise ActiveRecord::RecordInvalid, @evaluation
     end
 
     def notify_constituent

@@ -84,7 +84,7 @@ module Seeds
 
     def complete_evaluation!(appointment, stage:)
       products_tried_inputs = @purchases.to_h do |purchase|
-        [purchase.fetch(:product).id.to_s, { selected: '1', reaction: 'Satisfied' }]
+        [purchase.fetch(:product).id.to_s, { selected: '1' }]
       end
       shipping = if stage == :awaiting_trainer_handoff
                    { shipping_destination: 'mat_office' }
@@ -97,6 +97,7 @@ module Seeds
                                                   attendees_field: @application.user.full_name,
                                                   program_disability_groups: @application.program_disability_groups,
                                                   **shipping,
+                                                  recommendation_outcome: 'catalog_products',
                                                   recommended_product_ids: @purchases.map { |purchase| purchase.fetch(:product).id },
                                                   products_tried_inputs: products_tried_inputs
                                                 })

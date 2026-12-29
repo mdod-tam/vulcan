@@ -1,24 +1,20 @@
 <%# locals: (summaries:) -%>
 <section id="common-tasks" aria-labelledby="common-tasks-heading" class="mb-6">
-  <h2 id="common-tasks-heading" class="text-lg font-semibold text-gray-900 mb-4">Application review</h2>
-  <nav class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Application review tasks">
+  <h2 id="common-tasks-heading" class="text-lg font-semibold text-gray-900 mb-4">Applications awaiting review</h2>
+  <ul class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4" role="list">
     <% application_review_queue_tasks.each do |label, filter, key| %>
       <% summary = summaries.fetch(key) # rubocop:disable Lint/UselessAssignment -- Used by later ERB fragments. %>
       <% count = summary.count # rubocop:disable Lint/UselessAssignment -- Used by later ERB fragments. %>
-      <% selected = params[:filter] == filter || # rubocop:disable Lint/UselessAssignment -- Used by later ERB fragments.
+      <% query = key == :rejected ? { proof_status: filter } : { filter: filter } # rubocop:disable Lint/UselessAssignment -- ERB local. %>
+      <% selected = query.all? { |name, value| params[name] == value } || # rubocop:disable Lint/UselessAssignment -- Used by later ERB fragments.
                     (filter == 'certifications_needing_review' && params[:filter].in?(%w[disability_certs_to_review digitally_signed_needs_review])) %>
-      <article class="card summary-card summary-card-compact <%= 'border-primary-600 bg-primary-50' if selected %>">
-        <%= link_to admin_applications_path(view: 'review', filter: filter),
-                    class: 'summary-card-content rounded-t-lg text-primary-700 hover:underline', data: { turbo: false },
-                    aria: { current: ('page' if selected), label: "#{label}: #{pluralize(count, 'application')}" } do %>
-          <div class="flex items-center justify-between gap-2">
-            <h3 class="summary-card-title text-primary-700"><%= label %></h3>
-            <p class="summary-card-count"><%= count %></p>
-          </div>
-          <p class="text-xs text-gray-600"><%= 'application'.pluralize(count) %></p>
-        <% end %>
+      <li class="card summary-card summary-card-compact <%= 'border-primary-600 bg-primary-50' if selected %>">
+        <%= render 'queue_heading', label: label, count: count, selected: selected,
+                                    path: admin_applications_path(view: 'review', **query), data: { turbo: false } %>
         <div class="summary-card-details">
-          <% if count.positive? %>
+          <% if key == :rejected %>
+            <p>Applications with rejected income, residency, or ID proof.</p>
+          <% elsif count.positive? %>
             <% if summary.oldest %>
               <p>
                 <span class="text-gray-600"><%= summary.unknown_dates.positive? ? 'Longest recorded wait:' : 'Longest wait:' %></span>
@@ -38,7 +34,7 @@
           <% else %>
             <p class="text-gray-600">No applications waiting.</p>
           <% end %>
-          <% unless key == :providers %>
+          <% unless key.in?(%i[providers rejected]) %>
             <p class="text-xs text-gray-600">
               Average wait to approve:
               <% if summary.average_approval_days %>
@@ -55,9 +51,9 @@
             <p class="text-xs text-gray-600"><%= pluralize(summary.unknown_dates, 'application') %> without a recorded <%= key == :providers ? 'send' : 'receipt' %> date.</p>
           <% end %>
         </div>
-      </article>
+      </li>
     <% end %>
-  </nav>
+  </ul>
   <% if params[:filter].in?(%w[certifications_needing_review disability_certs_to_review digitally_signed_needs_review]) %>
     <nav class="mt-4 flex flex-wrap gap-3" aria-label="Certification review filters">
       <% [['All certifications', 'certifications_needing_review'], ['Received documents', 'disability_certs_to_review'],

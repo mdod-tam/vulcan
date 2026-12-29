@@ -65,12 +65,12 @@ module Letters
 
       assert_predicate letter.reload, :large_print?
       assert_match(/_large_print\.pdf\z/, letter.pdf_filename)
-      binary = letter.pdf_letter.download
-      pages = extracted_pdf_text(binary).split("\f")
+      pdf = letter.pdf_letter.download
+      pages = extracted_pdf_pages(pdf)
       assert_operator pages.size, :>, 1
       assert_includes pages.last, final_line
       assert_includes pages.last, ProgramContact.support_email
-      assert_equal [18], pdf_font_sizes(binary).uniq
+      assert_equal [18], pdf_font_sizes(pdf)
     end
 
     test 'correctly substitutes variables in template' do
@@ -267,7 +267,7 @@ module Letters
 
     def pdf_text(service)
       pdf = service.generate_pdf(large_print: false)
-      extracted_pdf_text(File.binread(pdf.path))
+      extracted_pdf_text(pdf.read)
     ensure
       pdf&.close!
     end

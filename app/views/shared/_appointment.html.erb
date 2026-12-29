@@ -1,0 +1,51 @@
+<%# locals: (form:, action:, field:, label:, suggested:, form_values:, form_errors:, time_field: :appointment_time, period_field: :appointment_period, hint: nil, group: nil, time_label: nil, period_label: nil) -%>
+<% values = appointment_fields(form_values.fetch(action, {}), field, suggested, time_field, period_field) # rubocop:disable Lint/UselessAssignment %>
+<% hint_id = form.field_id(time_field == :appointment_time ? :time_help : :start_time_help) # rubocop:disable Lint/UselessAssignment %>
+<div <%= tag.attributes(data: group) if group %>>
+  <div class="grid gap-4 sm:grid-cols-3 max-w-3xl">
+    <div>
+      <%= form.label field, class: 'form-label' do %>
+        <%= label %> <span aria-hidden="true" class="text-danger-600">*</span>
+      <% end %>
+      <%= form.date_field(
+            field,
+            value: values[field], required: true, class: 'form-input mt-1',
+            aria: action_form_field_aria(action, field, form_errors: form_errors)
+          ) %>
+    </div>
+    <div>
+      <%= form.label time_field, class: 'form-label' do %>
+        <%= time_label || t('appointment.time') %> <span aria-hidden="true" class="text-danger-600">*</span>
+      <% end %>
+      <%= form.text_field(
+            time_field,
+            value: values[time_field], required: true, class: 'form-input mt-1',
+            placeholder: '2:30', pattern: '(0?[1-9]|1[0-2]):[0-5][0-9]',
+            aria: action_form_field_aria(action, time_field, describedby: hint_id, form_errors: form_errors)
+          ) %>
+    </div>
+    <fieldset id="<%= form.field_id(period_field) %>" tabindex="-1">
+      <legend class="form-label"><%= period_label || t('appointment.period') %> <span aria-hidden="true" class="text-danger-600">*</span></legend>
+      <div class="flex gap-6 mt-3">
+        <% %w[AM PM].each do |period| %>
+          <label class="flex items-center gap-2">
+            <%= form.radio_button(
+                  period_field, period,
+                  checked: values[period_field] == period,
+                  required: true, class: 'h-4 w-4 text-primary-600',
+                  aria: action_form_field_aria(action, period_field, form_errors: form_errors)
+                ) %>
+            <%= period %>
+          </label>
+        <% end %>
+      </div>
+    </fieldset>
+  </div>
+  <p id="<%= hint_id %>" class="form-hint">
+    <%= hint %>
+    <%= t('appointment.time_hint', zone: date_time_zone_label) %>
+  </p>
+  <% [field, time_field, period_field].each do |attribute| %>
+    <%= render 'shared/field_errors', action: action, attribute: attribute, form_errors: form_errors %>
+  <% end %>
+</div>

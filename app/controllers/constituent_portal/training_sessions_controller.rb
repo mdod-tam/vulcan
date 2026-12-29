@@ -10,12 +10,12 @@ module ConstituentPortal
     before_action :require_constituent!
 
     def index
-      @training_sessions = authorized_sessions.includes(:trainer, :product_trained_on, application: :user)
+      @training_sessions = authorized_sessions.includes(:provider, :product_trained_on, application: :user)
                                               .order(completed_at: :desc, id: :desc)
     end
 
     def show
-      @training_session = authorized_sessions.includes(:trainer, :product_trained_on, application: :user).find(params.expect(:id))
+      @training_session = authorized_sessions.includes(:provider, :product_trained_on, application: :user).find(params.expect(:id))
     end
 
     private

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_26_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_27_203000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -574,7 +574,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_26_120000) do
     t.string "recommendation_outcome", default: "catalog_products", null: false
     t.text "recommendation_notes"
     t.text "working_notes"
-    t.string "assessment_source", default: "direct_assessment", null: false
     t.string "assignment_operation_id"
     t.string "funding_source"
     t.date "funding_service_on"
@@ -589,12 +588,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_26_120000) do
     t.datetime "icc_claimed_at"
     t.bigint "icc_claimed_by_id"
     t.string "shipping_destination"
+    t.bigint "provider_id"
     t.index ["application_id"], name: "index_evaluations_on_application_id"
     t.index ["application_id"], name: "index_evaluations_one_open_per_application", unique: true, where: "(status <> ALL (ARRAY[3, 4]))"
     t.index ["constituent_id"], name: "index_evaluations_on_constituent_id"
     t.index ["evaluator_id"], name: "index_evaluations_on_evaluator_id"
     t.index ["icc_claimed_by_id"], name: "index_evaluations_on_icc_claimed_by_id"
-    t.check_constraint "assessment_source::text = ANY (ARRAY['direct_assessment'::character varying::text, 'outside_specialist'::character varying::text])", name: "evaluation_assessment_source"
+    t.index ["provider_id"], name: "index_evaluations_on_provider_id"
     t.check_constraint "billable_hours IS NULL OR billable_hours >= 0::numeric", name: "evaluations_billable_hours_nonnegative"
     t.check_constraint "funding_source IS NULL OR (funding_source::text = ANY (ARRAY['mat'::character varying, 'icanconnect'::character varying]::text[]))", name: "evaluations_funding_source"
     t.check_constraint "hourly_rate IS NULL OR hourly_rate >= 0::numeric", name: "evaluations_hourly_rate_nonnegative"
@@ -1159,10 +1159,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_26_120000) do
     t.integer "planned_minutes"
     t.datetime "actual_started_at"
     t.decimal "fixed_visit_fee", precision: 12, scale: 2
+    t.bigint "provider_id"
     t.index ["application_id"], name: "index_training_sessions_on_application_id"
     t.index ["application_id"], name: "index_training_sessions_one_open_per_application", unique: true, where: "(status = ANY (ARRAY[0, 1, 2]))"
     t.index ["icc_claimed_by_id"], name: "index_training_sessions_on_icc_claimed_by_id"
     t.index ["product_trained_on_id"], name: "index_training_sessions_on_product_trained_on_id"
+    t.index ["provider_id"], name: "index_training_sessions_on_provider_id"
     t.index ["trainer_id"], name: "index_training_sessions_on_trainer_id"
     t.index ["training_trip_id"], name: "index_training_sessions_on_training_trip_id"
     t.check_constraint "billable_hours IS NULL OR billable_hours >= 0::numeric", name: "training_sessions_billable_hours_nonnegative"
@@ -1493,6 +1495,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_26_120000) do
   add_foreign_key "evaluations", "users", column: "constituent_id"
   add_foreign_key "evaluations", "users", column: "evaluator_id"
   add_foreign_key "evaluations", "users", column: "icc_claimed_by_id"
+  add_foreign_key "evaluations", "users", column: "provider_id"
   add_foreign_key "events", "users"
   add_foreign_key "guardian_relationships", "users", column: "dependent_id"
   add_foreign_key "guardian_relationships", "users", column: "guardian_id"
@@ -1532,6 +1535,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_26_120000) do
   add_foreign_key "training_sessions", "products", column: "product_trained_on_id"
   add_foreign_key "training_sessions", "training_trips"
   add_foreign_key "training_sessions", "users", column: "icc_claimed_by_id"
+  add_foreign_key "training_sessions", "users", column: "provider_id"
   add_foreign_key "training_sessions", "users", column: "trainer_id"
   add_foreign_key "training_trips", "users", column: "icc_claimed_by_id"
   add_foreign_key "training_trips", "users", column: "trainer_id"

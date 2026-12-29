@@ -373,7 +373,7 @@
                             <%= t('training_history.session', number: session.appointment_number) %>
                           </span>
                           &mdash;
-                          <span class="font-medium"><%= session.trainer.full_name %></span>,
+                          <span class="font-medium"><%= session.provider.full_name %></span>,
                           completed <%= l(session.completed_at, format: :long) %>
                           <% if session.product_trained_on %>
                             on <span class="italic"><%= session.product_trained_on.name %></span>

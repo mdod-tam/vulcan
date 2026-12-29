@@ -186,7 +186,7 @@
         <div class="mt-4" id="latest-certification-delivery">
           <h3 class="text-sm font-medium text-gray-900"><%= t('delivery_visibility.certification_history') %></h3>
           <% @certification_delivery_attempts.each do |attempt| %>
-            <div id="<%= dom_id(attempt) %>">
+            <div id="<%= dom_id(attempt) %>" tabindex="-1">
               <%= render 'shared/delivery/status', presenter: DeliveryStatusPresenter.new(attempt, attempt: attempt) %>
             </div>
           <% end %>

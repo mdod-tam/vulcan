@@ -5,12 +5,17 @@ module Applications
     SORT_COLUMNS = {
       'created_at' => 'created_at', 'application_date' => 'created_at',
       'applicant' => 'applicant', 'user.last_name' => 'applicant',
-      'status' => 'status', 'next_action' => 'next_action'
+      'status' => 'status', 'next_action' => 'next_action', 'proof_wait' => 'proof_wait'
     }.freeze
-    SORT_DIRECTIONS = { 'created_at' => 'desc', 'applicant' => 'asc', 'status' => 'desc', 'next_action' => 'asc' }.freeze
+    SORT_DIRECTIONS = { 'created_at' => 'desc', 'applicant' => 'asc', 'status' => 'desc', 'next_action' => 'asc', 'proof_wait' => 'desc' }.freeze
     NEXT_ACTION_LABELS = {
-      review_proof: 'Review proof', review_certification: 'Review certification',
+      review_proof: 'Review proof', request_proof: 'Request proof', follow_up: 'Follow up on proof',
+      check_delivery: 'Check delivery', review_certification: 'Review certification',
       review_application: 'Review application', open_application: 'Open application'
+    }.freeze
+    PROOF_FILTERS = {
+      'rejected' => :with_rejected_proof, 'awaiting_review' => :awaiting_proof_review,
+      'missing' => :with_missing_proof, 'approved' => :with_approved_proofs
     }.freeze
     DIRECT_SCOPE_FILTERS = {
       'active' => :active,
@@ -33,7 +38,10 @@ module Applications
       # The list and its sort use the same projected values. The derived table also keeps COUNT(*) valid.
       def with_list_details(scope, params = {})
         projection = scope.except(:order, :includes, :preload, :eager_load)
-                          .reselect(Application.arel_table[Arel.star], status_entry_expression.as('current_status_entered_at'), next_action_expression.as('next_action'))
+                          .joins(ProofFollowUp.join_sql)
+                          .reselect(Application.arel_table[Arel.star], status_entry_expression.as('current_status_entered_at'),
+                                    next_action_expression.as('next_action'), 'proof_follow_up.delivery AS proof_delivery',
+                                    'proof_follow_up.kind AS requested_proof_kind', 'proof_follow_up.requested_at AS proof_requested_at')
         result = Application.unscoped.from(projection, :applications)
         result = result.includes(*scope.includes_values) if scope.includes_values.any?
         result = result.preload(*scope.preload_values) if scope.preload_values.any?
@@ -54,6 +62,9 @@ module Applications
                 when 'status'
                   timestamp_direction = direction == 'desc' ? 'asc' : 'desc'
                   [order_expression(applications[:current_status_entered_at], timestamp_direction).nulls_last]
+                when 'proof_wait'
+                  wait = Arel::Nodes::Case.new.when(applications[:next_action].eq(NEXT_ACTION_LABELS.fetch(:follow_up))).then(applications[:proof_requested_at])
+                  [order_expression(wait, direction == 'desc' ? 'asc' : 'desc').nulls_last]
                 when 'next_action'
                   [order_expression(applications[:next_action], direction)]
                 else
@@ -87,13 +98,19 @@ module Applications
         certification_review = Application.active.where(disability_certification_status: %i[requested received], id: certification_files)
         application_review = Application.active.where(disability_certification_status: :approved, residency_proof_status: :approved, id_proof_status: :approved)
                                         .where('income_proof_required = FALSE OR income_proof_status = ?', Application.income_proof_statuses.fetch('approved'))
+        follow_up = Arel::Table.new(:proof_follow_up)
+        pending = Application.awaiting_proofs.where.not(id: Application.with_approved_proofs.select(:id))
         actions = {
           review_proof: Application.awaiting_proof_review,
+          check_delivery: follow_up[:delivery].in(%w[failed unknown queued]),
+          follow_up: follow_up[:delivery].in(%w[requested mailed printing]),
+          request_proof: pending,
           review_certification: certification_review,
           review_application: application_review
         }
         expression = actions.reduce(Arel::Nodes::Case.new) do |clause, (action, relation)|
-          clause.when(Application.arel_table[:id].in(relation.select(:id).arel)).then(NEXT_ACTION_LABELS.fetch(action))
+          condition = relation.is_a?(ActiveRecord::Relation) ? Application.arel_table[:id].in(relation.select(:id).arel) : relation
+          clause.when(condition).then(NEXT_ACTION_LABELS.fetch(action))
         end
         expression.else(NEXT_ACTION_LABELS.fetch(:open_application))
       end
@@ -120,11 +137,17 @@ module Applications
       scope
         .then { |result| apply_conditional_status_filter(result) }
         .then { |result| apply_conditional_explicit_status_filter(result) }
+        .then { |result| apply_proof_status_filter(result) }
         .then { |result| apply_conditional_date_range_filter(result) }
         .then { |result| apply_conditional_search_filter(result) }
         .then { |result| apply_guardian_dependent_text_searches(result) }
         .then { |result| apply_guardian_relationship_filters(result) }
         .then { |result| apply_program_filters(result) }
+    end
+
+    def apply_proof_status_filter(result)
+      filter = PROOF_FILTERS[params[:proof_status]]
+      filter ? result.where(id: Application.public_send(filter).select(:id)) : result
     end
 
     def apply_program_filters(result)

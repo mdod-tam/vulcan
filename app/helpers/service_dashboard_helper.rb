@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
 module ServiceDashboardHelper
-  def service_dashboard_disabilities(application)
+  def service_applicant_label(application)
     labels = application.program_disability_groups.filter_map do |group|
       t("service_dashboard.groups.#{group}") if Product::PROGRAM_GROUPS.key?(group)
     end
-    labels.to_sentence.presence || t('service_dashboard.disability_unknown')
+    [application.user.full_name, labels.to_sentence.presence].compact.join(' — ')
   end
 
   def service_dashboard_average(days)

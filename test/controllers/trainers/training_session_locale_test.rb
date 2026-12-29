@@ -17,20 +17,21 @@ module Trainers
       assert_select 'h2', text: 'Preparación y contacto para la coordinación'
       assert_select '#session-heading ~ dl dt', text: 'Cita programada'
       assert_select '#session-heading ~ dl time', text: /hora del este/
-      assert_select 'label[for=complete_completed_at]', text: 'Fecha y hora en que terminó la capacitación (hora del este) (obligatorio)'
-      assert_select 'h2#session-actions-heading', text: '¿Qué ocurrió?'
-      assert_select '[data-training-outcome-target=status][role=status][aria-live=polite]', text: ''
-      assert_select '[data-controller=training-outcome][data-training-outcome-message-value=?]',
-                    'Se abrió el formulario: __ACTION__.'
+      assert_select 'label[for=complete_completed_at]', text: /Fecha de finalización/
+      assert_select '#report-heading', text: /Informe de capacitación/
+      assert_select 'legend', text: /¿Quién impartió la capacitación\?/
+      assert_select '#complete_time_help', text: 'Escriba la hora y luego seleccione AM o PM. Use la hora del este.'
+      assert_select '#complete_appointment_time[aria-describedby~="complete_time_help"]'
+      assert_select '[aria-describedby~="complete_time_help"]', count: 1
       assert_select 'dt', text: 'Correo electrónico de contacto'
       assert_select 'p', text: 'Idioma preferido: inglés'
       assert_not_includes response.body, 'Translation missing'
       assert_not_includes response.body, '{:asl'
       assert_includes response.body, 'No proporcionado'
-      assert_select 'label[for=complete_constituent_summary]', text: /Resumen compartido de la sesión/
-      assert_select 'label', text: 'Lugar o instrucciones de la reunión (compartidos)'
-      assert_select 'option', text: 'Reprogramar a petición de la persona'
-      assert_select 'input[type=submit][value="Guardar informe completado"]'
+      assert_select 'label[for=complete_constituent_summary]', text: /Resumen de la capacitación/
+      assert_select 'label', text: 'Lugar o instrucciones para la reunión'
+      assert_select 'summary', text: 'Reprogramar a petición de la persona'
+      assert_select 'input[type=submit][value="Enviar informe de capacitación"]'
       assert_select 'option', text: 'español'
       assert_select 'span', text: 'Programada'
       assert_select 'button[data-training-duration-confirmation-target=noButton]', text: I18n.t('trainer_workflow.confirmation.no', locale: :es)
@@ -49,7 +50,7 @@ module Trainers
       sign_in_for_integration_test(trainer, bypass_mfa_enrollment: true)
 
       post complete_trainers_training_session_path(session), params: {
-        completed_at: 1.day.from_now.strftime('%Y-%m-%dT%H:%M'), product_trained_on_id: product.id,
+        completed_at: Date.tomorrow.iso8601, appointment_time: '3:00', appointment_period: 'PM', provider_choice: 'self', product_trained_on_id: product.id,
         duration_hours: '1', constituent_summary: 'Practicamos los subtítulos.', summary_locale: 'es'
       }
 
@@ -69,7 +70,7 @@ module Trainers
 
       assert_response :success
       assert_select 'h1', text: "Training Session ##{session.appointment_number} Details"
-      assert_select 'label[for=complete_constituent_summary]', text: /Shared session summary/
+      assert_select 'label[for=complete_constituent_summary]', text: /Training summary/
     end
 
     test 'the completed session list uses the actual Spanish viewer locale for headings statuses and durations' do
@@ -84,7 +85,7 @@ module Trainers
       assert_select 'h1', text: /Sesiones de capacitación completadas/
       assert_match(/2[.,]5 horas/, response.body)
       assert_includes response.body, I18n.t('trainer_workflow.statuses.completed', locale: :es)
-      assert_select "a[href='#{trainers_training_session_path(session)}'][aria-label]" do |links|
+      assert_select "a[href='#{trainers_training_session_path(session, scope: 'mine', status: 'completed', anchor: 'session-heading')}'][aria-label]" do |links|
         assert_includes links.sole['aria-label'], session.application.user.full_name
         assert_includes links.sole['aria-label'], session.appointment_number.to_s
       end

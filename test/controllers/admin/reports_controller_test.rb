@@ -18,7 +18,11 @@ module Admin
         assert_response :success
         assert_includes response.headers['Cache-Control'], 'no-store'
         assert_select 'meta[name="turbo-cache-control"][content="no-cache"]'
-        assert_select 'nav[aria-label="Reports"] a[aria-current="page"]', count: 1
+        assert_select 'h2#report-categories', text: 'Report categories'
+        assert_select 'h2#report-categories + nav[aria-labelledby="report-categories"]' do
+          assert_select 'a', count: 6
+          assert_select 'a[aria-current="page"]', count: 1
+        end
         assert_select 'a.skip-link[href="#main-content"]', text: 'Skip to reports'
         assert_select '#main-content[tabindex="-1"]'
       end
@@ -57,12 +61,12 @@ module Admin
 
     test 'draft progress is a report tab and has no date filter' do
       get admin_reports_path
-      assert_select 'nav[aria-label="Reports"] a', text: 'Draft progress', count: 1
+      assert_select 'nav[aria-labelledby="report-categories"] a', text: 'Draft progress', count: 1
       assert_select 'a', text: 'Where draft applications stopped', count: 0
 
       get admin_application_analytics_pain_points_path
       assert_response :success
-      assert_select 'nav[aria-label="Reports"] a[aria-current="page"]', text: 'Draft progress'
+      assert_select 'nav[aria-labelledby="report-categories"] a[aria-current="page"]', text: 'Draft progress'
       assert_select 'select#period', count: 0
     end
 

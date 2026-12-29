@@ -1,0 +1,15 @@
+es:
+  appointment:
+    time: "Hora"
+    period: "Período del día"
+    time_hint: "Escriba la hora y luego seleccione AM o PM. Use la %{zone}."
+    errors:
+      missing_date: "Ingrese una fecha."
+      invalid_date: "Ingrese una fecha válida."
+      missing_time: "Ingrese una hora."
+      invalid_time: "Ingrese una hora válida, por ejemplo, 2:30."
+      missing_period: "Seleccione AM o PM."
+      clock_change: "Esta hora no existe porque se adelanta el reloj. Elija otra hora."
+  time:
+    formats:
+      appointment_confirmation: "%-d de %B de %Y a las %H:%M %Z"

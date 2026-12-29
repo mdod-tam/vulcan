@@ -51,6 +51,22 @@ The [browser helpers](../../test/support/system_test_helpers.rb) cover the recur
 
 Screenshots taken in system tests write a JSON sidecar alongside the image recording whether the capture is usable — a blank page or an `about:blank` URL is flagged with its reasons rather than being saved as apparent evidence.
 
+### Retest the evaluator workflow with a screen reader
+
+Use a test account with two assigned evaluations. Leave one unscheduled and set the other appointment in the past so the tester can submit a report. Use sample data and a test inbox. Record the browser, screen reader and language.
+
+Start on the Evaluations Dashboard. Give the tester these tasks one at a time without naming the controls.
+
+1. Find the person who needs an appointment.
+2. Schedule an afternoon appointment. Confirm who it is for and when it will happen.
+3. Find the other person’s appointment and start the report.
+4. Record a product the person tried, add a recommendation and submit the report.
+5. Return to the Evaluations Dashboard.
+
+Repeat the report task as the assigned administrator. Try both provider choices. Select another evaluator, cause a validation error and check that the selection remains editable. Verify the correct names for the evaluator and submitter after saving.
+
+Note what the tester hears and where focus goes. Check whether the headings and links make sense on their own, the time instructions repeat, and the tester can find the confirmation without searching. Ask who can read the working notes and the recommendations. Record any step that required a hint.
+
 ## When something fails
 
 Reproduce the single file or test name first; for order-dependent failures, keep the reported seed and rerun the group with `--seed`. `log/test.log` and, for browser failures, the screenshot and saved HTML under `tmp/capybara/` show what the test actually reached — often a different page than assumed. Setup is worth checking before timeouts: the right user, the required policy rows, current assets, the expected frame or modal.
@@ -76,3 +92,14 @@ HEADLESS=false SLOWMO=0.5 SYSTEM_TEST_WORKERS=1 bin/run-test test/system/registr
 `test/models` for model rules, `test/services` for workflow state and side effects, `test/controllers` and `test/integration` for access and responses, `test/system` for tasks a person completes in a browser, `test/javascript` for Stimulus controllers. Assertions target the observable result — saved state, response, audit event, queued delivery, visible behavior — and a regression test carries the condition that caused it, including what the unsuccessful attempt left behind.
 
 Related: [proof review](../features/proof_review_process_guide.md) · [service architecture](service_architecture.md) · [test support helpers](../../test/support)
+
+### Trainer keyboard and screen reader check
+
+Run in English and Spanish with an assigned trainer and an administrator viewing another trainer’s session.
+
+1. Use heading navigation on the Training Dashboard. Activate a summary link and verify focus lands on the matching heading. Check the action, participant and session number from the screen reader’s list of links.
+2. Schedule training using the keyboard. Check the Eastern time hint, AM/PM choice, invalid-time recovery and focused confirmation. Return to the filtered session list.
+3. Activate **Enter training report**. Verify the report heading receives focus and the next controls ask who provided training. Check both choices and tab past the hidden name field when **I did** is selected. Verify read-only staff see a view link.
+4. Try a future end time. Use the error summary to correct it. Keep all other values. For iCanConnect, verify start and end labels, duration, eligible devices and travel. Leave business miles blank on a new trip and submit. Switch to a trainer whose terms exclude travel. Verify the mileage error and its link disappear, any unrelated errors remain, and the other trainer’s trips stay private. Change the end date to exclude a checked device and listen for its name.
+5. Submit once. Check that focus moves to the confirmation, the applicant sees the shared summary and provider, and staff notes remain private. Verify the completion notification names the person who provided training. Use the return links to revisit the same list and dashboard.
+6. Open a cancellation or no-show after scheduling a newer appointment. Check that the historical session links to the open appointment and offers no follow-up form.

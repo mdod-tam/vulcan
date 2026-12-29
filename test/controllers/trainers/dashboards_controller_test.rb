@@ -73,7 +73,7 @@ module Trainers
       end
       assert_select '.summary-card-actions a.btn-outline', count: 5
       assert_select '#needs-trainer-card', count: 1
-      assert_equal(['Assign trainer', 'Schedule training', 'Enter training report', 'Review follow-up'],
+      assert_equal(['Assign trainer', 'Training sessions needing scheduling', 'Scheduled training sessions', 'Training sessions needing follow-up'],
                    css_select('.summary-card h3').map { |heading| heading.text.squish })
       assert_select 'section[aria-labelledby=recent-completed-heading] a[href=?]', trainers_training_sessions_path(status: 'completed'), text: 'View all'
       assert_dashboard_link_names
@@ -226,16 +226,16 @@ module Trainers
         assert_not_includes assigns(:upcoming_sessions), @session
         assert_equal [later.id, confirmed.id], assigns(:upcoming_sessions).pluck(:id)
         assert_includes assigns(:scheduled_sessions), confirmed
-        assert_select 'h2', text: 'Past appointments to update'
+        assert_select 'h2', text: 'Past training sessions to update'
         assert_select 'section[aria-labelledby="overdue-training-heading"]' do
           assert_select 'p', text: 'You have 1 past appointment to update. Tell us what happened.'
           assert_select 'p', text: /Showing/, count: 0
-          assert_select 'a', text: 'Update appointment'
+          assert_select 'a', text: 'Enter training report'
         end
-        assert_select 'section[aria-labelledby="overdue-training-heading"] a[href=?]', trainers_training_session_path(@session)
+        assert_select 'section[aria-labelledby="overdue-training-heading"] a[href=?]', trainers_training_session_path(@session, anchor: 'report-heading')
         assert_select 'section[aria-labelledby="overdue-training-heading"] a[href=?][aria-label=?]',
-                      trainers_training_session_path(@session), "Update appointment for #{@constituent.full_name}"
-        assert_select 'section[aria-labelledby="overdue-training-heading"] a[href=?]', trainers_training_session_path(@other_session), count: 0
+                      trainers_training_session_path(@session, anchor: 'report-heading'), "Enter training report for #{@constituent.full_name}, session #{@session.appointment_number}"
+        assert_select 'section[aria-labelledby="overdue-training-heading"] a[href=?]', trainers_training_session_path(@other_session, anchor: 'report-heading'), count: 0
       end
     end
 
@@ -256,7 +256,7 @@ module Trainers
       assert_not_includes assigns(:requested_sessions), replacement
       assert_not_includes assigns(:followup_sessions), @session
       assert_empty assigns(:scheduled_sessions)
-      assert_select 'a[href=?]', trainers_training_session_path(report)
+      assert_select 'a[href=?]', trainers_training_session_path(report, anchor: 'session-heading')
       assert_select 'a[href=?]', trainers_training_session_path(replacement), count: 0
       assert_select 'section[aria-labelledby=recent-completed-heading]' do
         assert_select 'p', text: 'Trainer: Original Trainer'
@@ -355,7 +355,7 @@ module Trainers
       assert_select '#my-upcoming-sessions-section tbody td', text: @admin.full_name
       assert_select '#upcoming-sessions-section tbody td', text: @trainer.full_name
       assert_select '#upcoming-sessions-section tbody td', text: @other_trainer.full_name
-      assert_select 'a', text: 'View My Scheduled', count: 1
+      assert_select 'a', text: 'My training sessions', count: 2
       assert_select '#my-upcoming-sessions-section [role="region"][tabindex="0"][aria-labelledby="my-upcoming-sessions-table-heading"] table[aria-labelledby="my-upcoming-sessions-table-heading"]'
     end
 
@@ -394,19 +394,19 @@ module Trainers
         assert_select 'section[aria-labelledby="overdue-training-heading"]' do
           assert_select 'p', text: 'You have 13 past appointments to update. Tell us what happened.'
           assert_select 'p', text: 'Showing 10 of 13 appointments.'
-          assert_select 'a[href=?]', trainers_training_sessions_path(status: 'scheduled'), text: 'View your appointment list'
+          assert_select 'a[href=?]', trainers_training_sessions_path(status: 'scheduled'), text: 'View scheduled training sessions'
         end
         assert_select 'h3#card-scheduled + p', text: '1 upcoming appointment'
-        assert_select 'h3#card-overdue + p', text: '13 visits needing an outcome'
-        assert_select 'a[href="#upcoming-sessions-section"]', text: 'View upcoming appointments'
-        assert_select 'a[href="#overdue-training-section"]', text: 'View visits needing an outcome'
+        assert_select 'h3#card-overdue + p', text: '13 past training sessions to update'
+        assert_select 'a[href="#upcoming-sessions-table-heading"]', text: 'View upcoming appointments'
+        assert_select 'a[href="#overdue-training-heading"]', text: 'View past training sessions'
         assert_select 'a[href=?]', trainers_training_session_path(future), text: "Next appointment with #{future.application.constituent_full_name}"
 
         get trainers_training_sessions_path(status: 'scheduled')
 
         assert_response :success
         (overdue + [@session, future]).each do |session|
-          assert_select 'a[href=?]', trainers_training_session_path(session)
+          assert_select 'a[href=?]', trainers_training_session_path(session, status: 'scheduled', scope: 'mine', anchor: 'report-heading')
         end
         assert_not_includes assigns(:training_sessions), @other_session
       end
@@ -423,7 +423,7 @@ module Trainers
         assert_equal 2, assigns(:my_scheduled_sessions_count)
         assert_equal [own_future.id], assigns(:my_scheduled_sessions_display).pluck(:id)
         assert_not_includes assigns(:my_scheduled_sessions_display), own_past
-        assert_select 'a[href=?]', trainers_training_sessions_path(scope: 'mine', status: 'scheduled'), text: 'My scheduled'
+        assert_select 'a[href=?]', trainers_training_sessions_path(scope: 'mine', status: 'scheduled'), text: 'My training sessions'
       end
     end
 
@@ -439,7 +439,7 @@ module Trainers
       assert_select '#needs-scheduling-section a[href=?][aria-label=?]', trainers_training_session_path(report),
                     "Revisar la solicitud y acordar la próxima cita de #{application.constituent_full_name}", text: 'Revisar la solicitud y acordar la próxima cita'
       assert_select '#needs-scheduling-section a[href=?][aria-label=?]', trainers_training_session_path(requested, anchor: 'session-actions'),
-                    "Programar cita para #{requested.application.constituent_full_name}", text: 'Programar cita'
+                    "Programar capacitación de #{requested.application.constituent_full_name}, sesión #{requested.appointment_number}", text: 'Programar capacitación'
       assert_select '.summary-card-details', text: /Promedio desde la asignación hasta la programación/
       assert_select '.summary-card-details', text: /Promedio desde la programación hasta la visita completada/
       assert_not_includes response.body, 'translation missing'
@@ -456,7 +456,7 @@ module Trainers
       assert_response :success
       assert_select 'h1', text: 'Panel de capacitación'
       assert_select 'a.skip-link[href="#main-content"]', text: I18n.t('trainer_workflow.dashboard.skip', locale: :es)
-      assert_select 'h3#card-scheduled', text: 'Próximas citas'
+      assert_select 'h3#card-scheduled', text: 'Próximas sesiones de capacitación'
       assert_select 'h2#upcoming-sessions-table-heading', text: 'Próximas sesiones de capacitación'
       assert_select '#upcoming-sessions-section span', text: 'Estado: Programada', count: 2
       assert_select '#upcoming-sessions-section th', text: 'Capacitador'

@@ -4,6 +4,17 @@ require 'test_helper'
 
 module Reports
   class ServiceActivityTest < ActiveSupport::TestCase
+    test 'the evaluator gets visit and device credit while the admin gets submission credit' do
+      admin = create(:admin)
+      provider = create(:evaluator)
+      create(:evaluation, :completed, evaluator: admin, provider:)
+      report = ServiceActivity.new(Period.new(3))
+
+      assert_equal({ provider.full_name => 1 }, report.appointments.fetch(:visits_by_staff))
+      assert_equal [provider.full_name], report.devices.fetch(:recommended).map(&:first).uniq
+      assert_equal [admin.full_name], report.timing.fetch(:reports_by_month).keys
+    end
+
     test 'outstanding counts separate assignment, booking, and report work' do
       approved = create(:application, :approved, :with_all_proofs)
       approved.update!(training_requested_at: 4.months.ago, evaluation_requested_at: 4.months.ago)
@@ -77,24 +88,26 @@ module Reports
         equipment = create(:equipment_item)
         other_unit = create(:equipment_item, application: equipment.application, product: equipment.product)
         trainer = create(:trainer)
-        first = create(:training_session, :completed, application: equipment.application, trainer:, product_trained_on: equipment.product,
+        provider = create(:trainer)
+        first = create(:training_session, :completed, application: equipment.application, trainer:, provider:, product_trained_on: equipment.product,
                                                       completed_at: Time.zone.local(2026, 5, 10))
         first.equipment_items << equipment
         first.training_session_equipment_items.delivered_during_visit.create!(equipment_item: other_unit)
-        repeat_session = create(:training_session, :completed, application: equipment.application, trainer:, product_trained_on: equipment.product,
+        repeat_session = create(:training_session, :completed, application: equipment.application, trainer:, provider:, product_trained_on: equipment.product,
                                                                completed_at: Time.zone.local(2026, 7, 10), duration_hours: 1.5)
         repeat_session.equipment_items << equipment
         repeat_session.training_session_equipment_items.delivered_during_visit.create!(
           equipment_item: create(:equipment_item, application: equipment.application)
         )
-        new_session = create(:training_session, :completed, application: equipment.application, trainer:, product_trained_on: equipment.product,
+        new_session = create(:training_session, :completed, application: equipment.application, trainer:, provider:, product_trained_on: equipment.product,
                                                             completed_at: Time.zone.local(2026, 7, 11), duration_hours: 2)
         new_session.equipment_items << other_unit
 
         report = ServiceActivity.new(Period.new(3))
         assert_equal [0, 3.5, 0], report.appointments.fetch(:hours_by_month)
-        assert_equal [[trainer.full_name, equipment.product.name, 2]], report.devices.fetch(:trained)
-        assert_equal [[trainer.full_name, equipment.product.name, 1]], report.devices.fetch(:repeat_training)
+        assert_equal({ provider.full_name => 3.5 }, report.appointments.fetch(:hours_by_staff))
+        assert_equal [[provider.full_name, equipment.product.name, 2]], report.devices.fetch(:trained)
+        assert_equal [[provider.full_name, equipment.product.name, 1]], report.devices.fetch(:repeat_training)
       end
     end
   end

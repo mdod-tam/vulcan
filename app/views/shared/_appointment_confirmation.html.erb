@@ -1,0 +1,10 @@
+<%# locals: (id:, heading:, time:, detail:) -%>
+<section id="<%= id %>" tabindex="-1" autofocus aria-labelledby="confirmation-heading" aria-describedby="confirmation-details"
+         class="mb-6 rounded-lg border border-green-300 bg-green-50 p-4 text-green-900" data-turbo-temporary>
+  <h2 id="confirmation-heading" class="text-lg font-semibold"><%= heading %></h2>
+  <p id="confirmation-details">
+    <time datetime="<%= time.iso8601 %>"><%= l(time, format: :appointment_confirmation) %></time>
+    <%= " · #{detail}" if detail.present? %>
+  </p>
+  <%= yield if block_given? %>
+</section>

@@ -36,9 +36,11 @@ function fixture(value = '', insideFrame = true) {
   return { frame, field, ...connect(document.querySelector('form')) }
 }
 
-async function replaceFrame(frame, controller, value, { guardian = '', responseTarget = 'form', url } = {}) {
+async function replaceFrame(frame, controller, value, { guardian = '', responseTarget = 'form', url, heading, sort } = {}) {
   const newFrame = document.createElement('turbo-frame')
   newFrame.innerHTML = `<form data-turbo-frame="results"><input id="q" name="q" value="${value}"><input id="managing_guardian_q" name="managing_guardian_q" value="${guardian}"></form>`
+  if (heading) newFrame.insertAdjacentHTML('beforeend', `<h2 id="applications-heading">${heading}</h2>`)
+  if (sort) newFrame.insertAdjacentHTML('beforeend', `<a data-sort-announcement="${sort}"></a>`)
   let next
   const render = jest.fn((current, incoming) => {
     controller.disconnect()
@@ -69,6 +71,28 @@ afterEach(() => {
   document.body.innerHTML = ''
   jest.useRealTimers()
   jest.restoreAllMocks()
+})
+
+test('only announces settled results and changes in sort order', async () => {
+  const { frame, controller } = fixture()
+  document.body.insertAdjacentHTML('beforeend', '<p id="application-result-announcement" role="status"></p>')
+  const region = document.getElementById('application-result-announcement')
+  const interim = await replaceFrame(frame, controller, 'R', { heading: 'Application results (40)' })
+  jest.advanceTimersByTime(150)
+  const final = await replaceFrame(frame, interim.controller, 'Ri', { heading: 'Application results (4)' })
+  jest.advanceTimersByTime(250)
+  expect(region.textContent).toBe('')
+  jest.advanceTimersByTime(100)
+  expect(region.textContent).toBe('Application results (4)')
+
+  const previous = region.firstChild
+  const repeat = await replaceFrame(frame, final.controller, 'Riv', { heading: 'Application results (4)' })
+  jest.runAllTimers()
+  expect(region.firstChild).toBe(previous)
+  const sort = 'Sorted by time in status, longest first.'
+  await replaceFrame(frame, repeat.controller, 'Riv', { heading: 'Application results (4)', sort })
+  jest.runAllTimers()
+  expect(region.textContent).toBe(sort)
 })
 
 test('submits once after typing and cancels pending submission on disconnect', () => {

@@ -25,11 +25,11 @@ module Trainers
       visit trainers_dashboard_path
       within '#needs-scheduling-section' do
         assert_text @constituent.full_name
-        assert_link 'Schedule appointment', href: trainers_training_session_path(@session, anchor: 'session-actions')
+        assert_link 'Schedule training', href: trainers_training_session_path(@session, anchor: 'session-actions')
       end
       within('#needs-scheduling-section') { click_link 'View all appointments to schedule' }
-      assert_selector 'h1', text: 'Assigned, Needs Scheduling'
-      assert_no_selector 'main nav[aria-label="Assigned, Needs Scheduling"]'
+      assert_selector 'h1', text: 'Training sessions needing scheduling'
+      assert_no_selector 'main nav[aria-label="Training sessions needing scheduling"]'
       assert_no_text '<1>'
       take_screenshot('trainer-appointments-list', html: true, full: true)
       assert_skip_to_main
@@ -37,7 +37,7 @@ module Trainers
       assert_no_horizontal_overflow
       take_screenshot('trainer-appointments-list-narrow', html: true, full: true)
       page.current_window.resize_to(1200, 900)
-      find_link('Schedule appointment', href: trainers_training_session_path(@session, anchor: 'session-actions')).send_keys(:enter)
+      find_link('Schedule training', href: trainers_training_session_path(@session, scope: 'mine', status: 'requested', anchor: 'session-actions')).send_keys(:enter)
       assert_selector 'h1', text: 'Training Session #1 Details'
       assert_selector '#session-actions:focus'
       visit trainers_training_session_path(@session)
@@ -52,13 +52,13 @@ module Trainers
 
       keyboard = page.driver.browser.keyboard
       past_time = 1.hour.ago.strftime('%Y-%m-%dT%H:%M')
-      fill_in 'schedule_scheduled_for', with: past_time
+      fill_training_time 'schedule_scheduled_for', past_time
       fill_in 'schedule_location', with: ''
       fill_in 'schedule_internal_notes', with: 'Call before arrival; preparation notes stay private.'
-      click_button 'Schedule appointment'
+      click_button 'Schedule training'
 
       assert_action_error('schedule')
-      assert_field 'schedule_scheduled_for', with: past_time
+      assert_training_time 'schedule_scheduled_for', past_time
       assert_field 'schedule_location', with: ''
       assert_field 'schedule_internal_notes', with: 'Call before arrival; preparation notes stay private.'
       assert_selector '#schedule_scheduled_for[aria-invalid=true]'
@@ -70,25 +70,18 @@ module Trainers
       take_screenshot('trainer-schedule-restored-error', html: true, full: true)
 
       planned_time = 3.days.from_now.strftime('%Y-%m-%dT%H:%M')
-      fill_in 'schedule_scheduled_for', with: planned_time
+      fill_training_time 'schedule_scheduled_for', planned_time
       fill_in 'schedule_location', with: 'Library room 2'
       observe_native_submission
-      find('input[type=submit][value="Schedule appointment"]').double_click
-      assert_text 'Training session scheduled successfully.'
-      assert_selector '[data-testid="flash-notice"][role="status"][aria-live="polite"]',
-                      text: 'Training session scheduled successfully.'
+      find('input[type=submit][value="Schedule training"]').double_click
+      assert_selector '#training-confirmation:focus', text: 'Training scheduled for Morgan Learner'
+      assert_selector '#confirmation-details', text: 'Library room 2'
       assert_equal 'scheduled', @session.reload.status
       assert_equal 1, Event.where(auditable: @session, action: 'training_scheduled').count
       assert_native_submission('Saving appointment…')
-      assert_no_selector '#complete_completed_at'
-      assert_no_selector '#no_show_no_show_notes'
-      assert_selector 'h2#session-actions-heading', text: 'What happened?'
-      assert_selector '[data-training-outcome-target="status"]:empty', visible: :all
-      find_by_id('training-outcome').click
-      select 'Complete training', from: 'training-outcome'
-      assert_selector '#training-outcome:focus'
-      assert_selector '[data-training-outcome-target="status"][role="status"][aria-live="polite"]',
-                      text: 'Complete training form opened.'
+      find_link('Enter training report').send_keys(:enter)
+      assert_selector '#report-heading:focus', text: 'Training report for Morgan Learner'
+      choose 'complete_provider_choice_self'
       assert_field 'complete_completed_at', with: ''
       assert_selector :select, 'complete_product_trained_on_id', selected: 'Select a device'
       assert_field 'complete_internal_notes', with: 'Call before arrival; preparation notes stay private.'
@@ -96,40 +89,36 @@ module Trainers
       assert_no_selector '#reschedule_scheduled_for'
 
       rejected_time = 1.day.from_now.strftime('%Y-%m-%dT%H:%M')
-      fill_in 'complete_completed_at', with: rejected_time
+      fill_training_time 'complete_completed_at', rejected_time
       select @product.name, from: 'complete_product_trained_on_id'
       fill_in 'complete_duration_hours', with: '1.25'
       fill_in 'complete_constituent_summary', with: 'We practised caption settings and saving contacts.'
       select 'Spanish', from: 'complete_summary_locale'
       fill_in 'complete_internal_notes', with: 'PRIVATE TRAINER OBSERVATIONS 8125'
-      click_button 'Save completed report'
+      click_button 'Submit training report'
       2.times do |attempt|
         assert_action_error('complete')
-        assert_selector '[data-training-outcome-target="status"]:empty', visible: :all
-        assert_selector :select, 'training-outcome', selected: 'Complete training'
-        assert_field 'complete_completed_at', with: rejected_time
+        assert_training_time 'complete_completed_at', rejected_time
         assert_selector :select, 'complete_product_trained_on_id', selected: @product.name
         assert_field 'complete_duration_hours', with: '1.25'
         assert_field 'complete_constituent_summary', with: 'We practised caption settings and saving contacts.'
         assert_selector :select, 'complete_summary_locale', selected: 'Spanish'
         assert_field 'complete_internal_notes', with: 'PRIVATE TRAINER OBSERVATIONS 8125'
-        assert_selector 'input[type=submit][value="Save completed report"]:not([disabled])'
-        click_button 'Save completed report' if attempt.zero?
+        assert_selector 'input[type=submit][value="Submit training report"]:not([disabled])'
+        click_button 'Submit training report' if attempt.zero?
       end
-      select 'Reschedule at constituent request', from: 'training-outcome'
-      assert_selector '[data-training-outcome-target="status"]',
-                      text: 'Reschedule at constituent request form opened.'
+      find('summary', text: 'Reschedule at constituent request').click
       assert_field 'reschedule_scheduled_for', with: ''
-      assert_selector '#complete_completed_at:disabled', visible: :hidden
-      select 'Complete training', from: 'training-outcome'
-      assert_field 'complete_completed_at', with: rejected_time
+      find('summary', text: 'Reschedule at constituent request').click
+      assert_checked_field 'complete_provider_choice_self'
+      assert_training_time 'complete_completed_at', rejected_time
       assert_field 'complete_constituent_summary', with: 'We practised caption settings and saving contacts.'
       page.current_window.resize_to(375, 812)
       take_screenshot('trainer-completion-restored-narrow', html: true, full: true)
       assert_no_horizontal_overflow
 
       actual_time = 2.hours.ago.strftime('%Y-%m-%dT%H:%M')
-      fill_in 'complete_completed_at', with: actual_time
+      fill_training_time 'complete_completed_at', actual_time
       select @other_product.name, from: 'complete_product_trained_on_id'
       select @product.name, from: 'complete_product_trained_on_id'
       fill_in 'complete_duration_hours', with: '1.5'
@@ -137,10 +126,10 @@ module Trainers
       select 'English', from: 'complete_summary_locale'
       fill_in 'complete_internal_notes', with: ''
       observe_native_submission
-      find('input[type=submit][value="Save completed report"]').double_click
+      find('input[type=submit][value="Submit training report"]').double_click
 
-      assert_text 'Training session completed successfully.'
-      assert_selector '[data-testid="flash-notice"][role="status"]', text: 'Training session completed successfully.'
+      assert_text 'Training report submitted for'
+      assert_selector '#training-confirmation:focus', text: 'Morgan Learner'
       assert_text 'Actual completion'
       assert_text 'Report submitted'
       assert_text 'Captions practice guide'

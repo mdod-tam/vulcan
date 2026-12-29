@@ -1,82 +1,52 @@
 <a href="#main-content" class="skip-link">
-  Skip to main content
+  <%= t('evaluators.evaluations.navigation.skip') %>
 </a>
 <div id="main-content" tabindex="-1" class="container mx-auto px-4 py-8">
   <div class="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center mb-6">
     <h1 id="evaluations-list-heading" class="min-w-0 text-2xl font-bold">
       <% if @current_status == 'requested' %>
-        Needs Scheduling
+        <%= t('evaluators.evaluations.list.needing_scheduling') %>
       <% elsif @current_status == 'scheduled' %>
-        Scheduled Evaluations
+        <%= t('evaluators.evaluations.list.scheduled') %>
       <% elsif @current_status == 'completed' %>
-        Completed Evaluations
+        <%= t('evaluators.evaluations.list.completed') %>
       <% elsif %w[needs_followup no_show cancelled].include?(@current_status) %>
-        Evaluations Needing Follow-up
+        <%= t('evaluators.evaluations.list.needing_followup') %>
       <% else %>
-        Evaluations
+        <%= t('evaluators.evaluations.list.all') %>
       <% end %>
 
       <% if current_user.admin? && @current_scope.present? %>
         <span class="text-lg font-normal ml-2 text-gray-600">
-          (<%= @current_scope == 'mine' ? 'Assigned to Me' : 'All Evaluators' %>)
+          (<%= @current_scope == 'mine' ? t('evaluators.evaluations.list.assigned') : t('evaluators.evaluations.list.staff') %>)
         </span>
       <% end %>
     </h1>
 
     <div>
-      <%= link_to "Back to Dashboard", evaluators_dashboard_path, class: 'btn btn-outline' %>
+      <%= link_to t('evaluators.evaluations.navigation.dashboard'), evaluators_dashboard_path, class: 'btn btn-outline' %>
     </div>
   </div>
 
   <div class="mb-6 flex flex-wrap gap-4">
     <% if current_user.admin? %>
       <div class="flex items-center gap-2 bg-gray-100 p-1 rounded-lg">
-        <span class="text-xs font-semibold text-gray-500 px-2">VIEW:</span>
-        <%= link_to "All Evaluators",
-            evaluators_evaluations_path(scope: "all", status: @current_status),
-            class: "#{@current_scope == 'all' ? 'bg-white shadow-elevation-1 text-primary-600' : 'text-gray-700 hover:bg-gray-200'} " \
-                   "px-4 py-2 rounded-md font-medium transition-colors duration-200" %>
-
-        <%= link_to "My Evaluations",
-            evaluators_evaluations_path(scope: "mine", status: @current_status),
-            class: "#{@current_scope == 'mine' ? 'bg-white shadow-elevation-1 text-primary-600' : 'text-gray-700 hover:bg-gray-200'} " \
-                   "px-4 py-2 rounded-md font-medium transition-colors duration-200" %>
+        <span class="text-xs font-semibold text-gray-500 px-2"><%= t('evaluators.evaluations.filters.view') %></span>
+        <% { 'all' => :staff, 'mine' => :mine }.each do |scope, label| %>
+          <%= link_to(
+                t(label, scope: 'evaluators.evaluations.list'),
+                evaluators_evaluations_path(scope: scope, status: @current_status),
+                class: evaluation_filter_classes(scope == @current_scope)
+              ) %>
+        <% end %>
       </div>
     <% end %>
 
     <div class="flex flex-wrap items-center gap-2 bg-gray-100 p-1 rounded-lg">
-      <span class="text-xs font-semibold text-gray-500 px-2">STATUS:</span>
-      <%= link_to "All",
-          evaluators_evaluations_path(scope: @current_scope),
-          class: "#{@current_status.blank? ? 'bg-white shadow-elevation-1 text-primary-600' : 'text-gray-700 hover:bg-gray-200'} " \
-                 "px-4 py-2 rounded-md font-medium transition-colors duration-200",
-          aria: { current: (@current_status.blank? ? "page" : nil) } %>
-
-      <%= link_to "Needs Scheduling",
-          evaluators_evaluations_path(scope: @current_scope, status: 'requested'),
-          class: "#{@current_status == 'requested' ? 'bg-white shadow-elevation-1 text-primary-600' : 'text-gray-700 hover:bg-gray-200'} " \
-                 "px-4 py-2 rounded-md font-medium transition-colors duration-200",
-          aria: { current: (@current_status == 'requested' ? "page" : nil) } %>
-
-      <%= link_to "Scheduled",
-          evaluators_evaluations_path(scope: @current_scope, status: 'scheduled'),
-          class: "#{@current_status == 'scheduled' ? 'bg-white shadow-elevation-1 text-primary-600' : 'text-gray-700 hover:bg-gray-200'} " \
-                 "px-4 py-2 rounded-md font-medium transition-colors duration-200",
-          aria: { current: (@current_status == 'scheduled' ? "page" : nil) } %>
-
-      <%= link_to "Completed",
-          evaluators_evaluations_path(scope: @current_scope, status: 'completed'),
-          class: "#{@current_status == 'completed' ? 'bg-white shadow-elevation-1 text-primary-600' : 'text-gray-700 hover:bg-gray-200'} " \
-                 "px-4 py-2 rounded-md font-medium transition-colors duration-200",
-          aria: { current: (@current_status == 'completed' ? "page" : nil) } %>
-
-      <%= link_to "Needs Follow-up",
-          evaluators_evaluations_path(scope: @current_scope, status: 'needs_followup'),
-          class: "#{
-                    %w[needs_followup cancelled no_show].include?(@current_status) ? 'bg-white shadow-elevation-1 text-primary-600' : 'text-gray-700 hover:bg-gray-200'
-                  } " \
-                 "px-4 py-2 rounded-md font-medium transition-colors duration-200",
-          aria: { current: (%w[needs_followup cancelled no_show].include?(@current_status) ? "page" : nil) } %>
+      <span class="text-xs font-semibold text-gray-500 px-2"><%= t('evaluators.evaluations.filters.status') %></span>
+      <% [nil, 'requested', 'scheduled', 'completed', 'needs_followup'].each do |status| %>
+        <%= evaluation_status_filter(status, scope: @current_scope, selected: @current_status) %>
+      <% end %>
     </div>
   </div>
 
@@ -86,11 +56,11 @@
       <table class="min-w-full divide-y divide-gray-200" aria-labelledby="evaluations-list-heading">
         <thead class="bg-gray-50">
           <tr>
-            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date/Time</th>
-            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Constituent</th>
-            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Application ID</th>
-            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"><%= t('evaluators.evaluations.list.datetime') %></th>
+            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"><%= t('evaluators.evaluations.list.constituent') %></th>
+            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"><%= t('evaluators.evaluations.list.status') %></th>
+            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"><%= t('evaluators.evaluations.list.application') %></th>
+            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"><%= t('evaluators.evaluations.list.actions') %></th>
           </tr>
         </thead>
         <tbody class="bg-white divide-y divide-gray-200">
@@ -99,9 +69,9 @@
               <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                 <% if evaluation.status_completed? %>
                   <%= t('evaluators.evaluations.dates.report_submitted_at') %>:
-                  <%= evaluation.report_submitted_at&.strftime('%B %d, %Y at %I:%M %p %Z') || t('evaluators.evaluations.dates.not_recorded') %>
+                  <%= evaluation.report_submitted_at ? l(evaluation.report_submitted_at, format: :evaluation_visit) : t('evaluators.evaluations.dates.not_recorded') %>
                 <% else %>
-                  <%= evaluation.evaluation_date&.strftime("%B %d, %Y at %I:%M %p") || "Not scheduled" %>
+                  <%= evaluation.evaluation_date ? l(evaluation.evaluation_date, format: :evaluation_visit) : t('evaluators.evaluations.list.unscheduled') %>
                 <% end %>
               </td>
               <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
@@ -109,31 +79,15 @@
               </td>
               <td class="px-6 py-4 whitespace-nowrap">
                 <span class="<%= badge_class_for(:evaluation, evaluation.status) %>">
-                  <span class="sr-only">Status: </span>
-                  <% if evaluation.status == 'requested' %>
-                    Needs Scheduling
-                  <% else %>
-                    <%= evaluation.status.titleize %>
-                  <% end %>
+                  <span class="sr-only"><%= t('evaluators.evaluations.list.status') %>: </span>
+                  <%= t("evaluators.evaluations.status.#{evaluation.status}") %>
                 </span>
               </td>
               <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                 <%= evaluation.application.id %>
               </td>
               <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                <% if evaluation.status == 'requested' %>
-                  <%= link_to "View/Schedule", evaluators_evaluation_path(evaluation),
-                      class: 'btn btn-primary btn-sm',
-                      aria: { label: "View/Schedule evaluation for #{evaluation.constituent.full_name}" } %>
-                <% elsif evaluation.status == 'scheduled' %>
-                  <%= link_to "Complete Report", evaluators_evaluation_path(evaluation),
-                      class: 'btn btn-primary btn-sm',
-                      aria: { label: "Complete report for #{evaluation.constituent.full_name}" } %>
-                <% else %>
-                  <%= link_to "View Details", evaluators_evaluation_path(evaluation),
-                      class: 'btn btn-primary btn-sm',
-                      aria: { label: "View details for #{evaluation.constituent.full_name}" } %>
-                <% end %>
+                <%= evaluation_action_link(evaluation, scope: @current_scope, status: @current_status) %>
               </td>
             </tr>
           <% end %>
@@ -146,7 +100,7 @@
     </div>
   <% else %>
     <div class="bg-white shadow-elevation-2 sm:rounded-lg p-6 text-center">
-      <p class="text-gray-500">No evaluations found.</p>
+      <p class="text-gray-500"><%= t('evaluators.evaluations.list.empty') %></p>
     </div>
   <% end %>
 </div>

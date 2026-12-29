@@ -182,7 +182,7 @@
           <% @training_history.each do |session| %>
             <div class="bg-gray-50 p-4 rounded-md shadow-elevation-1 flex flex-col md:flex-row justify-between items-start md:items-center">
               <div class="flex items-center space-x-4">
-                <p class="text-sm font-medium text-gray-900">Session #<%= session.appointment_number %> — <%= session.trainer.full_name %></p>
+                <p class="text-sm font-medium text-gray-900">Session #<%= session.appointment_number %> — <%= session.service_trainer.full_name %></p>
                 <%= training_session_status_badge(session) %>
               </div>
               <div class="flex space-x-2 mt-2 md:mt-0">

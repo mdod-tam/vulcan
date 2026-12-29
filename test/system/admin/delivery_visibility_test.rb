@@ -92,8 +92,9 @@ module Admin
         assert_link 'Delivery needs attention', href: admin_application_path(@application, anchor: "email_delivery_attempt_#{attempt.id}")
         click_link 'Delivery needs attention'
       end
+      target = find("#email_delivery_attempt_#{attempt.id}:focus")
       assert_equal "email_delivery_attempt_#{attempt.id}", URI.parse(page.current_url).fragment
-      within("#email_delivery_attempt_#{attempt.id}") do
+      within(target) do
         assert_text 'Bounced'
         open_details_with_keyboard(find('summary'))
         assert_text 'Permanent delivery failure'

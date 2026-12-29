@@ -136,7 +136,7 @@ jobs:
         with:
           cache: 'yarn'
 
-      - name: Install image processing library
+      - name: Install image processing and PDF test tools
         run: sudo apt-get update && sudo apt-get install --no-install-recommends -y libvips42t64 poppler-utils
           
       - name: Install JS dependencies

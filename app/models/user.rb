@@ -149,8 +149,12 @@ class User < ApplicationRecord
            inverse_of: :recipient
   has_many :applications, inverse_of: :user, dependent: :restrict_with_error
   # Work assigned to this user as a practitioner, by discipline. A grant gives either discipline to its other role.
+  has_many :provided_training_sessions, class_name: 'TrainingSession', foreign_key: :provider_id,
+                                        inverse_of: :provider, dependent: :restrict_with_error
   has_many :assigned_training_sessions, class_name: 'TrainingSession', foreign_key: :trainer_id,
                                         inverse_of: :trainer, dependent: :restrict_with_error
+  has_many :provided_evaluations, class_name: 'Evaluation', foreign_key: :provider_id,
+                                  inverse_of: :provider, dependent: :restrict_with_error
   has_many :assigned_evaluations, class_name: 'Evaluation', foreign_key: :evaluator_id,
                                   inverse_of: :evaluator, dependent: :restrict_with_error
   has_many :assigned_training_constituents, through: :assigned_training_sessions, source: :constituent

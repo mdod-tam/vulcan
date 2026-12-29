@@ -31,12 +31,17 @@ module Admin
 
     test 'first status sort selects longest duration first' do
       @controller.params = ActionController::Parameters.new
-      link = Nokogiri::HTML.fragment(view.application_sort_link('Status', :status)).at_css('a')
+      link = Nokogiri::HTML.fragment(view.application_sort_link('Application status', :status)).at_css('a')
       values = Rack::Utils.parse_query(URI.parse(link['href']).query)
 
       assert_equal 'status', values['sort']
       assert_equal 'desc', values['direction']
-      assert_includes link['aria-label'], 'time in status'
+      assert_equal 'Application status, sort by time in status, longest first', link['aria-label']
+
+      @controller.params = ActionController::Parameters.new(sort: 'status', direction: 'desc')
+      link = Nokogiri::HTML.fragment(view.application_sort_link('Application status', :status)).at_css('a')
+      assert_equal 'Application status, sort by time in status, shortest first', link['aria-label']
+      assert_equal 'Sorted by time in status, longest first.', link['data-sort-announcement']
     end
 
     test 'status age uses the selected status timestamp including same-day entries' do

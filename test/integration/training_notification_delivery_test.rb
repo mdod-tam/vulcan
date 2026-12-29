@@ -115,6 +115,22 @@ class TrainingNotificationDeliveryTest < ActiveSupport::TestCase
     assert_empty mail_jobs
   end
 
+  test 'completion names the provider in both languages and keeps the submitter as actor' do
+    session = create(:training_session, :scheduled, application: @application, trainer: @trainer)
+    params = completion_params(1.hour.ago).merge(provider_id: @admin.id)
+    result = TrainingSessions::CompleteService.new(session, @trainer, params).call
+    assert result.success?, result.message
+
+    notice = notification(session, 'training_completed')
+    assert_equal @trainer.id, notice.actor_id
+    assert_equal @admin.full_name, notice.metadata['trainer_name']
+    { en: 'completed training', es: 'completó la capacitación' }.each do |locale, phrase|
+      message = notice.message(@constituent, locale:)
+      assert_includes message, "#{@admin.full_name} #{phrase}"
+      assert_not_includes message, @trainer.full_name
+    end
+  end
+
   test 'completion confirms an early actual visit using public scalar variables and leaves private observations private' do
     session = create(:training_session, :scheduled, application: @application, trainer: @trainer, internal_notes: PRIVATE_TEXT)
     actual_time = 2.hours.ago.change(usec: 0)

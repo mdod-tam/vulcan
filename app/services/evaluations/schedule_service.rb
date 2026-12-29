@@ -16,7 +16,7 @@ module Evaluations
         create_event!
       end
 
-      success('Evaluation scheduled successfully.', { evaluation: @evaluation })
+      success(I18n.t('evaluators.evaluations.forms.scheduled'), { evaluation: @evaluation })
     rescue ActiveRecord::RecordInvalid => e
       Rails.logger.error("Error scheduling evaluation: #{e.class.name}")
       failure(e.message)
@@ -35,11 +35,11 @@ module Evaluations
       raise ArgumentError, 'Only requested evaluations can be scheduled.' unless @evaluation.status_requested?
 
       date_error = if @params[:evaluation_date].blank?
-                     'is required'
+                     I18n.t('evaluators.evaluations.forms.missing')
                    elsif evaluation_date.nil?
-                     'must be a valid date/time'
+                     I18n.t('evaluators.evaluations.forms.invalid')
                    elsif evaluation_date <= Time.current
-                     'must be in the future'
+                     I18n.t('evaluators.evaluations.forms.future')
                    end
       return if date_error.nil?
 

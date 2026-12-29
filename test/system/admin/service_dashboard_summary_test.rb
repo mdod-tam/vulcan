@@ -94,13 +94,13 @@ module Admin
         assert_selector "select[name=evaluator_id] option[value='#{@evaluator.id}']"
         assert_button 'Assign evaluator'
       end
-      within('.summary-card', text: 'Schedule evaluation') do
+      within('.summary-card', text: 'Evaluations needing scheduling') do
         assert_link 'Iris Walker — Deaf', href: evaluators_evaluation_path(pending_evaluation)
         assert_text 'Waiting since assignment: 7 days'
         assert_text 'Average assignment to scheduling: 2 days'
         assert_text "Evaluator: #{@evaluator.full_name}"
       end
-      within('.summary-card', text: 'Enter evaluation report') do
+      within('.summary-card', text: 'Scheduled evaluations') do
         assert_link 'Owen Patel — Deaf', href: evaluators_evaluation_path(scheduled_evaluation)
         assert_text 'Waiting since scheduling: 4 days'
         assert_text 'Average scheduling to completed visit: 3 days'
@@ -118,12 +118,12 @@ module Admin
       assert_equal @evaluator.id, unassigned_evaluation.evaluations.sole.evaluator_id
       assert Event.exists?(auditable: unassigned_evaluation, user: @admin, action: 'evaluator_assigned')
       capture_dashboard('admin-evaluation-inline-assignment-result-desktop', width: 1200)
-      within('.summary-card', text: 'Schedule evaluation') { click_link 'Iris Walker — Deaf' }
+      within('.summary-card', text: 'Evaluations needing scheduling') { click_link 'Iris Walker — Deaf' }
       assert_current_path evaluators_evaluation_path(pending_evaluation)
       assert_text 'Iris Walker'
 
       visit admin_applications_path(view: 'pipeline')
-      within('.summary-card', text: 'Enter evaluation report') do
+      within('.summary-card', text: 'Evaluation in progress') do
         assert_link 'Iris Walker', href: evaluators_evaluation_path(pending_evaluation)
         assert_text "Evaluator: #{@evaluator.full_name}"
         assert_text 'Longest wait: 7 days'
@@ -202,7 +202,7 @@ module Admin
     def complete_evaluation(evaluation, at:, visit:)
       travel_to(at) do
         params = ActionController::Parameters.new(evaluation: { appointment_completed_at: visit, notes: 'Completed assessment.',
-                                                                no_suitable_product: '1', recommendation_notes: 'No suitable catalog product.' })
+                                                                recommendation_outcome: 'no_suitable_product', recommendation_notes: 'No suitable catalog product.' })
         result = Evaluations::SubmissionService.new(evaluation, params, actor: @evaluator).call
         assert result.success?, result.message
       end

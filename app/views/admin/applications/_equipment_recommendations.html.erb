@@ -4,7 +4,7 @@
   <%= content_tag "h#{heading_level}", 'Original assessment recommendation', id: 'original-recommendation-title', class: 'text-lg font-semibold text-gray-900 mb-2' %>
   <% if report %>
     <p class="text-sm text-gray-600">
-      <%= report.assessment_source.humanize %> · <%= report.evaluator.full_name %> · Report submitted
+      Evaluation by <%= report.provider.full_name %> · Report submitted by <%= report.evaluator.full_name %>
       <% if report.report_submitted_at %>
         <%= l(report.report_submitted_at, format: :long) %>
       <% else %>

@@ -74,7 +74,7 @@ class EvaluatorMailer < ApplicationMailer
   def build_submission_confirmation_variables(evaluation, template:, locale: nil)
     constituent = evaluation.constituent
     application = evaluation.application
-    evaluator = evaluation.evaluator
+    evaluator = evaluation.service_evaluator
     submission_date_formatted = evaluation.report_submitted_at&.strftime('%B %d, %Y at %I:%M %p %Z') || 'Not recorded'
 
     envelope = envelope_variables(template: template, locale: locale, subject_variables: { application_id: application.id },

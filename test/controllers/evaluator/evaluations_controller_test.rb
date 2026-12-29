@@ -16,8 +16,8 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
     get evaluators_evaluation_path(@evaluation)
 
     assert_response :success
-    assert_select '#recommendation-notes-help', text: /\AThe applicant or guardian will read this as written\./
-    assert_select 'section[aria-labelledby=working-notes-heading] .badge', text: 'Staff only'
+    assert_select '#recommendation-notes-help', text: /\AThe applicant or guardian will receive this text exactly as written\./
+    assert_select '#working-notes-help', text: /assigned evaluator and administrators/
     assert_select '#complete_evaluation_recommendation_notes[aria-describedby~="recommendation-notes-help"]'
     assert_select '#working_evaluation_working_notes[aria-describedby~="working-notes-help"]'
   end
@@ -30,7 +30,7 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
                   text: 'Anote lo que el personal necesita saber sobre la evaluación. Una vez que envíe el informe, ya no podrá editar estas notas.'
   end
 
-  test 'a new report shows catalog selections noncatalog details and an explicit no-suitable checkbox' do
+  test 'a new report shows catalog selections noncatalog details and explicit recommendation choices' do
     @evaluation.update!(recommended_product_ids: [])
     archived = create(:product, name: 'Archived trial device', archived_at: Time.current)
     get evaluators_evaluation_path(@evaluation)
@@ -38,15 +38,15 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select '#report-shipping-destination[hidden][disabled] input[type="radio"]', count: 2
     assert_select '#catalog-recommendations-group:not([hidden]):not([disabled])'
-    assert_select '#complete_evaluation_no_suitable_product[type="checkbox"]:not([checked])'
-    assert_select '#recommendation-notes-help', text: /If no product fits, explain why\./
-    assert_select '#complete-evaluation-form .badge', text: 'Staff only'
-    assert_select '#complete-evaluation-form .badge', text: 'Shared with constituent'
+    assert_select '#recommendation-outcome-group input[type="radio"][required]:not([checked])', count: 3
+    assert_select '#recommendation-notes-help', text: /exactly as written/
+    assert_select '#complete-internal-notes-help', text: /assigned evaluator and administrators/
+    assert_select 'label[for=complete_evaluation_recommendation_notes]', text: /applicant or guardian/
     assert_select '#complete-evaluation-form input[type="submit"][data-turbo-submits-with="Submitting report..."]'
     assert_select '#catalog-recommendations-group input[type="checkbox"][value=?]', @product.id.to_s
     assert_select '#catalog-recommendations-group input[type="checkbox"][value=?]', archived.id.to_s, count: 0
     assert_select "#trial-#{archived.id}"
-    assert_select "#trial-#{archived.id}-reaction"
+    assert_select "#trial-#{archived.id}-reaction", count: 0
   end
 
   test 'report location native and ARIA required state agree for evaluator and administrator sources' do
@@ -63,7 +63,9 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
       get evaluators_evaluation_path(evaluation)
 
       assert_response :success
-      assert_select '#complete_evaluation_assessment_source'
+      assert_select '#complete_evaluation_provider_id'
+      assert_select '#complete_evaluation_provider_id option[value=?]', admin.id.to_s, count: 0
+      assert_select '#complete_evaluation_provider_id option[value=?]', @evaluator.id.to_s
       assert_select '#complete_evaluation_location:not([required])[aria-required=false]'
     end
   end
@@ -72,8 +74,8 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
     submitted = {
       appointment_completed_at: 1.hour.ago.strftime('%Y-%m-%dT%H:%M'),
       notes: 'Preserved report notes', location: 'Library', attendees_field: 'Interpreter',
-      products_tried_inputs: { @product.id.to_s => { selected: '1', reaction: 'Neutral' } },
-      recommended_product_ids: [], recommendation_notes: '', no_suitable_product: '0'
+      products_tried_inputs: { @product.id.to_s => { selected: '1' } },
+      recommended_product_ids: [], recommendation_notes: '', recommendation_outcome: 'catalog_products'
     }
 
     assert_no_difference('Event.where(action: "evaluation_completed").count') do
@@ -82,11 +84,11 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :unprocessable_content
     assert_select '#submit-report-errors a[href="#catalog-recommendations-group"]'
-    assert_select '#complete_evaluation_no_suitable_product:not([checked])'
+    assert_select '#complete_evaluation_recommendation_outcome_no_suitable_product:not([checked])'
     assert_select '#complete_evaluation_notes', text: submitted[:notes]
     assert_select '#complete_evaluation_location[value="Library"]'
     assert_select "#trial-#{@product.id}[checked]"
-    assert_select "#trial-#{@product.id}-reaction option[value=Neutral][selected]"
+    assert_select "#trial-#{@product.id}-reaction", count: 0
     assert_equal 'scheduled', @evaluation.reload.status
     assert_nil @evaluation.report_submitted_at
 
@@ -97,14 +99,14 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to evaluators_evaluation_path(@evaluation)
     assert_equal [@product.id], @evaluation.reload.recommended_product_ids
-    assert_equal 'Neutral', @evaluation.products_tried.sole['reaction']
+    assert_equal({ 'product_id' => @product.id.to_s }, @evaluation.products_tried.sole)
     assert_equal submitted[:recommendation_notes], @evaluation.recommendation_notes
   end
 
   test 'malformed trial rows are rejected before rendering the report form' do
     assert_no_difference('Event.where(action: "evaluation_completed").count') do
       post submit_report_evaluators_evaluation_path(@evaluation), params: {
-        evaluation: { products_tried_inputs: [{ selected: '1', reaction: 'Satisfied' }] }
+        evaluation: { products_tried_inputs: [{ selected: '1' }] }
       }
     end
     assert_response :bad_request
@@ -116,7 +118,7 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
       assert_no_difference ['Event.count', 'EquipmentNeed.count'] do
         post submit_report_evaluators_evaluation_path(@evaluation), params: {
           evaluation: { appointment_completed_at: '', location: 'Retry library', notes: 'Retained retry observations',
-                        recommended_product_ids: [@product.id], shipping_destination: 'constituent', products_tried_inputs: trials }
+                        recommendation_outcome: 'catalog_products', recommended_product_ids: [@product.id], shipping_destination: 'constituent', products_tried_inputs: trials }
         }
       end
       assert_response :unprocessable_content
@@ -134,9 +136,9 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
     submitted = {
       appointment_completed_at: 1.hour.ago.strftime('%Y-%m-%dT%H:%M'), location: 'Trial library',
       notes: 'Archived device trial observations', recommendation_notes: 'Keep the client-facing recommendation context.',
-      recommended_product_ids: [@product.id.to_s],
+      recommendation_outcome: 'catalog_products', recommended_product_ids: [@product.id.to_s],
       shipping_destination: 'constituent',
-      products_tried_inputs: { @product.id.to_s => { selected: '1', reaction: 'Neutral' } }
+      products_tried_inputs: { @product.id.to_s => { selected: '1' } }
     }
 
     assert_no_difference(['Event.where(action: "evaluation_completed").count', 'EquipmentNeed.count']) do
@@ -150,7 +152,7 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
     assert_select '#catalog-recommendations-group', text: /This product is unavailable\. Uncheck it before submitting the report\./
     assert_select '#catalog-recommendations-group input[type="checkbox"][value=?]', replacement.id.to_s
     assert_select "#trial-#{@product.id}[checked]"
-    assert_select "#trial-#{@product.id}-reaction option[value=Neutral][selected]"
+    assert_select "#trial-#{@product.id}-reaction", count: 0
     assert_select '#complete_evaluation_notes', text: submitted[:notes]
     assert_select '#complete_evaluation_recommendation_notes', text: submitted[:recommendation_notes]
     assert_equal 'scheduled', @evaluation.reload.status
@@ -164,7 +166,7 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to evaluators_evaluation_path(@evaluation)
     assert_equal 'completed', @evaluation.reload.status
     assert_equal [replacement.id], @evaluation.recommended_product_ids
-    assert_equal [{ 'product_id' => @product.id.to_s, 'reaction' => 'Neutral' }], @evaluation.products_tried
+    assert_equal [{ 'product_id' => @product.id.to_s }], @evaluation.products_tried
     assert_equal submitted[:notes], @evaluation.notes
     assert_equal submitted[:recommendation_notes], @evaluation.recommendation_notes
   end
@@ -246,7 +248,7 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
       get path
 
       assert_evaluation_rows(included: [confirmed, @evaluation], excluded: [@requested_evaluation])
-      assert_body_order(%(href="#{evaluators_evaluation_path(confirmed)}"), %(href="#{evaluators_evaluation_path(@evaluation)}"))
+      assert_body_order(%(href="#{evaluators_evaluation_path(confirmed)}?), %(href="#{evaluators_evaluation_path(@evaluation)}?))
       assert_select '#evaluations-list-heading', text: 'Scheduled Evaluations'
       assert_select 'a[aria-current="page"]', text: 'Scheduled'
     end
@@ -263,14 +265,14 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
     get evaluators_evaluations_path, params: { scope: 'mine', status: 'needs_followup' }
 
     assert_evaluation_rows(included: [cancelled, no_show], excluded: [other, @evaluation, @requested_evaluation])
-    assert_select '#evaluations-list-heading', text: /Evaluations Needing Follow-up.*Assigned to Me/m
-    assert_select 'a[aria-current="page"]', text: 'Needs Follow-up'
+    assert_select '#evaluations-list-heading', text: /Evaluations needing follow-up.*Assigned to Me/m
+    assert_select 'a[aria-current="page"]', text: 'Needing follow-up'
 
     get needs_followup_evaluators_evaluations_path
 
     assert_evaluation_rows(included: [cancelled, no_show, other], excluded: [@evaluation, @requested_evaluation])
     assert_select '#evaluations-list-heading', text: /All Evaluators/
-    assert_select 'a[aria-current="page"]', text: 'Needs Follow-up'
+    assert_select 'a[aria-current="page"]', text: 'Needing follow-up'
   end
 
   test 'ordinary status filters remain distinct from aggregate filters' do
@@ -284,8 +286,8 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
     get requested_evaluators_evaluations_path
 
     assert_evaluation_rows(included: [@requested_evaluation], excluded: [cancelled, no_show, @evaluation])
-    assert_select '#evaluations-list-heading', text: 'Needs Scheduling'
-    assert_select 'a[aria-current="page"]', text: 'Needs Scheduling'
+    assert_select '#evaluations-list-heading', text: 'Evaluations needing scheduling'
+    assert_select 'a[aria-current="page"]', text: 'Needing scheduling'
   end
 
   test 'unsupported filters fall back to authorized scope and show the applied selection' do
@@ -316,9 +318,9 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
             notes: 'Final evaluation notes',
             location: 'Final location',
             appointment_completed_at: 1.hour.ago,
-            recommended_product_ids: [@product.id],
+            recommendation_outcome: 'catalog_products', recommended_product_ids: [@product.id],
             shipping_destination: 'constituent',
-            products_tried_inputs: { @product.id.to_s => { selected: '1', reaction: 'Satisfied' } },
+            products_tried_inputs: { @product.id.to_s => { selected: '1' } },
             attendees_field: 'Test User'
           }
         }
@@ -326,6 +328,7 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
     end
 
     assert_redirected_to evaluators_evaluation_path(@evaluation)
+    assert_equal @evaluator, @evaluation.provider
   end
 
   test 'show renders evaluation activity and application assignment labels' do
@@ -393,26 +396,29 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "a[href='#{application_details_evaluators_evaluation_path(@evaluation)}']", text: I18n.t('application_contact.link')
     assert_includes @response.body, 'Assigned Evaluator'
-    assert_includes @response.body, 'Private working notes'
+    assert_includes @response.body, 'Scheduling notes'
     assert_includes @response.body, 'Call constituent before arrival'
     assert_body_order(
       'Scheduled For',
       'Location',
       'Assigned Evaluator',
-      'Private working notes',
+      'Scheduling notes',
       'Communication Preferences'
     )
     assert_includes @response.body, 'Constituent'
-    assert_includes @response.body, 'Complete evaluation report'
+    assert_includes @response.body, 'Enter evaluation report'
     assert_includes @response.body, 'Cancel Evaluation'
     assert_includes @response.body, 'Reschedule Evaluation'
     assert_not_includes @response.body, 'Mark as No-Show'
-    assert_select '#complete-time-help', text: /All times are in Eastern time\./
-    assert_select '#reschedule-time-help', text: /All times are in Eastern time\./
+    %w[complete reschedule].each do |prefix|
+      assert_select "##{prefix}_evaluation_time_help", text: 'Enter the time, then select AM or PM. All times are in Eastern time.'
+      assert_select "##{prefix}_evaluation_appointment_time[aria-describedby~='#{prefix}_evaluation_time_help']"
+      assert_select "[aria-describedby~='#{prefix}_evaluation_time_help']", count: 1
+    end
     assert_not_includes @response.body, 'US &amp; Canada'
     completion_form = form_html_for('complete-evaluation-form')
 
-    assert_includes completion_form, 'Report internal notes'
+    assert_includes completion_form, 'Internal report notes'
     assert_includes completion_form, %(action="#{submit_report_evaluators_evaluation_path(@evaluation)}")
     assert_includes completion_form, 'method="post"'
     assert_not_includes completion_form, 'Call constituent before arrival'
@@ -462,8 +468,10 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_includes @response.body, 'Next Step'
     assert_includes @response.body, 'This evaluation has not been scheduled yet.'
-    assert_includes @response.body, 'Schedule Evaluation'
-    assert_select '#schedule-time-help', text: /All times are in Eastern time\./
+    assert_includes @response.body, 'Schedule evaluation'
+    assert_select '#schedule_evaluation_time_help', text: 'Enter the time, then select AM or PM. All times are in Eastern time.'
+    assert_select '#schedule_evaluation_appointment_time[aria-describedby~="schedule_evaluation_time_help"]'
+    assert_select '[aria-describedby~="schedule_evaluation_time_help"]', count: 1
     assert_includes @response.body, 'Cancel Evaluation'
     assert_no_training_session_context
   end
@@ -478,7 +486,7 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
     assert_includes @response.body, 'Record the evaluation outcome'
     assert_body_order(
       'This evaluation needs an outcome.',
-      'Complete evaluation report',
+      'id="report-heading"',
       'Mark as No-Show',
       'Reschedule Evaluation',
       'Cancel Evaluation'
@@ -523,14 +531,14 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_includes @response.body, 'Appointment completed'
     assert_includes @response.body, 'Report submitted'
-    assert_select '#report-internal-notes dt', text: 'Report internal notes'
+    assert_select '#report-internal-notes dt', text: 'Internal report notes'
     assert_select 'section[aria-labelledby="working-notes-heading"]', count: 0
     assert_select '#working-notes-form', count: 0
     assert_includes @response.body, 'Attendees'
     assert_includes @response.body, 'Products Tried'
     assert_includes @response.body, 'Recommended catalog products'
     assert_select '#supplemental-notes-form label', text: 'Supplemental internal notes'
-    assert_not_includes @response.body, 'Complete evaluation report'
+    assert_not_includes @response.body, 'Enter evaluation report'
     assert_not_includes @response.body, 'Cancel Evaluation'
     assert_not_includes @response.body, 'Reschedule Evaluation'
     assert_no_training_session_context
@@ -539,7 +547,7 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
   test 'show resolves tried product names with a bounded catalog query count' do
     products = 4.times.map { |index| create(:product, name: "Historical trial #{index}") }
     @evaluation.update!(status: :completed, evaluation_date: Time.current, appointment_completed_at: 1.hour.ago,
-                        report_submitted_at: Time.current, products_tried: products.map { |product| { 'product_id' => product.id.to_s, 'reaction' => 'Neutral' } })
+                        report_submitted_at: Time.current, products_tried: products.map { |product| { 'product_id' => product.id.to_s } })
     queries = []
     observer = lambda do |_name, _start, _finish, _id, payload|
       queries << payload[:sql] if payload[:sql].match?(/FROM "products"/)
@@ -550,7 +558,7 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
     end
 
     assert_response :success
-    products.each { |product| assert_select 'li', text: "#{product.name} — Neutral" }
+    products.each { |product| assert_select 'li', text: product.name }
     assert_operator queries.size, :<=, 3, queries.join("\n")
   end
 
@@ -558,14 +566,14 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
     post submit_report_evaluators_evaluation_path(@evaluation), params: {
       evaluation: {
         appointment_completed_at: 1.hour.ago, location: 'Library', notes: 'wanted iphone specifically',
-        recommended_product_ids: [], recommendation_notes: 'Review a model outside the catalog.'
+        recommendation_outcome: 'outside_catalog', recommended_product_ids: [], recommendation_notes: 'Review a model outside the catalog.'
       }
     }
     assert_redirected_to evaluators_evaluation_path(@evaluation)
     report = @evaluation.reload.attributes.except('post_completion_notes', 'updated_at', 'lock_version')
 
     follow_redirect!
-    assert_select '#report-internal-notes', text: /Report internal notes.*wanted iphone specifically/m
+    assert_select '#report-internal-notes', text: /Internal report notes.*wanted iphone specifically/m
     assert_select 'section[aria-labelledby="working-notes-heading"]', count: 0
     assert_select '#supplemental-notes-form label', text: 'Supplemental internal notes'
     assert_select '#supplemental_evaluation_post_completion_notes', text: ''
@@ -583,6 +591,83 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test 'Spanish scheduling and report forms use the evaluator locale through confirmation' do
+    @evaluator.update!(locale: 'es')
+    get evaluators_evaluation_path(@requested_evaluation, scope: 'mine', status: 'requested')
+    assert_select '#schedule-heading', text: 'Programar evaluación'
+    assert_select '#schedule-evaluation-form legend', text: /Período del día/
+    assert_select '#schedule_evaluation_time_help', text: 'Escriba la hora y luego seleccione AM o PM. Use la hora del este.'
+    assert_select 'label[for=schedule_evaluation_notes]', text: 'Notas de programación (opcional)'
+    assert_select 'a', text: 'Volver a las evaluaciones filtradas'
+    assert_select 'a', text: 'Volver al panel de evaluaciones'
+
+    appointment = Date.current.next_year.change(month: 5, day: 6)
+    post schedule_evaluators_evaluation_path(@requested_evaluation), params: {
+      evaluation: { evaluation_date: appointment.iso8601, appointment_time: '2:30', appointment_period: 'PM', notes: 'Biblioteca' }
+    }
+    follow_redirect!
+    assert_select '#appointment-confirmation', text: /La evaluación se programó correctamente.*6 de mayo.*14:30/m
+    assert_select 'dt', text: 'Notas de programación'
+    assert_select '#reschedule-heading', text: 'Reprogramar evaluación'
+    assert_select '#recommendation-outcome-group legend', text: /¿Qué recomienda/
+    assert_select '#complete-evaluation-form', text: /La persona solicitante o su tutor/
+    assert_select 'a', text: 'Ver mis evaluaciones'
+    assert_select '.translation_missing', count: 0
+
+    get evaluators_evaluations_path(scope: 'mine', status: 'needs_followup')
+    assert_select '#evaluations-list-heading', text: 'Evaluaciones pendientes de seguimiento'
+    assert_select 'a[aria-current=page]', text: 'Pendientes de seguimiento'
+  end
+
+  test 'a nonexistent time targets the time input and retains other answers in each appointment form' do
+    [
+      [schedule_evaluators_evaluation_path(@requested_evaluation), :evaluation_date, 'schedule', 'schedule'],
+      [reschedule_evaluators_evaluation_path(@evaluation), :evaluation_date, 'reschedule', 'reschedule'],
+      [submit_report_evaluators_evaluation_path(@evaluation), :appointment_completed_at, 'complete', 'submit-report']
+    ].each do |path, field, namespace, action|
+      values = { field => '2027-03-14', appointment_time: '2:30', appointment_period: 'AM', location: 'Library' }
+      assert_no_changes -> { [@evaluation.reload.updated_at, @requested_evaluation.reload.updated_at] } do
+        post path, params: { evaluation: values }
+      end
+      assert_response :unprocessable_content
+      prefix = "#{namespace}_evaluation"
+      assert_select "##{action}-errors a[href='##{prefix}_appointment_time']", text: /clocks move forward/
+      assert_select "##{prefix}_appointment_time[aria-invalid=true][value='2:30']"
+      assert_select "##{prefix}_#{field}[value='2027-03-14']:not([aria-invalid=true])"
+      assert_select "##{prefix}_appointment_period_am[checked]"
+      assert_select "##{prefix}_location[value=Library]"
+    end
+  end
+
+  test 'Spanish invalid time and missing period distinguish the field to correct' do
+    path = schedule_evaluators_evaluation_path(@requested_evaluation, locale: :es)
+    values = { evaluation_date: '2027-03-14', appointment_time: '2:30' }
+    post path, params: { evaluation: values }
+    assert_select '#schedule-errors a[href="#schedule_evaluation_appointment_period"]', text: 'Seleccione AM o PM.'
+    assert_select '#schedule_evaluation_appointment_period input[aria-describedby~="schedule-appointment-period-error"]', count: 2
+    post path, params: { evaluation: values.merge(appointment_period: 'AM') }
+    assert_select '#schedule-errors a[href="#schedule_evaluation_appointment_time"]', text: /se adelanta el reloj/
+    assert_select '#schedule-errors h3', text: /No se pudo programar/
+  end
+
+  test 'split appointment time requires a period and confirms noon once in the selected list' do
+    path = schedule_evaluators_evaluation_path(@requested_evaluation, scope: 'mine', status: 'requested')
+    values = { evaluation_date: 2.days.from_now.to_date.iso8601, appointment_time: '12:00', location: 'Library' }
+    post path, params: { evaluation: values }
+    assert_response :unprocessable_content
+    assert_select '#schedule_evaluation_appointment_time[value="12:00"]'
+    assert_select '#schedule-evaluation-form input[type=radio][checked]', count: 0
+    assert_nil @requested_evaluation.reload.evaluation_date
+
+    post path, params: { evaluation: values.merge(appointment_period: 'PM') }
+    assert_equal 12, @requested_evaluation.reload.evaluation_date.hour
+    follow_redirect!
+    assert_select '#appointment-confirmation[autofocus]', text: /Evaluation scheduled successfully.*12:00 PM.*Library/m
+    assert_select 'a[href=?]', evaluators_evaluations_path(scope: 'mine', status: 'requested'), text: 'Back to filtered evaluations'
+    get evaluators_evaluation_path(@requested_evaluation)
+    assert_select '#appointment-confirmation', count: 0
+  end
+
   test 'assigned evaluator can schedule an evaluation' do
     assert_difference('Event.where(action: "evaluation_scheduled").count', 1) do
       post schedule_evaluators_evaluation_path(@requested_evaluation),
@@ -591,7 +676,7 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
            }
     end
 
-    assert_redirected_to evaluators_evaluation_path(@requested_evaluation)
+    assert_redirected_to evaluators_evaluation_path(@requested_evaluation, anchor: 'appointment-confirmation')
     assert_equal 'scheduled', @requested_evaluation.reload.status
     assert_equal 'Library', @requested_evaluation.location
   end
@@ -613,7 +698,40 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 'Constituent no longer wants evaluator support', @evaluation.notes
   end
 
-  test 'requested report exposes outside consultation only to its assigned administrator and preserves retry inputs' do
+  test 'the assigned admin must identify an eligible provider and can correct the choice' do
+    admin = create(:admin)
+    colleague = create(:admin, first_name: 'Jordan', last_name: 'Lee')
+    same_name = create(:admin, first_name: 'Jordan', last_name: 'Lee')
+    @evaluation.update!(evaluator: admin)
+    sign_in_for_controller_test(admin, bypass_mfa_enrollment: true)
+    get evaluators_evaluation_path(@evaluation, locale: :es)
+    assert_select 'legend', text: /¿Quién realizó la evaluación/
+    [colleague, same_name].each do |person|
+      assert_select '#complete_evaluation_provider_id[disabled] option[value=?]', person.id.to_s, text: "Jordan Lee (Administrador) (#{person.id})"
+    end
+    assert_select '#complete_evaluation_provider_id option[value=?]', @evaluation.constituent_id.to_s, count: 0
+    path = submit_report_evaluators_evaluation_path(@evaluation)
+    report = { appointment_completed_at: 1.hour.ago.strftime('%Y-%m-%dT%H:%M'), notes: 'Reviewed in person.',
+               recommendation_outcome: 'no_suitable_product', recommendation_notes: 'Try a different approach.' }
+    post path, params: { evaluation: report }
+    assert_response :unprocessable_content
+    assert_select '#submit-report-errors a[href="#complete_evaluation_provider_choice"]'
+    report[:provider_choice] = 'other'
+    [nil, admin.id, @evaluation.constituent_id, create(:evaluator, :suspended).id, '10wrong'].each do |id|
+      post path, params: { evaluation: report.merge(provider_id: id) }
+      assert_response :unprocessable_content
+      assert_select '#submit-report-errors a[href="#complete_evaluation_provider_id"]'
+      assert_select '#complete_evaluation_provider_id[required][aria-invalid=true]:not([disabled])'
+      assert_predicate @evaluation.reload, :status_scheduled?
+    end
+
+    post path, params: { evaluation: report.merge(provider_id: colleague.id) }
+    assert_response :see_other
+    assert_equal colleague, @evaluation.reload.provider
+    assert_equal admin, @evaluation.evaluator
+  end
+
+  test 'assigned admin can record another evaluator on a requested report and retry' do
     admin = create(:admin)
 
     @requested_evaluation.update!(evaluator: admin)
@@ -622,21 +740,21 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select '#complete-evaluation-form', count: 1
-    assert_select '#complete_evaluation_assessment_source[required] option[value="outside_specialist"]'
-    assert_select '#complete_evaluation_assessment_source option[value="direct_assessment"]', count: 0
+    assert_select '#complete_evaluation_provider_id[required]'
+    assert_select '#complete_evaluation_provider_choice_self', count: 0
     assert_select '#complete_evaluation_location[required]', count: 0
     submitted = {
-      assessment_source: 'outside_specialist', appointment_completed_at: 1.day.from_now.strftime('%Y-%m-%dT%H:%M'),
-      notes: 'Written recommendations from outside specialist consultation.', location: '', attendees_field: '',
-      recommended_product_ids: [@product.id.to_s], shipping_destination: 'constituent', products_tried_inputs: {}
+      provider_choice: 'other', provider_id: @evaluator.id, appointment_completed_at: 1.day.from_now.strftime('%Y-%m-%dT%H:%M'),
+      notes: 'Written recommendations from the evaluator.', location: '', attendees_field: '',
+      recommendation_outcome: 'catalog_products', recommended_product_ids: [@product.id.to_s], shipping_destination: 'constituent', products_tried_inputs: {}
     }
 
     assert_no_difference('Event.where(action: "evaluation_completed").count') do
       post submit_report_evaluators_evaluation_path(@requested_evaluation), params: { evaluation: submitted }
     end
     assert_response :unprocessable_content
-    assert_select '#complete_evaluation_assessment_source option[value="outside_specialist"][selected]'
-    assert_select '#complete_evaluation_appointment_completed_at[value=?]', submitted[:appointment_completed_at]
+    assert_select '#complete_evaluation_provider_id option[selected][value=?]', @evaluator.id.to_s
+    assert_select '#complete_evaluation_appointment_completed_at[value=?]', submitted[:appointment_completed_at].split('T').first
     assert_select '#complete_evaluation_notes', text: submitted[:notes]
     assert_select '#complete-evaluation-form input[name="evaluation[recommended_product_ids][]"][value=?][checked]', @product.id.to_s
     assert_select '#complete-evaluation-form input[data-trial-choice][checked]', count: 0
@@ -647,31 +765,32 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to evaluators_evaluation_path(@requested_evaluation)
     assert_equal 'completed', @requested_evaluation.reload.status
-    assert_equal 'outside_specialist', @requested_evaluation.assessment_source
+    assert_equal @evaluator, @requested_evaluation.provider
+    assert_equal admin, @requested_evaluation.evaluator
     assert_nil @requested_evaluation.evaluation_date
     assert_empty @requested_evaluation.products_tried
   end
 
-  test 'administrator oversight cannot expose or submit another evaluators outside consultation action' do
+  test 'another administrator cannot submit a report for this evaluation' do
     sign_in_as_administrator
     get evaluators_evaluation_path(@requested_evaluation)
 
     assert_select '#complete-evaluation-form', count: 0
     assert_no_difference('Event.where(action: "evaluation_completed").count') do
       post submit_report_evaluators_evaluation_path(@requested_evaluation), params: {
-        evaluation: { assessment_source: 'outside_specialist' }
+        evaluation: { provider_choice: 'other', provider_id: @evaluator.id }
       }
     end
     assert_redirected_to evaluators_evaluation_path(@requested_evaluation)
     assert_equal 'requested', @requested_evaluation.reload.status
   end
 
-  test 'historical outside consultation remains readable and accepts supplemental notes after archival' do
+  test 'provider remains visible and supplemental notes are available after archival' do
     admin = create(:admin)
 
     evaluation = create(
       :evaluation, :completed,
-      evaluator: admin, assessment_source: 'outside_specialist',
+      evaluator: admin, provider: @evaluator,
       evaluation_date: nil, location: nil, products_tried: []
     )
     evaluation.application.transition_status!(:archived, actor: admin)
@@ -679,7 +798,8 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
 
     get evaluators_evaluation_path(evaluation)
     assert_response :success
-    assert_includes response.body, 'Outside-specialist consultation'
+    assert_includes response.body, @evaluator.full_name
+    assert_includes response.body, 'Report submitted by'
     original = evaluation.attributes.except('post_completion_notes', 'updated_at', 'lock_version')
     patch evaluators_evaluation_path(evaluation), params: { evaluation: { post_completion_notes: 'Additional consultation context' } }
 
@@ -697,9 +817,9 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
           appointment_completed_at: 1.hour.ago,
           notes: 'Final evaluation notes',
           location: 'Final location',
-          recommended_product_ids: [@product.id],
+          recommendation_outcome: 'catalog_products', recommended_product_ids: [@product.id],
           shipping_destination: 'constituent',
-          products_tried_inputs: { @product.id.to_s => { selected: '1', reaction: 'Satisfied' } },
+          products_tried_inputs: { @product.id.to_s => { selected: '1' } },
           attendees_field: 'Test User'
         }
       }
@@ -720,9 +840,9 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
           notes: '',
           appointment_completed_at: 1.hour.ago,
           location: 'Final location',
-          recommended_product_ids: [@product.id],
+          recommendation_outcome: 'catalog_products', recommended_product_ids: [@product.id],
           shipping_destination: 'constituent',
-          products_tried_inputs: { @product.id.to_s => { selected: '1', reaction: 'Satisfied' } },
+          products_tried_inputs: { @product.id.to_s => { selected: '1' } },
           attendees_field: 'Test User'
         }
       }
@@ -732,7 +852,7 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
     assert_includes @response.body, 'Failed to submit evaluation:'
     assert_select '#submit-report-errors a[href="#complete_evaluation_notes"]', text: "Notes can't be blank", count: 1
     assert_select '#submit-report-notes-error', text: "Notes can't be blank"
-    assert_includes @response.body, 'Complete evaluation report'
+    assert_includes @response.body, 'Enter evaluation report'
     assert_select '#supplemental-notes-form', count: 0
     assert_equal 'scheduled', @evaluation.reload.status
   end
@@ -744,7 +864,7 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
     submitted = {
       appointment_completed_at: 1.day.from_now.strftime('%Y-%m-%dT%H:%M'),
       location: 'Retry Library', notes: 'Detailed observations to preserve', attendees_field: 'Interpreter, Family friend',
-      products_tried_inputs: { @product.id.to_s => { selected: '1', reaction: 'Satisfied' } }, recommended_product_ids: [''],
+      products_tried_inputs: { @product.id.to_s => { selected: '1' } }, recommendation_outcome: 'catalog_products', recommended_product_ids: [''],
       recommendation_notes: 'Family-facing recommendation context',
       application_id: create(:application).id, evaluator_id: other_evaluator.id, status: 'cancelled'
     }
@@ -753,12 +873,12 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
       post submit_report_evaluators_evaluation_path(@evaluation), params: { evaluation: submitted }
 
       assert_response :unprocessable_content
-      assert_select '#complete_evaluation_appointment_completed_at[value=?]', submitted[:appointment_completed_at]
+      assert_select '#complete_evaluation_appointment_completed_at[value=?]', submitted[:appointment_completed_at].split('T').first
       assert_select '#complete_evaluation_location[value=?]', submitted[:location]
       assert_select '#complete_evaluation_attendees_field[value=?]', submitted[:attendees_field]
       assert_select '#complete_evaluation_notes', text: submitted[:notes]
       assert_select '#complete_evaluation_recommendation_notes', text: submitted[:recommendation_notes]
-      assert_select '#complete_evaluation_no_suitable_product:not([checked])'
+      assert_select '#complete_evaluation_recommendation_outcome_no_suitable_product:not([checked])'
       assert_select "#complete-evaluation-form input#trial-#{@product.id}[checked]"
       assert_select "#complete-evaluation-form input[name='evaluation[recommended_product_ids][]'][checked]", count: 0
       assert_equal 'scheduled', @evaluation.reload.status
@@ -795,7 +915,10 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
     post schedule_evaluators_evaluation_path(@requested_evaluation), params: { evaluation: submitted }
 
     assert_response :unprocessable_content
-    assert_select '#schedule_evaluation_evaluation_date[value=?]', submitted[:evaluation_date]
+    attempted = Time.zone.parse(submitted[:evaluation_date])
+    assert_select '#schedule_evaluation_evaluation_date[value=?]', attempted.to_date.iso8601
+    assert_select '#schedule_evaluation_appointment_time[value=?]', attempted.strftime('%-I:%M')
+    assert_select '#schedule-evaluation-form input[type=radio][checked][value=?]', attempted.strftime('%p')
     assert_select '#schedule_evaluation_location[value=""]'
     assert_select '#schedule_evaluation_notes', text: submitted[:notes]
     assert_equal 'requested', @requested_evaluation.reload.status
@@ -804,7 +927,7 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
     submitted[:location] = 'Library'
     post schedule_evaluators_evaluation_path(@requested_evaluation), params: { evaluation: submitted }
 
-    assert_redirected_to evaluators_evaluation_path(@requested_evaluation)
+    assert_redirected_to evaluators_evaluation_path(@requested_evaluation, anchor: 'appointment-confirmation')
     assert_equal 'scheduled', @requested_evaluation.reload.status
     assert_equal 'Library', @requested_evaluation.location
   end
@@ -816,7 +939,10 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
     post reschedule_evaluators_evaluation_path(@evaluation), params: { evaluation: submitted }
 
     assert_response :unprocessable_content
-    assert_select '#reschedule_evaluation_evaluation_date[value=?]', submitted[:evaluation_date]
+    attempted = Time.zone.parse(submitted[:evaluation_date])
+    assert_select '#reschedule_evaluation_evaluation_date[value=?]', attempted.to_date.iso8601
+    assert_select '#reschedule_evaluation_appointment_time[value=?]', attempted.strftime('%-I:%M')
+    assert_select '#reschedule-evaluation-form input[type=radio][checked][value=?]', attempted.strftime('%p')
     assert_select '#reschedule_evaluation_location[value=""]'
     assert_select '#reschedule_evaluation_reschedule_reason', text: ''
     assert_equal original_date, @evaluation.reload.evaluation_date
@@ -824,7 +950,7 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
     submitted[:reschedule_reason] = 'Contact person requested another time'
     post reschedule_evaluators_evaluation_path(@evaluation), params: { evaluation: submitted }
 
-    assert_redirected_to evaluators_evaluation_path(@evaluation)
+    assert_redirected_to evaluators_evaluation_path(@evaluation, anchor: 'appointment-confirmation')
     assert_equal '', @evaluation.reload.location
     assert_equal submitted[:reschedule_reason], @evaluation.reschedule_reason
   end
@@ -1008,7 +1134,7 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
       get completed_evaluators_evaluations_path
 
       assert_evaluation_rows(included: [newer, older], excluded: [@evaluation, @requested_evaluation])
-      assert_body_order(%(href="#{evaluators_evaluation_path(newer)}"), %(href="#{evaluators_evaluation_path(older)}"))
+      assert_body_order(%(href="#{evaluators_evaluation_path(newer)}?), %(href="#{evaluators_evaluation_path(older)}?))
 
       get evaluators_dashboard_path
 
@@ -1082,7 +1208,7 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
         notes: 'Admin attempt',
         location: 'Admin attempt',
         evaluation_date: Time.current,
-        recommended_product_ids: [@product.id],
+        recommendation_outcome: 'catalog_products', recommended_product_ids: [@product.id],
         shipping_destination: 'constituent',
         products_tried: [{ product_id: @product.id, reaction: 'Positive' }],
         attendees: [{ name: 'Test User', relationship: 'Self' }]
@@ -1122,8 +1248,9 @@ class EvaluationsControllerTest < ActionDispatch::IntegrationTest
 
   def assert_evaluation_rows(included:, excluded: [])
     assert_response :success
-    included.each { |evaluation| assert_select "tbody a[href='#{evaluators_evaluation_path(evaluation)}']", count: 1 }
-    excluded.each { |evaluation| assert_select "tbody a[href='#{evaluators_evaluation_path(evaluation)}']", count: 0 }
+    paths = css_select('tbody a').map { |link| URI.parse(link['href']).path }
+    included.each { |evaluation| assert_equal 1, paths.count(evaluators_evaluation_path(evaluation)) }
+    excluded.each { |evaluation| assert_not_includes paths, evaluators_evaluation_path(evaluation) }
   end
 
   def assert_body_order(*snippets)

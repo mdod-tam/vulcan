@@ -8,7 +8,7 @@
       </svg>
     </div>
     <div>
-      <p class="text-lg font-bold text-success-900">Evaluation Completed</p>
+      <p class="text-lg font-bold text-success-900"><%= t('evaluators.evaluations.supplemental_notes.completed') %></p>
       <p class="mt-1 text-sm text-success-700">
         <%= t('evaluators.evaluations.forms.completed_report_help') %>
       </p>
@@ -35,7 +35,7 @@
       </div>
     <% end %>
 
-    <%= form_with(model: evaluation, namespace: 'supplemental', url: evaluators_evaluation_path(evaluation),
+    <%= form_with(model: evaluation, namespace: 'supplemental', url: evaluators_evaluation_path(evaluation, **evaluation_list_filters),
                   method: :patch, local: true, id: 'supplemental-notes-form', class: 'space-y-4') do |f| %>
       <%= render(
             'shared/action_errors',
@@ -56,8 +56,8 @@
         <%= render 'shared/field_errors', action: :supplemental_notes, attribute: :post_completion_notes, form_errors: @evaluation_form_errors %>
       </div>
 
-      <%= f.submit evaluation.post_completion_notes.present? ? 'Update Note' : 'Add Note',
-                   data: { turbo_submits_with: 'Saving supplemental notes...' },
+      <%= f.submit evaluation.post_completion_notes.present? ? t('evaluators.evaluations.supplemental_notes.update') : t('evaluators.evaluations.supplemental_notes.add'),
+                   data: { turbo_submits_with: t('evaluators.evaluations.supplemental_notes.saving') },
                    class: 'btn btn-primary' %>
     <% end %>
   </div>

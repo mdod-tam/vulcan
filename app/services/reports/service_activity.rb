@@ -10,8 +10,8 @@ module Reports
 
     def appointments
       visits = Evaluation.status_completed.where(appointment_completed_at: period.range)
-                         .pluck(:evaluator_id, :appointment_completed_at)
-      sessions = trainings.pluck(:trainer_id, :completed_at, :duration_hours)
+                         .pluck(:provider_id, :appointment_completed_at)
+      sessions = trainings.pluck(:provider_id, :completed_at, :duration_hours)
       {
         visits_by_month: period.monthly(visits.map { |_staff, date| [date, 1] }),
         visits_by_staff: by_staff(visits),
@@ -35,7 +35,7 @@ module Reports
 
     def devices
       recommendations = submitted_reports.joins(:recommended_products).distinct
-                                         .group(:evaluator_id, 'products.id').count(:id)
+                                         .group(:provider_id, 'products.id').count(:id)
       {
         recommended: named_products(recommendations),
         trained: named_products(trained_product_counts),
@@ -115,8 +115,8 @@ module Reports
     end
 
     def trained_product_counts
-      covered = trainings.where.not(product_trained_on_id: nil).pluck(:id, :trainer_id, :product_trained_on_id)
-      linked = trained_equipment.pluck('training_sessions.id', 'training_sessions.trainer_id', 'equipment_items.product_id')
+      covered = trainings.where.not(product_trained_on_id: nil).pluck(:id, :provider_id, :product_trained_on_id)
+      linked = trained_equipment.pluck('training_sessions.id', 'training_sessions.provider_id', 'equipment_items.product_id')
       (covered | linked).group_by { |_session, trainer, product| [trainer, product] }.transform_values(&:size)
     end
 
@@ -139,7 +139,7 @@ module Reports
             AND earlier_sessions.status = :completed AND earlier_sessions.completed_at < training_sessions.completed_at
         )
       SQL
-                       .distinct.group('training_sessions.trainer_id', 'equipment_items.product_id').count('training_sessions.id')
+                       .distinct.group('training_sessions.provider_id', 'equipment_items.product_id').count('training_sessions.id')
     end
   end
 end

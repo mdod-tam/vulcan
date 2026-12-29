@@ -1,0 +1,15 @@
+en:
+  appointment:
+    time: "Time"
+    period: "Time of day"
+    time_hint: "Enter the time, then select AM or PM. All times are in %{zone}."
+    errors:
+      missing_date: "Enter a date."
+      invalid_date: "Enter a valid date."
+      missing_time: "Enter a time."
+      invalid_time: "Enter a valid time, such as 2:30."
+      missing_period: "Choose AM or PM."
+      clock_change: "This time does not exist because the clocks move forward. Choose another time."
+  time:
+    formats:
+      appointment_confirmation: "%A, %B %-d, %Y at %-I:%M %p %Z"

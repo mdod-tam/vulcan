@@ -15,9 +15,15 @@ module Applications
       certifications = Application.certifications_needing_review
       {
         proofs: summarize(proofs, pending_proof_attachments(proofs), PROOF_LABELS.keys),
+        rejected: Summary.new(count: Application.staff_review_queue.with_rejected_proof.count, oldest: nil, average_approval_days: nil,
+                              approval_sample_count: 0, unknown_dates: 0),
         certifications: summarize(certifications, attachments_for(certifications, 'disability_certification'), ['disability_certification']),
         providers: provider_summary
       }
+    end
+
+    def proof_receipt_dates(applications)
+      pending_proof_attachments(applications).group(:record_id).minimum(:created_at)
     end
 
     private
