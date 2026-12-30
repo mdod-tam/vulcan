@@ -294,6 +294,7 @@ Rails.application.routes.draw do
     end
 
     resources :users, except: %i[new destroy] do
+      resource :dependent_correspondence, only: %i[edit update]
       resources :trainer_billing_terms, only: %i[index create update]
 
       collection do

@@ -1193,6 +1193,21 @@ module Admin
       end
     end
 
+    test 'a confirmed rejection without a valid delivery choice sends nothing' do
+      person = create(:constituent, communication_preference: :letter)
+      [nil, 'unknown'].each do |channel|
+        assert_no_difference 'Event.where(action: "income_threshold_rejection_no_application").count' do
+          assert_no_enqueued_emails do
+            post send_rejection_notification_admin_paper_applications_path, headers: default_headers, params: {
+              id: person.id, first_name: person.first_name, last_name: person.last_name, email: person.email,
+              recipient_confirmed: '1', communication_preference: channel, household_size: '2', annual_income: '100000'
+            }
+          end
+        end
+        assert_match 'Choose Email or Printed Letter', flash[:alert]
+      end
+    end
+
     test 'should send rejection notification' do
       def @controller.redirect_to(*args)
         flash[:notice] = 'Rejection notification has been sent'

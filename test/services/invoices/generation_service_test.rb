@@ -61,6 +61,17 @@ module Invoices
       assert_equal invoice.id, purchase.invoice_id
     end
 
+    test 'the recurring job clears an empty retry without creating an invoice' do
+      @transactions.each { |purchase| purchase.update!(billing_hold_at: Time.current, billing_hold_by: @admin, billing_hold_reason: 'Review') }
+      InvoiceGenerationFailure.record!(vendor_id: @vendor.id, cutoff: Time.current, error: RuntimeError.new('retry'))
+
+      assert_no_difference 'Invoice.where(vendor: @vendor).count' do
+        GenerateVendorInvoicesJob.perform_now
+      end
+      assert_not InvoiceGenerationFailure.unresolved.exists?(vendor_id: @vendor.id)
+      @transactions.each { |purchase| assert_nil purchase.reload.invoice_id }
+    end
+
     test 'the recurring job commits an invoice and delivers the vendor notice after commit' do
       perform_enqueued_jobs do
         GenerateVendorInvoicesJob.perform_now

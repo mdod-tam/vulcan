@@ -72,6 +72,59 @@ describe("PaperApplicationController", () => {
     controller = application.getControllerForElementAndIdentifier(element, "paper-application")
   })
 
+  describe("rejection delivery lookup", () => {
+    const originalFetch = global.fetch
+    let dialog
+    let lookup
+    let methods
+    let confirmed
+
+    beforeEach(() => {
+      dialog = document.createElement("dialog")
+      dialog.innerHTML = `<form>
+        <input type="radio" name="communication_preference" value="email" required>
+        <input type="radio" name="communication_preference" value="letter" required>
+        <input type="checkbox" id="rejection_recipient_confirmed">
+        <div id="rejection-existing-preference"><span id="rejection-preference-value"></span></div>
+      </form>`
+      lookup = new PaperApplicationController()
+      methods = dialog.querySelector("form").elements.namedItem("communication_preference")
+      confirmed = dialog.querySelector("#rejection_recipient_confirmed")
+      global.fetch = jest.fn()
+    })
+
+    afterEach(() => { global.fetch = originalFetch })
+
+    const result = preference => ({
+      ok: true, json: async () => ({ found: true, communication_preference: preference })
+    })
+
+    test("an explicit choice and confirmation survive a late response", async () => {
+      global.fetch.mockResolvedValue(result("letter"))
+      const request = lookup._loadExistingRecipientPreference(dialog, "1", "")
+      methods.value = "email"
+      confirmed.checked = true
+      await request
+      expect(methods.value).toBe("email")
+      expect(confirmed.checked).toBe(true)
+    })
+
+    test("an earlier recipient cannot set the channel, and a default clears premature confirmation", async () => {
+      global.fetch.mockResolvedValueOnce(result("letter")).mockResolvedValueOnce(result("email"))
+      confirmed.checked = true
+      await Promise.all(["1", "2"].map(id => lookup._loadExistingRecipientPreference(dialog, id, "")))
+      expect(methods.value).toBe("email")
+      expect(confirmed.checked).toBe(false)
+    })
+
+    test("failed lookup leaves the required choice empty", async () => {
+      global.fetch.mockRejectedValue(new Error("offline"))
+      await lookup._loadExistingRecipientPreference(dialog, "1", "")
+      expect(methods.value).toBe("")
+      expect(dialog.querySelector("form").checkValidity()).toBe(false)
+    })
+  })
+
   test("PaperApplicationController connects successfully", () => {
     expect(controller).toBeDefined();
     expect(element).toBeDefined();

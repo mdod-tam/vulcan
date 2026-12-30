@@ -613,6 +613,7 @@ module ConstituentPortal
       shared = create(:secure_request_form, application: application, recipient: @dependent, delivery_owner: @guardian,
                                             recipient_email: @guardian.email, kind: :income_proof_resubmission, status: :preparing_email)
       retained = create(:secure_request_form, application: application, recipient: other, recipient_role: :guardian)
+      application.update_column(:application_date, nil)
       delete constituent_portal_dependent_path(@dependent)
       assert_nil application.reload.managing_guardian_id
       assert application.accessible_by?(@dependent)

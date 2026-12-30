@@ -73,7 +73,8 @@ class PasswordsController < ApplicationController
   # The password changed, but a locked account cannot start a session until the lock expires. The sign-in screen
   # stays generic, so only someone already signed in learns why this ends at sign-in.
   def locked_after_password_update_notice
-    t('passwords.updated_while_locked', minutes: UserAuthentication::LOCK_DURATION.in_minutes.to_i)
+    minutes = ((current_user.account_locked_until - Time.current) / 60).ceil
+    t('passwords.updated_while_locked', count: [minutes, 1].max)
   end
 
   def respond_to_password_update_success(redirect_path:)

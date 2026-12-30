@@ -44,6 +44,27 @@ class PaperIntakeLifecycleTest < ApplicationSystemTestCase
     take_screenshot('paper-intake-approved', full: true, html: true)
   end
 
+  test 'a rejection starts with the stored letter preference and changing delivery requires confirmation again' do
+    applicant = create(:constituent, first_name: 'Example', last_name: 'PreferenceCheck', communication_preference: :letter)
+    visit new_admin_paper_application_path
+    wait_for_turbo
+    select_existing_adult_through_the_ui(applicant)
+    verify_existing_adult_contact
+    fill_in_application_details(household_size: 1, annual_income: 100_000)
+    find_field('application[annual_income]').send_keys(:tab)
+    click_button 'Reject (Income Over Threshold)'
+    within 'dialog#rejection-modal[open]' do
+      assert_selector '#rejection-preference-value', text: 'Printed Letter'
+      assert_checked_field 'communication_preference_letter'
+      assert_unchecked_field 'rejection_recipient_confirmed'
+      take_screenshot('paper-rejection-letter-preference', full: true, html: true)
+      check 'rejection_recipient_confirmed'
+      choose 'communication_preference_email'
+      assert_unchecked_field 'rejection_recipient_confirmed'
+      assert_checked_field 'communication_preference_email'
+    end
+  end
+
   test 'staff correct an income warning, cancel rejection, and then send the rejection without creating an application' do
     start_new_adult_paper_application
     applicant_email = "paper-lifecycle-#{SecureRandom.hex(5)}@example.com"
@@ -78,6 +99,8 @@ class PaperIntakeLifecycleTest < ApplicationSystemTestCase
       within 'dialog#rejection-modal' do
         assert_field 'Recipient email', with: applicant_email
         assert_unchecked_field 'rejection_recipient_confirmed'
+        assert_unchecked_field 'communication_preference_email'
+        assert_unchecked_field 'communication_preference_letter'
         choose 'communication_preference_email'
         fill_in 'additional_notes', with: 'Income exceeds the current program threshold.'
         check 'rejection_recipient_confirmed'

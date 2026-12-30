@@ -6,6 +6,14 @@
       <%= link_to "Back to User", admin_user_path(@user), class: "text-primary-600 hover:text-primary-500", data: { turbo_frame: "_top" } %>
     </div>
 
+    <% if @user.correctable_dependent_contact? %>
+      <section class="mb-6 rounded border border-gray-300 p-4" aria-labelledby="correspondence-heading">
+        <h2 class="text-lg font-medium" id="correspondence-heading">Dependent correspondence</h2>
+        <p class="mb-2">Correct delivery details separately from account sign-in and recovery. Save other profile changes first.</p>
+        <%= link_to 'Correct dependent correspondence', edit_admin_user_dependent_correspondence_path(@user),
+                    class: 'btn btn-outline', data: { turbo_frame: '_top' } %>
+      </section>
+    <% end %>
     <%= form_for @user, url: admin_user_path(@user), method: :patch, local: true, as: :user, html: { class: "space-y-6", data: { turbo_frame: turbo_frame_request_id || "_top" } } do |f| %>
       <% if @user.errors.any? %>
         <div class="bg-danger-50 p-4 rounded mb-6" role="alert" aria-atomic="true">
@@ -37,8 +45,10 @@
           </div>
 
           <div>
-            <%= f.label :email, class: "form-label" %>
-            <%= f.email_field :email, disabled: @user.admin?, class: 'form-input mt-1' %>
+            <%= f.label :email, 'Account email', class: 'form-label' %>
+            <%= f.email_field :email,
+                              value: (@user.email unless @user.synthetic_dependent_account?),
+                              disabled: @user.admin? || @user.synthetic_dependent_account?, class: 'form-input mt-1' %>
           </div>
 
           <%# Shown for every user so staff can add one before converting a user to a constituent.
@@ -54,12 +64,16 @@
           </div>
 
           <div>
-            <%= f.label :phone, class: "form-label" %>
-            <%= f.telephone_field :phone, disabled: @user.admin?, class: 'form-input mt-1', placeholder: '555-555-5555' %>
+            <%= f.label :phone, 'Account phone', class: 'form-label' %>
+            <%= f.telephone_field :phone,
+                                  value: (@user.phone unless @user.synthetic_dependent_account?),
+                                  disabled: @user.admin? || @user.synthetic_dependent_account?, class: 'form-input mt-1', placeholder: '555-555-5555' %>
           </div>
         </div>
 
-        <% if @user.admin? %>
+        <% if @user.synthetic_dependent_account? %>
+          <p class="form-hint">This dependent profile has no sign-in email. Use the correspondence link above for delivery changes.</p>
+        <% elsif @user.admin? %>
           <p class="form-hint">Administrators can change their own email or phone through verified account settings.</p>
         <% else %>
         <fieldset class="border border-gray-300 rounded p-4 space-y-4">
@@ -68,24 +82,7 @@
           <% if @pending_contact_change&.pending? %>
             <p class="text-sm">Pending <%= @pending_contact_change.kind %> request: <%= @pending_contact_change.proposed_value %>. Verify this value independently before entering it above.</p>
           <% end %>
-          <div>
-            <%= check_box_tag 'contact_verification[identity_verified]', '1', @contact_verification['identity_verified'] == '1', id: 'contact_identity_verified' %>
-            <%= label_tag 'contact_identity_verified', 'Identity verified using the approved process' %>
-          </div>
-          <div>
-            <%= check_box_tag 'contact_verification[association_verified]', '1', @contact_verification['association_verified'] == '1', id: 'contact_association_verified' %>
-            <%= label_tag 'contact_association_verified', 'Association with the new contact verified' %>
-          </div>
-          <div>
-            <%= label_tag 'contact_verification_method', 'Verification method', class: 'form-label' %>
-            <%= text_field_tag 'contact_verification[method]', @contact_verification['method'],
-                               id: 'contact_verification_method', autocomplete: 'off', maxlength: 120, class: 'form-input' %>
-          </div>
-          <div>
-            <%= label_tag 'contact_verification_reference', 'Nonsecret case reference or rationale', class: 'form-label' %>
-            <%= text_field_tag 'contact_verification[reference]', @contact_verification['reference'],
-                               id: 'contact_verification_reference', autocomplete: 'off', maxlength: 240, class: 'form-input' %>
-          </div>
+          <%= render 'contact_verification' %>
         </fieldset>
 
         <div>

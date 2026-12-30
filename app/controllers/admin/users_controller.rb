@@ -68,8 +68,9 @@ module Admin
       ).call
       load_application_summaries
       @contact_delivery_attention = EmailDelivery::Visibility.contact_attention(@user)
-      @access_events = @user.audit_events.where(action: %w[capability_granted capability_removed]).includes(:user)
-                            .order(created_at: :desc, id: :desc).limit(25)
+      @access_events = @user.audit_events.where(action: %w[capability_granted capability_removed
+                                                           admin_user_mfa_tokens_blocked admin_user_mfa_tokens_deleted])
+                            .includes(:user).order(created_at: :desc, id: :desc).limit(25)
     end
 
     def load_application_summaries
@@ -187,15 +188,9 @@ module Admin
       redirect_to new_reauthentication_path(return_to: edit_admin_user_path(@user)),
                   alert: 'Confirm your identity before changing account contact information.', status: :see_other
     rescue ContactChangeRequest::Refused
-      @user.reload
-      @user.assign_attributes(admin_user_params)
-      @user.errors.add(:base, 'Administrators must update their own contact details. Other changes require identity and contact verification with a reference.')
-      render :edit, status: :unprocessable_content
+      render_contact_refusal
     rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique
-      @user.reload
-      @user.assign_attributes(admin_user_params)
-      @user.errors.add(:base, 'The contact change could not be saved. Check the contact and verification details. No changes were saved.')
-      render :edit, status: :unprocessable_content
+      render_contact_refusal('The contact change could not be saved. Check the contact and verification details. No changes were saved.')
     end
 
     def destroy_mfa_tokens
@@ -364,6 +359,19 @@ module Admin
     end
 
     private
+
+    def render_contact_refusal(message = nil)
+      @user.reload
+      if @user.admin?
+        message = 'Administrators must update their own contact details.'
+      elsif @user.synthetic_dependent_account?
+        message = 'Use Correct dependent correspondence to change delivery details.'
+      else
+        @user.assign_attributes(admin_user_params)
+      end
+      @user.errors.add(:base, message || 'Verify identity and contact ownership and include a verification method and case reference.')
+      render :edit, status: :unprocessable_content
+    end
 
     def redirect_after_user_update(changes, changed_contact:)
       if enqueue_contact_change_notices(changes)
@@ -651,7 +659,7 @@ module Admin
     end
 
     def contact_verification_params
-      params.fetch(:contact_verification, ActionController::Parameters.new).permit(:identity_verified, :association_verified, :method, :reference)
+      params.fetch(:contact_verification, ActionController::Parameters.new).permit(*Users::ContactChange::STAFF_PROOF_FIELDS)
     end
 
     def user_create_params

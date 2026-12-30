@@ -1198,14 +1198,14 @@
 
       <fieldset class="mb-4">
         <legend class="form-label mb-1">Notification Method</legend>
-        <p class="mb-2 text-xs text-gray-500">This choice applies to this rejection notice only.</p>
+        <p class="mb-2 text-xs text-gray-500">Choose how to send this notice. A printed letter requires an existing profile with a mailing address.</p>
         <div class="flex flex-wrap gap-4">
           <label class="flex items-center">
-            <%= form.radio_button :communication_preference, "email", checked: true, class: "h-4 w-4 text-primary-600 border-gray-300" %>
+            <%= form.radio_button :communication_preference, 'email', required: true, class: 'h-4 w-4 text-primary-600 border-gray-300' %>
             <span class="ml-2 text-sm text-gray-700">Email</span>
           </label>
           <label class="flex items-center">
-            <%= form.radio_button :communication_preference, "letter", class: "h-4 w-4 text-primary-600 border-gray-300" %>
+            <%= form.radio_button :communication_preference, 'letter', required: true, class: 'h-4 w-4 text-primary-600 border-gray-300' %>
             <span class="ml-2 text-sm text-gray-700">Printed Letter</span>
           </label>
         </div>

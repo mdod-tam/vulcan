@@ -30,6 +30,7 @@ export default class extends Controller {
   }
 
   disconnect() {
+    this.preferenceRequest?.abort();
     this.element.removeEventListener("income-validation:validated", this._boundIncome);
     this.element.removeEventListener("input", this._boundSync);
     this.element.removeEventListener("change", this._boundSync);
@@ -349,11 +350,16 @@ export default class extends Controller {
       const preference = data.communication_preference;
       if (request.signal.aborted || !data.found || !["email", "letter"].includes(preference)) return;
 
-      // Advise staff without silently changing a delivery method they already confirmed.
+      // An explicit choice wins even if the profile lookup finishes later.
+      const choices = dialog.querySelector("form").elements.namedItem("communication_preference");
+      if (!choices.value) {
+        choices.value = preference;
+        dialog.querySelector("#rejection_recipient_confirmed").checked = false;
+      }
       dialog.querySelector("#rejection-preference-value").textContent = preference === "letter" ? "Printed Letter" : "Email";
       notice.classList.remove("hidden");
     } catch (_error) {
-      // Preference lookup failure must not prevent modal use.
+      // The required radio group stays unset until staff choose a method.
     }
   }
 }

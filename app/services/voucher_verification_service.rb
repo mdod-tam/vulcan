@@ -1,8 +1,7 @@
 # frozen_string_literal: true
 
 # Checks a constituent's date of birth before a vendor may redeem their voucher. Failed guesses are
-# counted per voucher and vendor in VoucherVerificationThrottle; the session only carries the
-# resulting grant.
+# limited both per vendor and across all vendors for the voucher. A successful grant is session-bound.
 class VoucherVerificationService
   attr_reader :voucher, :vendor, :submitted_dob_str, :access, :max_attempts
 

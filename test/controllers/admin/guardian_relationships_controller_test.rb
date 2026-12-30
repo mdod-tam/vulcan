@@ -41,6 +41,41 @@ module Admin
       assert Application.exists?(@application.id)
     end
 
+    test 'removal releases an invalid application without changing intake data or status' do
+      @application.update_column(:application_date, nil)
+      assert_not @application.valid?
+      status = @application.status
+      delete admin_guardian_relationship_path(@relationship)
+
+      assert_redirected_to admin_user_path(@guardian)
+      assert_not GuardianRelationship.exists?(@relationship.id)
+      assert_nil @application.reload.managing_guardian_id
+      assert_nil @application.application_date
+      assert_equal status, @application.status
+      assert_not @application.accessible_by?(@guardian)
+      assert @application.accessible_by?(@dependent)
+      assert Event.exists?(action: 'managing_guardian_removed', auditable: @application, user: @admin)
+      assert_not @application.valid?
+    end
+
+    test 'revocation validation refuses a live relationship or an unrelated change' do
+      @application.managing_guardian = nil
+      assert_not @application.valid?(:guardian_revocation)
+      @relationship.destroy!
+      @application.application_date = nil
+      assert_not @application.valid?(:guardian_revocation)
+    end
+
+    test 'a failed audit keeps the relationship and management grant together' do
+      AuditEventService.stub(:log, ->(**) { raise ActiveRecord::RecordInvalid, Event.new }) do
+        delete admin_guardian_relationship_path(@relationship)
+      end
+      assert_redirected_to admin_user_path(@guardian)
+      assert flash[:alert].present?
+      assert GuardianRelationship.exists?(@relationship.id)
+      assert @application.reload.accessible_by?(@guardian)
+    end
+
     test 'an unknown relationship cannot remove an existing relationship' do
       missing_id = GuardianRelationship.maximum(:id) + 1
       assert_no_difference ['GuardianRelationship.count', 'User.count', 'Application.count'] do

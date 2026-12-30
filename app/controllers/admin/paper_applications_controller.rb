@@ -163,6 +163,11 @@ module Admin
                                      error_message: 'Confirm the applicant and recipient against the paper application before sending.')
       end
 
+      unless %w[email letter].include?(notification_params[:communication_preference])
+        return handle_error_response(html_redirect_path: admin_applications_path,
+                                     error_message: 'Choose Email or Printed Letter before sending.')
+      end
+
       if requested_letter_delivery?(notification_params) && !recipient.is_a?(User)
         handle_error_response(
           html_redirect_path: admin_applications_path,

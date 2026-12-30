@@ -120,6 +120,36 @@ module Admin
       other_run&.close
     end
 
+    test 'retrying a held purchase clears the retry without saving an empty invoice or sending a notice' do
+      purchase = create(:voucher_transaction, vendor: @vendor, processed_at: 2.days.ago, billing_hold_at: Time.current,
+                                              billing_hold_by: @admin, billing_hold_reason: 'Review')
+      InvoiceGenerationFailure.record!(vendor_id: @vendor.id, cutoff: Time.current, error: RuntimeError.new('retry'))
+
+      assert_no_difference ['Invoice.count', 'Event.where(action: "generated").count'] do
+        assert_no_enqueued_emails { post generate_admin_invoices_path, params: { vendor_id: @vendor.id } }
+      end
+      assert_redirected_to admin_invoices_path
+      assert_match 'No invoice was needed', flash[:notice]
+      assert_nil purchase.reload.invoice_id
+      assert_not InvoiceGenerationFailure.unresolved.exists?(vendor_id: @vendor.id)
+    end
+
+    test 'an audit failure after a staff claim rolls back the invoice and leaves the purchase available for retry' do
+      purchase = create(:voucher_transaction, vendor: @vendor, processed_at: 2.days.ago)
+      AuditEventService.stub(:log, ->(**) { raise 'audit failed' }) do
+        assert_no_difference 'Invoice.count' do
+          assert_no_enqueued_emails { post generate_admin_invoices_path, params: { vendor_id: @vendor.id } }
+        end
+      end
+      assert_nil purchase.reload.invoice_id
+      assert InvoiceGenerationFailure.unresolved.exists?(vendor_id: @vendor.id)
+      assert_difference 'Invoice.count', 1 do
+        2.times { post generate_admin_invoices_path, params: { vendor_id: @vendor.id } }
+      end
+      assert purchase.reload.invoice
+      assert_not InvoiceGenerationFailure.unresolved.exists?(vendor_id: @vendor.id)
+    end
+
     test 'a failed vendor is listed for retry until a retry succeeds' do
       InvoiceGenerationFailure.record!(vendor_id: @vendor.id, cutoff: Time.current, error: RuntimeError.new('boom'))
       create(:voucher_transaction, vendor: @vendor, amount: 15, processed_at: 2.days.ago)

@@ -532,12 +532,18 @@ class PasswordsControllerTest < ActionDispatch::IntegrationTest
     }
 
     assert_redirected_to sign_in_path
-    assert_equal 'Password successfully updated. Sign-in is paused for up to 60 minutes after too many failed attempts. ' \
-                 'Try again after that.', flash[:notice]
+    assert_equal I18n.t('passwords.updated_while_locked', count: 5), flash[:notice]
     @user.reload
     assert @user.authenticate('NewValid*Password123')
     assert_equal 0, @user.sessions.count
     assert_predicate @user, :account_locked?
+  end
+
+  test 'password update reports the time remaining on an escalated lock' do
+    @user.update_columns(failed_attempts: UserAuthentication::MAX_LOGIN_ATTEMPTS + 1, locked_at: 10.minutes.ago)
+    patch password_path, params: { password_challenge: 'password1234', password: 'NewValid*Password123',
+                                   password_confirmation: 'NewValid*Password123' }
+    assert_equal I18n.t('passwords.updated_while_locked', count: 50), flash[:notice]
   end
 
   test 'password update explains a lock applied after the request loaded the user' do
@@ -562,7 +568,7 @@ class PasswordsControllerTest < ActionDispatch::IntegrationTest
     assert @user.authenticate('NewValid*Password123')
     assert_equal 0, @user.sessions.count
     assert_predicate @user, :account_locked?
-    assert_equal I18n.t('passwords.updated_while_locked', minutes: 60), flash[:notice]
+    assert_equal I18n.t('passwords.updated_while_locked', count: 5), flash[:notice]
   end
 
   def test_should_redirect_turbo_stream_password_update_to_dashboard

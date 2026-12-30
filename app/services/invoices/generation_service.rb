@@ -13,7 +13,7 @@ module Invoices
   # update (invoice_id IS NULL), so a purchase can be on only one invoice. The invoice period and total
   # come from what was claimed; if nothing was claimed, no invoice is left behind.
   #
-  # Scheduled runs and staff retries share one session-level advisory lock. A run
+  # Scheduled runs and staff retries share one advisory lock. A run
   # that finds the lock taken reports that invoicing is already running; it is not a failure.
   # A vendor whose invoicing fails is recorded in InvoiceGenerationFailure for staff to retry; a later
   # success resolves it. Notices are requested after commit; an enqueue failure does not undo the invoice.
@@ -51,13 +51,16 @@ module Invoices
 
     def with_run_lock
       ActiveRecord::Base.connection_pool.with_connection do |connection|
-        locked = connection.select_value("SELECT pg_try_advisory_lock(#{LOCK_KEY})")
+        # Staff writes stay invisible until authorization commits. Keep the lock through that commit.
+        outer_transaction = connection.transaction_open?
+        lock = outer_transaction ? 'pg_try_advisory_xact_lock' : 'pg_try_advisory_lock'
+        locked = connection.select_value("SELECT #{lock}(#{LOCK_KEY})")
         return success('Invoicing is already running', { already_running: true, invoices_created: 0 }) unless locked
 
         begin
           yield
         ensure
-          connection.select_value("SELECT pg_advisory_unlock(#{LOCK_KEY})")
+          connection.select_value("SELECT pg_advisory_unlock(#{LOCK_KEY})") unless outer_transaction
         end
       end
     end
@@ -74,9 +77,7 @@ module Invoices
       scopes.flat_map { |scope| scope.distinct.pluck(:vendor_id) }.uniq
     end
 
-    # Returns the committed invoice, or nil when nothing was claimed or creation failed.
-    # Notification and retry-entry resolution follow invoice creation. Their failures do not undo it;
-    # a later run can clear a retry entry left behind.
+    # Staff authorization can keep an outer transaction open after the vendor savepoint releases.
     def invoice_vendor(vendor_id)
       invoice = create_invoice_with_unique_number(vendor_id)
     rescue StandardError => e
@@ -84,8 +85,8 @@ module Invoices
       @failed_vendor_ids << vendor_id
       InvoiceGenerationFailure.record!(vendor_id: vendor_id, cutoff: cutoff, error: e)
       nil
-    else # Not covered by the rescue above: the invoice is committed by now.
-      queue_vendor_notification(invoice) if invoice
+    else
+      ActiveRecord.after_all_transactions_commit { queue_vendor_notification(invoice) } if invoice
       clear_failure(vendor_id)
       invoice
     end
@@ -119,7 +120,8 @@ module Invoices
     end
 
     def create_invoice(vendor_id)
-      ActiveRecord::Base.transaction do
+      # A no-claim rollback must discard the provisional invoice even inside a staff request.
+      ActiveRecord::Base.transaction(requires_new: true) do
         invoice = Invoice.create!(vendor_id: vendor_id, start_date: cutoff - 1.day, end_date: cutoff,
                                   status: :invoice_pending, invoice_number: Invoice.generate_number)
         claimed = eligible_purchases.where(vendor_id: vendor_id)

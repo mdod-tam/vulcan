@@ -4,8 +4,7 @@
 # or cache: signing out must not reset it, and the row lock serializes parallel guesses.
 #
 # Failures count within a window that starts at the first one. Reaching the limit locks this
-# vendor out of this voucher for PERIOD; no single vendor can lock a
-# constituent out everywhere.
+# vendor out of this voucher for PERIOD. A shared limit also applies across recent vendor windows.
 class VoucherVerificationThrottle < ApplicationRecord
   PERIOD = 30.minutes
 

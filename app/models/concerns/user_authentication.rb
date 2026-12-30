@@ -57,8 +57,13 @@ module UserAuthentication
   # A read only. An expired lock stays on the row until the next failed login or sign-in clears it under the
   # user lock, so this method writes nothing.
   def account_locked?
-    duration = failed_attempts.to_i > MAX_LOGIN_ATTEMPTS ? LOCK_DURATION : INITIAL_LOCK_DURATION
-    locked_at.present? && locked_at > duration.ago
+    account_locked_until&.future? || false
+  end
+
+  def account_locked_until
+    return unless locked_at
+
+    locked_at + (failed_attempts.to_i > MAX_LOGIN_ATTEMPTS ? LOCK_DURATION : INITIAL_LOCK_DURATION)
   end
 
   # Counts one failed password attempt and applies the lock at MAX_LOGIN_ATTEMPTS. The counter and locked_at

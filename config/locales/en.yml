@@ -1328,7 +1328,9 @@ en:
     mismatch: "New password and confirmation do not match."
     updated: "Password successfully updated."
     rate_limited: Too many password change attempts. Please try again later.
-    updated_while_locked: "Password successfully updated. Sign-in is paused for up to %{minutes} minutes after too many failed attempts. Try again after that."
+    updated_while_locked:
+      one: "Password successfully updated. After too many failed attempts, sign-in is paused for up to one more minute."
+      other: "Password successfully updated. After too many failed attempts, sign-in is paused for up to %{count} more minutes."
     update_failed: "Unable to update password. %{details}."
     edit:
       reset: "Reset Password"

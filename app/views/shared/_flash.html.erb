@@ -1,6 +1,7 @@
 <% if flash.any? %>
   <div class="flash-messages">
     <% flash.each do |type, message| %>
+      <% next unless %w[notice success alert warning error].include?(type.to_s) %>
       <div role="<%= %w[notice success].include?(type.to_s) ? 'status' : 'alert' %>"
            aria-live="<%= %w[notice success].include?(type.to_s) ? 'polite' : 'assertive' %>" aria-atomic="true"
            class="flash-message flash-<%= type %>" data-testid="flash-<%= type %>">

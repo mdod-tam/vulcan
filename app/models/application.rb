@@ -111,30 +111,34 @@ class Application < ApplicationRecord
   # Retain late DocuSeal or secure-upload submissions when certification is received or approved,
   # or when the request predates rejection.
   has_many_attached :additional_disability_certifications
-  validates :disability_certification, :additional_disability_certifications, document: { purpose: :certification }
+  # Releasing a former guardian cannot require staff to repair an unrelated intake record.
+  with_options except_on: :guardian_revocation do
+    validates :disability_certification, :additional_disability_certifications, document: { purpose: :certification }
 
-  validates :application_date, presence: true
+    validates :application_date, presence: true
+    validates :maryland_resident, inclusion: { in: [true], message: 'You must be a Maryland resident to apply' }, unless: :status_draft?
+    validates :terms_accepted, acceptance: { accept: true }, if: :submitted?
+    validates :information_verified, acceptance: { accept: true }, if: :submitted?
+    validates :disability_information_release_authorized, acceptance: { accept: true }, if: -> { submitted? && !skip_certifying_professional_validation? }
+    validates :certifying_professional_name, presence: true, unless: :skip_certifying_professional_validation?
+    validates :certifying_professional_phone, presence: true, unless: :skip_certifying_professional_validation?
+    validates :certifying_professional_email, presence: true, unless: :skip_certifying_professional_validation?
+    validates :self_certify_disability, inclusion: { in: [true, false] }, unless: :status_draft?
+    validates :alternate_contact_phone,
+              format: { with: /\A\+?[\d\-()\s]+\z/, allow_blank: true }
+    validates :alternate_contact_email,
+              format: { with: URI::MailTo::EMAIL_REGEXP, allow_blank: true }
+    validate :constituent_must_have_disability, if: :validate_disability?
+  end
   validates :status, presence: true
-  validates :maryland_resident, inclusion: { in: [true], message: 'You must be a Maryland resident to apply' }, unless: :status_draft?
-  validates :terms_accepted, acceptance: { accept: true }, if: :submitted?
-  validates :information_verified, acceptance: { accept: true }, if: :submitted?
-  validates :disability_information_release_authorized, acceptance: { accept: true }, if: -> { submitted? && !skip_certifying_professional_validation? }
-  validates :certifying_professional_name, presence: true, unless: :skip_certifying_professional_validation?
-  validates :certifying_professional_phone, presence: true, unless: :skip_certifying_professional_validation?
-  validates :certifying_professional_email, presence: true, unless: :skip_certifying_professional_validation?
-  validates :self_certify_disability, inclusion: { in: [true, false] }, unless: :status_draft?
-  validates :alternate_contact_phone,
-            format: { with: /\A\+?[\d\-()\s]+\z/, allow_blank: true }
-  validates :alternate_contact_email,
-            format: { with: URI::MailTo::EMAIL_REGEXP, allow_blank: true }
   validate :waiting_period_completed, on: :create
-  validate :constituent_must_have_disability, if: :validate_disability?
+  validate :only_release_removed_guardian, on: :guardian_revocation
   validate :managing_guardian_cannot_be_applicant
   validate :managing_guardian_matches_applicant
 
   delegate :present?, to: :active_training_session, prefix: true
 
-  before_validation :scrub_income_fields, if: :should_scrub_income?
+  before_validation :scrub_income_fields, if: :should_scrub_income?, except_on: :guardian_revocation
   before_validation :ensure_managing_guardian_set, if: -> { new_record? || will_save_change_to_user_id? }
   before_save :stamp_workflow_defaults!, if: :new_record?, prepend: true
   after_update :reconcile_pending_letters_after_owner_change
@@ -695,6 +699,14 @@ class Application < ApplicationRecord
     return true if submitted?
 
     false
+  end
+
+  def only_release_removed_guardian
+    previous = managing_guardian_id_in_database
+    return if persisted? && previous && managing_guardian_id.nil? && changed_attribute_names_to_save == ['managing_guardian_id'] &&
+              !GuardianRelationship.exists?(guardian_id: previous, dependent_id: user_id)
+
+    errors.add(:base, 'Only a removed guardian can be released')
   end
 
   def managing_guardian_cannot_be_applicant

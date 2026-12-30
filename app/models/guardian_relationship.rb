@@ -15,7 +15,7 @@ class GuardianRelationship < ApplicationRecord
 
   # Lock in the same order as secure-request issuance. Removal and revocation must commit together.
   def remove_by!(actor)
-    self.class.transaction do
+    self.class.transaction(requires_new: true) do
       users = User.lock_for_merge_integrity!(guardian_id, dependent_id, actor.id)
       actor = users.fetch(actor.id)
       next false unless actor.public_login_active? && (actor.admin? || (actor.constituent? && actor.id == guardian_id))
@@ -29,6 +29,9 @@ class GuardianRelationship < ApplicationRecord
       log_change!('guardian_relationship_removed', actor)
       true
     end
+  rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotDestroyed => e
+    Rails.logger.error("Guardian relationship removal rolled back relationship_id=#{id} error=#{e.class.name}")
+    false
   end
 
   def log_change!(action, actor)
@@ -40,7 +43,8 @@ class GuardianRelationship < ApplicationRecord
 
   def revoke_access!(application, actor)
     if application.managing_guardian_id == guardian_id
-      application.update!(managing_guardian: nil)
+      application.managing_guardian = nil
+      application.save!(context: :guardian_revocation)
       AuditEventService.log(action: 'managing_guardian_removed', actor: actor, auditable: application,
                             metadata: { guardian_id: guardian_id, relationship_id: id, operation_id: SecureRandom.uuid })
     end
