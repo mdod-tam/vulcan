@@ -5,27 +5,25 @@ module VendorPortal
   class VouchersController < BaseController
     include ActionView::Helpers::NumberHelper # For number_to_currency
 
-    # Every action given a voucher code looks it up, so the gate runs first whenever there is one;
-    # the code-free index still lists a vendor's own vouchers.
-    before_action :require_voucher_processing_approval, if: -> { params[:code].present? }
-    before_action :set_voucher, only: %i[show verify verify_dob redeem process_redemption]
+    before_action :protect_voucher_pages
+    before_action :require_voucher_processing_approval, except: :index
+    before_action :set_voucher, only: %i[verify verify_dob redeem process_redemption]
     before_action :check_voucher_active, only: %i[verify redeem]
     before_action :check_identity_verified, only: %i[redeem]
 
     def index
       @vouchers = current_user.processed_vouchers.order(updated_at: :desc)
-
-      return if params[:code].blank?
-
-      voucher = Voucher.where(status: :active).find_by(code: params[:code])
-      if voucher
-        redirect_to verify_vendor_portal_voucher_path(voucher.code)
-      else
-        flash.now[:alert] = t('alerts.invalid_voucher_code')
-      end
     end
 
-    def show; end
+    def create
+      session.delete(:voucher_access)
+      code = params.expect(:code)
+      voucher = Voucher.where(status: :active).find_by(code: code)
+      return redirect_to vendor_portal_vouchers_path, alert: t('alerts.invalid_voucher_code') unless voucher
+
+      voucher_access.start(voucher, current_user)
+      redirect_to verify_vendor_portal_voucher_path(voucher), status: :see_other
+    end
 
     # Viewing the form never resets the failure count; only a successful check or the lockout
     # period does.
@@ -37,27 +35,25 @@ module VendorPortal
     end
 
     def verify_dob
-      result = VoucherVerificationService.new(@voucher, params[:date_of_birth], session, vendor: current_user).verify
+      result = VoucherVerificationService.new(@voucher, params[:date_of_birth], access: voucher_access, vendor: current_user).verify
 
       record_verification_event(result)
 
       if result.success?
         flash[:notice] = t("alerts.#{result.message_key}")
-        redirect_to redeem_vendor_portal_voucher_path(@voucher.code)
+        redirect_to redeem_vendor_portal_voucher_path(@voucher)
       elsif result.locked_out?
         redirect_to vendor_portal_vouchers_path, alert: locked_out_message(result.retry_at)
       elsif result.unavailable?
         redirect_to vendor_portal_vouchers_path, alert: t("alerts.#{result.message_key}")
       else
         flash[:alert] = t("alerts.#{result.message_key}", attempts_left: result.attempts_left)
-        redirect_to verify_vendor_portal_voucher_path(@voucher.code)
+        redirect_to verify_vendor_portal_voucher_path(@voucher)
       end
     end
 
-    # Each visit starts a new purchase with its own submission ID; process_redemption keeps it on a retry.
     def redeem
-      # The before actions redirect when the voucher is inactive or the identity is unverified.
-      render_redemption_form(submission_id: SecureRandom.uuid)
+      render_redemption_form(submission_id: voucher_access.submission(@voucher, current_user))
     end
 
     def process_redemption
@@ -68,25 +64,31 @@ module VendorPortal
         product_ids: params[:product_ids],
         notes: params[:notes],
         submission_id: params[:submission_id],
-        session: session
+        access: voucher_access
       )
 
       if result.success?
         flash[:notice] = result.message
         redirect_to vendor_portal_dashboard_path
-      elsif result.data&.dig(:error_type) == :identity_verification_required
+      elsif %i[identity_verification_required submission_conflict].include?(result.data&.dig(:error_type))
         flash[:alert] = result.message
-        redirect_to verify_vendor_portal_voucher_path(@voucher.code)
+        redirect_to verify_vendor_portal_voucher_path(@voucher)
       else
         flash.now[:alert] = result.message
-        # The same submission ID keeps a corrected retry from recording a second purchase. A form used
-        # for a different purchase gets a new one.
-        retry_id = result.data&.dig(:error_type) == :submission_conflict ? SecureRandom.uuid : params[:submission_id]
-        render_redemption_form(submission_id: retry_id.presence || SecureRandom.uuid, status: :unprocessable_content)
+        render_redemption_form(submission_id: voucher_access.submission(@voucher, current_user), status: :unprocessable_content)
       end
     end
 
     private
+
+    def voucher_access
+      @voucher_access ||= VoucherAccess.new(session, session_record: current_session, token: presented_session_token)
+    end
+
+    def protect_voucher_pages
+      response.headers['Cache-Control'] = 'no-store'
+      response.headers['Referrer-Policy'] = 'no-referrer'
+    end
 
     def render_redemption_form(submission_id:, status: :ok)
       @submission_id = submission_id
@@ -99,8 +101,7 @@ module VendorPortal
     end
 
     def set_voucher
-      # An unknown code redirects to the voucher list.
-      @voucher = Voucher.find_by(code: params[:code])
+      @voucher = Voucher.find_by(id: params[:id]) if voucher_access.authorized?(params[:id], current_user)
       return if @voucher
 
       flash[:alert] = t('alerts.invalid_voucher_code')
@@ -118,12 +119,11 @@ module VendorPortal
       return if identity_verified?(@voucher)
 
       flash[:alert] = 'Identity verification is required before redemption'
-      redirect_to verify_vendor_portal_voucher_path(@voucher.code)
+      redirect_to verify_vendor_portal_voucher_path(@voucher)
     end
 
     def identity_verified?(voucher)
-      session[:verified_vouchers].present? &&
-        session[:verified_vouchers].include?(voucher.id)
+      voucher_access.submission(voucher, current_user).present?
     end
 
     def locked_out_message(retry_at)
@@ -137,7 +137,6 @@ module VendorPortal
         auditable: @voucher,
         metadata: {
           voucher_id: @voucher.id,
-          voucher_code: @voucher.code,
           constituent_id: @voucher.application.user_id,
           successful: result.success?,
           locked_out: result.locked_out?,

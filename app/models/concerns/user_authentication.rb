@@ -9,6 +9,7 @@ module UserAuthentication
   PASSWORD_MIN_LENGTH = 12
   MAX_LOGIN_ATTEMPTS = 5
   LOCK_DURATION = 1.hour
+  INITIAL_LOCK_DURATION = 5.minutes
   TOTP_MAX_ATTEMPTS = 5
   TOTP_ATTEMPT_PERIOD = 15.minutes
   TWO_FACTOR_SIGN_IN_EXPIRY = 10.minutes
@@ -56,15 +57,23 @@ module UserAuthentication
   # A read only. An expired lock stays on the row until the next failed login or sign-in clears it under the
   # user lock, so this method writes nothing.
   def account_locked?
-    locked_at.present? && locked_at > LOCK_DURATION.ago
+    account_locked_until&.future? || false
+  end
+
+  def account_locked_until
+    return unless locked_at
+
+    locked_at + (failed_attempts.to_i > MAX_LOGIN_ATTEMPTS ? LOCK_DURATION : INITIAL_LOCK_DURATION)
   end
 
   # Counts one failed password attempt and applies the lock at MAX_LOGIN_ATTEMPTS. The counter and locked_at
   # change in one write under the user lock, so concurrent failures cannot lose a count or miss the lock.
-  # An expired lock starts a fresh count.
+  # A first lock is short. Further failures within the hour escalate to the full hold.
   def record_failed_login!
     with_lock do
-      attempts = login_lock_expired? ? 1 : failed_attempts.to_i + 1
+      next if account_locked?
+
+      attempts = locked_at && locked_at <= LOCK_DURATION.ago ? 1 : failed_attempts.to_i + 1
       now = Time.current
 
       # Skip validations and callbacks so that invalid legacy profile data cannot block counting or locking.
@@ -156,10 +165,6 @@ module UserAuthentication
 
     client_data = JSON.parse(WebAuthn.configuration.relying_party.encoder.decode(assertion['response']['clientDataJSON']))
     client_data.is_a?(Hash) && client_data.values_at('type', 'challenge', 'origin').all?(String)
-  end
-
-  def login_lock_expired?
-    locked_at.present? && !account_locked?
   end
 
   def reset_totp_attempt_window

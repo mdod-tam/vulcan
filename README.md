@@ -229,6 +229,8 @@ Development boots without scanner credentials. Testing real uploads requires bot
 
 ### Heroku-style deployment
 
+Production accepts requests only for the hostname in `APPLICATION_HOST`. Supply a bare hostname. Check the custom domain, health checks and webhook destinations before routing traffic. Every shipping request requires a vendor account. Before applying the vendor binding migration, confirm that `purchase_order_shipping_requests` is empty. If it contains rows, pause the release and review their ownership before migrating.
+
 The checked-in [Procfile](Procfile) defines web, worker, and release processes. Start with a Heroku app and attached Postgres database; [Heroku's Rails guide](https://devcenter.heroku.com/articles/getting-started-with-rails8#create-a-heroku-app) covers provisioning. Set the [production configuration](#production-essentials), including storage and integration credentials.
 
 Keep `heroku/nodejs` before `heroku/ruby` so asset builds use Yarn selected by `packageManager`. Verify libvips in the target runtime before release. See [native-library checks and the development-first rollout](docs/infrastructure/active_storage_s3_setup.md#image-processing-prerequisites).

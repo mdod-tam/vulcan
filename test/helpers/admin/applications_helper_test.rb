@@ -262,11 +262,11 @@ module Admin
     end
 
     test 'voucher activity distinguishes automatic approval and manual issuance using the recorded date and value' do
-      metadata = { 'voucher_code' => 'ABC123', 'initial_value' => 1250, 'issued_at' => Time.zone.local(2026, 4, 2, 10).iso8601 }
+      metadata = { 'voucher_id' => 123, 'initial_value' => 1250, 'issued_at' => Time.zone.local(2026, 4, 2, 10).iso8601 }
       expected = {
-        'automatic' => 'Voucher ABC123 automatically issued on April 02, 2026 for $1,250.00',
-        'manual_approval' => 'Voucher ABC123 issued after admin approval on April 02, 2026 for $1,250.00',
-        'manual' => 'Voucher ABC123 assigned on April 02, 2026 for $1,250.00'
+        'automatic' => 'Voucher 123 automatically issued on April 02, 2026 for $1,250.00',
+        'manual_approval' => 'Voucher 123 issued after admin approval on April 02, 2026 for $1,250.00',
+        'manual' => 'Voucher 123 assigned on April 02, 2026 for $1,250.00'
       }
       expected.each do |method, text|
         assert_equal text, voucher_assignment_detail(metadata.merge('assignment_method' => method), fallback_time: 1.year.ago)

@@ -9,7 +9,7 @@
     <dl class="mt-4 grid gap-4 sm:grid-cols-2">
       <div><dt class="font-medium">User</dt><dd><%= @recovery_request.user.full_name %></dd></div>
       <div><dt class="font-medium">Email</dt><dd class="break-words"><%= display_contact_email(@recovery_request.user) %></dd></div>
-      <div><dt class="font-medium">Status</dt><dd><%= @recovery_request.status.titleize %></dd></div>
+      <div><dt class="font-medium">Status</dt><dd><%= @recovery_request.expired? ? 'Expired' : @recovery_request.status.titleize %></dd></div>
       <div><dt class="font-medium">Submitted</dt><dd><%= l(@recovery_request.created_at, format: :long) %></dd></div>
       <div><dt class="font-medium">IP address</dt><dd><%= @recovery_request.ip_address %></dd></div>
       <div><dt class="font-medium">User agent</dt><dd class="break-words text-sm"><%= @recovery_request.user_agent %></dd></div>
@@ -74,6 +74,8 @@
         <% end %>
       <% end %>
     </section>
+  <% elsif @recovery_request.expired? %>
+    <p class="mt-4">This request expired. The user can submit a new request.</p>
   <% else %>
     <section class="card mt-6 p-6" aria-labelledby="recovery-outcome-heading">
       <h2 id="recovery-outcome-heading" class="text-lg font-medium">Recovery outcome</h2>

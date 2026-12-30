@@ -503,6 +503,7 @@ es:
         expired: "Este enlace seguro ha vencido."
         resent: "Si esta solicitud se puede reenviar, se enviará un nuevo enlace seguro usando la información de contacto elegible que esté registrada en ese momento."
         invalid_request: "Este enlace seguro ya no está disponible."
+        contact_staff: Comuníquese con el equipo de MAT para cambiar los datos del profesional que ya están registrados.
         certifying_professional_name_blank: "Ingrese el nombre del profesional certificador."
         certifying_professional_phone_blank: "Ingrese el número de teléfono del profesional certificador."
         certifying_professional_email_blank: "Ingrese el correo electrónico del profesional certificador."
@@ -1150,7 +1151,10 @@ es:
     invalid_reset_link: "El enlace para restablecer la contraseña no es válido o ha vencido."
     mismatch: "La nueva contraseña y la confirmación no coinciden."
     updated: "Su contraseña se actualizó correctamente."
-    updated_while_locked: "Su contraseña se actualizó correctamente. El inicio de sesión está en pausa hasta por %{minutes} minutos tras demasiados intentos fallidos. Vuelva a intentarlo después."
+    rate_limited: Demasiados intentos de cambiar la contraseña. Inténtelo de nuevo más tarde.
+    updated_while_locked:
+      one: "Su contraseña se actualizó correctamente. Tras demasiados intentos fallidos, el inicio de sesión está en pausa hasta por un minuto más."
+      other: "Su contraseña se actualizó correctamente. Tras demasiados intentos fallidos, el inicio de sesión está en pausa hasta por %{count} minutos más."
     update_failed: "No se pudo actualizar la contraseña. %{details}."
     edit:
       reset: "Restablecer contraseña"

@@ -5,8 +5,7 @@ require 'test_helper'
 class SecureProviderInfoFormsControllerTest < ActionDispatch::IntegrationTest
   setup { ensure_system_audit_actor! }
 
-  test 'a real secure submission keeps review evidence with masked provider history' do
-    actor = ensure_system_audit_actor!
+  test 'a secure link cannot replace an existing provider or disclose the address' do
     application = create(:application, status: :awaiting_proof, certifying_professional_name: 'Existing Doctor',
                                        certifying_professional_email: 'existing@example.test', certifying_professional_phone: '410-555-1234')
     token = SecureRequestForm.generate_public_token
@@ -16,19 +15,12 @@ class SecureProviderInfoFormsControllerTest < ActionDispatch::IntegrationTest
       certifying_professional_name: 'Incoming Doctor', certifying_professional_email: 'incoming@example.test', certifying_professional_phone: '202-555-5678'
     }
 
-    assert_response :redirect
-    assert form.reload.submitted?
-    assert_equal 'incoming@example.test', application.reload.certifying_professional_email
-    event = Event.where(action: 'certifying_professional_info_updated', auditable: application).order(:id).last
-    assert_equal actor.id, event.user_id
-    assert event.metadata['review_required']
-    assert_equal form.id, event.metadata['secure_request_form_id']
-    assert_equal({ 'old' => 'e***@e***.test', 'new' => 'i***@e***.test' }, event.field_changes['certifying_professional_email'])
-    assert_equal({ 'old' => '***-***-1234', 'new' => '***-***-5678' }, event.field_changes['certifying_professional_phone'])
-    %w[existing@example.test incoming@example.test 410-555-1234 202-555-5678].each do |value|
-      assert_not_includes event.metadata.to_json, value
-    end
-    assert_not_includes event.metadata.to_json, token
+    assert_response :unprocessable_content
+    assert_not form.reload.submitted?
+    assert_equal 'existing@example.test', application.reload.certifying_professional_email
+    assert_not_includes response.body, 'existing@example.test'
+    assert_select '[role=alert]', text: /contact the MAT Team/
+    assert_not Event.exists?(action: 'certifying_professional_info_updated', auditable: application)
   end
 
   test 'request locale is scoped to the secure form delivery owner and reset after rendering' do

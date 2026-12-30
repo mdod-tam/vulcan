@@ -22,12 +22,11 @@ module VendorPortal
       Policy.stubs(:get).with('voucher_validity_period_months').returns(6)
       Policy.stubs(:voucher_validity_period).returns(6.months)
 
-      get vendor_portal_vouchers_path # initializes the session
+      post vendor_portal_vouchers_path, params: { code: @voucher.code }
 
-      # Stubs replace the session-based identity verification.
-      VendorPortal::VouchersController.any_instance.stubs(:identity_verified?).with(anything).returns(true)
-      VendorPortal::VouchersController.any_instance.stubs(:check_identity_verified).returns(true)
-      VendorPortal::VouchersController.any_instance.stubs(:check_voucher_active).returns(true)
+      post verify_dob_vendor_portal_voucher_path(@voucher), params: { date_of_birth: @constituent.date_of_birth.iso8601 }
+      @submission = session[:voucher_access]['submission']
+      assert @submission
     end
 
     def test_get_index
@@ -49,7 +48,7 @@ module VendorPortal
       )
       Vouchers::RedemptionService.stubs(:call).returns(mock_result)
 
-      post process_redemption_vendor_portal_voucher_path(@voucher.code),
+      post process_redemption_vendor_portal_voucher_path(@voucher),
            params: { amount: 100.0, product_ids: [@product.id], notes: 'Test notes' }
 
       assert_redirected_to vendor_portal_dashboard_path
@@ -58,16 +57,15 @@ module VendorPortal
 
     test 'unavailable selected model remains removable on retry without spending voucher value' do
       FeatureFlag.enable!(:vouchers_enabled)
-      Vouchers::RedemptionService.any_instance.stubs(:identity_verified?).returns(true)
       product = create(:product, archived_at: Time.current)
       assert_no_difference ['VoucherTransaction.count', 'VoucherTransactionProduct.count'] do
-        post process_redemption_vendor_portal_voucher_path(@voucher.code),
-             params: { amount: '100.00', product_ids: [product.id.to_s], submission_id: 'unavailable-retry' }
+        post process_redemption_vendor_portal_voucher_path(@voucher),
+             params: { amount: '100.00', product_ids: [product.id.to_s], submission_id: @submission }
       end
       assert_response :unprocessable_content
       assert_select "input[name='product_ids[]'][value='#{product.id}'][checked]"
       assert_select 'body', text: /This product is unavailable\. Uncheck it and choose another product\./
-      assert_select "input[name='submission_id'][value='unavailable-retry']"
+      assert_select "input[name='submission_id'][value='#{@submission}']"
       assert_select "input[name='amount'][value='100.00']"
       assert_equal @voucher.initial_value, @voucher.reload.remaining_value
     end
@@ -82,14 +80,14 @@ module VendorPortal
       )
       Vouchers::RedemptionService.stubs(:call).returns(mock_result)
 
-      post process_redemption_vendor_portal_voucher_path(@voucher.code),
-           params: { amount: '100.00', product_ids: [], submission_id: 'retry-me' }
+      post process_redemption_vendor_portal_voucher_path(@voucher),
+           params: { amount: '100.00', product_ids: [], submission_id: @submission }
 
       # The form comes back with what was entered and the same submission ID, so a corrected retry
       # cannot record a second purchase.
       assert_response :unprocessable_content
       assert_select 'body', text: /Please select at least one product/
-      assert_select 'input[name="submission_id"][value="retry-me"]', visible: :all
+      assert_select "input[name='submission_id'][value='#{@submission}']", visible: :all
       assert_select 'input[name="amount"][value="100.00"]'
     end
   end

@@ -5,7 +5,8 @@ require 'test_helper'
 module VendorPortal
   class EquipmentOrdersControllerTest < ActionDispatch::IntegrationTest
     setup do
-      @system = ensure_system_audit_actor!
+      ensure_system_audit_actor!
+      @vendor = create(:vendor, :approved, email: 'orders@example.test', business_name: 'Test supplier')
       @admin = create(:admin)
       @order = create(:purchase_order, vendor_name: 'Test supplier', sent_at: nil)
       @first = create(:equipment_item, purchase_order: @order, shipping_address_1: '100 Vendor Test Ave')
@@ -13,10 +14,50 @@ module VendorPortal
       @other = create(:equipment_item, shipping_address_1: '200 Private Test Ave')
     end
 
+    test 'only the designated approved vendor can use a current link' do
+      path = send_order_link
+      sign_out
+      get path
+      assert_not_includes response.body, @first.shipping_address_1
+      sign_in_as(create(:vendor, :approved), bypass_mfa_enrollment: true)
+      get path
+      assert_select 'h1', 'Purchase order link unavailable'
+      patch path, params: shipment(@first)
+      assert_nil @first.reload.shipped_at
+      sign_out
+      sign_in_as(@vendor, bypass_mfa_enrollment: true)
+      @order.shipping_requests.sole.update!(expires_at: 1.minute.ago)
+      get path
+      assert_select 'h1', 'Purchase order link unavailable'
+    end
+
+    test 'a shipping request cannot lose its vendor even when validation is bypassed' do
+      send_order_link
+      request = @order.shipping_requests.sole
+      assert_equal @vendor, request.vendor
+      assert_not request.update(vendor: nil)
+      assert_predicate request.errors[:vendor], :present?
+
+      assert_raises(ActiveRecord::NotNullViolation) do
+        PurchaseOrderShippingRequest.transaction(requires_new: true) { request.update_column(:vendor_id, nil) }
+      end
+      assert_equal @vendor, request.reload.vendor
+    end
+
+    test 'an unrelated mailbox cannot receive the order' do
+      sign_in_as(@admin, bypass_mfa_enrollment: true)
+      attributes = send_parameters
+      attributes[:purchase_order_shipping_request][:recipient_email] = 'unknown@example.test'
+      assert_no_emails { post admin_purchase_order_shipping_request_path(@order), params: attributes }
+      assert_nil @order.reload.sent_at
+      assert_empty @order.shipping_requests
+    end
+
     test 'staff release the PO and a vendor can add partial shipments and safely retry' do
       assert_nil @order.sent_at
       path = send_order_link
       sign_out
+      sign_in_as(@vendor, bypass_mfa_enrollment: true)
       get path
       assert_response :success
       assert_includes response.headers.fetch('Cache-Control'), 'no-store'
@@ -42,13 +83,15 @@ module VendorPortal
       assert_equal 'FIRST-PACKAGE', @first.reload.tracking_number
       assert_nil @second.reload.shipped_at
       event = @first.events.find_by!(action: 'equipment_shipment_recorded')
-      assert_equal @system, event.user
+      assert_equal @vendor, event.user
       assert_equal @order.shipping_requests.sole.id, event.metadata.fetch('purchase_order_shipping_request_id')
 
       assert_emails(1) { patch path, params: shipment(@second, tracking: 'SECOND-PACKAGE') }
-      assert_redirected_to path
-      follow_redirect!
-      assert_select 'h3', 'Recorded shipments'
+      assert_redirected_to vendor_portal_dashboard_path
+      assert_match 'Tracking saved for all packages', flash[:notice]
+      get path
+      assert_select 'h1', 'Purchase order link unavailable'
+      assert @order.shipping_requests.sole.submitted?
       assert_select 'input[name="shipment[item_ids][]"]', count: 0
       assert_equal 'SECOND-PACKAGE', @second.reload.tracking_number
     end
@@ -56,6 +99,7 @@ module VendorPortal
     test 'a vendor link rejects foreign units and stale edits and can be revoked' do
       path = send_order_link
       sign_out
+      sign_in_as(@vendor, bypass_mfa_enrollment: true)
 
       assert_no_enqueued_emails { patch path, params: shipment(@other) }
       assert_response :unprocessable_content
@@ -78,6 +122,7 @@ module VendorPortal
       delete admin_purchase_order_shipping_request_path(@order), params: { shipping_request_id: request.id }
       assert_redirected_to admin_purchase_order_path(@order, anchor: 'vendor-shipping')
       sign_out
+      sign_in_as(@vendor, bypass_mfa_enrollment: true)
       get path
       assert_select 'h1', 'Purchase order link unavailable'
       assert_not_includes response.body, @first.shipping_address_1
@@ -89,6 +134,7 @@ module VendorPortal
       @first.update!(ProgramContact.office_shipping_snapshot.merge(shipping_destination: :mat_office))
       path = send_order_link
       sign_out
+      sign_in_as(@vendor, bypass_mfa_enrollment: true)
       get path
       assert_select 'h2', text: 'Ship to MAT office'
       assert_not EquipmentItem.needs_handoff_trainer.exists?(@first.id)
@@ -108,6 +154,7 @@ module VendorPortal
                         physical_address_1: '80 Postal Drive', city: 'Baltimore', state: 'MD', zip_code: '21201')
       path = send_order_link
       sign_out
+      sign_in_as(@vendor, bypass_mfa_enrollment: true)
 
       assert_no_difference 'PrintQueueItem.count' do
         assert_no_enqueued_emails { patch path, params: shipment(@first) }
@@ -150,6 +197,7 @@ module VendorPortal
       assert @order.shipping_requests.sole.revoked?
 
       sign_out
+      sign_in_as(@vendor, bypass_mfa_enrollment: true)
       get original_link
       assert_select 'h1', 'Purchase order link unavailable'
       assert_not_includes response.body, @first.reload.shipping_address_1

@@ -79,6 +79,16 @@ The system audit account is required at runtime: without it, public audit events
 
 Recurring schedules are declared independently of runtime feature flags. `CheckVoucherExpirationJob` checks `vouchers_enabled` when it executes, so a toggle affects the next run without restarting Solid Queue. A missing flag row uses its documented default; a failed database lookup raises rather than silently adopting that default. Proof-review reminders run daily at 06:15 UTC, and expired-session cleanup at 06:30 UTC; the queue worker must be running for these schedules to execute.
 
+### Public audit failures
+
+The admin dashboard shows one warning for up to an hour after the latest failure. Check the application logs for `public_audit_failure` to identify the affected operation and the reason.
+
+For `system_audit_actor_missing`, verify the configured system account and its administrator role. For `public_audit_write_failed`, check database availability and event validation for the reported operation. Investigate affected actions during the gap. Mandatory changes still roll back when attribution is unavailable. Avoid repeating public submissions or running bootstrap to clear the warning.
+
+## Heroku HTTPS
+
+The router forwards the original scheme. Keep Rails HTTPS enforcement enabled and preserve the forwarded scheme. After deployment, verify that HTTP requests to `/sign_in` and `/up` redirect to the same path over HTTPS on each allowed host. Confirm HTTPS serves the page without a redirect loop and sends HSTS and secure cookies.
+
 ## Heroku asset build
 
 Keep `heroku/nodejs` before `heroku/ruby`. Node installs the locked dependencies and prunes development dependencies. `package.json` provides a `heroku-postbuild` message instead of running its JavaScript build at this stage; Rails' `assets:precompile` owns both JavaScript and CSS compilation afterward. The asset builders are listed under `dependencies` in `package.json`, so Node's pruning retains them.

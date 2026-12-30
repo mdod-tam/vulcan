@@ -40,7 +40,7 @@ module ConstituentPortal
         }
       end
 
-      new_dependent = User.find_by(email: 'jane.doe.dependent@example.com')
+      new_dependent = User.find_by(dependent_email: 'jane.doe.dependent@example.com')
       assert(new_dependent, 'New dependent user was not created')
       assert_redirected_to constituent_portal_dashboard_url
 
@@ -79,7 +79,7 @@ module ConstituentPortal
         end
       end
 
-      new_dependent = User.find_by!(email: dependent_email)
+      new_dependent = User.find_by!(dependent_email: dependent_email)
       assert new_dependent.needs_duplicate_review
       assert_redirected_to constituent_portal_dashboard_url
 
@@ -373,7 +373,7 @@ module ConstituentPortal
         }
       end
 
-      new_dependent = User.find_by!(email: 'date.dependent@example.com')
+      new_dependent = User.find_by!(dependent_email: 'date.dependent@example.com')
       assert_equal Date.new(2010, 5, 15), new_dependent.date_of_birth
       assert_redirected_to constituent_portal_dashboard_url
     end
@@ -407,7 +407,7 @@ module ConstituentPortal
         post_dependent(body)
 
         assert_redirected_to constituent_portal_dashboard_url
-        assert_equal Date.new(2010, 5, 15), User.find_by!(email: body[:email]).date_of_birth, spelling
+        assert_equal Date.new(2010, 5, 15), User.find_by!(dependent_email: body[:email]).date_of_birth, spelling
       end
     end
 
@@ -448,7 +448,8 @@ module ConstituentPortal
 
       new_dependent = @guardian.dependents.order(created_at: :desc).first
       assert_match(/\Adependent-.*@system\.matvulcan\.local\z/, new_dependent.email)
-      assert_equal @guardian.email, new_dependent.dependent_email
+      assert_nil new_dependent.dependent_email
+      assert_equal @guardian.email, new_dependent.effective_email
       assert_redirected_to constituent_portal_dashboard_url
     end
 
@@ -548,11 +549,11 @@ module ConstituentPortal
       end
 
       assert_redirected_to constituent_portal_dashboard_url
-      new_dependent = User.find_by(email: 'jane.withdisability@example.com')
+      new_dependent = User.find_by(dependent_email: 'jane.withdisability@example.com')
       assert new_dependent.hearing_disability
     end
 
-    test 'portal always creates NEW dependent with skip_user_lookup flag' do
+    test 'guardian supplied contact is correspondence only and cannot be used for login or recovery' do
       dependent_attributes = {
         first_name: 'New',
         last_name: 'Dependent',
@@ -578,7 +579,49 @@ module ConstituentPortal
       assert_not_nil new_dependent, 'No dependent was created'
       assert_equal 'New', new_dependent.first_name
       assert_equal 'Dependent', new_dependent.last_name
-      assert_equal 'new.dependent.portal@example.com', new_dependent.email
+      assert_equal dependent_attributes[:email], new_dependent.dependent_email
+      assert_not new_dependent.real_email?
+      assert_not new_dependent.real_phone?
+      assert_not new_dependent.verified?
+      %i[email phone].each do |key|
+        assert_equal [nil, nil], User.find_for_account_access(dependent_attributes[key])
+      end
+    end
+
+    test 'guardian-only contact follows the live guardian and is detached on removal' do
+      ensure_system_audit_actor!
+      body = dependent_body(email: @guardian.email, phone: @guardian.phone)
+      post constituent_portal_dependents_path, params: { dependent: body, guardian_relationship: { relationship_type: 'Parent' } }
+      assert_redirected_to constituent_portal_dashboard_path
+      dependent = @guardian.dependents.find_by!(first_name: body[:first_name], last_name: body[:last_name])
+      @guardian.update!(email: 'updated-guardian-address@example.test')
+      assert_equal @guardian.email, dependent.reload.effective_email
+      patch constituent_portal_dependent_path(dependent), params: { dependent: { first_name: 'Updated' } }
+      assert_equal 'Updated', dependent.reload.first_name
+      delete constituent_portal_dependent_path(dependent)
+      assert_not dependent.reload.dependent?
+      assert_nil dependent.dependent_email
+      assert_nil dependent.dependent_phone
+      assert_not dependent.real_email?
+    end
+
+    test 'removal revokes all outstanding guardian links and releases the application to the applicant' do
+      application = create(:application, user: @dependent, managing_guardian: @guardian)
+      other = create(:constituent)
+      create(:guardian_relationship, guardian_user: other, dependent_user: @dependent)
+      addressed = create(:secure_request_form, application: application, recipient: @guardian, recipient_role: :guardian)
+      shared = create(:secure_request_form, application: application, recipient: @dependent, delivery_owner: @guardian,
+                                            recipient_email: @guardian.email, kind: :income_proof_resubmission, status: :preparing_email)
+      retained = create(:secure_request_form, application: application, recipient: other, recipient_role: :guardian)
+      application.update_column(:application_date, nil)
+      delete constituent_portal_dependent_path(@dependent)
+      assert_nil application.reload.managing_guardian_id
+      assert application.accessible_by?(@dependent)
+      assert_not application.accessible_by?(@guardian)
+      assert_not application.accessible_by?(other)
+      assert addressed.reload.revoked?
+      assert shared.reload.revoked?
+      assert_not retained.reload.revoked?
     end
 
     test 'should destroy dependent and guardian relationship' do
@@ -623,7 +666,7 @@ module ConstituentPortal
       @dependent.reload
       assert_equal 'Updated Dependent', @dependent.first_name
       assert_equal 'New Last Name', @dependent.last_name
-      assert_equal 'updated.dependent@example.com', @dependent.email
+      assert_not_equal 'updated.dependent@example.com', @dependent.email
 
       event = Event.last
       assert_equal 'profile_updated_by_guardian', event.action
@@ -632,14 +675,14 @@ module ConstituentPortal
       assert_equal @guardian.id, event.metadata['updated_by']
 
       changes = event.field_changes
-      assert_equal 'u***@e***.com', event.metadata.dig('changes', 'email', 'new')
+      assert_not event.metadata['changes'].key?('email')
       assert_nil event.change_values
       assert_equal 'U*** D***', changes['first_name']['new']
       assert_equal 'N*** L*** N***', changes['last_name']['new']
-      assert_equal 'u***@e***.com', changes['email']['new']
+      assert_not changes.key?('email')
     end
 
-    test 'guardian primary contact edit expires dependent freshness and pending proof while retaining its existing session identity' do
+    test 'guardian cannot change identity fields or disrupt pending proof and login' do
       clear_test_identity
       credential = @dependent.totp_credentials.create!(secret: ROTP::Base32.random, nickname: 'Dependent app', last_used_at: 1.minute.ago)
       existing_browser = open_session
@@ -663,25 +706,17 @@ module ConstituentPortal
       assert_equal @dependent, User.find_by_token_for(:two_factor_sign_in, pending_token)
 
       post sign_in_path, params: { contact: @guardian.email, password: 'password1234' }
-      patch constituent_portal_dependent_path(@dependent), params: { dependent: { phone: '2405550197', phone_type: 'voice' } }
+      original = @dependent.attributes.slice('phone', 'phone_type', 'date_of_birth')
+      patch constituent_portal_dependent_path(@dependent), params: {
+        dependent: { phone: '2405550197', phone_type: 'voice', date_of_birth: '2003-02-10', email: 'unapproved@example.com' }
+      }
       assert_redirected_to constituent_portal_dashboard_path
-      assert_equal version + 1, @dependent.reload.security_version
-      assert_equal original_email, @dependent.email, 'Changing phone must also cancel the pending email operation'
-      assert change.reload.canceled_at
-      assert_not record.reload.freshly_authenticated?(user: @dependent)
-      assert_nil User.find_by_token_for(:two_factor_sign_in, pending_token)
-
-      existing_browser.get edit_profile_path
-      existing_browser.assert_response :success
-      assert_equal @dependent.id, record.reload.user_id
-      assert_equal record.id, @dependent.sessions.sole.id, 'Guardian edits retain the existing ordinary session disposition'
-      existing_browser.get new_contact_change_path
-      existing_browser.assert_redirected_to new_reauthentication_path(return_to: new_contact_change_path)
-      assert_no_difference('Session.count') do
-        pending_browser.post process_verification_two_factor_authentication_path(type: 'totp'), params: { code: '000000' }, as: :json
-      end
-      pending_browser.assert_response :unprocessable_content
-      assert_equal 'user_session', pending_browser.response.parsed_body['error_code']
+      assert_equal version, @dependent.reload.security_version
+      assert_equal original, @dependent.attributes.slice(*original.keys)
+      assert_equal original_email, @dependent.email
+      assert_nil change.reload.canceled_at
+      assert record.reload.freshly_authenticated?(user: @dependent)
+      assert_equal @dependent, User.find_by_token_for(:two_factor_sign_in, pending_token)
     end
 
     test 'guardian ordinary profile and equivalent contact updates preserve pending contact authority' do
@@ -718,9 +753,9 @@ module ConstituentPortal
 
       @dependent.reload
       assert_equal 'Shared Contact', @dependent.first_name
-      assert_match(/\Adependent-.*@system\.matvulcan\.local\z/, @dependent.email)
-      assert_equal @guardian.email, @dependent.dependent_email
-      assert_equal @guardian.phone, @dependent.dependent_phone
+      assert_not_equal @guardian.email, @dependent.dependent_email
+      assert_not_equal @guardian.phone, @dependent.dependent_phone
+      assert @dependent.real_email?
     end
 
     test 'should preserve contact fields on partial update without submitted email or phone' do
@@ -768,8 +803,8 @@ module ConstituentPortal
       assert_redirected_to constituent_portal_dashboard_path
 
       @dependent.reload
-      assert_equal new_email, @dependent.email
-      assert_equal new_email, @dependent.dependent_email
+      assert_not_equal new_email, @dependent.email
+      assert_not_equal new_email, @dependent.dependent_email
       assert_equal original_phone, @dependent.phone
       if original_dependent_phone.nil?
         assert_nil @dependent.dependent_phone
@@ -999,8 +1034,7 @@ module ConstituentPortal
       'a changed dependent email' => { email: 'someone.else@example.com' },
       'a changed dependent phone' => { phone: '5555559999' },
       'a changed phone type' => { phone_type: 'videophone' },
-      'a changed disability selection' => { vision_disability: true },
-      'a changed newsletter choice' => { newsletter_signup: true }
+      'a changed disability selection' => { vision_disability: true }
     }.each do |description, change|
       test "the same key with #{description} is refused without mutation" do
         key = SecureRandom.hex(16)

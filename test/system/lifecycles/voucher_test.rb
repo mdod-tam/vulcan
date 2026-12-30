@@ -56,7 +56,7 @@ module VendorPortal
 
     test 'staff issue a voucher and vendor recovers rejected redemptions into partial and final purchases' do
       assert_empty @application.vouchers
-      system_test_sign_in(@admin, bypass_mfa_enrollment: true)
+      sign_in_admin_with_totp(@admin)
       visit admin_application_path(@application)
       assert_difference('Voucher.count', 1) do
         accept_confirm { click_button 'Assign Voucher' }
@@ -74,7 +74,7 @@ module VendorPortal
       fill_in 'Voucher Code', with: @invalid_voucher_code
       click_button 'Verify Voucher'
       assert_text 'Invalid voucher code'
-      assert_current_path vendor_portal_vouchers_path(code: @invalid_voucher_code)
+      assert_current_path vendor_portal_vouchers_path
 
       open_voucher_redemption(@voucher, date_of_birth: @constituent.date_of_birth)
       assert_button 'Process Redemption', disabled: true
@@ -83,7 +83,7 @@ module VendorPortal
       # Bypass the browser guard once to retain the server's empty-selection contract.
       page.execute_script("document.getElementById('redemption-form').submit()")
       assert_text 'Please select at least one product for this voucher redemption'
-      assert_current_path process_redemption_vendor_portal_voucher_path(@voucher.code)
+      assert_current_path process_redemption_vendor_portal_voucher_path(@voucher)
       assert_equal 100, @voucher.reload.remaining_value
       assert_empty @vendor.voucher_transactions
 
@@ -107,7 +107,8 @@ module VendorPortal
       take_screenshot('voucher-lifecycle-partial-purchase', html: true, full: true)
 
       # A second purchase uses the remaining balance and a new submission from the form.
-      visit redeem_vendor_portal_voucher_path(@voucher.code)
+      visit vendor_portal_vouchers_path
+      open_voucher_redemption(@voucher, date_of_birth: @constituent.date_of_birth)
       assert_text 'Voucher Redemption'
       check "product_#{@product1.id}"
       fill_in 'Redemption Amount', with: @voucher.remaining_value.to_s

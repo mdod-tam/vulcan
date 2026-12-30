@@ -4,7 +4,7 @@
   <div>
     <%= form.label :recipient_email, 'Vendor shipping email', class: 'form-label' %>
     <%= form.email_field :recipient_email, required: true, maxlength: 254, class: 'form-input', aria: { describedby: 'vendor-shipping-help' } %>
-    <p id="vendor-shipping-help" class="form-hint">The link lets the vendor view this order and add tracking for each package.</p>
+    <p id="vendor-shipping-help" class="form-hint">Use the approved account email for the business named on this order. The vendor must sign in. The link expires in 48 hours or once all shipments are recorded.</p>
   </div>
   <div>
     <%= form.label :shipping_instructions, 'Shipping instructions (optional)', class: 'form-label' %>

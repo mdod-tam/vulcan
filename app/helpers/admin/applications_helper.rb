@@ -139,7 +139,7 @@ module Admin
                     fallback_time
                   end
       issued_date = issued_at.strftime('%B %d, %Y')
-      voucher_text = "Voucher #{metadata['voucher_code']}"
+      voucher_text = "Voucher #{metadata['voucher_id']}"
       value_text = "for #{number_to_currency(metadata['initial_value'])}"
 
       case metadata['assignment_method']

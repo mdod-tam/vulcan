@@ -246,7 +246,7 @@ class ConstituentProofsSubmissionTest < ActionDispatch::IntegrationTest
     assert @application.income_proof.attached?
   end
 
-  test 'named managing guardian can view proof form after relationship removal' do
+  test 'named managing guardian cannot view the proof form after relationship removal even with a stale assignment' do
     dependent = create(:constituent, :with_address_and_phone)
     relationship = create(:guardian_relationship, guardian_user: @user, dependent_user: dependent)
     application = create(:application, :paper_rejected_proofs, user: dependent, managing_guardian: @user)
@@ -254,7 +254,7 @@ class ConstituentProofsSubmissionTest < ActionDispatch::IntegrationTest
 
     get constituent_portal_application_new_proof_path(application_id: application.id, proof_type: 'income')
 
-    assert_response :success
+    assert_redirected_to constituent_portal_dashboard_path
   end
 
   test 'proof upload help shows the program phone number' do

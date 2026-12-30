@@ -20,6 +20,9 @@ module EmailDelivery
     def deliver
       return unless claim
 
+      # Set message fields at handoff so stream defaults cannot add pixels or rewrite secure links.
+      @message.track_opens = false
+      @message.track_links = 'none'
       @message.metadata = @message.metadata.to_h.merge('delivery_attempt' => @context.fetch('delivery_correlation_id'))
       yield
       record_acceptance

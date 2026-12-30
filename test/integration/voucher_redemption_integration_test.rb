@@ -67,8 +67,8 @@ class VoucherRedemptionIntegrationTest < ActionDispatch::IntegrationTest
 
     sign_in_for_integration_test(@vendor, bypass_mfa_enrollment: true)
 
-    # Verify identity so that the session holds this voucher.
-    post verify_dob_vendor_portal_voucher_path(@voucher.code), params: {
+    post vendor_portal_vouchers_path, params: { code: @voucher.code }
+    post verify_dob_vendor_portal_voucher_path(@voucher), params: {
       date_of_birth: @constituent.date_of_birth.strftime('%Y-%m-%d')
     }
 
@@ -78,10 +78,10 @@ class VoucherRedemptionIntegrationTest < ActionDispatch::IntegrationTest
 
   # Real prerequisites, real requests: every record below is written by the redemption itself.
   test 'an eligible vendor redeems part of a voucher, then the rest' do
-    get verify_vendor_portal_voucher_path(@voucher.code)
+    get verify_vendor_portal_voucher_path(@voucher)
     assert_response :success
-    post verify_dob_vendor_portal_voucher_path(@voucher.code), params: { date_of_birth: '01/01/1985' }
-    assert_redirected_to redeem_vendor_portal_voucher_path(@voucher.code)
+    post verify_dob_vendor_portal_voucher_path(@voucher), params: { date_of_birth: '01/01/1985' }
+    assert_redirected_to redeem_vendor_portal_voucher_path(@voucher)
 
     redeem(65, @product1, @product2)
     assert_redirected_to vendor_portal_dashboard_path
@@ -95,6 +95,7 @@ class VoucherRedemptionIntegrationTest < ActionDispatch::IntegrationTest
     assert_includes @application.reload.purchased_products, @product1
     assert_includes @application.purchased_products, @product2
 
+    post verify_dob_vendor_portal_voucher_path(@voucher), params: { date_of_birth: '01/01/1985' }
     redeem(35, @product1)
     assert_redirected_to vendor_portal_dashboard_path
 
@@ -130,9 +131,29 @@ class VoucherRedemptionIntegrationTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test 'voucher verification handles invalid codes appropriately' do
-    get vendor_portal_vouchers_path(code: 'INVALIDVOUCHERCODE')
+  test 'a second login for the same vendor cannot inherit a DOB check in the browser session' do
+    submission_id = open_redeem_form
     assert_response :success
+    sign_in_for_integration_test(@vendor, bypass_mfa_enrollment: true)
+    assert_equal submission_id, session[:voucher_access]['submission']
+
+    assert_no_difference 'VoucherTransaction.count' do
+      redeem(25, @product1, submission_id: submission_id)
+      assert_redirected_to vendor_portal_vouchers_path
+      get redeem_vendor_portal_voucher_path(@voucher)
+      assert_redirected_to vendor_portal_vouchers_path
+    end
+    post vendor_portal_vouchers_path, params: { code: @voucher.code }
+    post verify_dob_vendor_portal_voucher_path(@voucher), params: { date_of_birth: @constituent.date_of_birth.iso8601 }
+    assert_redirected_to redeem_vendor_portal_voucher_path(@voucher)
+    assert_difference 'VoucherTransaction.count', 1 do
+      redeem(25, @product1)
+    end
+  end
+
+  test 'voucher verification handles invalid codes appropriately' do
+    post vendor_portal_vouchers_path, params: { code: 'INVALIDVOUCHERCODE' }
+    assert_redirected_to vendor_portal_vouchers_path
     assert_match(/Invalid voucher code/, flash[:alert])
   end
 
@@ -140,14 +161,15 @@ class VoucherRedemptionIntegrationTest < ActionDispatch::IntegrationTest
     # A new session has no verified vouchers.
     reset!
     sign_in_for_integration_test(@vendor, bypass_mfa_enrollment: true)
+    post vendor_portal_vouchers_path, params: { code: @voucher.code }
 
-    post process_redemption_vendor_portal_voucher_path(@voucher.code), params: {
+    post process_redemption_vendor_portal_voucher_path(@voucher), params: {
       amount: 150.0,
       product_ids: [@product1.id],
       product_quantities: { @product1.id.to_s => '1' }
     }
 
-    assert_redirected_to verify_vendor_portal_voucher_path(@voucher.code)
+    assert_redirected_to verify_vendor_portal_voucher_path(@voucher)
     follow_redirect!
     assert_match(/Identity verification is required before redemption/,
                  flash[:alert])
@@ -156,7 +178,7 @@ class VoucherRedemptionIntegrationTest < ActionDispatch::IntegrationTest
   test 'voucher redemption returns error when vouchers_enabled feature flag is false' do
     FeatureFlag.find_by(name: 'vouchers_enabled').update(enabled: false)
 
-    post process_redemption_vendor_portal_voucher_path(@voucher.code), params: {
+    post process_redemption_vendor_portal_voucher_path(@voucher), params: {
       amount: 150.0,
       product_ids: [@product1.id],
       product_quantities: { @product1.id.to_s => '1' }
@@ -183,7 +205,7 @@ class VoucherRedemptionIntegrationTest < ActionDispatch::IntegrationTest
 
     assert_equal 1, @voucher.transactions.count
     assert_equal BigDecimal('35.00'), @voucher.reload.remaining_value
-    assert_not_equal submission_id, open_redeem_form, 'opening the form again starts a new purchase'
+    assert_equal submission_id, open_redeem_form, 'only a new DOB verification starts a new purchase'
   end
 
   private
@@ -192,12 +214,12 @@ class VoucherRedemptionIntegrationTest < ActionDispatch::IntegrationTest
   # Each redemption starts from the form, which carries its submission ID. A vendor who can no longer
   # open it sends the ID of a form opened earlier.
   def open_redeem_form
-    get redeem_vendor_portal_voucher_path(@voucher.code)
+    get redeem_vendor_portal_voucher_path(@voucher)
     css_select('input[name="submission_id"]').first&.[]('value') || SecureRandom.uuid
   end
 
   def redeem(amount, *products, submission_id: open_redeem_form)
-    post process_redemption_vendor_portal_voucher_path(@voucher.code), params: {
+    post process_redemption_vendor_portal_voucher_path(@voucher), params: {
       submission_id: submission_id,
       amount: amount,
       product_ids: products.map(&:id),

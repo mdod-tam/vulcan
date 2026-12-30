@@ -4,6 +4,10 @@ module Admin
   # Admin dashboard: metrics, recent notifications, and the current admin's open notes.
   class DashboardsController < BaseController
     def show
+      if PublicAuditActor.recent_failure?
+        flash.now[:warning] = 'Some audit records could not be saved in the past hour. Ask operations staff to check the application logs.'
+      end
+
       @metrics = Reports::AdminDashboardMetrics.call
       @approved_stage_counts = @metrics.fetch(:approved_stage_counts)
 

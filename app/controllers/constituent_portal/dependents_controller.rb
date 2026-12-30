@@ -22,7 +22,7 @@ module ConstituentPortal
 
       @recent_changes = get_recent_profile_changes(@dependent)
 
-      @dependent_applications = @dependent.applications.order(created_at: :desc).limit(5)
+      @dependent_applications = @dependent.applications.accessible_by(current_user).order(created_at: :desc).limit(5)
     end
 
     # GET /constituent_portal/dependents/new
@@ -80,23 +80,7 @@ module ConstituentPortal
 
         @dependent = locked_dependent
 
-        # Use the locked guardian when the strategy copies contact values into the dependent's record.
-        # Pre-lock values could restore contact that a concurrent merge replaced.
-        params_to_update = dependent_attributes_with_contact_strategies(locked_guardian)
-        unless params_to_update
-          contact_strategy_errors.each { |error| @dependent.errors.add(:base, error) }
-          setup_edit_template_variables
-          render :edit, status: :unprocessable_content
-          raise ActiveRecord::Rollback
-        end
-
-        if @dependent.update(params_to_update)
-          if @dependent.saved_changes.keys.intersect?(%w[email phone phone_type])
-            # Guardian edits retain their existing session policy, but cannot preserve
-            # pending credential proof or a recent-authentication grant for the old contact.
-            @dependent.advance_security_version!
-            ContactChangeRequest.unresolved.where(user_id: @dependent.id).find_each { |change| change.update!(canceled_at: Time.current) }
-          end
+        if @dependent.update(dependent_user_params.slice(:first_name, :last_name, *Users::Constituent::DISABILITY_FLAGS))
           redirect_after_successful_update
         else
           setup_edit_template_variables
@@ -111,7 +95,7 @@ module ConstituentPortal
       # Keep the dependent's user record because other guardians or applications can still refer to it.
       relationship = @dependent.guardian_relationships_as_dependent.find_by(guardian_user: current_user)
 
-      if relationship&.destroy
+      if relationship&.remove_by!(current_user)
         redirect_to constituent_portal_dashboard_path, notice: t('constituent_portal.dependents.pages.removed')
       else
         redirect_to constituent_portal_dashboard_path, alert: t('constituent_portal.dependents.pages.remove_failed')
@@ -147,7 +131,7 @@ module ConstituentPortal
 
     def dependent_user_params
       params.expect(dependent: [:first_name, :last_name, :email, :phone, :phone_type, :date_of_birth,
-                                *Users::Constituent::DISABILITY_FLAGS, :newsletter_signup])
+                                *Users::Constituent::DISABILITY_FLAGS])
     end
 
     def guardian_relationship_params
@@ -288,9 +272,10 @@ module ConstituentPortal
 
     # New portal dependents require disability validation and must not reuse a user lookup result.
     def create_portal_dependent_user(dependent_attrs)
-      create_user_with_service(dependent_attrs,
-                               skip_user_lookup: true,
-                               require_disability_validation: true)
+      attributes = @contact_strategy_service.portal_profile(dependent_attrs)
+      return BaseService::Result.new(success: false, data: { errors: @contact_strategy_service.errors }) unless attributes
+
+      Applications::UserCreationService.new(attributes, require_disability_validation: true).call
     end
 
     # Duplicate detection supplies the persisted candidates before this transaction.
@@ -435,17 +420,7 @@ module ConstituentPortal
     end
 
     def contact_strategy_for(field, checkbox_param, attrs, guardian)
-      submitted = attrs.key?(field) || attrs.key?(field.to_s)
-      value = attrs[field] || attrs[field.to_s]
-
-      # On update, omitted fields preserve stored contact.
-      if action_name == 'update'
-        return nil unless submitted
-      elsif !submitted
-        return guardian_contact_strategy(checkbox_param, nil, guardian)
-      end
-
-      guardian_contact_strategy(checkbox_param, value, guardian)
+      guardian_contact_strategy(checkbox_param, attrs[field], guardian)
     end
 
     def guardian_contact_strategy(param_name, dependent_value, guardian)
@@ -474,10 +449,8 @@ module ConstituentPortal
     end
 
     def get_recent_profile_changes(user)
-      Event.where(
-        "(action = 'profile_updated' AND user_id = ?) OR (action IN (?) AND metadata->>'user_id' = ?)",
-        user.id, UserProfile::PROFILE_CHANGE_ON_BEHALF_ACTIONS, user.id.to_s
-      ).order(created_at: :desc).limit(10)
+      Event.where(user_id: current_user.id, action: 'profile_updated_by_guardian')
+           .with_metadata('user_id', user.id).order(created_at: :desc).limit(10)
     end
 
     # A failed form must retain the applied contact choice, even when hidden fields contain typed contact.

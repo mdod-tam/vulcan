@@ -102,7 +102,9 @@ class PasswordsControllerTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to sign_in_path
     assert_equal account_access_confirmation_message, flash[:notice]
-    assert_includes logs, "skipped audit 'account_access_instructions_sent'"
+    assert_includes logs, '"event":"public_audit_failure"'
+    assert_includes logs, '"reason":"system_audit_actor_missing"'
+    assert_includes logs, '"purpose":"account_access_instructions_sent"'
     assert_not_includes logs, @user.email
   end
 
@@ -530,12 +532,18 @@ class PasswordsControllerTest < ActionDispatch::IntegrationTest
     }
 
     assert_redirected_to sign_in_path
-    assert_equal 'Password successfully updated. Sign-in is paused for up to 60 minutes after too many failed attempts. ' \
-                 'Try again after that.', flash[:notice]
+    assert_equal I18n.t('passwords.updated_while_locked', count: 5), flash[:notice]
     @user.reload
     assert @user.authenticate('NewValid*Password123')
     assert_equal 0, @user.sessions.count
     assert_predicate @user, :account_locked?
+  end
+
+  test 'password update reports the time remaining on an escalated lock' do
+    @user.update_columns(failed_attempts: UserAuthentication::MAX_LOGIN_ATTEMPTS + 1, locked_at: 10.minutes.ago)
+    patch password_path, params: { password_challenge: 'password1234', password: 'NewValid*Password123',
+                                   password_confirmation: 'NewValid*Password123' }
+    assert_equal I18n.t('passwords.updated_while_locked', count: 50), flash[:notice]
   end
 
   test 'password update explains a lock applied after the request loaded the user' do
@@ -560,7 +568,7 @@ class PasswordsControllerTest < ActionDispatch::IntegrationTest
     assert @user.authenticate('NewValid*Password123')
     assert_equal 0, @user.sessions.count
     assert_predicate @user, :account_locked?
-    assert_equal I18n.t('passwords.updated_while_locked', minutes: 60), flash[:notice]
+    assert_equal I18n.t('passwords.updated_while_locked', count: 5), flash[:notice]
   end
 
   def test_should_redirect_turbo_stream_password_update_to_dashboard
@@ -601,6 +609,17 @@ class PasswordsControllerTest < ActionDispatch::IntegrationTest
     }
 
     assert_redirected_to setup_two_factor_authentication_path
+  end
+
+  test 'password challenges share one account limit and the reset page is private' do
+    5.times { AuthRateLimit.check!(action: :password_change, scope: :user, user_id: @user.id) }
+    patch password_path, params: { password_challenge: 'password1234', password: 'NewValid*Password123',
+                                   password_confirmation: 'NewValid*Password123' }
+    assert_response :too_many_requests
+    assert_equal @original_password_digest, @user.reload.password_digest
+    get edit_password_path(token: @user.generate_token_for(:password_reset))
+    assert_includes response.headers.fetch('Cache-Control'), 'no-store'
+    assert_equal 'no-referrer', response.headers['Referrer-Policy']
   end
 
   def test_should_not_update_password_with_wrong_current_password

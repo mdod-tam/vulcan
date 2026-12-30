@@ -20,6 +20,7 @@ module Users
     # A change to these certified fields leaves the W9 on file with old details.
     W9_CERTIFIED_FIELDS = %w[business_name business_tax_id physical_address_1 physical_address_2 city state zip_code].freeze
 
+    before_update :invalidate_outdated_w9
     after_update :log_w9_details_changed, if: :w9_details_changed_on_file?
 
     validates :vendor_authorization_status, presence: true
@@ -148,10 +149,18 @@ module Users
       errors.add(:vendor_authorization_status, 'cannot be set to Approved until the W9 is approved')
     end
 
-    # A changed name, tax ID, or address does not block vouchers. Staff see it in
-    # the W9 history and decide whether to request a new W9.
+    # A review is tied to one blob. A changed certification requires a new
+    # document, even if the old one was still waiting for a decision.
+    def invalidate_outdated_w9
+      return unless w9_form.attached? && (w9_status_approved? || w9_status_pending_review?)
+      return unless W9_CERTIFIED_FIELDS.any? { |field| will_save_change_to_attribute?(field) }
+      return if w9_form.attachment.new_record?
+
+      self.w9_status = :not_submitted
+    end
+
     def w9_details_changed_on_file?
-      w9_form.attached? && (w9_status_approved? || w9_status_pending_review?) &&
+      w9_form.attached? && (w9_status_before_last_save.in?(%w[approved pending_review]) || w9_status_pending_review?) &&
         W9_CERTIFIED_FIELDS.any? { |field| saved_change_to_attribute?(field) }
     end
 

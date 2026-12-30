@@ -5,6 +5,8 @@ module VoucherHelper
   def masked_voucher_code(code)
     return nil if code.blank?
 
+    return '***' if code.length <= 3
+
     ('*' * (code.length - 3)) + code[-3..]
   end
 

@@ -263,11 +263,11 @@
                     when 'document_signing_follow_up_failed'
                       'The DocuSeal request was saved, but follow-up did not finish. Check the request before sending another one.'
                     when "voucher_redeemed"
-                      "Voucher #{log.metadata['voucher_code']} redeemed for #{number_to_currency(log.metadata['amount'])} at #{log.metadata['vendor_name']}"
+                      "Voucher #{log.metadata['voucher_id']} redeemed for #{number_to_currency(log.metadata['amount'])} at #{log.metadata['vendor_name']}"
                     when "voucher_expired"
-                      "Voucher #{log.metadata['voucher_code']} expired with unused value #{number_to_currency(log.metadata['unused_value'])}"
+                      "Voucher #{log.metadata['voucher_id']} expired with unused value #{number_to_currency(log.metadata['unused_value'])}"
                     when "voucher_cancelled"
-                      "Voucher #{log.metadata['voucher_code']} cancelled"
+                      "Voucher #{log.metadata['voucher_id']} cancelled"
                     when "profile_updated"
                       target_user_id = log.metadata['user_id'] || log.user_id
                       target_user = target_user_id == @application.user_id ? @application.user : User.find_by(id: target_user_id)

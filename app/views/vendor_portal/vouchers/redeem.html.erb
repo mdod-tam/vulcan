@@ -16,7 +16,7 @@
     <h2 class="text-xl font-semibold mb-4">Voucher Details</h2>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <div>
-        <p class="mb-1"><strong>Voucher Code:</strong> <%= @voucher.code %></p>
+        <p class="mb-1"><strong>Voucher Code:</strong> <%= masked_voucher_code(@voucher.code) %></p>
         <p class="mb-1"><strong>Constituent:</strong> <%= @voucher.application.constituent_full_name %></p>
         <p class="mb-1"><strong>Issue Date:</strong> <%= @voucher.issued_at.strftime('%B %d, %Y') %></p>
       </div>

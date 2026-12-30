@@ -168,6 +168,16 @@ class FilterParameterLoggingTest < ActiveSupport::TestCase
     assert_equal 'create', filtered['action']
   end
 
+  test 'dependent corrections filter delivery details and identity verification' do
+    filtered = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters).filter(
+      'correspondence' => { 'email' => 'private@example.test', 'phone' => '4105550100' },
+      'contact_verification' => { 'reference' => 'Private case' }
+    )
+    assert_equal '[FILTERED]', filtered.dig('correspondence', 'email')
+    assert_equal '[FILTERED]', filtered.dig('correspondence', 'phone')
+    assert_equal '[FILTERED]', filtered['contact_verification']
+  end
+
   test 'account authority form secrets and staff references are filtered at nested request boundaries' do
     keys = %w[proposed_value verification_reference credential reauthentication_challenge factor_enrollment_authority]
     values = keys.index_with { 'private-account-authority-sentinel' }

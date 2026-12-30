@@ -95,6 +95,7 @@ class EmailDeliveryOutcomeServiceTest < ActiveSupport::TestCase
   end
 
   test 'a duplicate outcome leaves its callers transaction usable' do
+    PublicAuditActor.expects(:report_write_failure).never
     first = record_refusal
     unrelated = nil
     Event.transaction do
@@ -104,6 +105,16 @@ class EmailDeliveryOutcomeServiceTest < ActiveSupport::TestCase
 
     assert Event.exists?(unrelated.id)
     assert_equal 1, request_events.count
+  end
+
+  test 'a failed outcome write sends the same sanitized alert as other public audits' do
+    AuditEventService.stubs(:log).raises(ActiveRecord::StatementInvalid, 'private incident details')
+    signals = []
+    listener = ->(*args) { signals << args.last }
+    ActiveSupport::Notifications.subscribed(listener, 'public_audit_write_failed') do
+      assert_nil record_refusal
+    end
+    assert_equal [{ purpose: 'email_delivery_suppressed', error_class: 'ActiveRecord::StatementInvalid' }], signals
   end
 
   test 'database identity enforcement covers every outcome action without constraining other events' do

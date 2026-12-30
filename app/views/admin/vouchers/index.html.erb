@@ -181,7 +181,7 @@
           <% @vouchers.each do |voucher| %>
             <tr>
               <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                <%= link_to voucher.code, [:admin, voucher], class: "text-primary-600 hover:text-primary-900" %>
+                <%= link_to masked_voucher_code(voucher.code), [:admin, voucher], class: 'text-primary-600 hover:text-primary-900' %>
               </td>
               <td class="px-6 py-4 whitespace-nowrap">
                 <%= voucher_status_badge(voucher) %>

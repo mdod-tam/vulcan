@@ -44,7 +44,7 @@ module Admin
       guardian = @guardian_relationship.guardian_user
       dependent = @guardian_relationship.dependent_user
 
-      if @guardian_relationship.destroy
+      if @guardian_relationship.remove_by!(current_user)
         redirect_to admin_user_path(params[:return_to] == 'dependent' ? dependent : guardian),
                     notice: t('.relationship_remove_pass')
       else

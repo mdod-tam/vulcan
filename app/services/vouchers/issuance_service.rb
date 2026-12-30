@@ -62,7 +62,6 @@ module Vouchers
         metadata: {
           application_id: @application.id,
           voucher_id: voucher.id,
-          voucher_code: voucher.code,
           initial_value: voucher.initial_value,
           issued_at: voucher.issued_at.iso8601,
           assignment_method: @assignment_method.to_s,

@@ -38,8 +38,11 @@ module Applications
 
         previous_presence = field_presence(application.attributes.symbolize_keys)
 
-        # Valid submissions can replace provider details. The change audit marks
-        # replacements of on-file values for review.
+        if replacing_provider_details?
+          form_errors.add(:base, message(:contact_staff))
+          next validation_failure
+        end
+
         application.certifying_professional_change_source = change_source
         application.update!(normalized_provider_params)
         complete_submission { log_submission(previous_presence) }
@@ -90,12 +93,22 @@ module Applications
       form_errors.add(attribute, :invalid, message: message(:"#{attribute}_invalid"))
     end
 
-    def normalized_provider_params
-      params.merge(
-        PHONE_NUMBER_FIELDS.index_with do |field|
-          value = params[field]
-          value.blank? ? value : PhoneNumber.normalize(value)
+    def replacing_provider_details?
+      normalized_provider_params.any? do |field, value|
+        current = application.public_send(field)
+        next false if current.blank?
+
+        if PHONE_NUMBER_FIELDS.include?(field)
+          value.blank? || PhoneNumber.normalize(current) != value
+        else
+          !current.strip.casecmp?(value.to_s.strip)
         end
+      end
+    end
+
+    def normalized_provider_params
+      params.compact_blank.merge(
+        params.slice(*PHONE_NUMBER_FIELDS).compact_blank.transform_values { |value| PhoneNumber.normalize(value) }
       )
     end
 

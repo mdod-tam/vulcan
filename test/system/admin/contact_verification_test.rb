@@ -4,6 +4,59 @@ require 'application_system_test_case'
 
 module Admin
   class ContactVerificationTest < ApplicationSystemTestCase
+    test 'access history shows a blocked administrator recovery action without exposing event data' do
+      admin = create(:admin, first_name: 'Alice')
+      target = create(:admin, first_name: 'Jess')
+      AuditEventService.log(action: 'admin_user_mfa_tokens_blocked', actor: admin, auditable: target,
+                            metadata: { reason: 'admin_target', operation_id: 'private-operation-marker' })
+      system_test_sign_in(admin, bypass_mfa_enrollment: true)
+      visit admin_user_path(target)
+      within 'section[aria-labelledby="access-history-title"]' do
+        assert_text 'MFA removal blocked'
+        assert_text 'Administrator accounts require supervised recovery.'
+        assert_text admin.full_name
+      end
+      assert_no_text 'private-operation-marker'
+      take_screenshot('admin-mfa-access-history', full: true, html: true)
+    end
+
+    test 'verified staff can correct dependent correspondence separately from the account' do
+      guardian = create(:constituent, first_name: 'Pat', last_name: 'Guardian')
+      user = create(:constituent, dependent_email: nil, dependent_phone: guardian.phone)
+      create(:guardian_relationship, dependent_user: user, guardian_user: guardian)
+      original = user.email
+      sign_in_admin_with_totp(create(:admin))
+      visit edit_admin_user_path(user)
+      click_link 'Correct dependent correspondence'
+      assert_text "Guardian, #{guardian.full_name}"
+      assert_text guardian.email
+      assert_text guardian.phone
+      fill_in 'New delivery email', with: 'replacement@example.test'
+      click_button 'Save delivery contacts'
+      assert_text 'No changes were saved'
+      assert_field 'New delivery email', with: 'replacement@example.test'
+      assert_equal guardian.email, user.reload.effective_email
+      take_screenshot('dependent-correspondence-refused', full: true, html: true)
+      click_button 'Save delivery contacts'
+      assert_text 'No changes were saved'
+      assert_field 'New delivery email', with: 'replacement@example.test'
+      assert_unchecked_field 'contact_identity_verified'
+      assert_unchecked_field 'contact_association_verified'
+      assert_equal guardian.email, user.reload.effective_email
+      check 'Identity verified using the approved process'
+      check 'Association with the new contact verified'
+      fill_in 'Verification method', with: 'Approved identity and mailbox check'
+      fill_in 'Nonsecret case reference or rationale', with: 'CASE-456'
+      take_screenshot('dependent-correspondence-verified', full: true, html: true)
+      click_button 'Save delivery contacts'
+      assert_current_path admin_user_path(user)
+      assert_text 'Dependent correspondence updated'
+      assert_text 'replacement@example.test'
+      assert_equal original, user.reload.email
+      assert_equal guardian.phone, user.effective_phone
+      take_screenshot('dependent-correspondence-saved', full: true, html: true)
+    end
+
     test 'staff contact verification retains an incomplete record and permits a corrected voice contact' do
       load_seeded_email_templates('contact_change_verification', 'contact_change_notice')
       admin = create(:admin)
@@ -56,7 +109,7 @@ module Admin
       fill_in 'Nonsecret case reference or rationale', with: 'xx'
       click_button 'Update User'
 
-      assert_text 'Contact changes require another administrator'
+      assert_text 'Verify identity and contact ownership'
       retained_values.each { |field, value| assert_field field, with: value }
       assert_checked_field 'Videophone'
       assert_checked_field 'admin_user_comm_pref_email'
@@ -75,7 +128,7 @@ module Admin
       uncheck 'Identity verified using the approved process'
       uncheck 'Association with the new contact verified'
       click_button 'Update User'
-      assert_text 'Contact changes require another administrator'
+      assert_text 'Verify identity and contact ownership'
       assert_unchecked_field 'Identity verified using the approved process'
       assert_unchecked_field 'Association with the new contact verified'
       retained_values.each { |field, value| assert_field field, with: value }

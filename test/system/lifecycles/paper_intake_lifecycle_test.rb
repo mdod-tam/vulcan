@@ -44,6 +44,67 @@ class PaperIntakeLifecycleTest < ApplicationSystemTestCase
     take_screenshot('paper-intake-approved', full: true, html: true)
   end
 
+  test 'a rejection starts with the stored letter preference and changing delivery requires confirmation again' do
+    applicant = create(:constituent, first_name: 'Example', last_name: 'PreferenceCheck', communication_preference: :letter)
+    visit new_admin_paper_application_path
+    wait_for_turbo
+    select_existing_adult_through_the_ui(applicant)
+    verify_existing_adult_contact
+    fill_in_application_details(household_size: 1, annual_income: 100_000)
+    find_field('application[annual_income]').send_keys(:tab)
+    click_button 'Reject (Income Over Threshold)'
+    within 'dialog#rejection-modal[open]' do
+      assert_selector '#rejection-preference-value', text: 'Printed Letter'
+      assert_checked_field 'communication_preference_letter'
+      assert_unchecked_field 'rejection_recipient_confirmed'
+      take_screenshot('paper-rejection-letter-preference', full: true, html: true)
+      check 'rejection_recipient_confirmed'
+      choose 'communication_preference_email'
+      assert_unchecked_field 'rejection_recipient_confirmed'
+      assert_checked_field 'communication_preference_email'
+    end
+  end
+
+  test 'staff can correct a refused rejection inside the dialog and send once' do
+    start_new_adult_paper_application
+    email = "paper-retry-#{SecureRandom.hex(5)}@example.com"
+    fill_in_applicant_information(email: email)
+    fill_in_application_details(household_size: 1, annual_income: 100_000)
+    find_field('application[annual_income]').send_keys(:tab)
+    click_button 'Reject (Income Over Threshold)'
+
+    rejections = Event.where(action: 'income_threshold_rejection_no_application')
+    within 'dialog#rejection-modal[open]' do
+      assert_no_difference -> { rejections.count } do
+        click_button 'Send Notification'
+        assert_selector '#communication_preference_email:invalid:focus'
+        choose 'communication_preference_letter'
+        click_button 'Send Notification'
+        assert_selector '#rejection_recipient_confirmed:invalid:focus'
+        fill_in 'additional_notes', with: 'Income exceeds the threshold.'
+        check 'rejection_recipient_confirmed'
+        click_button 'Send Notification'
+        assert_selector '#paper-rejection-errors [role="alert"]', text: 'Cannot queue a mailed letter without an existing constituent account.'
+      end
+      assert_field 'Recipient email', with: email
+      assert_field 'additional_notes', with: 'Income exceeds the threshold.'
+      assert_checked_field 'communication_preference_letter'
+      assert_button 'Send Notification', disabled: false
+      take_screenshot('paper-rejection-refused', full: true, html: true)
+      choose 'communication_preference_email'
+      assert_no_selector '[role="alert"]'
+      assert_unchecked_field 'rejection_recipient_confirmed'
+      check 'rejection_recipient_confirmed'
+    end
+
+    assert_difference -> { rejections.count }, 1 do
+      click_button 'Send Notification'
+      assert_current_path admin_applications_path
+    end
+    assert_success_message('Rejection notification has been sent')
+    assert_empty page.evaluate_script('window.__systemTestErrors')
+  end
+
   test 'staff correct an income warning, cancel rejection, and then send the rejection without creating an application' do
     start_new_adult_paper_application
     applicant_email = "paper-lifecycle-#{SecureRandom.hex(5)}@example.com"
@@ -65,15 +126,25 @@ class PaperIntakeLifecycleTest < ApplicationSystemTestCase
     find_field('application[annual_income]').send_keys(:tab)
     click_button 'Reject (Income Over Threshold)'
     assert_selector 'dialog#rejection-modal[open]'
-    within('dialog#rejection-modal') { click_button 'Cancel' }
+    within 'dialog#rejection-modal' do
+      assert_field 'Recipient email', with: applicant_email
+      check 'rejection_recipient_confirmed'
+      click_button 'Cancel'
+    end
     assert_no_selector 'dialog#rejection-modal[open]'
     assert_field 'constituent[email]', with: applicant_email
 
     assert_no_difference 'Application.count' do
       click_button 'Reject (Income Over Threshold)'
       within 'dialog#rejection-modal' do
+        assert_field 'Recipient email', with: applicant_email
+        assert_unchecked_field 'rejection_recipient_confirmed'
+        assert_unchecked_field 'communication_preference_email'
+        assert_unchecked_field 'communication_preference_letter'
         choose 'communication_preference_email'
         fill_in 'additional_notes', with: 'Income exceeds the current program threshold.'
+        check 'rejection_recipient_confirmed'
+        take_screenshot('paper-rejection-confirmed', full: true, html: true)
         click_button 'Send Notification'
       end
       assert_current_path admin_applications_path

@@ -1,0 +1,52 @@
+<main id="main-content" class="container mx-auto max-w-3xl px-4 py-8">
+  <h1 class="mb-4 text-2xl font-bold">Correct dependent correspondence for <%= @user.full_name %></h1>
+  <section class="card mb-6 space-y-3 p-5" aria-labelledby="current-contacts">
+    <h2 class="text-lg font-medium" id="current-contacts">Current delivery contacts</h2>
+    <dl class="space-y-2">
+      <% { 'Email' => @user.dependent_email_contact(contact_guardian: @user.guardian_for_contact),
+           'Phone' => @user.dependent_phone_contact(contact_guardian: @user.guardian_for_contact) }.each do |label, contact| %>
+        <div>
+          <dt class="font-medium"><%= label %></dt>
+          <dd class="break-words">
+            <% if contact %>
+              <%= contact.value %> (<%= contact.owner == @user ? 'Dependent' : "Guardian, #{contact.owner.full_name}" %>)
+            <% else %>
+              None on file
+            <% end %>
+          </dd>
+        </div>
+      <% end %>
+    </dl>
+    <p>Applications managed by a guardian may still send notices directly to that guardian.</p>
+  </section>
+
+  <%= form_with url: admin_user_dependent_correspondence_path(@user), scope: :correspondence, method: :patch,
+                class: 'card space-y-5 p-5', data: { turbo_frame: '_top' } do |form| %>
+    <% if @user.errors.any? %>
+      <div class="rounded bg-danger-50 p-3 text-danger-800" role="alert"><%= @user.errors.full_messages.to_sentence %></div>
+    <% end %>
+    <%= form.hidden_field :version, value: @user.updated_at.utc.iso8601(6) %>
+    <fieldset class="space-y-4" aria-describedby="correspondence-guidance">
+      <legend class="text-lg font-medium">New delivery contacts</legend>
+      <p id="correspondence-guidance">Enter only the dependent’s own verified details. Leave a field blank to keep its current destination.
+        Changes leave sign-in, recovery and the guardian’s account unchanged. Existing secure links for a changed channel will close.</p>
+      <div>
+        <%= form.label :email, 'New delivery email', class: 'form-label' %>
+        <%= form.email_field :email, value: @correspondence[:email], maxlength: 254, autocomplete: 'off', class: 'form-input' %>
+      </div>
+      <div>
+        <%= form.label :phone, 'New delivery phone', class: 'form-label' %>
+        <%= form.telephone_field :phone, value: @correspondence[:phone], autocomplete: 'off', class: 'form-input' %>
+      </div>
+    </fieldset>
+    <fieldset class="space-y-3 rounded border border-gray-300 p-4">
+      <legend class="font-medium">Required verification</legend>
+      <p>Verify identity and ownership of every new contact using the approved process. Keep personal details and secret codes out of the reference.</p>
+      <%= render 'admin/users/contact_verification' %>
+    </fieldset>
+    <div class="flex flex-wrap items-center justify-end gap-3">
+      <%= link_to 'Cancel', edit_admin_user_path(@user), class: 'btn btn-outline' %>
+      <%= form.submit 'Save delivery contacts', class: 'btn btn-primary' %>
+    </div>
+  <% end %>
+</main>

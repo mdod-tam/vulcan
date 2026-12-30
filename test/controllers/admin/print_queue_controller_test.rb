@@ -330,7 +330,8 @@ module Admin
       post release_admin_print_queue_path(letter)
 
       assert_response :unprocessable_content
-      assert_includes response.body, 'Recipient no longer eligible.'
+      assert_predicate letter.reload, :canceled?
+      assert_includes response.body, 'This request no longer needs a letter.'
       assert_nil letter.reload.released_at
     end
 

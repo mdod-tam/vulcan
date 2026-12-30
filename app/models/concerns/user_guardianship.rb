@@ -55,6 +55,14 @@ module UserGuardianship
     guardian_relationships_as_dependent.any?
   end
 
+  def correctable_dependent_contact?
+    constituent? && !merged? && !system_audit_account? && dependent?
+  end
+
+  def synthetic_dependent_account?
+    User.system_generated_email?(email) && dependent?
+  end
+
   def dependent_applications
     return Application.none unless guardian?
 

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_27_203000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -877,9 +877,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_27_203000) do
     t.datetime "expiration_recorded_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "vendor_id", null: false
     t.index ["public_token_digest"], name: "index_purchase_order_shipping_requests_on_public_token_digest", unique: true
     t.index ["purchase_order_id"], name: "index_purchase_order_shipping_requests_on_purchase_order_id"
     t.index ["requested_by_id"], name: "index_purchase_order_shipping_requests_on_requested_by_id"
+    t.index ["vendor_id"], name: "index_purchase_order_shipping_requests_on_vendor_id"
   end
 
   create_table "purchase_orders", force: :cascade do |t|
@@ -1514,6 +1516,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_27_203000) do
   add_foreign_key "proof_reviews", "users", column: "admin_id"
   add_foreign_key "purchase_order_shipping_requests", "purchase_orders"
   add_foreign_key "purchase_order_shipping_requests", "users", column: "requested_by_id"
+  add_foreign_key "purchase_order_shipping_requests", "users", column: "vendor_id"
   add_foreign_key "purchase_orders", "users", column: "icc_claimed_by_id"
   add_foreign_key "recovery_requests", "users"
   add_foreign_key "registration_verifications", "users", column: "created_user_id"

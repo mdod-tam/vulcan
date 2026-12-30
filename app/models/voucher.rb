@@ -117,7 +117,7 @@ class Voucher < ApplicationRecord
         Current.set(user: actor) do
           update!(status: :cancelled, notes: [notes, "Cancelled at #{Time.current}"].compact.join("\n"))
           AuditEventService.log(action: 'voucher_cancelled', actor: actor, auditable: self,
-                                metadata: { operation_id: SecureRandom.uuid, cancelled_at: Time.current.iso8601, notes: notes })
+                                metadata: { operation_id: SecureRandom.uuid, application_id: application_id, voucher_id: id, cancelled_at: Time.current.iso8601 })
         end
         true
       else
@@ -136,10 +136,6 @@ class Voucher < ApplicationRecord
 
   def remaining_value=(value)
     super(value.try(:round, 2))
-  end
-
-  def to_param
-    code
   end
 
   def self.calculate_value_for_constituent(constituent)
@@ -222,7 +218,7 @@ class Voucher < ApplicationRecord
       auditable: self,
       metadata: {
         application_id: application.id,
-        voucher_code: code,
+        voucher_id: id,
         amount: amount,
         vendor_name: vendor.business_name || 'Unknown vendor',
         transaction_id: transaction.id,

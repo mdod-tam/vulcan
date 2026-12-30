@@ -4,15 +4,6 @@
 module UserServiceIntegration
   extend ActiveSupport::Concern
 
-  # Returns the Applications::UserCreationService result.
-  def create_user_with_service(user_params, skip_user_lookup: false, require_disability_validation: false)
-    attrs = user_params.respond_to?(:to_h) ? user_params.to_h : user_params
-
-    Applications::UserCreationService.new(attrs,
-                                          skip_user_lookup: skip_user_lookup,
-                                          require_disability_validation: require_disability_validation).call
-  end
-
   # Returns whether GuardianDependentManagementService created the relationship, with every contact strategy 'dependent'.
   def create_guardian_relationship_with_service(guardian_user, dependent_user, relationship_type,
                                                 portal_creation_key: nil, portal_creation_fingerprint: nil)
@@ -28,6 +19,7 @@ module UserServiceIntegration
 
     Applications::GuardianDependentManagementService.new(
       relationship_params,
+      actor: current_user,
       guardian_user: guardian_user,
       dependent_user: dependent_user
     ).create_guardian_relationship(relationship_type)

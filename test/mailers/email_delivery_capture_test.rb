@@ -28,7 +28,7 @@ class EmailDeliveryCaptureTest < ActiveSupport::TestCase
   end
 
   test 'synchronous send records provider identity distinct from RFC identity and destination' do
-    @transport.expects(:post).once.returns(@response)
+    expect_private_delivery
     mail = UserMailer.with(user: @user).password_reset.deliver_now
     attempt = EmailDeliveryAttempt.order(:id).last
     assert_equal 'provider-accepted', attempt.provider_message_id
@@ -57,7 +57,7 @@ class EmailDeliveryCaptureTest < ActiveSupport::TestCase
   end
 
   test 'queued context keeps logical identity across a second job execution' do
-    @transport.expects(:post).once.returns(@response)
+    expect_private_delivery
     job = UserMailer.with(user: @user).password_reset.deliver_later
     serialized = job.serialize
     2.times { ActiveJob::Base.execute(serialized) }
@@ -164,7 +164,7 @@ class EmailDeliveryCaptureTest < ActiveSupport::TestCase
   test 'certification wrapper job reaches the same acceptance owner' do
     application = create(:application, :in_progress, certifying_professional_email: 'provider@example.test')
     notification = create(:notification, recipient: @admin, actor: @admin, notifiable: application, action: 'disability_certification_requested')
-    @transport.expects(:post).once.returns(@response)
+    expect_private_delivery
     DisabilityCertificationEmailJob.perform_now(application_id: application.id, timestamp: Time.current.iso8601, notification_id: notification.id)
     attempt = notification.email_delivery_attempts.sole
     assert_equal application, attempt.origin
@@ -286,5 +286,17 @@ class EmailDeliveryCaptureTest < ActiveSupport::TestCase
     attempt = EmailDeliveryAttempt.order(:id).last
     assert_equal 'failed', attempt.state
     assert_equal 1, EmailDeliveryAttempt.where(correlation_id: attempt.correlation_id).count
+  end
+
+  private
+
+  def expect_private_delivery
+    @transport.expects(:post).once.with do |_uri, body, _headers|
+      payload = JSON.parse(body)
+      assert_equal false, payload.fetch('TrackOpens')
+      assert_equal 'None', payload.fetch('TrackLinks')
+      assert_predicate payload.fetch('Metadata').fetch('delivery_attempt'), :present?
+      true
+    end.returns(@response)
   end
 end

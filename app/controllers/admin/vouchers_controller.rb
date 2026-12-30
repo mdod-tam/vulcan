@@ -4,10 +4,11 @@ module Admin
   class VouchersController < Admin::BaseController
     include TurboStreamResponseHandling
 
-    CSV_HEADERS = ['Code', 'Status', 'Initial Value', 'Remaining Value', 'Vendor', 'Created At', 'Expiration Date', 'Last Transaction'].freeze
+    CSV_HEADERS = ['Voucher ID', 'Status', 'Initial Value', 'Remaining Value', 'Vendor', 'Created At', 'Expiration Date', 'Last Transaction'].freeze
 
     before_action :set_voucher, only: %i[show cancel]
     before_action :require_admin!
+    around_action :verify_cancellation, only: :cancel
 
     def index
       load_status_counts
@@ -47,8 +48,12 @@ module Admin
 
     private
 
+    def verify_cancellation(&)
+      with_financial_authorization(admin_voucher_path(@voucher), &)
+    end
+
     def set_voucher
-      @voucher = Voucher.find_by(code: params[:code] || params[:id]) || Voucher.find_by(id: params[:id])
+      @voucher = Voucher.find(params.expect(:id))
     end
 
     def load_status_counts
@@ -138,7 +143,7 @@ module Admin
     end
 
     def voucher_csv_row(voucher)
-      [voucher.code, voucher.status, voucher.initial_value, voucher.remaining_value, voucher.vendor&.business_name,
+      [voucher.id, voucher.status, voucher.initial_value, voucher.remaining_value, voucher.vendor&.business_name,
        format_date_time(voucher.created_at), format_date(voucher.expiration_date), format_date_time(voucher.transactions.last&.processed_at)]
     end
 

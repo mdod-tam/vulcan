@@ -15,17 +15,20 @@ module ConstituentPortal
       with_actor(@guardian) { @dependent.update!(city: 'Towson', date_of_birth: '05/16/2012') }
       with_actor(@admin) { @dependent.update!(city: 'Bel Air') }
 
+      other = create(:constituent, first_name: 'Glen', last_name: 'Other')
+      create(:guardian_relationship, guardian_user: other, dependent_user: @dependent)
+      with_actor(other) { @dependent.update!(first_name: 'Deena') }
       sign_in_for_integration_test(@guardian)
     end
 
-    test 'the details page lists guardian and staff changes' do
+    test 'the details page lists only this guardian’s changes' do
       get constituent_portal_dependent_path(@dependent)
 
       assert_response :success
       assert_history
     end
 
-    test 'the edit page lists guardian and staff changes' do
+    test 'the edit page lists only this guardian’s changes' do
       get edit_constituent_portal_dependent_path(@dependent)
 
       assert_response :success
@@ -35,14 +38,15 @@ module ConstituentPortal
     test 'a staff edit is recorded as an admin change, not a guardian change' do
       actions = Event.where("metadata->>'user_id' = ?", @dependent.id.to_s).order(:id).pluck(:action)
 
-      assert_equal %w[profile_updated_by_guardian profile_updated_by_admin], actions.last(2)
+      assert_equal %w[profile_updated_by_guardian profile_updated_by_admin profile_updated_by_guardian], actions.last(3)
     end
 
     private
 
     def assert_history
       history = css_select('h2').find { |heading| heading.text == 'Recent Changes' }.parent.parent.text
-      assert_match 'Sam Staff', history
+      assert_no_match 'Sam Staff', history
+      assert_no_match 'Glen Other', history
       assert_match 'Gail Guardian', history
       assert_no_match 'Towson', history
       assert_no_match 'Bel Air', history
@@ -51,7 +55,7 @@ module ConstituentPortal
       assert_no_match '2012-05-15', history
       assert_no_match '2012-05-16', history
       assert_includes history, '[withheld]'
-      dob_event = Event.where(action: 'profile_updated_by_guardian').where("metadata->>'user_id' = ?", @dependent.id.to_s).last
+      dob_event = Event.where(action: 'profile_updated_by_guardian', user: @guardian).where("metadata->>'user_id' = ?", @dependent.id.to_s).last
       assert_equal({ 'old' => '[withheld]', 'new' => '[withheld]' }, dob_event.metadata['changes']['date_of_birth'])
       assert_nil dob_event.change_values
     end

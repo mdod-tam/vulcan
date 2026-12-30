@@ -66,18 +66,19 @@ module Users
     private
 
     def perform(session_record, token)
-      return refuse('Your admin session is no longer eligible for this action.') unless @actor.admin? && @actor.public_login_active?
+      return refuse('Your admin session is no longer eligible for this action.') unless eligible_actor?
       return refuse('This record is no longer an eligible active record.') if @target.merged?
+      return refuse('The system account cannot be modified.') if @target.system_audit_account?
 
       receipt = receipt_event
       return replay(receipt) if receipt
       return refuse('You cannot change your own role.') if @intent.kind == :role && @actor.id == @target.id
 
+      require_fresh_access!(session_record, token)
       @before = @target.effective_capabilities
       change = plan
       return change if change.is_a?(Result)
 
-      require_fresh_access!(session_record, token)
       @after = change.fetch(:after)
       @impacts = lost_access_impacts
       return @impacts if @impacts.is_a?(Result)
@@ -90,6 +91,10 @@ module Users
       @target.role_capabilities.reset
       record_audit
       finish(change.fetch(:status), change.fetch(:message))
+    end
+
+    def eligible_actor?
+      @actor.admin? && @actor.public_login_active?
     end
 
     def require_fresh_access!(session_record, token)
@@ -137,6 +142,9 @@ module Users
     def role_plan
       klass = @intent.role
       return noop("Role is already #{role_name(klass)}.") if @target.type == klass.name
+      if klass == Users::Administrator && !(@target.public_login_active? && @target.real_email? && @target.second_factor_enabled?)
+        return refuse('Administrator access requires an active account with a login email and enrolled MFA.')
+      end
       return refuse('Add a date of birth before making this user a constituent.') if klass <= Users::Constituent && @target.date_of_birth.blank?
 
       { status: :changed, after: UserRolesAndCapabilities::CAPABILITY_MATRIX.dig(klass.name.demodulize, :provides).to_a,
@@ -154,7 +162,7 @@ module Users
       if @from_role == 'Users::Vendor' && !converted.is_a?(Users::Vendor)
         Users::Vendor::VENDOR_ONLY_ATTRIBUTES.each { |attribute| converted[attribute] = User.column_defaults[attribute] }
       end
-      converted.save!(validate: false)
+      converted.save!
     end
 
     # Locks the applications, then the work rows, of every lost capability and reads the open assignments again.

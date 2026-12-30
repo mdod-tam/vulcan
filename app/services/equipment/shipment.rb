@@ -19,6 +19,7 @@ module Equipment
       rows_by_id = rows.index_by { |row| row[:id].to_s }
 
       EquipmentItem.transaction do
+        @actor = Users::Vendor.lock.find_by(id: @actor&.id) if @vendor_request
         items = lock_selection!(ids)
         attributes = shipment_attributes(attributes)
         verify_vendor_request! if @vendor_request
@@ -50,7 +51,7 @@ module Equipment
     end
 
     def save_shipments!(items, notify_recipient:)
-      actor = @vendor_request ? PublicAuditActor.system_audit_actor! : @actor
+      actor = @actor
       EquipmentItem.lock_identity_assignments!(items)
       items.each do |item|
         item.save!
@@ -58,6 +59,7 @@ module Equipment
                               application_ids: [item.application_id], purchase_order_ids: [item.purchase_order_id].compact,
                               **(@vendor_request&.audit_identity || {}))
       end
+      @vendor_request.mark_submitted! if @vendor_request && !@vendor_request.purchase_order.equipment_items.active.direct_vendor.exists?(shipped_at: nil)
       ShipmentNotice.record!(items, actor:) if notify_recipient
       items
     end
@@ -73,7 +75,7 @@ module Equipment
 
     def verify_vendor_request!
       @vendor_request.reload(lock: true)
-      raise SelectionChanged, 'This vendor link is no longer available.' unless @vendor_request.active_for_public_use?
+      raise SelectionChanged, 'This vendor link is no longer available.' unless @vendor_request.accessible_by?(@actor)
     end
 
     def already_recorded?(items, attributes)

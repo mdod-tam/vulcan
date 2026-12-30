@@ -20,7 +20,8 @@ class AuthRateLimit
 
   ALLOWED_SCOPES_FOR = {
     sign_in_attempt: %i[ip].freeze,
-    account_access: %i[ip contact_ip user_ip].freeze,
+    account_access: %i[ip contact_ip user_ip user].freeze,
+    password_change: %i[user].freeze,
     account_recovery: %i[contact_ip user_ip ip].freeze,
     registration: %i[ip contact].freeze,
     contact_change: %i[ip contact user_ip].freeze,
@@ -29,7 +30,8 @@ class AuthRateLimit
 
   DEFAULT_MAX_FOR = {
     sign_in_attempt: { ip: 20 },
-    account_access: { ip: 5, contact_ip: 5, user_ip: 5 },
+    account_access: { ip: 5, contact_ip: 5, user_ip: 5, user: 8 },
+    password_change: { user: 5 },
     account_recovery: { contact_ip: 5, ip: 5, user_ip: 3 },
     registration: { ip: 30, contact: 3 },
     contact_change: { ip: 10, contact: 3, user_ip: 5 },
@@ -145,6 +147,10 @@ class AuthRateLimit
         contact_digest: contact_digest(submitted_contact),
         request_ip_digest: request_ip_digest(request)
       )
+    when :user
+      raise ArgumentError, 'user_id is required for user scope' if user_id.blank?
+
+      cache_identifier(contact_digest: 'user', request_ip_digest: 'all', user_id: user_id)
     when :user_ip
       raise ArgumentError, 'request is required for user_ip scope' if request.blank?
       raise ArgumentError, 'user_id is required for user_ip scope' if user_id.blank?

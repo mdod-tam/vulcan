@@ -61,7 +61,7 @@ module ConstituentPortal
       assert_equal initial_user_count, User.count
       assert_equal initial_relationship_count, GuardianRelationship.count
       assert_equal initial_portal_case_count, DuplicateReviewCase.where(source: :portal_dependent).count
-      assert_not User.exists?(email: dependent_email)
+      assert_not User.exists?(dependent_email: dependent_email)
       assert_not GuardianRelationship.exists?(guardian_id: retiring_guardian.id),
                  'the losing request must not attach a dependent to the retired guardian'
     ensure
@@ -69,7 +69,7 @@ module ConstituentPortal
         admin,
         canonical,
         retiring_guardian,
-        (User.find_by(email: dependent_email) if dependent_email)
+        (User.find_by(dependent_email: dependent_email) if dependent_email)
       )
     end
 
@@ -122,7 +122,7 @@ module ConstituentPortal
         holder_pid:, release_queue: release_holder, holder_thread:, contender_thread:
       )
 
-      dependent = User.find_by!(email: dependent_email)
+      dependent = User.find_by!(dependent_email: dependent_email)
       assert guardian_lock_observed, 'create must lock the guardian before its first durable write'
       assert_equal :redirect, create_response[:action]
       assert merge_result.success?, "expected the merge to proceed normally once creation committed: #{merge_result&.message}"
@@ -134,11 +134,11 @@ module ConstituentPortal
         admin,
         canonical,
         retiring_guardian,
-        (User.find_by(email: dependent_email) if dependent_email)
+        (User.find_by(dependent_email: dependent_email) if dependent_email)
       )
     end
 
-    test 'merge commits first: dependent creation snapshots the post-merge guardian phone' do
+    test 'merge commits first: dependent creation follows the post-merge guardian phone' do
       guardian, guardian_duplicate, admin, existing_dependent, review_case = build_guardian_merge_fixtures
       dependent_email = "post-merge-contact-#{SecureRandom.hex(4)}@example.com"
       discarded_guardian_phone = guardian.phone
@@ -175,11 +175,11 @@ module ConstituentPortal
         holder_pid:, release_queue: release_holder, holder_thread:, contender_thread:
       )
 
-      dependent = User.find_by!(email: dependent_email)
+      dependent = User.find_by!(dependent_email: dependent_email)
       assert merge_result.success?, "expected the merge (holder) to succeed: #{merge_result&.message}"
       assert_equal :redirect, create_response[:action]
-      assert_equal PhoneNumber.normalize(surviving_guardian_phone), PhoneNumber.normalize(dependent.dependent_phone),
-                   'the snapshot must come from the locked guardian after merge contact selection'
+      assert_nil dependent.dependent_phone
+      assert_equal PhoneNumber.normalize(surviving_guardian_phone), PhoneNumber.normalize(dependent.effective_phone)
       assert_not_equal PhoneNumber.normalize(discarded_guardian_phone), PhoneNumber.normalize(dependent.dependent_phone),
                        'the pre-lock phone discarded by the merge must not become durable contact truth'
     ensure
@@ -188,7 +188,7 @@ module ConstituentPortal
         guardian_duplicate,
         admin,
         existing_dependent,
-        (User.find_by(email: dependent_email) if dependent_email)
+        (User.find_by(dependent_email: dependent_email) if dependent_email)
       )
     end
 
@@ -230,12 +230,12 @@ module ConstituentPortal
 
       assert_equal :render, response[:action]
       assert_equal 422, response[:status]
-      assert_not User.exists?(email: dependent_email)
+      assert_not User.exists?(dependent_email: dependent_email)
     ensure
       cleanup_duplicate_review_test_data!(
         candidate,
         guardian,
-        (User.find_by(email: dependent_email) if dependent_email)
+        (User.find_by(dependent_email: dependent_email) if dependent_email)
       )
     end
 
@@ -441,10 +441,9 @@ module ConstituentPortal
     # The guardian survives this merge. The guardian strategy copies its phone into dependent_phone,
     # which User#effective_phone prefers.
     # A copy before the lock could preserve the discarded phone despite correct authorization under the lock.
-    test 'merge commits first: the dependent edit snapshots the post-merge guardian phone' do
+    test 'merge commits first: the dependent edit preserves independent contact' do
       guardian, guardian_duplicate, admin, dependent, review_case = build_guardian_merge_fixtures
-      discarded_guardian_phone = guardian.phone
-      surviving_guardian_phone = guardian_duplicate.phone
+      original = dependent.phone
 
       holder_ready = Queue.new
       release_holder = Queue.new
@@ -477,20 +476,16 @@ module ConstituentPortal
       assert merge_result.success?, "expected the merge (holder) to succeed: #{merge_result&.message}"
       assert_equal :redirect, update_response[:action]
 
-      dependent.reload
-      assert_equal PhoneNumber.normalize(surviving_guardian_phone), PhoneNumber.normalize(dependent.dependent_phone),
-                   'the snapshot must come from the locked guardian, i.e. the phone the merge left in place'
-      assert_not_equal PhoneNumber.normalize(discarded_guardian_phone), PhoneNumber.normalize(dependent.dependent_phone),
-                       'the pre-lock guardian phone the merge discarded must never become dependent contact truth'
-      assert_equal PhoneNumber.normalize(surviving_guardian_phone), PhoneNumber.normalize(dependent.effective_phone),
-                   'effective_phone prefers dependent_phone, so a stale snapshot would misroute notifications'
+      assert_equal original, dependent.reload.phone
+      assert_nil dependent.dependent_phone
+      assert_equal original, dependent.effective_phone
     ensure
       cleanup_duplicate_review_test_data!(guardian, guardian_duplicate, admin, dependent)
     end
 
     test 'dependent edit commits first: the guardian merge then proceeds normally' do
       guardian, guardian_duplicate, admin, dependent, review_case = build_guardian_merge_fixtures
-      pre_merge_guardian_phone = guardian.phone
+      original = dependent.phone
 
       holder_ready = Queue.new
       release_holder = Queue.new
@@ -520,8 +515,8 @@ module ConstituentPortal
       )
 
       assert_equal :redirect, update_response[:action]
-      assert_equal PhoneNumber.normalize(pre_merge_guardian_phone), PhoneNumber.normalize(dependent.reload.dependent_phone),
-                   'the edit committed first, so it correctly snapshotted the guardian phone of that moment'
+      assert_equal original, dependent.reload.phone
+      assert_nil dependent.dependent_phone
       assert merge_result.success?, "expected the merge to proceed normally once the edit committed: #{merge_result&.message}"
     ensure
       cleanup_duplicate_review_test_data!(guardian, guardian_duplicate, admin, dependent)

@@ -17,17 +17,17 @@
       <% if current_user.can_process_vouchers? %>
       <p class="mb-4 text-gray-700">Enter a voucher code to redeem it for products.</p>
 
-      <form id="voucher-form" action="<%= vendor_portal_vouchers_path %>" method="get" class="space-y-4">
+      <%= form_with url: vendor_portal_vouchers_path, method: :post, id: 'voucher-form', class: 'space-y-4' do %>
         <div class="md:w-1/2">
           <div class="mb-4">
             <label for="voucher_code" class="form-label mb-1">Voucher Code</label>
-            <input type="text" id="voucher_code" name="code" class="form-input mt-1" placeholder="Enter voucher code" required>
+            <input type="text" id="voucher_code" name="code" autocomplete="off" class="form-input mt-1" placeholder="Enter voucher code" required>
           </div>
         </div>
         <div>
           <button type="submit" class="btn btn-primary">Verify Voucher</button>
         </div>
-      </form>
+      <% end %>
       <% else %>
         <p class="text-gray-700"><%= t('alerts.vendor_not_approved_for_vouchers') %></p>
       <% end %>
@@ -56,7 +56,7 @@
             <tbody class="bg-white divide-y divide-gray-200">
               <% @vouchers.each do |voucher| %>
                 <tr>
-                  <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900"><%= voucher.code %></td>
+                  <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900"><%= masked_voucher_code(voucher.code) %></td>
                   <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500"><%= voucher.application.constituent_full_name %></td>
                   <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500"><%= number_to_currency(voucher.initial_value) %></td>
                   <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500"><%= number_to_currency(voucher.remaining_value) %></td>
@@ -65,7 +65,7 @@
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                     <% if current_user.can_process_vouchers? && voucher.can_redeem?(Policy.voucher_minimum_redemption_amount) %>
-                      <%= link_to "Redeem", redeem_vendor_portal_voucher_path(voucher), class: 'btn btn-primary btn-sm' %>
+                      <%= link_to 'Enter code', vendor_portal_vouchers_path(anchor: 'voucher-form'), class: 'btn btn-primary btn-sm' %>
                     <% else %>
                       <span class="text-gray-500">Cannot redeem</span>
                     <% end %>

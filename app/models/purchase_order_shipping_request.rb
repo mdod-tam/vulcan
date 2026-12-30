@@ -3,9 +3,10 @@
 class PurchaseOrderShippingRequest < ApplicationRecord
   include SecureTokenizable
 
-  LINK_LIFETIME = 30.days
+  LINK_LIFETIME = 48.hours
   MAIL_ACTION = 'VendorNotificationsMailer#equipment_order'
 
+  belongs_to :vendor, class_name: 'Users::Vendor'
   belongs_to :purchase_order
   belongs_to :requested_by, class_name: 'User', optional: false
   has_many :email_delivery_attempts, as: :origin, dependent: :nullify
@@ -27,9 +28,19 @@ class PurchaseOrderShippingRequest < ApplicationRecord
     super && delivery_sent? && purchase_order.direct_to_constituents? && purchase_order.sent_at.present?
   end
 
+  def accessible_by?(user)
+    user&.vendor? && user.id == vendor_id && eligible_vendor?(user) && active_for_public_use?
+  end
+
+  def eligible_vendor?(user)
+    user&.vendor? && user.public_login_active? && user.can_process_vouchers? &&
+      user.real_email? && user.email == recipient_email &&
+      user.business_name.present? && user.business_name.squish.casecmp?(purchase_order.vendor_name.to_s.squish)
+  end
+
   def audit_subject = purchase_order
   def audit_identity = { purchase_order_shipping_request_id: id }
-  def audit_metadata = audit_identity.merge(purchase_order_ids: [purchase_order_id])
+  def audit_metadata = audit_identity.merge(purchase_order_ids: [purchase_order_id], vendor_id: vendor_id)
   def revocation_audit_action = 'equipment_vendor_link_revoked'
   def expiration_audit_action = 'equipment_vendor_link_expired'
 end

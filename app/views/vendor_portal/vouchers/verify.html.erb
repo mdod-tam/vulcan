@@ -12,20 +12,10 @@
       </div>
     </div>
 
-    <div class="card p-6 mb-6">
-    <h2 class="text-xl font-semibold mb-4">Voucher Details</h2>
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-      <div>
-        <p class="mb-1"><strong>Voucher Code:</strong> <%= @voucher.code %></p>
-        <p class="mb-1"><strong>Constituent:</strong> <%= @voucher.application.constituent_full_name %></p>
-      </div>
-    </div>
-  </div>
-
   <div class="card p-6 mb-6">
     <h2 class="text-xl font-semibold mb-4">Identity Verification</h2>
     <p class="mb-4 text-gray-700">Ask the customer for their date of birth.</p>
-    
+
     <%= form_with(url: verify_dob_vendor_portal_voucher_path(@voucher), method: :post, id: "verification-form", class: "space-y-6") do |f| %>
       <div class="mb-4">
         <%= f.label :date_of_birth, t('shared.date_of_birth.label'), class: 'form-label' %>
@@ -49,3 +39,4 @@
     <% end %>
   </div>
 </div>
+</main>

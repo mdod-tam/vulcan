@@ -141,7 +141,8 @@ class VendorLifecycleTest < ApplicationSystemTestCase
 
     # Invoice runs cover redemptions before the run day. Advance time through that boundary.
     travel 1.day do
-      system_test_switch_user(@admin, bypass_mfa_enrollment: true)
+      system_test_sign_out
+      sign_in_admin_with_totp(@admin)
       visit admin_invoices_path
       within('section', text: 'Not yet invoiced') do
         assert_text 'Connected Vendor Updated'

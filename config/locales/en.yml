@@ -479,6 +479,7 @@ en:
         expired: "This secure link has expired."
         resent: "If this request can be resent, a new secure link will be sent using the current eligible contact information on file."
         invalid_request: "This secure link is no longer available."
+        contact_staff: Please contact the MAT Team to change provider details already on file.
         certifying_professional_name_blank: "Enter the certifying professional's name."
         certifying_professional_phone_blank: "Enter the certifying professional's phone number."
         certifying_professional_email_blank: "Enter the certifying professional's email address."
@@ -1326,7 +1327,10 @@ en:
     invalid_reset_link: "Invalid or expired reset link."
     mismatch: "New password and confirmation do not match."
     updated: "Password successfully updated."
-    updated_while_locked: "Password successfully updated. Sign-in is paused for up to %{minutes} minutes after too many failed attempts. Try again after that."
+    rate_limited: Too many password change attempts. Please try again later.
+    updated_while_locked:
+      one: "Password successfully updated. After too many failed attempts, sign-in is paused for up to one more minute."
+      other: "Password successfully updated. After too many failed attempts, sign-in is paused for up to %{count} more minutes."
     update_failed: "Unable to update password. %{details}."
     edit:
       reset: "Reset Password"

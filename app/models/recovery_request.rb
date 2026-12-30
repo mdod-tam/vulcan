@@ -11,7 +11,13 @@ class RecoveryRequest < ApplicationRecord
 
   attr_accessor :identity_check_completed
 
-  scope :pending, -> { where(status: 'pending') }
+  LIFETIME = 24.hours
+
+  scope :pending, -> { where(status: 'pending').where('created_at > ?', LIFETIME.ago) }
+
+  def self.expire_stale!
+    where(status: 'pending', created_at: ..LIFETIME.ago).lock.each { |row| row.update!(status: 'expired') }
+  end
 
   validates :status, presence: true
   validates :ip_address, presence: true
@@ -25,7 +31,11 @@ class RecoveryRequest < ApplicationRecord
   after_initialize :set_default_values, if: :new_record?
 
   def pending?
-    status.to_s == 'pending'
+    status.to_s == 'pending' && (created_at.nil? || created_at > LIFETIME.ago)
+  end
+
+  def expired?
+    status == 'expired' || (status == 'pending' && !pending?)
   end
 
   def approved?

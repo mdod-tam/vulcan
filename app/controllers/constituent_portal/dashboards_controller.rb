@@ -32,10 +32,10 @@ module ConstituentPortal
 
       # The shared scope excludes draft, rejected, and archived applications.
       @managed_applications = build_application_base_scope
-                              .where(managing_guardian_id: current_user.id)
+                              .managed_by(current_user)
                               .order(created_at: :desc)
 
-      @managed_drafts = Application.where(managing_guardian_id: current_user.id, status: :draft)
+      @managed_drafts = Application.managed_by(current_user).where(status: :draft)
                                    .order(created_at: :desc)
 
       Rails.logger.info "Dashboard loaded guardian applications for user #{current_user.id}: " \

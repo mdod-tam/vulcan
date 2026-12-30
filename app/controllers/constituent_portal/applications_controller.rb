@@ -248,7 +248,7 @@ module ConstituentPortal
     def existing_active_application
       @existing_active_application ||= begin
         scope = Application.active_for_constituent(target_user_id)
-        scope = scope.where(managing_guardian_id: current_user.id) if params[:user_id].present? && target_user_id != current_user.id
+        scope = scope.managed_by(current_user) if params[:user_id].present? && target_user_id != current_user.id
         scope.first
       end
     end

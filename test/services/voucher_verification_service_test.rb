@@ -20,7 +20,18 @@ class VoucherVerificationServiceTest < ActiveSupport::TestCase
       result = verify(spelling, session: session)
 
       assert result.success?, spelling
-      assert_includes session[:verified_vouchers], @voucher.id
+      assert_predicate session.dig(:voucher_access, 'submission'), :present?
+    end
+  end
+
+  test 'multiple vendor accounts share an aggregate limit that expires' do
+    3.times do
+      vendor = create(:vendor, :approved)
+      3.times { verify(WRONG_DOB, session: {}, vendor: vendor) }
+    end
+    assert verify('09/10/1980').locked_out?
+    travel 31.minutes do
+      assert verify('09/10/1980').success?
     end
   end
 
@@ -64,7 +75,7 @@ class VoucherVerificationServiceTest < ActiveSupport::TestCase
 
     assert result.locked_out?
     assert_not result.success?
-    assert_nil @session[:verified_vouchers]
+    assert_nil @session[:voucher_access]
     assert_equal 3, throttle.failed_attempts
   end
 
@@ -133,7 +144,9 @@ class VoucherVerificationServiceTest < ActiveSupport::TestCase
   private
 
   def verify(dob, session: @session, vendor: @vendor)
-    VoucherVerificationService.new(@voucher, dob, session, vendor: vendor).verify
+    login = create_test_session(vendor)
+    access = VoucherAccess.new(session, session_record: login, token: login.session_token)
+    VoucherVerificationService.new(@voucher, dob, access: access, vendor: vendor).verify
   end
 
   def throttle

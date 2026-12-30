@@ -143,7 +143,8 @@ module VendorPortal
       assert_equal ['Date', 'Voucher Code', 'Amount', 'Status', 'Reference Number', 'Constituent Name', 'Invoice Number', 'Billing'], rows.headers
       assert_equal 1, rows.size
       assert_equal "'#{reference}", rows.sole['Reference Number']
-      assert_equal "'#{voucher.code}", rows.sole['Voucher Code']
+      assert_equal '**ODE', rows.sole['Voucher Code']
+      assert_not_includes response.body, voucher.code
       assert_equal "'#{constituent.full_name}", rows.sole['Constituent Name']
       assert_equal BigDecimal('42.25'), rows.sole['Amount'].to_d
       event = Event.where(action: 'export_generated', user: @vendor_user).order(:id).last

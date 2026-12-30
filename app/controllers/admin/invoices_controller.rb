@@ -7,6 +7,8 @@ module Admin
     before_action :require_admin!
     before_action :set_invoice, only: %i[show approve record_payment withdraw correction_note]
 
+    around_action :verify_financial_action, only: %i[approve record_payment withdraw generate]
+
     CSV_COLUMNS = {
       'Invoice Number' => :invoice_number,
       'Vendor' => ->(invoice) { invoice.vendor.business_name },
@@ -85,6 +87,10 @@ module Admin
     end
 
     private
+
+    def verify_financial_action(&)
+      with_financial_authorization(@invoice ? admin_invoice_path(@invoice) : admin_invoices_path, &)
+    end
 
     def set_invoice
       @invoice = Invoice.find(params.expect(:id))

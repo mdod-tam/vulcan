@@ -22,6 +22,8 @@ module ActivityHistoryHelper
     'trainer_reassigned' => 'Trainer Reassigned',
     'trainer_access_removed' => 'Trainer Access Removed',
     'evaluator_access_removed' => 'Evaluator Access Removed',
+    'admin_user_mfa_tokens_blocked' => 'MFA removal blocked',
+    'admin_user_mfa_tokens_deleted' => 'MFA reset completed',
     'capability_granted' => 'Capability Granted',
     'capability_removed' => 'Capability Removed'
   }.freeze
@@ -77,6 +79,18 @@ module ActivityHistoryHelper
               end
 
     details.presence || STATIC_ACTIVITY_DETAILS.fetch(event.action, I18n.t('activity_history.table.no_details'))
+  end
+
+  def access_history_detail(event)
+    case event.action
+    when 'admin_user_mfa_tokens_blocked'
+      { 'admin_target' => 'Administrator accounts require supervised recovery.',
+        'system_user' => 'The system account is protected.' }.fetch(event.metadata['reason'], 'Removal was refused.')
+    when 'admin_user_mfa_tokens_deleted'
+      'MFA credentials cleared and sessions revoked.'
+    else
+      "#{activity_detail(event)} (#{event.metadata['reason'].to_s.humanize.downcase})"
+    end
   end
 
   def activity_actor_name(event)

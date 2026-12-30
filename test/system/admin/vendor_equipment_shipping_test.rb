@@ -4,9 +4,10 @@ require 'application_system_test_case'
 
 module Admin
   class VendorEquipmentShippingTest < ApplicationSystemTestCase
-    test 'a vendor records separate packages from the PO link without signing in' do
+    test 'only the approved signed-in vendor records separate packages from the PO link' do
       ensure_system_audit_actor!
       admin = create(:admin)
+      vendor = create(:vendor, :approved, email: 'orders@example.test', business_name: 'Test vendor')
       order = create(:purchase_order, vendor_name: 'Test vendor', sent_at: nil)
       route = ProgramContact.office_shipping_snapshot.symbolize_keys.merge(shipping_destination: :mat_office)
       first = create(:equipment_item, **route, purchase_order: order, product: create(:product, model_number: 'Test tablet'))
@@ -22,7 +23,21 @@ module Admin
       assert_field 'Actual PO sent date'
       find('#po-sent-date summary').click
       within '#vendor-shipping' do
-        fill_in 'Vendor shipping email', with: 'orders@example.test'
+        fill_in 'Vendor shipping email', with: 'incorrect@example.test'
+        click_button 'Send PO to vendor'
+      end
+      assert_text 'Use the approved vendor account email and registered business name.'
+      assert_field 'Vendor shipping email', with: 'incorrect@example.test'
+      assert_no_text 'recipient_email'
+      assert_no_text 'incorrect@example.test'
+      assert_empty order.shipping_requests
+      take_screenshot('po-unapproved-recipient', full: true, html: true)
+      within('#vendor-shipping') { click_button 'Send PO to vendor' }
+      assert_text 'Use the approved vendor account email and registered business name.'
+      assert_field 'Vendor shipping email', with: 'incorrect@example.test'
+      assert_empty order.shipping_requests
+      within '#vendor-shipping' do
+        fill_in 'Vendor shipping email', with: vendor.email
         fill_in 'Shipping instructions (optional)', with: 'Pack the display in its original case.'
       end
       take_screenshot('po-detail-unsent', full: true, html: true)
@@ -53,6 +68,14 @@ module Admin
       system_test_sign_out
       install_stimulus_error_reporting
       visit path
+      assert_current_path sign_in_path, ignore_query: true
+      assert_no_text 'Pack the display in its original case.'
+      system_test_sign_in(create(:vendor, :approved), bypass_mfa_enrollment: true)
+      visit path
+      assert_text 'Purchase order link unavailable'
+      assert_no_text 'Pack the display in its original case.'
+      system_test_switch_user(vendor, bypass_mfa_enrollment: true)
+      visit path
       assert_text 'Pack the display in its original case.'
       assert_selector 'h2', text: 'Ship to MAT office'
       assert_no_text first.application.user.full_name
@@ -77,6 +100,7 @@ module Admin
       assert_text 'FIRST-PACKAGE'
       assert_unchecked_field 'Test display', exact: false
       assert_nil second.reload.shipped_at
+      assert_empty page.evaluate_script('window.__systemTestErrors')
       take_screenshot('vendor-partial-shipment', full: true, html: true)
 
       check 'Test display', exact: false
@@ -84,7 +108,11 @@ module Admin
       fill_in 'Tracking number', with: 'SECOND-PACKAGE'
       fill_in 'Date shipped', with: Date.current.strftime('%m/%d/%Y')
       click_button 'Save tracking'
-      assert_text 'SECOND-PACKAGE'
+      assert_current_path vendor_portal_dashboard_path
+      assert_text 'Tracking saved for all packages'
+      assert_equal 'SECOND-PACKAGE', second.reload.tracking_number
+      visit path
+      assert_text 'Purchase order link unavailable'
       assert_no_button 'Save tracking'
       assert_equal Date.current, second.reload.shipped_at
       assert EquipmentItem.needs_handoff_trainer.exists?(first.id)

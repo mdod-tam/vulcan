@@ -13,6 +13,18 @@ module Admin
       @vendor = create(:vendor, :approved, business_name: 'Ray Supply')
       @invoice = create(:invoice, :pending, :with_transactions, vendor: @vendor, transaction_count: 2, amount_per_transaction: 40)
       sign_in_for_integration_test(@admin, bypass_mfa_enrollment: true)
+      freshly_authenticated_session(@admin, record: @admin.sessions.order(:id).last)
+    end
+
+    test 'a stale session cannot approve or record payment' do
+      @issued_test_session.reload.update!(reauthenticated_at: 2.hours.ago)
+      patch approve_admin_invoice_path(@invoice), params: { expected_status: 'invoice_pending' }
+      assert_redirected_to new_reauthentication_path(return_to: admin_invoice_path(@invoice))
+      assert @invoice.reload.status_invoice_pending?
+      approve_invoice!(@invoice, actor: @admin)
+      patch record_payment_admin_invoice_path(@invoice), params: payment_form
+      assert_redirected_to new_reauthentication_path(return_to: admin_invoice_path(@invoice))
+      assert @invoice.reload.status_invoice_approved?
     end
 
     test 'approving and then recording a payment, each against the status the page showed' do
@@ -106,6 +118,36 @@ module Admin
       assert_equal 'Invoicing is already running. Try again in a few minutes.', flash[:alert]
     ensure
       other_run&.close
+    end
+
+    test 'retrying a held purchase clears the retry without saving an empty invoice or sending a notice' do
+      purchase = create(:voucher_transaction, vendor: @vendor, processed_at: 2.days.ago, billing_hold_at: Time.current,
+                                              billing_hold_by: @admin, billing_hold_reason: 'Review')
+      InvoiceGenerationFailure.record!(vendor_id: @vendor.id, cutoff: Time.current, error: RuntimeError.new('retry'))
+
+      assert_no_difference ['Invoice.count', 'Event.where(action: "generated").count'] do
+        assert_no_enqueued_emails { post generate_admin_invoices_path, params: { vendor_id: @vendor.id } }
+      end
+      assert_redirected_to admin_invoices_path
+      assert_match 'No invoice was needed', flash[:notice]
+      assert_nil purchase.reload.invoice_id
+      assert_not InvoiceGenerationFailure.unresolved.exists?(vendor_id: @vendor.id)
+    end
+
+    test 'an audit failure after a staff claim rolls back the invoice and leaves the purchase available for retry' do
+      purchase = create(:voucher_transaction, vendor: @vendor, processed_at: 2.days.ago)
+      AuditEventService.stub(:log, ->(**) { raise 'audit failed' }) do
+        assert_no_difference 'Invoice.count' do
+          assert_no_enqueued_emails { post generate_admin_invoices_path, params: { vendor_id: @vendor.id } }
+        end
+      end
+      assert_nil purchase.reload.invoice_id
+      assert InvoiceGenerationFailure.unresolved.exists?(vendor_id: @vendor.id)
+      assert_difference 'Invoice.count', 1 do
+        2.times { post generate_admin_invoices_path, params: { vendor_id: @vendor.id } }
+      end
+      assert purchase.reload.invoice
+      assert_not InvoiceGenerationFailure.unresolved.exists?(vendor_id: @vendor.id)
     end
 
     test 'a failed vendor is listed for retry until a retry succeeds' do

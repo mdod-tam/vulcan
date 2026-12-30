@@ -158,24 +158,24 @@ module Admin
       notification_params = build_notification_params
       recipient = resolve_constituent_notification_recipient(constituent_params)
 
-      if requested_letter_delivery?(notification_params) && !recipient.is_a?(User)
-        handle_error_response(
-          html_redirect_path: admin_applications_path,
-          error_message: 'Cannot queue a mailed letter without an existing constituent account.'
-        )
-        return
+      unless recipient && params[:recipient_confirmed] == '1'
+        return render_rejection_error('Confirm the applicant and recipient against the paper application before sending.')
       end
-      if requested_letter_delivery?(notification_params) && !EmailDelivery::Routing.postal_recipient(recipient).complete_mailing_address?
-        handle_error_response(
-          html_redirect_path: admin_applications_path,
-          error_message: EmailDelivery::ControlPanel.reason_text(:incomplete_mailing_address)
-        )
-        return
+
+      delivery_method = notification_params[:communication_preference]
+      return render_rejection_error('Choose Email or Printed Letter before sending.') unless %w[email letter].include?(delivery_method)
+
+      if delivery_method == 'letter'
+        return render_rejection_error('Cannot queue a mailed letter without an existing constituent account.') unless recipient.is_a?(User)
+
+        unless EmailDelivery::Routing.postal_recipient(recipient).complete_mailing_address?
+          return render_rejection_error(EmailDelivery::ControlPanel.reason_text(:incomplete_mailing_address))
+        end
       end
 
       # No application exists to own this audit event. It comes first so no notice goes out unrecorded.
       rejection = log_income_threshold_rejection(constituent_params, notification_params)
-      if requested_letter_delivery?(notification_params)
+      if delivery_method == 'letter'
         receipt = queue_rejection_letter(recipient, notification_params, rejection)
         return redirect_to admin_paper_rejection_letter_path(receipt), status: :see_other
       end
@@ -559,6 +559,17 @@ module Admin
       end
     end
 
+    # The page behind the open dialog is inert. Keep the error with the form it describes.
+    def render_rejection_error(message)
+      respond_to do |format|
+        format.html { redirect_to admin_applications_path, alert: message }
+        format.turbo_stream do
+          error = turbo_stream.update('paper-rejection-errors', partial: 'shared/inline_error', locals: { message: message })
+          render turbo_stream: error, status: :unprocessable_content
+        end
+      end
+    end
+
     def build_constituent_params_for_notification
       constituent_params = params.permit(
         :id, :first_name, :last_name, :email, :dependent_email, :phone, :communication_preference
@@ -574,32 +585,40 @@ module Admin
       params.permit(:household_size, :annual_income, :communication_preference, :additional_notes).to_h
     end
 
-    def resolve_constituent_notification_recipient(constituent_params)
-      constituent_id = constituent_params['id'].presence
-      recipient = User.find_by(id: constituent_id) if constituent_id
-      return recipient if recipient.present?
+    def resolve_constituent_notification_recipient(details)
+      email = details['email']
+      return if details['dependent_email'].present? && details['dependent_email'] != email
+      return if details.values_at('first_name', 'last_name').any?(&:blank?)
 
-      constituent_email = normalized_contact_email(constituent_params['email'])
-      return constituent_params if constituent_email.blank?
+      recipient = resolve_notification_recipient_for_lookup(recipient_id: details['id'], email: email)
+      if recipient
+        return unless recipient_matches?(recipient, details, email)
 
-      find_user_by_contact_email(constituent_email) || constituent_params
+        return recipient
+      end
+
+      # New paper applicants may not have an account. Refuse a failed selection
+      # or conflicting stored contact instead of falling back to a typed address.
+      return if details['id'].present? || !User.real_email_address?(email)
+      return if User.find_by_email(email) || User.exists?(dependent_email: email)
+
+      details
+    end
+
+    def recipient_matches?(recipient, details, email)
+      return false unless recipient.first_name.squish.casecmp?(details['first_name'].squish)
+      return false unless recipient.last_name.squish.casecmp?(details['last_name'].squish)
+      return false if email.present? && normalized_contact_email(recipient.effective_email) != email
+
+      requested_letter_delivery?(details) || User.real_email_address?(email)
     end
 
     def resolve_notification_recipient_for_lookup(recipient_id:, email:)
-      user = User.find_by(id: recipient_id) if recipient_id.present?
-      return user if user.present?
+      candidates = Users::Constituent.in_standing
+      return candidates.find_by(id: recipient_id) if recipient_id.present?
 
-      normalized_email = normalized_contact_email(email)
-      return nil if normalized_email.blank?
-
-      find_user_by_contact_email(normalized_email)
-    end
-
-    def find_user_by_contact_email(email)
-      normalized_email = normalized_contact_email(email)
-      return nil if normalized_email.blank?
-
-      User.find_by_email(normalized_email) || User.find_by(dependent_email: normalized_email)
+      normalized = normalized_contact_email(email)
+      candidates.find_by(email: normalized) if User.real_email_address?(normalized)
     end
 
     def normalized_contact_email(value)

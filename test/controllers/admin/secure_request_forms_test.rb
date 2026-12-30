@@ -190,7 +190,7 @@ module Admin
       assert_select "form[action='#{admin_application_secure_request_forms_path(application)}']", count: 0
     end
 
-    test 'show page activity history shows masked replaced provider values for review' do
+    test 'a refused replacement leaves the on-file provider unchanged and out of the activity history' do
       old_email = 'original@example.test'
       application = create(:application, status: :awaiting_proof, certifying_professional_email: old_email)
       form = create(:secure_request_form, application: application, recipient: application.user)
@@ -206,14 +206,13 @@ module Admin
         }
       ).call
 
-      assert_equal 'replacement@example.test', application.reload.certifying_professional_email
+      assert_equal old_email, application.reload.certifying_professional_email
 
       get admin_application_path(application)
 
       assert_response :success
       history = css_select('#audit-logs').first.text
-      assert_includes history, 'Provider Info Replaced - Review'
-      assert_includes history, 'Certifying professional email: o***@e***.test -> r***@e***.test'
+      assert_not_includes history, 'Provider Info Replaced - Review'
       assert_not_includes history, old_email
       assert_not_includes history, 'replacement@example.test'
     end

@@ -18,7 +18,7 @@ Training may cover MAT-funded and ICC-funded devices. Record which devices were 
 
 To enter shared PO charges, open the purchase order and choose **Edit PO invoice and charges**. Enter shipping and any other invoice charges separately from the device prices. Each financial editor shows **Financial history** with the administrator, time, and recorded changes, including initial entries and later corrections. Related changes also appear in the application's activity history.
 
-For orders shipping directly to constituents, confirm the vendor's shipping email and choose **Send PO to vendor**. The vendor can use the same secure link to view that order and record each package as it ships. The link expires after 30 days and staff can replace or revoke it from the PO. Staff can also record tracking from **Awaiting shipment**.
+For direct shipments, match the PO business name to the approved vendor account and use its registered email. Choose **Send PO to vendor**. The vendor signs in to the designated account before opening the order. The link closes after the last shipment or 48 hours, whichever comes first. Staff can revoke or replace it from the PO. For suppliers without an approved account and approved W9, record tracking from **Awaiting shipment**.
 
 Recording tracking queues one email per package for each authorized contact. Check the application's **Activity History** for delivery status, including when there is no email address. To email a corrected tracking number, check **Email the updated tracking number** when reviewing the correction, then choose **Save correction**.
 

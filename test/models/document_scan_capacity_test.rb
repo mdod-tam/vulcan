@@ -26,6 +26,15 @@ class DocumentScanCapacityTest < ActiveSupport::TestCase
     assert stage(secure_form: create(:secure_request_form)).pending?
   end
 
+  test 'pending public proofs cannot spend the W9 reserve or vice versa' do
+    7.times { existing_scan(user: @user) }
+    assert_raises(DocumentScan::LimitExceeded) { stage(user: create(:constituent)) }
+    3.times { assert stage(user: create(:vendor), purpose: :w9, slot: 'w9_form').pending? }
+    assert_raises(DocumentScan::LimitExceeded) { stage(user: create(:vendor), purpose: :w9, slot: 'w9_form') }
+    DocumentScan.where(user: @user).first!.dismiss!
+    assert stage(user: create(:constituent)).pending?
+  end
+
   test 'public pending uploads leave capacity for staff and secure forms' do
     10.times { existing_scan(user: @user) }
 

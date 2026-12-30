@@ -10,6 +10,8 @@ module DocumentScans
     MAX_PENDING = 50
     PUBLIC_DAILY_LIMIT = 50
     PUBLIC_PENDING_LIMIT = 10
+    W9_DAILY_LIMIT = 15
+    W9_PENDING_LIMIT = 3
     ACCOUNT_PENDING_LIMIT = 3
     ADMIN_PENDING_LIMIT = 10
     FORM_PENDING_LIMIT = 2
@@ -89,7 +91,8 @@ module DocumentScans
       recent = DocumentScan.where(synthetic_fixture: false, created_at: 1.day.ago..)
       return unless owner_limit_exceeded?(recent) || recent.count >= GLOBAL_DAILY_LIMIT || DocumentScan.pending.count >= MAX_PENDING
 
-      Rails.event.notify('document_scan.allocation_limited', owner_type: @user ? 'account' : 'form')
+      Rails.event.notify('document_scan.allocation_limited', owner_type: @user ? 'account' : 'form', purpose: @purpose)
+      Rails.logger.warn { "Document scan allocation limit reached for #{@purpose} uploads" }
       raise DocumentScan::LimitExceeded, 'Upload limit reached'
     end
 
@@ -97,11 +100,20 @@ module DocumentScans
       if @user&.admin?
         recent.where(user: @user).count >= ADMIN_DAILY_LIMIT || DocumentScan.pending.where(user: @user).count >= ADMIN_PENDING_LIMIT
       elsif @user
-        public_scans = public_intake
+        public_scans, daily, pending = public_allocation
         recent.where(user: @user).count >= ACCOUNT_DAILY_LIMIT || DocumentScan.pending.where(user: @user).count >= ACCOUNT_PENDING_LIMIT ||
-          recent.merge(public_scans).count >= PUBLIC_DAILY_LIMIT || public_scans.pending.count >= PUBLIC_PENDING_LIMIT
+          recent.merge(public_scans).count >= daily || public_scans.pending.count >= pending
       elsif @secure_form
         recent.where(secure_form: @secure_form).count >= FORM_DAILY_LIMIT || DocumentScan.pending.where(secure_form: @secure_form).count >= FORM_PENDING_LIMIT
+      end
+    end
+
+    # Keep independent W9 and constituent reserves inside the shared public ceiling.
+    def public_allocation
+      if @purpose == 'w9'
+        [public_intake.where(purpose: :w9), W9_DAILY_LIMIT, W9_PENDING_LIMIT]
+      else
+        [public_intake.where.not(purpose: :w9), PUBLIC_DAILY_LIMIT - W9_DAILY_LIMIT, PUBLIC_PENDING_LIMIT - W9_PENDING_LIMIT]
       end
     end
 

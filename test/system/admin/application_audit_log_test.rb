@@ -14,7 +14,7 @@ module Admin
       @application = create(:application, :draft)
 
       setup_active_storage_test
-      sign_in(@admin, bypass_mfa_enrollment: true)
+      sign_in_admin_with_totp(@admin)
     end
 
     teardown do

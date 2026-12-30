@@ -30,6 +30,8 @@ es:
         first_name: "Nombre"
         last_name: "Apellido"
         use_email: "Usar mi correo electrónico"
+        correspondence: "Los datos de contacto solo se usan para la correspondencia. Comuníquese con el equipo de MAT para obtener acceso independiente al portal."
+        staff_corrections: "Comuníquese con el equipo de MAT para corregir los datos de contacto o la fecha de nacimiento."
         use_email_help: "Usted recibirá las comunicaciones del programa para este dependiente."
         email: "Correo electrónico del dependiente"
         email_help: "Déjelo en blanco para usar su correo electrónico."

@@ -182,7 +182,7 @@ Two resolver reasons explain most delivery refusals: `invalid_channel_override` 
 | --- | --- |
 | Adapter and credential | [Application config](../../config/application.rb), `credentials.postmark_api_token` |
 | Message stream | `ApplicationMailer` defaults to `notifications`; [`UserMailer`](../../app/mailers/user_mailer.rb) uses `outbound` for password resets |
-| Tracking | [postmark_format.rb](../../config/initializers/postmark_format.rb) — open tracking on, link tracking off |
+| Tracking | [EmailDelivery::Capture](../../app/services/email_delivery/capture.rb) disables open and link tracking at handoff (`TrackOpens: false`, `TrackLinks: "None"`). |
 | Stored facts | [`EmailDeliveryAttempt`](../../app/models/email_delivery_attempt.rb) stores acceptance and independent recipient feedback |
 | Delivery/bounce/complaint/open webhook | [`EmailEventsController`](../../app/controllers/webhooks/email_events_controller.rb) → [`EmailDelivery::Feedback`](../../app/services/email_delivery/feedback.rb) |
 

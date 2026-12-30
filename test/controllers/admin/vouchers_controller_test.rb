@@ -5,8 +5,12 @@ require 'test_helper'
 module Admin
   # Cancellation is the admin's only way to change a voucher; redemption and expiry own every other status.
   class VouchersControllerTest < ActionDispatch::IntegrationTest
+    include VoucherHelper
+
     setup do
-      sign_in_for_integration_test(create(:admin), bypass_mfa_enrollment: true)
+      @admin = create(:admin)
+      sign_in_for_integration_test(@admin, bypass_mfa_enrollment: true)
+      freshly_authenticated_session(@admin, record: @admin.sessions.order(:id).last)
     end
 
     test 'status cards distinguish active expiring redeemed and unassigned vouchers' do
@@ -31,7 +35,7 @@ module Admin
       expected.each do |filter, vouchers|
         get admin_vouchers_path, params: { filter: filter }
         assert_response :success
-        assert_equal vouchers.map(&:code).sort, css_select('tbody tr td:first-child a').map(&:text).sort, filter
+        assert_equal vouchers.map { |voucher| masked_voucher_code(voucher.code) }.sort, css_select('tbody tr td:first-child a').map(&:text).sort, filter
         assert_select "form input[name='filter'][value=?]", filter
       end
     end
@@ -50,22 +54,32 @@ module Admin
         expected.each do |range, included|
           get admin_vouchers_path, params: { vendor_id: vendor.id, date_range: range }
           assert_response :success
-          assert_equal included.map(&:code).sort, css_select('tbody tr td:first-child a').map(&:text).sort, range
+          assert_equal included.map { |voucher| masked_voucher_code(voucher.code) }.sort, css_select('tbody tr td:first-child a').map(&:text).sort, range
         end
 
         params = { vendor_id: vendor.id, date_range: 'custom', start_date: 1.week.ago.to_date.iso8601, end_date: Date.current.iso8601 }
         get admin_vouchers_path, params: params
         assert_response :success
-        assert_equal vouchers.first(2).map(&:code).sort, css_select('tbody tr td:first-child a').map(&:text).sort
+        assert_equal vouchers.first(2).map { |voucher| masked_voucher_code(voucher.code) }.sort, css_select('tbody tr td:first-child a').map(&:text).sort
         assert_select "select[name='date_range'] option[value='custom'][selected]"
 
         [params.merge(end_date: 'not-a-date'), params.except(:end_date)].each do |invalid_or_incomplete|
           get admin_vouchers_path, params: invalid_or_incomplete
           assert_response :success
-          assert_equal vouchers.map(&:code).sort, css_select('tbody tr td:first-child a').map(&:text).sort
+          assert_equal vouchers.map { |voucher| masked_voucher_code(voucher.code) }.sort, css_select('tbody tr td:first-child a').map(&:text).sort
           assert_select "select[name='vendor_id'] option[value=?][selected]", vendor.id.to_s
         end
       end
+    end
+
+    test 'cancellation requires a fresh session' do
+      voucher = create(:voucher, :active)
+      @issued_test_session.reload.update!(reauthenticated_at: 2.hours.ago)
+
+      patch cancel_admin_voucher_path(voucher)
+
+      assert_redirected_to new_reauthentication_path(return_to: admin_voucher_path(voucher))
+      assert_predicate voucher.reload, :voucher_active?
     end
 
     test 'cancelling an active voucher cancels it, records one admin audit event, and returns to the voucher' do

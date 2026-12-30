@@ -141,6 +141,149 @@ module Admin
       assert_no_match(/Reset Password/i, response.body)
     end
 
+    test 'a verified portal correction changes only correspondence and closes previous dependent links' do
+      guardian = create(:constituent)
+      sign_in_for_controller_test(guardian)
+      post constituent_portal_dependents_path, params: {
+        dependent: { first_name: 'Sample', last_name: 'Dependent', date_of_birth: '2010-05-15', email: 'before@example.test',
+                     phone: '4105550182', hearing_disability: true },
+        guardian_relationship: { relationship_type: 'Parent' }
+      }
+      assert_redirected_to constituent_portal_dashboard_url
+      dependent = User.find_by!(dependent_email: 'before@example.test')
+      assert_nil dependent.effective_message_locale
+      original = dependent.attributes.slice('email', 'phone', 'security_version', 'phone_type')
+      application = create(:application, user: dependent, managing_guardian: guardian)
+      email = create(:secure_request_form, application: application, recipient_email: dependent.effective_email,
+                                           kind: :income_proof_resubmission, status: :preparing_email)
+      sms = create(:secure_request_form, :sms, application: application, kind: :id_proof_resubmission)
+      other = create(:secure_request_form, application: application, recipient: guardian, recipient_role: :guardian)
+      sign_in_with_fresh_staff_authentication
+      get edit_admin_user_path(dependent)
+      assert_select 'input[name="user[email]"][disabled]'
+      assert_select 'a[href=?]', edit_admin_user_dependent_correspondence_path(dependent)
+      patch admin_user_path(dependent), params: { user: { email: 'new@example.test' }, contact_verification: staff_proof }
+      assert_response :unprocessable_content
+      assert_equal original, dependent.reload.attributes.slice(*original.keys)
+
+      get edit_admin_user_dependent_correspondence_path(dependent)
+      assert_response :success
+      version = css_select('input[name="correspondence[version]"]').sole['value']
+      assert_no_difference 'ContactChangeRequest.count' do
+        patch admin_user_dependent_correspondence_path(dependent), params: {
+          correspondence: { email: 'New@example.test', phone: '4105550183', version: version }, contact_verification: staff_proof
+        }
+      end
+      assert_redirected_to admin_user_path(dependent)
+      assert_match 'Reissue', flash[:notice]
+      assert_equal original, dependent.reload.attributes.slice(*original.keys)
+      assert_equal 'new@example.test', dependent.effective_email
+      assert_equal '410-555-0183', dependent.effective_phone
+      assert_nil User.find_by_login_identifier(dependent.effective_email)
+      assert_equal [nil, nil], User.find_for_account_access(dependent.effective_phone)
+      assert email.reload.revoked?
+      assert sms.reload.revoked?
+      assert_not other.reload.revoked?
+      event = dependent.audit_events.find_by!(action: 'dependent_correspondence_corrected')
+      assert_equal @admin, event.user
+      assert_equal 2, event.metadata['revoked_requests']
+      assert_equal staff_proof[:reference], event.metadata.dig('verification', 'reference')
+      assert_not_includes event.metadata.to_json, dependent.effective_email
+      assert_not_includes event.metadata.to_json, dependent.effective_phone
+    end
+
+    test 'correction replaces only the requested guardian-routed field and preserves account access' do
+      sign_in_with_fresh_staff_authentication
+      guardian = create(:constituent)
+      user = create(:constituent, dependent_email: nil, dependent_phone: guardian.phone)
+      create(:guardian_relationship, guardian_user: guardian, dependent_user: user)
+      assert_equal guardian.email, user.effective_email
+      assert_equal guardian.phone, user.effective_phone
+      login = user.email
+      session = create_test_session(user)
+      patch admin_user_dependent_correspondence_path(user), params: correction(user)
+      assert_redirected_to admin_user_path(user)
+      assert_equal 'corrected@example.test', user.reload.effective_email
+      assert_equal guardian.phone, user.effective_phone
+      assert_equal user, User.find_by_login_identifier(login)
+      assert user.sessions.exists?(session.id)
+      assert_not_equal 'corrected@example.test', guardian.reload.email
+    end
+
+    test 'correction requires fresh authentication, verified ownership, a current dependent and a valid destination' do
+      user = create(:constituent, dependent_email: 'before@example.test')
+      relationship = create(:guardian_relationship, dependent_user: user)
+      url = admin_user_dependent_correspondence_path(user)
+      @issued_test_session.update!(reauthenticated_at: 2.hours.ago)
+      patch url, params: correction(user)
+      assert_redirected_to new_reauthentication_path(return_to: edit_admin_user_dependent_correspondence_path(user))
+      sign_in_with_fresh_staff_authentication
+      assert_no_difference 'Event.where(action: "dependent_correspondence_corrected").count' do
+        [correction(user).except(:contact_verification),
+         correction(user).merge(contact_verification: staff_proof.merge(association_verified: 'invalid')),
+         correction(user, email: relationship.guardian_user.email), correction(user, email: 'invalid'),
+         correction(user, phone: '000-123-1234'), correction(user, email: '', phone: '')].each do |input|
+          patch url, params: input
+          assert_response :unprocessable_content
+        end
+        old_form = correction(user)
+        user.touch
+        patch url, params: old_form
+        assert_redirected_to admin_user_path(user)
+        assert flash[:alert]
+        relationship.destroy!
+        patch url, params: correction(user)
+        assert_redirected_to admin_user_path(user)
+        assert flash[:alert]
+      end
+      assert_equal 'before@example.test', user.reload.dependent_email
+    end
+
+    test 'a failed correspondence audit rolls back the new destination and link revocation' do
+      sign_in_with_fresh_staff_authentication
+      user = create(:constituent, dependent_email: 'before@example.test')
+      create(:guardian_relationship, dependent_user: user)
+      link = create(:secure_request_form, application: create(:application, user: user))
+      writer = AuditEventService.method(:log)
+      reject_correction = lambda do |**arguments|
+        raise ActiveRecord::RecordInvalid, Event.new if arguments[:action] == 'dependent_correspondence_corrected'
+
+        writer.call(**arguments)
+      end
+      AuditEventService.stub(:log, reject_correction) do
+        patch admin_user_dependent_correspondence_path(user), params: correction(user)
+      end
+      assert_response :unprocessable_content
+      assert_equal 'before@example.test', user.reload.effective_email
+      assert_not link.reload.revoked?
+    end
+
+    test 'a blank profile locale uses the default for verified account changes' do
+      sign_in_with_fresh_staff_authentication
+      user = create(:constituent, locale: nil)
+      patch admin_user_path(user), params: { user: { phone: '4105550188', phone_type: 'voice' }, contact_verification: staff_proof }
+      assert_redirected_to admin_user_path(user)
+      assert_equal I18n.default_locale.to_s, ContactChangeRequest.find_by!(user: user).locale
+    end
+
+    test 'an administrator cannot directly erase another administrator’s authentication' do
+      target = create(:admin)
+      factor = target.totp_credentials.create!(secret: ROTP::Base32.random, nickname: 'Authenticator')
+      record = create_test_session(target)
+      freshly_authenticated_session(@admin, record: @issued_test_session)
+      delete mfa_tokens_admin_user_path(target)
+      assert_redirected_to admin_user_path(target)
+      assert target.totp_credentials.exists?(factor.id)
+      assert target.sessions.exists?(record.id)
+      assert Event.exists?(auditable: target, action: 'admin_user_mfa_tokens_blocked')
+      follow_redirect!
+      assert_select 'section[aria-labelledby="access-history-title"] tbody tr' do
+        assert_select 'td', text: 'MFA removal blocked'
+        assert_select 'td', text: 'Administrator accounts require supervised recovery.'
+        assert_select 'td', text: @admin.full_name
+      end
+    end
+
     test 'admin can delete all mfa tokens for a user' do
       sign_in_with_fresh_staff_authentication
       user = create(:constituent)
@@ -173,6 +316,8 @@ module Admin
       assert_equal 1, event.metadata.dig('deleted_mfa_credentials', 'totp_credentials')
       assert_equal 1, event.metadata.dig('deleted_mfa_credentials', 'sms_credentials')
       assert_equal 2, event.metadata['deleted_sessions_count']
+      follow_redirect!
+      assert_select 'section[aria-labelledby="access-history-title"] td', text: 'MFA reset completed'
     end
 
     test 'admin can delete mfa tokens when none exist' do
@@ -202,6 +347,8 @@ module Admin
 
       event = Event.find_by!(action: 'admin_user_mfa_tokens_blocked', auditable: system_user)
       assert_equal 'system_user', event.metadata['reason']
+      follow_redirect!
+      assert_select 'section[aria-labelledby="access-history-title"] td', text: 'The system account is protected.'
     end
 
     test 'non admin cannot delete mfa tokens' do
@@ -964,6 +1111,14 @@ module Admin
     end
 
     private
+
+    def staff_proof
+      { identity_verified: '1', association_verified: '1', method: 'Approved check', reference: 'CASE-123' }
+    end
+
+    def correction(user, email: 'corrected@example.test', phone: '')
+      { correspondence: { email: email, phone: phone, version: user.updated_at.utc.iso8601(6) }, contact_verification: staff_proof }
+    end
 
     def sign_in_with_fresh_staff_authentication
       sign_out
