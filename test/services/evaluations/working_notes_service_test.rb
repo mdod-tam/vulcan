@@ -45,7 +45,7 @@ module Evaluations
       assert_equal narrative, @evaluation.working_notes
       assert_equal original_evaluation, @evaluation.attributes.except('working_notes', 'updated_at', 'lock_version')
       assert_equal original_application, @application.reload.attributes
-      assert_equal original_recommendations, @evaluation.recommended_product_ids
+      assert_equal original_recommendations.sort, @evaluation.recommended_product_ids.sort
 
       event = Event.find_by!(action: 'evaluation_working_notes_updated', auditable: @evaluation)
       assert_equal @evaluator.id, event.user_id
