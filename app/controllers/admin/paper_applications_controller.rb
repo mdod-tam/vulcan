@@ -159,33 +159,23 @@ module Admin
       recipient = resolve_constituent_notification_recipient(constituent_params)
 
       unless recipient && params[:recipient_confirmed] == '1'
-        return handle_error_response(html_redirect_path: admin_applications_path,
-                                     error_message: 'Confirm the applicant and recipient against the paper application before sending.')
+        return render_rejection_error('Confirm the applicant and recipient against the paper application before sending.')
       end
 
-      unless %w[email letter].include?(notification_params[:communication_preference])
-        return handle_error_response(html_redirect_path: admin_applications_path,
-                                     error_message: 'Choose Email or Printed Letter before sending.')
-      end
+      delivery_method = notification_params[:communication_preference]
+      return render_rejection_error('Choose Email or Printed Letter before sending.') unless %w[email letter].include?(delivery_method)
 
-      if requested_letter_delivery?(notification_params) && !recipient.is_a?(User)
-        handle_error_response(
-          html_redirect_path: admin_applications_path,
-          error_message: 'Cannot queue a mailed letter without an existing constituent account.'
-        )
-        return
-      end
-      if requested_letter_delivery?(notification_params) && !EmailDelivery::Routing.postal_recipient(recipient).complete_mailing_address?
-        handle_error_response(
-          html_redirect_path: admin_applications_path,
-          error_message: EmailDelivery::ControlPanel.reason_text(:incomplete_mailing_address)
-        )
-        return
+      if delivery_method == 'letter'
+        return render_rejection_error('Cannot queue a mailed letter without an existing constituent account.') unless recipient.is_a?(User)
+
+        unless EmailDelivery::Routing.postal_recipient(recipient).complete_mailing_address?
+          return render_rejection_error(EmailDelivery::ControlPanel.reason_text(:incomplete_mailing_address))
+        end
       end
 
       # No application exists to own this audit event. It comes first so no notice goes out unrecorded.
       rejection = log_income_threshold_rejection(constituent_params, notification_params)
-      if requested_letter_delivery?(notification_params)
+      if delivery_method == 'letter'
         receipt = queue_rejection_letter(recipient, notification_params, rejection)
         return redirect_to admin_paper_rejection_letter_path(receipt), status: :see_other
       end
@@ -565,6 +555,17 @@ module Admin
         end
         %W[#{key} #{key}_signed_id].each do |name|
           service_params[name] = permitted[name] if permitted[name].present?
+        end
+      end
+    end
+
+    # The page behind the open dialog is inert. Keep the error with the form it describes.
+    def render_rejection_error(message)
+      respond_to do |format|
+        format.html { redirect_to admin_applications_path, alert: message }
+        format.turbo_stream do
+          error = turbo_stream.update('paper-rejection-errors', partial: 'shared/inline_error', locals: { message: message })
+          render turbo_stream: error, status: :unprocessable_content
         end
       end
     end

@@ -304,7 +304,9 @@ export default class extends Controller {
     // The dialog owns a separate form outside this controller. Only read enabled
     // fields from the active applicant section, never a previous selection.
     const form = dialog.querySelector("form");
+    const errors = dialog.querySelector("[data-modal-errors]");
     form.reset();
+    errors.replaceChildren();
     const input = new FormData(this.element);
     const fields = form.elements;
     const dependent = input.get("applicant_type") === "dependent";
@@ -324,7 +326,10 @@ export default class extends Controller {
     const confirmation = dialog.querySelector("#rejection_recipient_confirmed");
     confirmation.checked = false;
     form.onchange = event => {
-      if (event.target.name === "communication_preference") confirmation.checked = false;
+      if (event.target.name === "communication_preference") {
+        confirmation.checked = false;
+        errors.replaceChildren();
+      }
     };
     this._loadExistingRecipientPreference(dialog, recipientId, email);
   }

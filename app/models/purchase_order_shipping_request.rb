@@ -6,8 +6,7 @@ class PurchaseOrderShippingRequest < ApplicationRecord
   LINK_LIFETIME = 48.hours
   MAIL_ACTION = 'VendorNotificationsMailer#equipment_order'
 
-  belongs_to :vendor, class_name: 'Users::Vendor', optional: true
-  validates :vendor, presence: true, on: :create
+  belongs_to :vendor, class_name: 'Users::Vendor'
   belongs_to :purchase_order
   belongs_to :requested_by, class_name: 'User', optional: false
   has_many :email_delivery_attempts, as: :origin, dependent: :nullify

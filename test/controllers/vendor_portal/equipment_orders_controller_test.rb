@@ -31,6 +31,19 @@ module VendorPortal
       assert_select 'h1', 'Purchase order link unavailable'
     end
 
+    test 'a shipping request cannot lose its vendor even when validation is bypassed' do
+      send_order_link
+      request = @order.shipping_requests.sole
+      assert_equal @vendor, request.vendor
+      assert_not request.update(vendor: nil)
+      assert_predicate request.errors[:vendor], :present?
+
+      assert_raises(ActiveRecord::NotNullViolation) do
+        PurchaseOrderShippingRequest.transaction(requires_new: true) { request.update_column(:vendor_id, nil) }
+      end
+      assert_equal @vendor, request.reload.vendor
+    end
+
     test 'an unrelated mailbox cannot receive the order' do
       sign_in_as(@admin, bypass_mfa_enrollment: true)
       attributes = send_parameters

@@ -1193,6 +1193,32 @@ module Admin
       end
     end
 
+    test 'Turbo refusals update only the open income rejection dialog and send nothing' do
+      data = { first_name: 'Taylor', last_name: 'Example', email: 'new-paper-applicant@example.test',
+               household_size: '1', annual_income: '100000' }
+      applicant = create(:constituent, first_name: data[:first_name], last_name: data[:last_name], physical_address_1: nil,
+                                       communication_preference: :email)
+      letter = { recipient_confirmed: '1', communication_preference: 'letter' }
+      refusals = [
+        [{ communication_preference: 'email' }, /Confirm the applicant/],
+        [{ recipient_confirmed: '1' }, /Choose Email or Printed Letter/],
+        [letter, /without an existing constituent account/],
+        [letter.merge(id: applicant.id, email: applicant.email), /Complete the mailing address/]
+      ]
+
+      assert_no_difference 'Event.where(action: "income_threshold_rejection_no_application").count' do
+        assert_no_enqueued_emails do
+          refusals.each do |attributes, message|
+            post send_rejection_notification_admin_paper_applications_path, params: data.merge(attributes), as: :turbo_stream
+
+            assert_response :unprocessable_content
+            assert_select 'turbo-stream', count: 1
+            assert_select 'turbo-stream[action="update"][target="paper-rejection-errors"] template [role="alert"]', text: message
+          end
+        end
+      end
+    end
+
     test 'a confirmed rejection without a valid delivery choice sends nothing' do
       person = create(:constituent, communication_preference: :letter)
       [nil, 'unknown'].each do |channel|

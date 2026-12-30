@@ -1157,7 +1157,7 @@
 <dialog id="rejection-modal"
         class="backdrop:bg-gray-500 backdrop:bg-opacity-75 bg-white rounded-lg max-w-lg w-full shadow-elevation-4 p-0"
         data-controller="modal"
-        data-action="click->modal#clickOutside"
+        data-action="click->modal#clickOutside cancel->modal#guardCancel"
         aria-labelledby="rejection-modal-heading">
   <div class="p-6">
     <h3 id="rejection-modal-heading" class="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
@@ -1220,6 +1220,7 @@
         <%= form.check_box :recipient_confirmed, required: true, id: 'rejection_recipient_confirmed', class: 'form-checkbox mt-1' %>
         I verified the applicant and delivery address against the paper application.
       </label>
+      <div id="paper-rejection-errors" data-modal-errors></div>
       <div class="flex flex-wrap justify-end gap-3">
         <button type="button" class="btn btn-outline" data-action="click->modal#close">Cancel</button>
         <%= form.submit "Send Notification", class: "btn btn-danger" %>

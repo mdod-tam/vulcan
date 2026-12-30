@@ -877,7 +877,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_120000) do
     t.datetime "expiration_recorded_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.bigint "vendor_id"
+    t.bigint "vendor_id", null: false
     t.index ["public_token_digest"], name: "index_purchase_order_shipping_requests_on_public_token_digest", unique: true
     t.index ["purchase_order_id"], name: "index_purchase_order_shipping_requests_on_purchase_order_id"
     t.index ["requested_by_id"], name: "index_purchase_order_shipping_requests_on_requested_by_id"

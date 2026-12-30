@@ -99,6 +99,24 @@ describe("PaperApplicationController", () => {
       ok: true, json: async () => ({ found: true, communication_preference: preference })
     })
 
+    test("reopening the dialog clears the previous refusal, choice and confirmation", () => {
+      const form = dialog.querySelector("form")
+      form.insertAdjacentHTML("afterbegin", `
+        <div data-modal-errors><p role="alert">Unable to queue a letter</p></div>
+        <span id="rejection-applicant"></span>
+        <input name="id"><input name="email"><input name="dependent_email">
+        <input name="first_name"><input name="last_name"><input name="phone">
+        <input name="household_size"><input name="annual_income">
+      `)
+      const paperForm = application.getControllerForElementAndIdentifier(element, "paper-application")
+      methods.value = "letter"
+      confirmed.checked = true
+      paperForm._populateRejectionModalFields(dialog)
+      expect(dialog.querySelector('[role="alert"]')).toBeNull()
+      expect(methods.value).toBe("")
+      expect(confirmed.checked).toBe(false)
+    })
+
     test("an explicit choice and confirmation survive a late response", async () => {
       global.fetch.mockResolvedValue(result("letter"))
       const request = lookup._loadExistingRecipientPreference(dialog, "1", "")
